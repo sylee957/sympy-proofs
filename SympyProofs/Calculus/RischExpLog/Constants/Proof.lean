@@ -17,7 +17,8 @@ characteristic zero that contains them, so `natValue` finds every natural number
 
 The natural roots of `Σⱼ cⱼ zʲ` over `C` are found from a nonzero row: a root `m` makes `(mʲ)ⱼ`
 an integer relation, so it is a root of the row polynomial over `ℚ`. A natural root `m ≥ 1` of a
-nonzero `p` over `ℚ` has `m |lc p| ≤ Σ_{i < deg p} |pᵢ|`. -/
+nonzero `p` over `ℚ` has `m |lc p| ≤ Σ_{i < deg p} |pᵢ|`, and no root reaches a `B > 0` at which
+the leading term dominates, `Σ_{i < d} |pᵢ| Bⁱ < |lc p| Bᵈ`. -/
 
 @[expose] public section
 
@@ -410,15 +411,11 @@ theorem le_num_div_den {x : ℚ} {m : ℕ} (h : (m : ℚ) ≤ x) : m ≤ x.num.t
   have h3 : ((m * x.den : ℕ) : ℤ) ≤ x.num := by exact_mod_cast h1
   omega
 
-/-- `natRootsQ` finds exactly the natural roots of a nonzero `p` over `ℚ`. -/
-theorem natRootsQ_mem {p : Hex.DensePoly ℚ} (hp : p ≠ 0) (m : ℕ) :
-    m ∈ natRootsQ p ↔ (Bridge.toPolynomial p).eval (m : ℚ) = 0 := by
-  unfold natRootsQ
-  rw [List.mem_filter, List.mem_range, beq_iff_eq, ← Hex.DensePoly.eval_eq_evalImpl,
-    ← Bridge.eval_toPolynomial]
-  refine ⟨fun h => h.2, fun h => ⟨?_, h⟩⟩
+/-- A natural root of a nonzero `p` is at most `natRootBound p`. -/
+theorem le_natRootBound {p : Hex.DensePoly ℚ} (hp : p ≠ 0) {m : ℕ}
+    (h : (Bridge.toPolynomial p).eval (m : ℚ) = 0) : m ≤ natRootBound p := by
   rcases Nat.eq_zero_or_pos m with rfl | hm
-  · omega
+  · exact Nat.zero_le _
   have hT : Bridge.toPolynomial p ≠ 0 := fun h0 =>
     hp ((Bridge.equiv (R := ℚ)).injective (h0.trans Bridge.toPolynomial_zero.symm))
   have hle := natRoot_le hT hm h
@@ -435,6 +432,131 @@ theorem natRootsQ_mem {p : Hex.DensePoly ℚ} (hp : p ≠ 0) (m : ℕ) :
   dsimp only
   rw [sum_range_eq_list]
   omega
+
+/-- At a root `x ≥ 0` of `p`, `|lc p| xᵈ ≤ Σ_{i < d} |pᵢ| xⁱ` for `d = deg p`. -/
+theorem lc_mul_pow_le_of_root {p : ℚ[X]} {x : ℚ} (hx : 0 ≤ x) (h : p.eval x = 0) :
+    |p.leadingCoeff| * x ^ p.natDegree ≤
+      ∑ i ∈ Finset.range p.natDegree, |p.coeff i| * x ^ i := by
+  rw [eval_eq_sum_range, Finset.sum_range_succ] at h
+  have e : p.coeff p.natDegree * x ^ p.natDegree =
+      -∑ i ∈ Finset.range p.natDegree, p.coeff i * x ^ i := by linear_combination h
+  calc |p.leadingCoeff| * x ^ p.natDegree = |p.coeff p.natDegree * x ^ p.natDegree| := by
+        rw [abs_mul, abs_of_nonneg (pow_nonneg hx _), leadingCoeff]
+    _ = |∑ i ∈ Finset.range p.natDegree, p.coeff i * x ^ i| := by rw [e, abs_neg]
+    _ ≤ ∑ i ∈ Finset.range p.natDegree, |p.coeff i * x ^ i| := Finset.abs_sum_le_sum_abs _ _
+    _ = ∑ i ∈ Finset.range p.natDegree, |p.coeff i| * x ^ i :=
+        Finset.sum_congr rfl fun i _ => by rw [abs_mul, abs_of_nonneg (pow_nonneg hx _)]
+
+/-- When the leading term of `p` dominates at `B > 0`, `Σ_{i < d} |pᵢ| Bⁱ < |lc p| Bᵈ`, no
+`x ≥ B` is a root: `|lc p| xᵈ Bᵈ ≤ (Σ_{i < d} |pᵢ| xⁱ) Bᵈ ≤ xᵈ Σ_{i < d} |pᵢ| Bⁱ`. -/
+theorem eval_ne_zero_of_dominates {p : ℚ[X]} {B x : ℚ} (hB : 0 < B) (hBx : B ≤ x)
+    (hdom : ∑ i ∈ Finset.range p.natDegree, |p.coeff i| * B ^ i <
+      |p.leadingCoeff| * B ^ p.natDegree) : p.eval x ≠ 0 := by
+  intro h
+  have hx : 0 < x := lt_of_lt_of_le hB hBx
+  have h1 := lc_mul_pow_le_of_root hx.le h
+  set d := p.natDegree
+  have h2 : (∑ i ∈ Finset.range d, |p.coeff i| * x ^ i) * B ^ d ≤
+      x ^ d * ∑ i ∈ Finset.range d, |p.coeff i| * B ^ i := by
+    rw [Finset.sum_mul, Finset.mul_sum]
+    refine Finset.sum_le_sum fun i hi => ?_
+    have hi' : i ≤ d := (Finset.mem_range.mp hi).le
+    have hpow : x ^ i * B ^ d ≤ x ^ d * B ^ i := by
+      have e1 : B ^ d = B ^ i * B ^ (d - i) := by rw [← pow_add, Nat.add_sub_cancel' hi']
+      have e2 : x ^ d = x ^ i * x ^ (d - i) := by rw [← pow_add, Nat.add_sub_cancel' hi']
+      have h3 : B ^ (d - i) ≤ x ^ (d - i) := pow_le_pow_left₀ hB.le hBx _
+      have h4 : 0 ≤ x ^ i * B ^ i := by positivity
+      rw [e1, e2]
+      nlinarith
+    calc |p.coeff i| * x ^ i * B ^ d = |p.coeff i| * (x ^ i * B ^ d) := by ring
+      _ ≤ |p.coeff i| * (x ^ d * B ^ i) := mul_le_mul_of_nonneg_left hpow (abs_nonneg _)
+      _ = x ^ d * (|p.coeff i| * B ^ i) := by ring
+  have hxd : 0 < x ^ d := pow_pos hx d
+  have hBd : 0 < B ^ d := pow_pos hB d
+  have h5 : |p.leadingCoeff| * x ^ d * B ^ d ≤
+      (∑ i ∈ Finset.range d, |p.coeff i| * x ^ i) * B ^ d :=
+    mul_le_mul_of_nonneg_right h1 hBd.le
+  have h6 : x ^ d * ∑ i ∈ Finset.range d, |p.coeff i| * B ^ i <
+      x ^ d * (|p.leadingCoeff| * B ^ d) :=
+    mul_lt_mul_of_pos_left hdom hxd
+  nlinarith
+
+/-- `dominatesAt` is the domination of the leading term, read on the polynomial. -/
+theorem dominatesAt_iff (p : Hex.DensePoly ℚ) (B : ℕ) :
+    dominatesAt p B = true ↔
+      ∑ i ∈ Finset.range (Bridge.toPolynomial p).natDegree,
+          |(Bridge.toPolynomial p).coeff i| * (B : ℚ) ^ i <
+        |(Bridge.toPolynomial p).leadingCoeff| * (B : ℚ) ^ (Bridge.toPolynomial p).natDegree := by
+  simp only [dominatesAt, decide_eq_true_eq, Bridge.natDegree_toPolynomial,
+    Bridge.coeff_toPolynomial, Bridge.leadingCoeff_toPolynomial,
+    Hex.DensePoly.natDegree_eq_size_sub_one]
+  rw [sum_range_eq_list]
+
+/-- Every natural root of a nonzero `p` is below `doublingBound p fuel B`, from any `B ≥ 1`. -/
+theorem lt_doublingBound {p : Hex.DensePoly ℚ} (hp : p ≠ 0) {m : ℕ}
+    (h : (Bridge.toPolynomial p).eval (m : ℚ) = 0) :
+    ∀ (fuel B : ℕ), 1 ≤ B → m < doublingBound p fuel B
+  | 0, _, _ => by
+    have := le_natRootBound hp h
+    unfold doublingBound
+    omega
+  | fuel + 1, B, hB => by
+    unfold doublingBound
+    split
+    · rename_i hdom
+      by_contra hmB
+      exact eval_ne_zero_of_dominates (B := (B : ℚ)) (by exact_mod_cast hB)
+        (by exact_mod_cast Nat.le_of_not_lt hmB) ((dominatesAt_iff p B).mp hdom) h
+    · exact lt_doublingBound hp h fuel (2 * B) (by omega)
+
+/-- The candidate of a linear `p` with root `r`: `r` when it is a natural number. -/
+theorem mem_natCandidate (r : ℚ) (m : ℕ) :
+    m ∈ (if (r.den == 1 && decide (0 ≤ r.num)) = true then [r.num.toNat] else []) ↔
+      (m : ℚ) = r := by
+  split_ifs with hc
+  · simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
+    obtain ⟨hd, hn⟩ := hc
+    rw [List.mem_singleton]
+    have hr : ((r.num.toNat : ℕ) : ℚ) = r := by
+      rw [← Rat.intCast_num_of_den_eq_one hd, ← Int.toNat_of_nonneg hn]
+      norm_cast
+    constructor
+    · rintro rfl
+      exact hr
+    · intro h
+      exact_mod_cast h.trans hr.symm
+  · simp only [List.not_mem_nil, false_iff]
+    intro h
+    apply hc
+    subst h
+    simp [Rat.den_natCast, Rat.num_natCast]
+
+/-- `natRootsQ` finds exactly the natural roots of a nonzero `p` over `ℚ`. -/
+theorem natRootsQ_mem {p : Hex.DensePoly ℚ} (hp : p ≠ 0) (m : ℕ) :
+    m ∈ natRootsQ p ↔ (Bridge.toPolynomial p).eval (m : ℚ) = 0 := by
+  have hT : Bridge.toPolynomial p ≠ 0 := fun h0 =>
+    hp ((Bridge.equiv (R := ℚ)).injective (h0.trans Bridge.toPolynomial_zero.symm))
+  unfold natRootsQ
+  by_cases h2 : p.size = 2
+  · have hdeg : (Bridge.toPolynomial p).natDegree = 1 := by
+      rw [Bridge.natDegree_toPolynomial, Hex.DensePoly.natDegree_eq_size_sub_one, h2]
+    have hc1 : p.coeff 1 ≠ 0 := by
+      have := leadingCoeff_ne_zero.mpr hT
+      rwa [leadingCoeff, hdeg, Bridge.coeff_toPolynomial] at this
+    have heval : (Bridge.toPolynomial p).eval (m : ℚ) = p.coeff 0 + p.coeff 1 * m := by
+      rw [eval_eq_sum_range, hdeg]
+      simp [Finset.sum_range_succ, Bridge.coeff_toPolynomial]
+    have key : (m : ℚ) = -p.coeff 0 / p.coeff 1 ↔ p.coeff 0 + p.coeff 1 * m = 0 := by
+      rw [eq_div_iff hc1]
+      constructor <;> intro h <;> linarith
+    simp only [h2, beq_self_eq_true, ↓reduceIte]
+    rw [heval, ← key]
+    exact mem_natCandidate _ m
+  · have h2' : (p.size == 2) = false := by simpa using h2
+    simp only [h2', Bool.false_eq_true, ↓reduceIte]
+    rw [List.mem_filter, List.mem_range, beq_iff_eq, ← Hex.DensePoly.eval_eq_evalImpl,
+      ← Bridge.eval_toPolynomial]
+    exact ⟨fun h => h.2, fun h => ⟨lt_doublingBound hp h _ 1 le_rfl, h⟩⟩
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
   {nc : ℕ}

@@ -41,9 +41,28 @@ def natRootBound (p : Hex.DensePoly ℚ) : ℕ :=
   let S := ((List.range (p.size - 1)).map fun i => |p.coeff i|).sum / |p.leadingCoeff|
   S.num.toNat / S.den
 
-/-- The natural roots of a nonzero `p` over `ℚ`, below `natRootBound`. -/
+/-- Whether the leading term of `p` dominates at `B`: `Σ_{i < d} |pᵢ| Bⁱ < |lc p| Bᵈ` for
+`d = deg p`. Then no natural number from `B` on is a root. -/
+def dominatesAt (p : Hex.DensePoly ℚ) (B : ℕ) : Bool :=
+  decide (((List.range (p.size - 1)).map fun i => |p.coeff i| * (B : ℚ) ^ i).sum <
+    |p.leadingCoeff| * (B : ℚ) ^ (p.size - 1))
+
+/-- The first of `B, 2B, 4B, …` at which the leading term of `p` dominates, within `fuel`
+doublings, and `natRootBound p + 1` after them. Either way every natural root is below it. -/
+def doublingBound (p : Hex.DensePoly ℚ) : ℕ → ℕ → ℕ
+  | 0, _ => natRootBound p + 1
+  | fuel + 1, B => if dominatesAt p B then B else doublingBound p fuel (2 * B)
+
+/-- The natural roots of a nonzero `p` over `ℚ`. A linear `p` has the one root `−p₀ / p₁`.
+Otherwise every root is below the bound at which the leading term dominates, found by doubling
+from `1`, which `natRootBound` limits to about `log₂ (natRootBound p)` doublings. -/
 def natRootsQ (p : Hex.DensePoly ℚ) : List ℕ :=
-  (List.range (natRootBound p + 1)).filter fun m => p.evalImpl (m : ℚ) == 0
+  if p.size == 2 then
+    let r := -p.coeff 0 / p.coeff 1
+    if r.den == 1 && decide (0 ≤ r.num) then [r.num.toNat] else []
+  else
+    (List.range (doublingBound p (Nat.log2 (natRootBound p) + 2) 1)).filter
+      fun m => p.evalImpl (m : ℚ) == 0
 
 /-- The natural roots of `Σⱼ cⱼ zʲ` over `C`, for `c ≠ 0`. A root `m` makes `(mʲ)ⱼ` an integer
 relation among the `cⱼ`, so it is a root of every row. A nonzero row bounds the candidates,
