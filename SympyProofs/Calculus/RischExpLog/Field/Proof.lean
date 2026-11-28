@@ -130,9 +130,17 @@ theorem sameValue_iff (a b : Frac n R) : a.sameValue b = true ↔ a.toModel = b.
   have ha := norm_den_ne_zero a
   have hb := norm_den_ne_zero b
   unfold sameValue
-  simp only [beq_iff_eq]
-  rw [← Poly.toModel_injective.eq_iff, Poly.toModel_mul, Poly.toModel_mul, toModel, toModel,
-    div_eq_div_iff ha hb]
+  generalize a.norm = a at ha ⊢
+  generalize b.norm = b at hb ⊢
+  dsimp only
+  split
+  · rename_i h
+    simp only [Bool.and_eq_true, denOne, beq_iff_eq] at h
+    rw [beq_iff_eq, toModel, toModel, h.1, h.2, Poly.toModel_C_one, div_one, div_one]
+    exact Poly.toModel_injective.eq_iff.symm
+  · simp only [beq_iff_eq]
+    rw [← Poly.toModel_injective.eq_iff, Poly.toModel_mul, Poly.toModel_mul, toModel, toModel,
+      div_eq_div_iff ha hb]
 
 @[simp] theorem toModel_neg (a : Frac n R) : a.neg.toModel = -a.toModel := by
   simp [neg, toModel, neg_div]
@@ -156,10 +164,26 @@ theorem sameValue_iff (a b : Frac n R) : a.sameValue b = true ↔ a.toModel = b.
 
 variable [Div R] [NormalizedGCDMonoid R]
 
-omit [NormalizedGCDMonoid R] in
+omit [Div R] in
+@[simp] theorem toModel_unitNorm (a : Frac n R) : a.unitNorm.toModel = a.toModel := by
+  unfold unitNorm
+  dsimp only
+  split
+  · rfl
+  · have hinj : Function.Injective (algebraMap R (Model R n)) := by
+      rw [IsScalarTower.algebraMap_eq R (MvPolynomial (Fin n) R) (Model R n)]
+      exact (IsFractionRing.injective (MvPolynomial (Fin n) R) (Model R n)).comp
+        (MvPolynomial.C_injective (Fin n) R)
+    have hu : (Poly.C (normUnit (MvPoly.leadingCoeff a.den) : R) : Poly n R).toModel ≠ 0 := by
+      rw [Poly.toModel_C]
+      exact (map_ne_zero_iff _ hinj).mpr (Units.ne_zero _)
+    rw [toModel_mk, Poly.toModel_mul, Poly.toModel_mul, mul_div_mul_right _ _ hu]
+    rfl
+
 @[simp] theorem toModel_cancel (p q g : Poly n R) :
     (cancel p q g).toModel = p.toModel / q.toModel := by
   unfold cancel
+  rw [toModel_unitNorm]
   split
   · rfl
   · rename_i hg
@@ -182,7 +206,9 @@ omit [NormalizedGCDMonoid R] in
   · rename_i h
     simp only [Bool.or_eq_true, beq_iff_eq] at h
     rcases h with h | h <;> simp [h]
-  · exact toModel_cancel _ _ _
+  · split
+    · rfl
+    · exact toModel_cancel _ _ _
 
 @[simp] theorem toModel_divPoly (a : Frac n R) (d s : Poly n R) :
     (a.divPoly d s).toModel = a.toModel / d.toModel := by
@@ -196,6 +222,11 @@ omit [NormalizedGCDMonoid R] in
   generalize a.norm = a at ha
   generalize b.norm = b at hb
   dsimp only
+  split
+  · rename_i h
+    simp only [Bool.and_eq_true, denOne, beq_iff_eq] at h
+    rw [toModel_mk, toModel, toModel, h.1, h.2, Poly.toModel_add, Poly.toModel_C_one, div_one,
+      div_one, div_one]
   split
   · rename_i h
     have h : a.den = b.den := by simpa using h
@@ -215,7 +246,7 @@ omit [NormalizedGCDMonoid R] in
         simp only [toModel, ← h1, ← h2, Poly.toModel_add, Poly.toModel_mul]
         field_simp
       split
-      · exact key
+      · rw [toModel_unitNorm]; exact key
       · rw [toModel_cancel]; exact key
     · rw [toModel_reduce, toModel, toModel, Poly.toModel_add, Poly.toModel_mul, Poly.toModel_mul,
         Poly.toModel_mul, div_add_div _ _ ha hb, mul_comm b.num.toModel]
@@ -228,6 +259,11 @@ omit [NormalizedGCDMonoid R] in
   generalize a.norm = a at ha
   generalize b.norm = b at hb
   dsimp only
+  split
+  · rename_i h
+    simp only [Bool.and_eq_true, denOne, beq_iff_eq] at h
+    rw [toModel_mk, toModel, toModel, h.1, h.2, Poly.toModel_mul, Poly.toModel_C_one, div_one,
+      div_one, div_one]
   generalize Poly.gcd n a.num b.den = g₁
   generalize Poly.gcd n b.num a.den = g₂
   generalize Poly.exactDiv n a.num g₁ = an
@@ -242,7 +278,7 @@ omit [NormalizedGCDMonoid R] in
     have hg₂ : g₂.toModel ≠ 0 := fun h0 => ha (by rw [← h4, Poly.toModel_mul, h0, mul_zero])
     have hbd : bd.toModel ≠ 0 := fun h0 => hb (by rw [← h2, Poly.toModel_mul, h0, zero_mul])
     have had : ad.toModel ≠ 0 := fun h0 => ha (by rw [← h4, Poly.toModel_mul, h0, zero_mul])
-    rw [toModel_mk, toModel, toModel]
+    rw [toModel_unitNorm, toModel_mk, toModel, toModel]
     conv_rhs => rw [← h1, ← h2, ← h3, ← h4]
     simp only [Poly.toModel_mul]
     field_simp

@@ -64,14 +64,88 @@ def noCancelSolution (v : Fin n → K R n) (m : Monomial (K R n)) (b : DensePoly
 def topRows (Gs : List (DensePoly (K R n))) (N : ℕ) : List (List (K R 0)) :=
   ((List.range (maxSize Gs)).filter (N < ·)).flatMap fun i => constRows n (Gs.map (·.coeff i))
 
+/-- The row `cₗ − dₗ = 0` for the last `m` of the parameters `d`, past `off` others. -/
+def shiftMatchRow (m off l : ℕ) : List (K R 0) :=
+  unitRow m l ++ List.replicate off 0 ++ (unitRow m l).map (- ·)
+
+/-- `Σⱼ cⱼ uⱼ` added to every solution: the `uⱼ` join the basis, with parameters equal to `c`. -/
+def PolySolution.addC (s : PolySolution R n) (m : ℕ) (us : List (DensePoly (K R n))) :
+    PolySolution R n :=
+  ⟨s.basis ++ us, s.rows.map (·.take (m + s.basis.length)) ++
+    (List.range m).map (shiftMatchRow m s.basis.length)⟩
+
+/-- The solutions `Σₗ dₗ hₗ + Σⱼ cⱼ uⱼ` for the `(c, d)` that satisfy the rows, while the
+coefficients `d` are eliminated: `m` parameters `c`, the coefficients `d` of the basis, and rows
+over `C` in `(c, d)`. -/
+structure PolyElim (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
+    [NormalizedGCDMonoid R] (n : ℕ) where
+  /-- The basis `h₁, …, h_r`. -/
+  basis : List (DensePoly (K R n))
+  /-- The offsets `u₁, …, uₘ`. -/
+  offsets : List (DensePoly (K R n))
+  /-- Linear equations over `C` in `(c, d)`. -/
+  rows : List (List (K R 0))
+
+/-- `h − c u`, for a constant `c`; `h` itself for `c = 0`. -/
+def subScale (h u : DensePoly (K R n)) (c : K R 0) : DensePoly (K R n) :=
+  if c == 0 then h else h - DensePoly.scale (K.ofBase n c) u
+
+/-- A row after coordinate `a` is eliminated by `σ`, with `σₐ = 1`: `τ − τₐ σ` without coordinate
+`a`, over the first `L` coordinates; `τ` without it when `τₐ = 0`. -/
+def rowStep (L a : ℕ) (σ τ : List (K R 0)) : List (K R 0) :=
+  if τ.getD a 0 == 0 then τ.eraseIdx a
+  else ((List.range L).map fun t => τ.getD t 0 - τ.getD a 0 * σ.getD t 0).eraseIdx a
+
+/-- A row with a nonzero coefficient at a coordinate `a` of `d`, with `m ≤ a < L`, and `a`. -/
+def findPivot (m L : ℕ) (rows : List (List (K R 0))) : Option (List (K R 0) × ℕ) :=
+  rows.findSome? fun ρ =>
+    ((List.range L).find? fun j => m ≤ j && ρ.getD j 0 != 0).map (ρ, ·)
+
+/-- The coordinate `a` of `d` eliminated by the row `ρ`, with `ρₐ ≠ 0`. For `σ = ρ / ρₐ`, the
+solutions have `x_a = −Σ_{j ≠ a} σⱼ xⱼ`: the basis element `h` of `x_a` leaves the basis, every
+other `hₗ` becomes `hₗ − σ_{m+l} h`, every offset `uⱼ` becomes `uⱼ − σⱼ h`, and every row `τ`
+becomes `τ − τₐ σ` without coordinate `a`. Rows that become `0` are dropped. -/
+def PolyElim.step (m : ℕ) (e : PolyElim R n) (ρ : List (K R 0)) (a : ℕ) : PolyElim R n :=
+  let σ := ρ.map (· / ρ.getD a 0)
+  let h := e.basis.getD (a - m) 0
+  let L := m + e.basis.length
+  ⟨((List.range e.basis.length).map fun l =>
+      subScale (e.basis.getD l 0) h (σ.getD (m + l) 0)).eraseIdx (a - m),
+    (List.range m).map fun j => subScale (e.offsets.getD j 0) h (σ.getD j 0),
+    (e.rows.map (rowStep L a σ)).filter fun τ => τ.any (· != 0)⟩
+
+/-- Elimination while a row has a nonzero coefficient at a coordinate of `d`, at most `fuel`
+times. -/
+def PolyElim.run (m : ℕ) : ℕ → PolyElim R n → PolyElim R n
+  | 0, e => e
+  | fuel + 1, e =>
+    match findPivot m (m + e.basis.length) e.rows with
+    | none => e
+    | some (ρ, a) => PolyElim.run m fuel (e.step m ρ a)
+
+/-- The solutions of `s` for `m` parameters, with the coefficients of its basis eliminated by its
+rows: the basis that remains, the rows other than `0`, and the offsets joined to the basis with
+parameters equal to `c`. The basis then has at most `m` elements more than the solutions have
+free directions. -/
+def PolySolution.reduce (m : ℕ) (s : PolySolution R n) : PolySolution R n :=
+  let e := PolyElim.run m s.basis.length ⟨s.basis, List.replicate m 0, s.rows⟩
+  PolySolution.addC ⟨e.basis, e.rows.filter fun ρ => ρ.any (· != 0)⟩ m e.offsets
+
 /-- One coefficient `i` in the cancellation cases: `qᵢ′ + βᵢ qᵢ = Σⱼ cⱼ Gⱼ,ᵢ + Σₗ dₗ ρᵢ(hₗ)` by
 `solve` below, with the parameters `d` and the basis `h` found so far. -/
-def cancelStep (solve : K R n → List (K R n) → Solution R n) (beta : ℕ → K R n)
+def cancelStepRaw (solve : K R n → List (K R n) → Solution R n) (beta : ℕ → K R n)
     (rho : ℕ → DensePoly (K R n) → K R n) (Gs : List (DensePoly (K R n))) (i : ℕ)
     (acc : PolySolution R n) : PolySolution R n :=
   let s := solve (beta i) (Gs.map (·.coeff i) ++ acc.basis.map (rho i))
   ⟨acc.basis ++ s.basis.map (DensePoly.monomial i),
     acc.rows ++ s.rows.map (·.take (Gs.length + acc.basis.length + s.basis.length))⟩
+
+/-- One coefficient `i` in the cancellation cases, reduced: the basis found so far is passed
+below as parameters, so without the reduction it would double with every coefficient. -/
+def cancelStep (solve : K R n → List (K R n) → Solution R n) (beta : ℕ → K R n)
+    (rho : ℕ → DensePoly (K R n) → K R n) (Gs : List (DensePoly (K R n))) (i : ℕ)
+    (acc : PolySolution R n) : PolySolution R n :=
+  (cancelStepRaw solve beta rho Gs i acc).reduce Gs.length
 
 /-- The coefficients `i − 1, …, 0` in the cancellation cases. -/
 def cancelLoop (solve : K R n → List (K R n) → Solution R n) (beta : ℕ → K R n)
@@ -94,16 +168,6 @@ def polyRde (solve : K R n → List (K R n) → Solution R n) (v : Fin n → K R
   | .hexp w₀ =>
     cancelLoop solve (fun i => b.coeff 0 + (i : K R n) * w₀) (fun _ _ => 0) Gs (N + 1)
       ⟨[], topRows Gs N⟩
-
-/-- The row `cₗ − dₗ = 0` for the last `m` of the parameters `d`, past `off` others. -/
-def shiftMatchRow (m off l : ℕ) : List (K R 0) :=
-  unitRow m l ++ List.replicate off 0 ++ (unitRow m l).map (- ·)
-
-/-- `Σⱼ cⱼ uⱼ` added to every solution: the `uⱼ` join the basis, with parameters equal to `c`. -/
-def PolySolution.addC (s : PolySolution R n) (m : ℕ) (us : List (DensePoly (K R n))) :
-    PolySolution R n :=
-  ⟨s.basis ++ us, s.rows.map (·.take (m + s.basis.length)) ++
-    (List.range m).map (shiftMatchRow m s.basis.length)⟩
 
 /-- Every solution multiplied by `a`. -/
 def PolySolution.mulBasis (s : PolySolution R n) (a : DensePoly (K R n)) : PolySolution R n :=

@@ -386,6 +386,427 @@ theorem noCancelSolution_exact (hb : 2 ≤ b.size) (Gs : List (DensePoly (K R n)
 
 end NoCancel
 
+section Reduce
+
+section ListLemmas
+
+variable {M : Type} [CommRing M]
+
+/-- The term at index `a` split off a dot product, for `a` below the length of the second
+list. -/
+theorem listDot_eraseIdx : ∀ (as bs : List M) (a : ℕ), a < bs.length →
+    listDot as bs = listDot (as.eraseIdx a) (bs.eraseIdx a) + as.getD a 0 * bs.getD a 0
+  | [], _, _, _ => by simp
+  | _ :: _, [], _, h => absurd h (by simp)
+  | x :: as, y :: bs, 0, _ => by
+    simp only [listDot_cons, List.eraseIdx_cons_zero, List.getD_cons_zero]
+    ring
+  | x :: as, y :: bs, a + 1, h => by
+    rw [List.eraseIdx_cons_succ, List.eraseIdx_cons_succ, listDot_cons, listDot_cons,
+      listDot_eraseIdx as bs a (by simpa using h)]
+    simp only [List.getD_cons_succ]
+    ring
+
+theorem getD_map_range {α : Type} [Zero α] (f : ℕ → α) {L t : ℕ} (ht : t < L) :
+    ((List.range L).map f).getD t 0 = f t := by
+  simp [List.getD_eq_getElem?_getD, ht]
+
+theorem getD_append_left' {α : Type} (l l' : List α) (d : α) {t : ℕ} (h : t < l.length) :
+    (l ++ l').getD t d = l.getD t d := by
+  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left h]
+
+theorem getD_append_right' {α : Type} (l l' : List α) (d : α) {t : ℕ} (h : l.length ≤ t) :
+    (l ++ l').getD t d = l'.getD (t - l.length) d := by
+  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_right h]
+
+end ListLemmas
+
+variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  {n : ℕ} (k : Type) [Field k] [Algebra (K R 0) k]
+
+theorem polyVal_subScale (h u : DensePoly (K R n)) (c : K R 0) :
+    polyVal k (subScale h u c) =
+      polyVal k h - C (algebraMap k (Model k n) (algebraMap (K R 0) k c)) * polyVal k u := by
+  have hs : polyVal k (DensePoly.scale (K.ofBase n c) u) =
+      C (K.val k (K.ofBase n c)) * polyVal k u := by
+    rw [polyVal, Bridge.toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, polyVal]
+  unfold subScale
+  split
+  · rename_i hc
+    rw [beq_iff_eq.mp hc, map_zero, map_zero, C_0, zero_mul, sub_zero]
+  · rw [polyVal_sub, hs, K.val_ofBase]
+
+variable {k}
+
+theorem listDot_shiftMatchRow {m' off l : ℕ} (hl : l < m') (cs ds dr : List k)
+    (hcs : cs.length = m') (hds : ds.length = off) (hdr : dr.length = m') :
+    listDot ((shiftMatchRow (R := R) m' off l).map (algebraMap (K R 0) k)) (cs ++ ds ++ dr) =
+      cs.getD l 0 - dr.getD l 0 := by
+  have hz : listDot ((List.replicate off (0 : K R 0)).map (algebraMap (K R 0) k)) ds = 0 := by
+    rw [List.map_replicate, map_zero]
+    clear hds
+    induction off generalizing ds with
+    | zero => simp
+    | succ o ih =>
+      cases ds with
+      | nil => simp
+      | cons d ds => simp [List.replicate_succ, ih]
+  rw [shiftMatchRow, List.map_append, List.map_append,
+    listDot_append (by simp [unitRow, hcs, hds]), listDot_append (by simp [unitRow, hcs]), hz,
+    add_zero, listDot_neg_left, listDot_unitRow hl _ hcs, listDot_unitRow hl _ hdr]
+  ring
+
+variable (k)
+
+/-- What `addC` describes: the solutions of `s` plus `Σⱼ cⱼ uⱼ`. -/
+theorem addC_spec (s : PolySolution R n) {m' : ℕ} (us : List (DensePoly (K R n)))
+    (hus : us.length = m') (q : (Model k n)[X]) (cs : List k) (hcs : cs.length = m') :
+    (∃ ds : List k, ds.length = (s.addC m' us).basis.length ∧
+        q = listDot (ds.map fun d => C (algebraMap k (Model k n) d))
+          ((s.addC m' us).basis.map (polyVal k)) ∧
+        ∀ row ∈ (s.addC m' us).rows, listDot (row.map (algebraMap (K R 0) k)) (cs ++ ds) = 0) ↔
+      ∃ ds : List k, ds.length = s.basis.length ∧
+        q - listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (us.map (polyVal k)) =
+          listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (s.basis.map (polyVal k)) ∧
+        ∀ row ∈ s.rows, listDot (row.map (algebraMap (K R 0) k)) (cs ++ ds) = 0 := by
+  unfold PolySolution.addC
+  dsimp only
+  constructor
+  · rintro ⟨dsn, hdsn, hq, hrows⟩
+    obtain ⟨ds, dr, rfl, hds⟩ : ∃ ds dr, dsn = ds ++ dr ∧ ds.length = s.basis.length :=
+      ⟨dsn.take s.basis.length, dsn.drop s.basis.length, (List.take_append_drop _ _).symm,
+        by simp at hdsn; simp; omega⟩
+    have hdr : dr.length = m' := by simp [hds, hus] at hdsn; omega
+    have hdrc : dr = cs := by
+      refine List.ext_getElem (by omega) fun l h1 h2 => ?_
+      have h3 := hrows _ (List.mem_append_right _
+        (List.mem_map.mpr ⟨l, List.mem_range.mpr (by omega), rfl⟩))
+      rw [← List.append_assoc, listDot_shiftMatchRow (by omega) cs ds dr hcs hds hdr,
+        sub_eq_zero] at h3
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some,
+        List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some] at h3
+      exact h3.symm
+    subst hdrc
+    refine ⟨ds, hds, ?_, fun row hrow => ?_⟩
+    · rw [hq, List.map_append, List.map_append, listDot_append (by simp [hds])]
+      ring
+    · have := hrows _ (List.mem_append_left _ (List.mem_map_of_mem hrow))
+      rw [List.map_take, ← List.append_assoc, listDot_append_right (by
+          simp only [List.length_take, List.length_append, List.length_map, hds, hcs]
+          omega),
+        listDot_take (by simp only [List.length_append, hds, hcs]; omega)] at this
+      exact this
+  · rintro ⟨ds, hds, hq, hrows⟩
+    refine ⟨ds ++ cs, by simp [hds, hcs, hus], ?_, fun row hrow => ?_⟩
+    · rw [List.map_append, List.map_append, listDot_append (by simp [hds]), ← hq]
+      ring
+    · rcases List.mem_append.mp hrow with hrow | hrow
+      · obtain ⟨row', hrow', rfl⟩ := List.mem_map.mp hrow
+        rw [← List.append_assoc, listDot_append_right (by simp [hds, hcs]), List.map_take,
+          listDot_take (by simp [hds, hcs])]
+        exact hrows row' hrow'
+      · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hrow
+        rw [List.mem_range] at hl
+        rw [← List.append_assoc, listDot_shiftMatchRow hl cs ds cs hcs hds hcs, sub_self]
+
+
+/-- The values `Σₗ dₗ hₗ + Σⱼ cⱼ uⱼ` of an elimination at the parameters `cs`, over the `ds` that
+satisfy its rows with `cs`. -/
+def PolyElim.Values (e : PolyElim R n) (cs : List k) (y : (Model k n)[X]) : Prop :=
+  ∃ ds : List k, ds.length = e.basis.length ∧
+    y = listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (e.basis.map (polyVal k)) +
+      listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (e.offsets.map (polyVal k)) ∧
+    ∀ row ∈ e.rows, listDot (row.map (algebraMap (K R 0) k)) (cs ++ ds) = 0
+
+variable {k}
+
+/-- A row after one elimination step: `τ − τₐ σ` without coordinate `a`, for `σₐ = 1`. -/
+theorem listDot_rowStep (τ σ : List (K R 0)) {L a : ℕ} (ha : a < L) (hσa : σ.getD a 0 = 1)
+    (x : List k) (hx : x.length = L) :
+    listDot ((rowStep L a σ τ).map (algebraMap (K R 0) k)) (x.eraseIdx a) =
+      listDot (τ.map (algebraMap (K R 0) k)) x -
+        algebraMap (K R 0) k (τ.getD a 0) * listDot (σ.map (algebraMap (K R 0) k)) x := by
+  unfold rowStep
+  split
+  · rename_i hτa
+    have h0 : τ.getD a 0 = 0 := beq_iff_eq.mp hτa
+    have hsplit := listDot_eraseIdx (τ.map (algebraMap (K R 0) k)) x a (by omega)
+    rw [getD_map_zero, h0, map_zero, zero_mul, add_zero, List.eraseIdx_map] at hsplit
+    rw [h0, map_zero, zero_mul, sub_zero, hsplit]
+  set ζ := (List.range L).map fun t => τ.getD t 0 - τ.getD a 0 * σ.getD t 0 with hζ
+  have hsum : listDot (ζ.map (algebraMap (K R 0) k)) x = listDot (τ.map (algebraMap (K R 0) k)) x -
+      algebraMap (K R 0) k (τ.getD a 0) * listDot (σ.map (algebraMap (K R 0) k)) x := by
+    rw [listDot_eq_sum _ x hx, listDot_eq_sum _ x hx, listDot_eq_sum _ x hx, Finset.mul_sum,
+      ← Finset.sum_sub_distrib]
+    refine Finset.sum_congr rfl fun t _ => ?_
+    rw [getD_map_zero, getD_map_zero, getD_map_zero, hζ, getD_map_range _ t.isLt, map_sub,
+      map_mul]
+    ring
+  have hsplit := listDot_eraseIdx (ζ.map (algebraMap (K R 0) k)) x a (by omega)
+  rw [getD_map_zero, hζ, getD_map_range _ ha, hσa, mul_one, sub_self, map_zero, zero_mul,
+    add_zero, List.eraseIdx_map, ← hζ] at hsplit
+  rw [← hsplit, hsum]
+
+
+/-- A row whose entries are all `0` holds everywhere. -/
+theorem listDot_map_of_not_any {ρ : List (K R 0)} (hz : ¬ ρ.any (· != 0) = true) (x : List k) :
+    listDot (ρ.map (algebraMap (K R 0) k)) x = 0 := by
+  refine listDot_of_forall_zero (fun y hy => ?_) _
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hy
+  have : ¬ (t != 0) = true := fun h' => hz (List.any_eq_true.mpr ⟨t, ht, h'⟩)
+  simp only [bne_iff_ne, ne_eq, not_not] at this
+  rw [this, map_zero]
+
+/-- The value of an elimination step: `V(e, d) = V(e', d without dₗ) + σ(x) h`, at `x = (c, d)`,
+for `l = a − m`, `σ = ρ / ρₐ` with `σₐ = 1`, and `h` the basis element of `dₗ`. -/
+theorem PolyElim.step_value (m : ℕ) (e : PolyElim R n) (ρ : List (K R 0)) {a : ℕ}
+    (hoff : e.offsets.length = m) (hma : m ≤ a) (haL : a < m + e.basis.length)
+    (hσa : (ρ.map (· / ρ.getD a 0)).getD a 0 = 1) (cs ds : List k) (hcs : cs.length = m)
+    (hds : ds.length = e.basis.length) :
+    listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (e.basis.map (polyVal k)) +
+        listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (e.offsets.map (polyVal k)) =
+      listDot ((ds.eraseIdx (a - m)).map fun d => C (algebraMap k (Model k n) d))
+          ((e.step m ρ a).basis.map (polyVal k)) +
+        listDot (cs.map fun c => C (algebraMap k (Model k n) c))
+          ((e.step m ρ a).offsets.map (polyVal k)) +
+        C (algebraMap k (Model k n)
+            (listDot ((ρ.map (· / ρ.getD a 0)).map (algebraMap (K R 0) k)) (cs ++ ds))) *
+          polyVal k (e.basis.getD (a - m) 0) := by
+  set σ := ρ.map (· / ρ.getD a 0) with hσ
+  set r := e.basis.length with hr
+  set hh := e.basis.getD (a - m) 0 with hhh
+  have hlr : a - m < r := by omega
+  have hml : m + (a - m) = a := by omega
+  have hι0 : (fun d : k => C (algebraMap k (Model k n) d)) 0 = 0 := by simp
+  set Bt := (List.range r).map fun l => subScale (e.basis.getD l 0) hh (σ.getD (m + l) 0)
+    with hBt
+  set Ut := (List.range m).map fun j => subScale (e.offsets.getD j 0) hh (σ.getD j 0) with hUt
+  have hB : (e.step m ρ a).basis = Bt.eraseIdx (a - m) := rfl
+  have hU : (e.step m ρ a).offsets = Ut := rfl
+  have hBlen : (Bt.map (polyVal k)).length = r := by simp [hBt]
+  have hUlen : (Ut.map (polyVal k)).length = m := by simp [hUt]
+  have h1 : listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (Bt.map (polyVal k)) =
+      listDot ((ds.eraseIdx (a - m)).map fun d => C (algebraMap k (Model k n) d))
+        ((Bt.eraseIdx (a - m)).map (polyVal k)) := by
+    rw [listDot_eraseIdx _ _ (a - m) (by rw [hBlen]; exact hlr),
+      getD_map_of_zero Bt 0 (polyVal k) (polyVal_zero k), hBt, getD_map_range _ hlr,
+      polyVal_subScale, hml, hσa, map_one, map_one, C_1, one_mul, sub_self, mul_zero, add_zero,
+      List.eraseIdx_map, List.eraseIdx_map]
+  have h2 : listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (e.basis.map (polyVal k)) =
+      listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (Bt.map (polyVal k)) +
+        (∑ j : Fin r, C (algebraMap k (Model k n)
+          (algebraMap (K R 0) k (σ.getD (m + j) 0) * ds.getD j 0))) * polyVal k hh := by
+    rw [listDot_eq_sum _ _ hBlen, listDot_eq_sum _ (e.basis.map (polyVal k))
+      (show (e.basis.map (polyVal k)).length = r by simp [hr]),
+      Finset.sum_mul, ← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    rw [getD_map_of_zero Bt 0 (polyVal k) (polyVal_zero k), hBt, getD_map_range _ j.isLt,
+      polyVal_subScale, getD_map_of_zero e.basis 0 (polyVal k) (polyVal_zero k),
+      getD_map_of_zero ds 0 _ hι0, map_mul, map_mul]
+    ring
+  have h3 : listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (e.offsets.map (polyVal k)) =
+      listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (Ut.map (polyVal k)) +
+        (∑ j : Fin m, C (algebraMap k (Model k n)
+          (algebraMap (K R 0) k (σ.getD j 0) * cs.getD j 0))) * polyVal k hh := by
+    rw [listDot_eq_sum _ _ hUlen, listDot_eq_sum _ (e.offsets.map (polyVal k))
+      (show (e.offsets.map (polyVal k)).length = m by simp [hoff]),
+      Finset.sum_mul, ← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    rw [getD_map_of_zero Ut 0 (polyVal k) (polyVal_zero k), hUt, getD_map_range _ j.isLt,
+      polyVal_subScale, getD_map_of_zero e.offsets 0 (polyVal k) (polyVal_zero k),
+      getD_map_of_zero cs 0 _ hι0, map_mul, map_mul]
+    ring
+  have h4 : listDot (σ.map (algebraMap (K R 0) k)) (cs ++ ds) =
+      ∑ j : Fin m, algebraMap (K R 0) k (σ.getD j 0) * cs.getD j 0 +
+        ∑ j : Fin r, algebraMap (K R 0) k (σ.getD (m + j) 0) * ds.getD j 0 := by
+    rw [listDot_eq_sum _ (cs ++ ds) (by simp [hcs, hds, hr] : (cs ++ ds).length = m + r),
+      Fin.sum_univ_add]
+    congr 1
+    · refine Finset.sum_congr rfl fun j _ => ?_
+      rw [getD_map_zero, Fin.val_castAdd, getD_append_left' _ _ _ (by omega)]
+    · refine Finset.sum_congr rfl fun j _ => ?_
+      rw [getD_map_zero, Fin.val_natAdd, getD_append_right' _ _ _ (by omega), hcs,
+        Nat.add_sub_cancel_left]
+  rw [hB, hU, ← h1, h2, h3, h4, map_add, map_add, map_sum, map_sum, map_sum, map_sum]
+  ring
+
+/-- A pivot that `findPivot` finds: a row of the list, with a nonzero coefficient at `a`, for
+`m ≤ a < L`. -/
+theorem findPivot_some {m L : ℕ} {rows : List (List (K R 0))} {ρ : List (K R 0)} {a : ℕ}
+    (h : findPivot m L rows = some (ρ, a)) : ρ ∈ rows ∧ m ≤ a ∧ a < L ∧ ρ.getD a 0 ≠ 0 := by
+  unfold findPivot at h
+  obtain ⟨l₁, ρ', l₂, hrows, hf, -⟩ := List.findSome?_eq_some_iff.mp h
+  obtain ⟨a', hfind, heq⟩ := Option.map_eq_some_iff.mp hf
+  simp only [Prod.mk.injEq] at heq
+  obtain ⟨rfl, rfl⟩ := heq
+  have hp := List.find?_some hfind
+  have hmem := List.mem_of_find?_eq_some hfind
+  simp only [Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne, ne_eq] at hp
+  exact ⟨by rw [hrows]; simp, hp.1, List.mem_range.mp hmem, hp.2⟩
+
+/-- One elimination step keeps the values: a solution loses its coordinate `a`, and a solution of
+the step gets it back as `−Σ_{j ≠ a} σⱼ xⱼ`. -/
+theorem PolyElim.step_values (m : ℕ) (e : PolyElim R n) {ρ : List (K R 0)} {a : ℕ}
+    (hoff : e.offsets.length = m) (hρ : ρ ∈ e.rows) (hma : m ≤ a)
+    (haL : a < m + e.basis.length) (hρa : ρ.getD a 0 ≠ 0) (cs : List k) (hcs : cs.length = m)
+    (y : (Model k n)[X]) : (e.step m ρ a).Values k cs y ↔ e.Values k cs y := by
+  have hσa : (ρ.map (· / ρ.getD a 0)).getD a 0 = 1 := by
+    rw [getD_map_of_zero ρ 0 (· / ρ.getD a 0) (zero_div _)]
+    exact div_self hρa
+  set σ := ρ.map (· / ρ.getD a 0) with hσ
+  have hs : ∀ x : List k, listDot (σ.map (algebraMap (K R 0) k)) x =
+      listDot (ρ.map (algebraMap (K R 0) k)) x / algebraMap (K R 0) k (ρ.getD a 0) := by
+    intro x
+    rw [hσ, List.map_map, listDot_comm, listDot_comm (ρ.map _)]
+    rw [show ((algebraMap (K R 0) k) ∘ fun t => t / ρ.getD a 0) =
+      fun t => algebraMap (K R 0) k t / algebraMap (K R 0) k (ρ.getD a 0) from
+        funext fun t => by simp [map_div₀]]
+    exact listDot_div' x ρ (algebraMap (K R 0) k) _
+  have hblen : (e.step m ρ a).basis.length = e.basis.length - 1 := by
+    simp only [PolyElim.step, List.length_eraseIdx, List.length_map, List.length_range]
+    rw [ite_eq_left (by omega)]
+  have hrows : (e.step m ρ a).rows =
+      (e.rows.map (rowStep (m + e.basis.length) a σ)).filter fun τ => τ.any (· != 0) := rfl
+  constructor
+  · rintro ⟨ds', hds', hy, hrows'⟩
+    have hl' : a - m ≤ ds'.length := by rw [hds', hblen]; omega
+    set d₀ := -listDot (σ.map (algebraMap (K R 0) k)) (cs ++ ds'.insertIdx (a - m) 0) with hd₀
+    have hlen : ∀ v : k, (ds'.insertIdx (a - m) v).length = e.basis.length := fun v => by
+      rw [List.length_insertIdx, ite_eq_left hl', hds', hblen]
+      omega
+    have hera : ∀ v : k, (cs ++ ds'.insertIdx (a - m) v).eraseIdx a = cs ++ ds' := fun v => by
+      rw [List.eraseIdx_append_of_length_le (by omega), hcs, List.eraseIdx_insertIdx_self]
+    have hget : ∀ v : k, (cs ++ ds'.insertIdx (a - m) v).getD a 0 = v := fun v => by
+      rw [getD_append_right' _ _ _ (by omega), hcs, List.getD_eq_getElem?_getD,
+        List.getElem?_insertIdx, ite_eq_right (by omega), ite_eq_left rfl, ite_eq_left hl']
+      rfl
+    have hs0 : listDot (σ.map (algebraMap (K R 0) k)) (cs ++ ds'.insertIdx (a - m) d₀) = 0 := by
+      have e1 := listDot_eraseIdx (σ.map (algebraMap (K R 0) k))
+        (cs ++ ds'.insertIdx (a - m) d₀) a (by simp only [List.length_append, hlen]; omega)
+      have e2 := listDot_eraseIdx (σ.map (algebraMap (K R 0) k))
+        (cs ++ ds'.insertIdx (a - m) 0) a (by simp only [List.length_append, hlen]; omega)
+      rw [hera, hget, getD_map_zero, hσa, map_one, one_mul] at e1
+      rw [hera, hget, mul_zero, add_zero] at e2
+      rw [e1, hd₀, ← e2]
+      ring
+    refine ⟨ds'.insertIdx (a - m) d₀, hlen d₀, ?_, fun τ hτ => ?_⟩
+    · rw [hy, PolyElim.step_value m e ρ hoff hma haL hσa cs _ hcs (hlen d₀),
+        List.eraseIdx_insertIdx_self, ← hσ, hs0, map_zero, C_0, zero_mul, add_zero]
+    · have h1 := listDot_rowStep τ σ haL hσa (cs ++ ds'.insertIdx (a - m) d₀)
+        (by simp only [List.length_append, hlen]; omega)
+      rw [hera, hs0, mul_zero, sub_zero] at h1
+      rw [← h1]
+      by_cases hz : (rowStep (m + e.basis.length) a σ τ).any (· != 0) = true
+      · exact hrows' _ (by
+          rw [hrows]
+          exact List.mem_filter.mpr ⟨List.mem_map_of_mem hτ, hz⟩)
+      · exact listDot_map_of_not_any hz _
+  · rintro ⟨ds, hds, hy, hrows0⟩
+    have hs0 : listDot (σ.map (algebraMap (K R 0) k)) (cs ++ ds) = 0 := by
+      rw [hs, hrows0 ρ hρ, zero_div]
+    refine ⟨ds.eraseIdx (a - m), ?_, ?_, fun τ' hτ' => ?_⟩
+    · rw [List.length_eraseIdx, ite_eq_left (by omega), hds, hblen]
+    · rw [hy, PolyElim.step_value m e ρ hoff hma haL hσa cs ds hcs hds, ← hσ, hs0, map_zero,
+        C_0, zero_mul, add_zero]
+    · rw [hrows] at hτ'
+      obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp (List.mem_of_mem_filter hτ')
+      have h1 := listDot_rowStep τ σ haL hσa (cs ++ ds) (by simp [hcs, hds])
+      rw [List.eraseIdx_append_of_length_le (by omega), hcs] at h1
+      rw [h1, hrows0 τ hτ, hs0, mul_zero, sub_zero]
+
+/-- Elimination keeps the values and the number of offsets. -/
+theorem PolyElim.run_values (m : ℕ) : ∀ (fuel : ℕ) (e : PolyElim R n), e.offsets.length = m →
+    (e.run m fuel).offsets.length = m ∧
+      ∀ cs : List k, cs.length = m → ∀ y, (e.run m fuel).Values k cs y ↔ e.Values k cs y
+  | 0, e, h => ⟨h, fun _ _ _ => Iff.rfl⟩
+  | fuel + 1, e, h => by
+    unfold PolyElim.run
+    split
+    · exact ⟨h, fun _ _ _ => Iff.rfl⟩
+    · rename_i ρ a hp
+      obtain ⟨hρ, hma, haL, hρa⟩ := findPivot_some hp
+      have hoff' : (e.step m ρ a).offsets.length = m := by simp [PolyElim.step]
+      obtain ⟨h1, h2⟩ := PolyElim.run_values m fuel (e.step m ρ a) hoff'
+      exact ⟨h1, fun cs hcs y =>
+        (h2 cs hcs y).trans (e.step_values m h hρ hma haL hρa cs hcs y)⟩
+
+/-- **Reduction keeps the solutions.** For `m` parameters, the reduced solutions describe the
+same values, at every `cs`, as the original ones. -/
+theorem PolySolution.reduce_values (m : ℕ) (s : PolySolution R n) (cs : List k)
+    (hcs : cs.length = m) (q : (Model k n)[X]) :
+    (∃ ds : List k, ds.length = (s.reduce m).basis.length ∧
+        q = listDot (ds.map fun d => C (algebraMap k (Model k n) d))
+          ((s.reduce m).basis.map (polyVal k)) ∧
+        ∀ row ∈ (s.reduce m).rows, listDot (row.map (algebraMap (K R 0) k)) (cs ++ ds) = 0) ↔
+      ∃ ds : List k, ds.length = s.basis.length ∧
+        q = listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (s.basis.map (polyVal k)) ∧
+        ∀ row ∈ s.rows, listDot (row.map (algebraMap (K R 0) k)) (cs ++ ds) = 0 := by
+  obtain ⟨hoff, hval⟩ := PolyElim.run_values (k := k) m s.basis.length
+    ⟨s.basis, List.replicate m 0, s.rows⟩ (by simp)
+  unfold PolySolution.reduce
+  dsimp only
+  generalize PolyElim.run m s.basis.length ⟨s.basis, List.replicate m 0, s.rows⟩ = e
+    at hoff hval ⊢
+  rw [addC_spec k _ _ hoff q cs hcs]
+  have hfilter : ∀ ds : List k,
+      (∀ row ∈ e.rows.filter fun ρ => ρ.any (· != 0),
+        listDot (row.map (algebraMap (K R 0) k)) (cs ++ ds) = 0) ↔
+      ∀ row ∈ e.rows, listDot (row.map (algebraMap (K R 0) k)) (cs ++ ds) = 0 := by
+    intro ds
+    refine ⟨fun h row hrow => ?_, fun h row hrow => h row (List.mem_of_mem_filter hrow)⟩
+    by_cases hz : row.any (· != 0) = true
+    · exact h row (List.mem_filter.mpr ⟨hrow, hz⟩)
+    · exact listDot_map_of_not_any hz _
+  have hzero : listDot (cs.map fun c => C (algebraMap k (Model k n) c))
+      ((List.replicate m (0 : DensePoly (K R n))).map (polyVal k)) = 0 := by
+    rw [listDot_comm]
+    refine listDot_of_forall_zero (fun x hx => ?_) _
+    rw [List.map_replicate, polyVal_zero] at hx
+    exact List.eq_of_mem_replicate hx
+  have := hval cs hcs q
+  unfold PolyElim.Values at this
+  simp only [hzero, add_zero] at this
+  rw [← this]
+  simp only [hfilter, sub_eq_iff_eq_add]
+
+theorem coeff_subScale_eq_zero {h u : DensePoly (K R n)} (c : K R 0) {j : ℕ}
+    (hh : h.coeff j = 0) (hu : u.coeff j = 0) : (subScale h u c).coeff j = 0 := by
+  unfold subScale
+  split
+  · exact hh
+  · rw [← Bridge.coeff_toPolynomial, Bridge.toPolynomial_sub, Bridge.toPolynomial_scale,
+      Polynomial.coeff_sub, Polynomial.coeff_C_mul, Bridge.coeff_toPolynomial,
+      Bridge.coeff_toPolynomial, hh, hu, mul_zero, sub_zero]
+
+/-- Elimination keeps the basis and the offsets vanishing below `i`. -/
+theorem PolyElim.run_vanish (m i : ℕ) : ∀ (fuel : ℕ) (e : PolyElim R n),
+    (∀ h ∈ e.basis ++ e.offsets, ∀ j < i, h.coeff j = 0) →
+      ∀ h ∈ (e.run m fuel).basis ++ (e.run m fuel).offsets, ∀ j < i, h.coeff j = 0
+  | 0, _, he => he
+  | fuel + 1, e, he => by
+    unfold PolyElim.run
+    split
+    · exact he
+    · rename_i ρ a _
+      refine PolyElim.run_vanish m i fuel _ ?_
+      have hget : ∀ (l : List (DensePoly (K R n))), (∀ h ∈ l, ∀ j < i, h.coeff j = 0) →
+          ∀ t, ∀ j < i, (l.getD t 0).coeff j = 0 := by
+        intro l hl t j hj
+        rw [List.getD_eq_getElem?_getD]
+        cases hlt : l[t]? with
+        | none => simp
+        | some h => exact hl h (List.mem_of_getElem? hlt) j hj
+      have hb := hget e.basis fun h hm => he h (List.mem_append_left _ hm)
+      have ho := hget e.offsets fun h hm => he h (List.mem_append_right _ hm)
+      intro h hh j hj
+      rcases List.mem_append.mp hh with hh | hh
+      · obtain ⟨l, -, rfl⟩ := List.mem_map.mp (List.mem_of_mem_eraseIdx hh)
+        exact coeff_subScale_eq_zero _ (hb l j hj) (hb (a - m) j hj)
+      · obtain ⟨l, -, rfl⟩ := List.mem_map.mp hh
+        exact coeff_subScale_eq_zero _ (ho l j hj) (hb (a - m) j hj)
+
+end Reduce
+
 section Cancel
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
@@ -424,7 +845,7 @@ theorem listDot_eq_zero_of_coeff {basis : List (DensePoly (K R n))} {ds : List k
 
 /-- One step of the cancellation cases keeps the invariant, given the equation in degree `i` as
 the equation over `F` that `solve` answers. -/
-theorem cancelStep_inv {b : DensePoly (K R n)} {Gs : List (DensePoly (K R n))} {N : ℕ}
+theorem cancelStepRaw_inv {b : DensePoly (K R n)} {Gs : List (DensePoly (K R n))} {N : ℕ}
     {solve : K R n → List (K R n) → Solution R n} (hs : ∀ f gs, (solve f gs).Exact k v f gs)
     {beta : ℕ → K R n} {rho : ℕ → DensePoly (K R n) → K R n} {i : ℕ} {acc : PolySolution R n}
     (hinv : CancelInv k v m b Gs N (i + 1) acc)
@@ -437,9 +858,9 @@ theorem cancelStep_inv {b : DensePoly (K R n)} {Gs : List (DensePoly (K R n))} {
         modelDer (fun i => K.val k (v i)) (q.coeff i) + K.val k (beta i) * q.coeff i =
           listDot ((cs ++ ds).map (algebraMap k (Model k n)))
             ((Gs.map (·.coeff i) ++ acc.basis.map (rho i)).map (K.val k)))) :
-    CancelInv k v m b Gs N i (cancelStep solve beta rho Gs i acc) := by
+    CancelInv k v m b Gs N i (cancelStepRaw solve beta rho Gs i acc) := by
   obtain ⟨hzero, hlen, heqv⟩ := hinv
-  unfold cancelStep
+  unfold cancelStepRaw
   generalize hsdef : solve (beta i) (Gs.map (·.coeff i) ++ acc.basis.map (rho i)) = s
   have hsx := hs (beta i) (Gs.map (·.coeff i) ++ acc.basis.map (rho i))
   rw [hsdef] at hsx
@@ -539,6 +960,59 @@ theorem cancelStep_inv {b : DensePoly (K R n)} {Gs : List (DensePoly (K R n))} {
     rcases Nat.eq_or_lt_of_le hj with rfl | hlt
     · exact hi'
     · exact hold j hlt
+
+/-- Reduction keeps the invariant of `cancelLoop`. -/
+theorem cancelInv_reduce {b : DensePoly (K R n)} {Gs : List (DensePoly (K R n))} {N i : ℕ}
+    {acc : PolySolution R n} (h : CancelInv k v m b Gs N i acc) :
+    CancelInv k v m b Gs N i (acc.reduce Gs.length) := by
+  obtain ⟨hzero, hlen, heqv⟩ := h
+  obtain ⟨hoff, -⟩ := PolyElim.run_values (k := k) Gs.length acc.basis.length
+    ⟨acc.basis, List.replicate Gs.length 0, acc.rows⟩ (by simp)
+  refine ⟨?_, ?_, fun q cs hcs hq => (heqv q cs hcs hq).trans ?_⟩
+  · unfold PolySolution.reduce PolySolution.addC
+    dsimp only
+    refine PolyElim.run_vanish Gs.length i _ _ fun h hh j hj => ?_
+    rcases List.mem_append.mp hh with hh | hh
+    · exact hzero h hh j hj
+    · rw [List.eq_of_mem_replicate hh]
+      exact DensePoly.coeff_zero j
+  · unfold PolySolution.reduce PolySolution.addC
+    dsimp only
+    intro row hrow
+    rcases List.mem_append.mp hrow with hrow | hrow
+    · obtain ⟨row', -, rfl⟩ := List.mem_map.mp hrow
+      rw [List.length_append, hoff]
+      exact (List.length_take_le _ _).trans (by omega)
+    · obtain ⟨l, -, rfl⟩ := List.mem_map.mp hrow
+      simp only [shiftMatchRow, unitRow, List.length_append, List.length_map, List.length_range,
+        List.length_replicate, hoff]
+      omega
+  · constructor
+    · rintro ⟨ds, hds, hco, hrows⟩
+      obtain ⟨ds', hds', hq', hrows'⟩ :=
+        (PolySolution.reduce_values Gs.length acc cs hcs _).mpr ⟨ds, hds, rfl, hrows⟩
+      exact ⟨ds', hds', fun j hj => (hco j hj).trans (by rw [hq']), hrows'⟩
+    · rintro ⟨ds', hds', hco, hrows'⟩
+      obtain ⟨ds, hds, hq, hrows⟩ :=
+        (PolySolution.reduce_values Gs.length acc cs hcs _).mp ⟨ds', hds', rfl, hrows'⟩
+      exact ⟨ds, hds, fun j hj => (hco j hj).trans (by rw [hq]), hrows⟩
+
+/-- One step of the cancellation cases keeps the invariant, after the reduction. -/
+theorem cancelStep_inv {b : DensePoly (K R n)} {Gs : List (DensePoly (K R n))} {N : ℕ}
+    {solve : K R n → List (K R n) → Solution R n} (hs : ∀ f gs, (solve f gs).Exact k v f gs)
+    {beta : ℕ → K R n} {rho : ℕ → DensePoly (K R n) → K R n} {i : ℕ} {acc : PolySolution R n}
+    (hinv : CancelInv k v m b Gs N (i + 1) acc)
+    (hi : ∀ (q : (Model k n)[X]) (cs ds : List k), cs.length = Gs.length →
+      ds.length = acc.basis.length →
+      q.coeff (i + 1) = (listDot (ds.map fun d => C (algebraMap k (Model k n) d))
+        (acc.basis.map (polyVal k))).coeff (i + 1) →
+      ((modelL k v m b q).coeff i =
+          (listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (Gs.map (polyVal k))).coeff i ↔
+        modelDer (fun i => K.val k (v i)) (q.coeff i) + K.val k (beta i) * q.coeff i =
+          listDot ((cs ++ ds).map (algebraMap k (Model k n)))
+            ((Gs.map (·.coeff i) ++ acc.basis.map (rho i)).map (K.val k)))) :
+    CancelInv k v m b Gs N i (cancelStep solve beta rho Gs i acc) :=
+  cancelInv_reduce (cancelStepRaw_inv hs hinv hi)
 
 end Cancel
 
@@ -876,79 +1350,6 @@ theorem topRows_length (ps : List (DensePoly (K R n))) (N : ℕ) :
   obtain ⟨i, -, hrow⟩ := hrow
   rw [constRows_length n _ row hrow]
   simp
-
-variable {k}
-
-theorem listDot_shiftMatchRow {m' off l : ℕ} (hl : l < m') (cs ds dr : List k)
-    (hcs : cs.length = m') (hds : ds.length = off) (hdr : dr.length = m') :
-    listDot ((shiftMatchRow (R := R) m' off l).map (algebraMap (K R 0) k)) (cs ++ ds ++ dr) =
-      cs.getD l 0 - dr.getD l 0 := by
-  have hz : listDot ((List.replicate off (0 : K R 0)).map (algebraMap (K R 0) k)) ds = 0 := by
-    rw [List.map_replicate, map_zero]
-    clear hds
-    induction off generalizing ds with
-    | zero => simp
-    | succ o ih =>
-      cases ds with
-      | nil => simp
-      | cons d ds => simp [List.replicate_succ, ih]
-  rw [shiftMatchRow, List.map_append, List.map_append,
-    listDot_append (by simp [unitRow, hcs, hds]), listDot_append (by simp [unitRow, hcs]), hz,
-    add_zero, listDot_neg_left, listDot_unitRow hl _ hcs, listDot_unitRow hl _ hdr]
-  ring
-
-variable (k)
-
-/-- What `addC` describes: the solutions of `s` plus `Σⱼ cⱼ uⱼ`. -/
-theorem addC_spec (s : PolySolution R n) {m' : ℕ} (us : List (DensePoly (K R n)))
-    (hus : us.length = m') (q : (Model k n)[X]) (cs : List k) (hcs : cs.length = m') :
-    (∃ ds : List k, ds.length = (s.addC m' us).basis.length ∧
-        q = listDot (ds.map fun d => C (algebraMap k (Model k n) d))
-          ((s.addC m' us).basis.map (polyVal k)) ∧
-        ∀ row ∈ (s.addC m' us).rows, listDot (row.map (algebraMap (K R 0) k)) (cs ++ ds) = 0) ↔
-      ∃ ds : List k, ds.length = s.basis.length ∧
-        q - listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (us.map (polyVal k)) =
-          listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (s.basis.map (polyVal k)) ∧
-        ∀ row ∈ s.rows, listDot (row.map (algebraMap (K R 0) k)) (cs ++ ds) = 0 := by
-  unfold PolySolution.addC
-  dsimp only
-  constructor
-  · rintro ⟨dsn, hdsn, hq, hrows⟩
-    obtain ⟨ds, dr, rfl, hds⟩ : ∃ ds dr, dsn = ds ++ dr ∧ ds.length = s.basis.length :=
-      ⟨dsn.take s.basis.length, dsn.drop s.basis.length, (List.take_append_drop _ _).symm,
-        by simp at hdsn; simp; omega⟩
-    have hdr : dr.length = m' := by simp [hds, hus] at hdsn; omega
-    have hdrc : dr = cs := by
-      refine List.ext_getElem (by omega) fun l h1 h2 => ?_
-      have h3 := hrows _ (List.mem_append_right _
-        (List.mem_map.mpr ⟨l, List.mem_range.mpr (by omega), rfl⟩))
-      rw [← List.append_assoc, listDot_shiftMatchRow (by omega) cs ds dr hcs hds hdr,
-        sub_eq_zero] at h3
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some,
-        List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some] at h3
-      exact h3.symm
-    subst hdrc
-    refine ⟨ds, hds, ?_, fun row hrow => ?_⟩
-    · rw [hq, List.map_append, List.map_append, listDot_append (by simp [hds])]
-      ring
-    · have := hrows _ (List.mem_append_left _ (List.mem_map_of_mem hrow))
-      rw [List.map_take, ← List.append_assoc, listDot_append_right (by
-          simp only [List.length_take, List.length_append, List.length_map, hds, hcs]
-          omega),
-        listDot_take (by simp only [List.length_append, hds, hcs]; omega)] at this
-      exact this
-  · rintro ⟨ds, hds, hq, hrows⟩
-    refine ⟨ds ++ cs, by simp [hds, hcs, hus], ?_, fun row hrow => ?_⟩
-    · rw [List.map_append, List.map_append, listDot_append (by simp [hds]), ← hq]
-      ring
-    · rcases List.mem_append.mp hrow with hrow | hrow
-      · obtain ⟨row', hrow', rfl⟩ := List.mem_map.mp hrow
-        rw [← List.append_assoc, listDot_append_right (by simp [hds, hcs]), List.map_take,
-          listDot_take (by simp [hds, hcs])]
-        exact hrows row' hrow'
-      · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hrow
-        rw [List.mem_range] at hl
-        rw [← List.append_assoc, listDot_shiftMatchRow hl cs ds cs hcs hds hcs, sub_self]
 
 /-- What `mulBasis` describes: the solutions of `s` times `a`. -/
 theorem mulBasis_value (s : PolySolution R n) (a : DensePoly (K R n)) (ds : List k) :

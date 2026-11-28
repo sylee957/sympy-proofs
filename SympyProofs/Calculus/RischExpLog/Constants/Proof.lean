@@ -114,7 +114,7 @@ section Rat
 open Hex
 
 /-- The value of a polynomial in no variables is its constant coefficient. -/
-theorem constantCoeff_toMvPolynomial (p : Poly 0 ℤ) :
+theorem constantCoeff_toMvPolynomial {R : Type} [CommRing R] [DecidableEq R] (p : Poly 0 R) :
     MvPolynomial.constantCoeff (HexMvPolyTheory.toMvPolynomial p) = Poly.const p := by
   rw [MvPolynomial.constantCoeff_eq, ← HexMvPolyTheory.monoEquiv_zero,
     HexMvPolyTheory.coeff_toMvPolynomial]
@@ -177,6 +177,63 @@ instance : LawfulRationalRelations (K ℤ 0) where
     rw [List.zipWith_map_left]
 
 end Rat
+
+section Base
+
+variable {F : Type} [Field F] [DecidableEq F]
+
+omit [DecidableEq F] in
+theorem constantCoeff_injective :
+    Function.Injective (MvPolynomial.constantCoeff : MvPolynomial (Fin 0) F →+* F) := by
+  intro p q h
+  rw [MvPolynomial.eq_C_of_isEmpty p, MvPolynomial.eq_C_of_isEmpty q]
+  exact congrArg MvPolynomial.C h
+
+/-- The model of `K F 0` in a field `F`. -/
+noncomputable def modelToBase : Model F 0 →+* F :=
+  IsFractionRing.lift constantCoeff_injective
+
+theorem modelToBase_toModel (p : Poly 0 F) : modelToBase p.toModel = Poly.const p := by
+  rw [modelToBase, Poly.toModel, IsFractionRing.lift_algebraMap, constantCoeff_toMvPolynomial]
+
+/-- The element of a field `F` that a constant over `F` stands for, from any fraction that
+stands for it. -/
+def K.toBase : K F 0 → F :=
+  Quotient.lift (fun a : Frac 0 F => Poly.const a.num / Poly.const a.den) fun a b h => by
+    have key : ∀ c : Frac 0 F, Poly.const c.num / Poly.const c.den = modelToBase c.toModel :=
+      fun c => by rw [Frac.toModel, map_div₀, modelToBase_toModel, modelToBase_toModel]
+    rw [key, key, (Frac.sameValue_iff a b).mp h]
+
+/-- The element of `F` as a ring homomorphism. -/
+noncomputable def K.toBaseHom : K F 0 →+* F := modelToBase.comp K.toModelHom
+
+theorem K.toBase_eq_hom (x : K F 0) : K.toBase x = K.toBaseHom x := by
+  induction x using K.ind with
+  | h a =>
+    change Poly.const a.num / Poly.const a.den = modelToBase a.toModel
+    rw [Frac.toModel, map_div₀, modelToBase_toModel, modelToBase_toModel]
+
+theorem K.toBaseHom_injective : Function.Injective (K.toBaseHom (F := F)) :=
+  (modelToBase (F := F)).injective.comp K.toModel_injective
+
+/-- Rows on the constants over a field `F`, given by rows on their elements of `F`, are lawful
+when those are. -/
+theorem K.lawful_of_toBase [RationalRelations (K F 0)] (rows : List F → List (List ℚ))
+    (hrows : ∀ cs, RationalRelations.rows cs = rows (cs.map K.toBase))
+    (hlen : ∀ as, ∀ r ∈ rows as, r.length = as.length)
+    (hiff : ∀ as (z : List ℤ), z.length = as.length →
+      ((∀ r ∈ rows as, rowValue r (z.map fun a : ℤ => (a : ℚ)) = 0) ↔
+        (List.zipWith (fun (a : ℤ) (c : F) => (a : F) * c) z as).sum = 0)) :
+    LawfulRationalRelations (K F 0) where
+  length_rows cs r hr := by
+    rw [hrows] at hr
+    simpa using hlen _ r hr
+  rows_iff cs z hz := by
+    rw [hrows, hiff _ z (by simpa using hz),
+      ← map_eq_zero_iff K.toBaseHom K.toBaseHom_injective, map_list_sum, List.map_zipWith]
+    simp only [map_mul, map_intCast, ← K.toBase_eq_hom, List.zipWith_map_right]
+
+end Base
 
 section Value
 

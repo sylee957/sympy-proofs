@@ -2,6 +2,7 @@ module
 
 public import SympyProofs.Calculus.RischExpLog.Admissible.Proof
 public import SympyProofs.Calculus.RischExpLog.Bound.Proof
+public import SympyProofs.Calculus.RischExpLog.ConstantFields.Proof
 public import SympyProofs.Calculus.RischExpLog.Constants.Proof
 public import SympyProofs.Calculus.RischExpLog.Denominator.Proof
 public import SympyProofs.Calculus.RischExpLog.Der.Proof
@@ -18,6 +19,7 @@ public import SympyProofs.Calculus.RischExpLog.LogResidue.Proof
 public import SympyProofs.Calculus.RischExpLog.LogStep.Proof
 public import SympyProofs.Calculus.RischExpLog.Model.Proof
 public import SympyProofs.Calculus.RischExpLog.Normal.Proof
+public import SympyProofs.Calculus.RischExpLog.NumField.Proof
 public import SympyProofs.Calculus.RischExpLog.ParamRde.Proof
 public import SympyProofs.Calculus.RischExpLog.PolyRde.Proof
 public import SympyProofs.Calculus.RischExpLog.Primitive.Proof

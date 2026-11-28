@@ -36,11 +36,15 @@ def ofPoly (p : Poly n R) : Frac n R := ⟨p, Poly.C 1⟩
 /-- The same value with a nonzero denominator. -/
 def norm (a : Frac n R) : Frac n R := if a.den == 0 then zero else a
 
-/-- Whether two fractions have the same value: cross multiplication after `norm`. -/
+/-- Whether a denominator is `1`, so that the fraction is a polynomial and reduced. -/
+def denOne (a : Frac n R) : Bool := a.den == Poly.C 1
+
+/-- Whether two fractions have the same value: cross multiplication after `norm`, or the
+numerators when both denominators are `1`. -/
 def sameValue (a b : Frac n R) : Bool :=
   let a := a.norm
   let b := b.norm
-  a.num * b.den == b.num * a.den
+  if a.denOne && b.denOne then a.num == b.num else a.num * b.den == b.num * a.den
 
 /-- The fraction `-a`. -/
 def neg (a : Frac n R) : Frac n R := ⟨-a.num, a.den⟩
@@ -61,16 +65,24 @@ def lift (a : Frac n R) : Frac (n + 1) R := ⟨Poly.lift a.num, Poly.lift a.den�
 
 variable [Div R] [IsDomain R] [NormalizedGCDMonoid R]
 
-/-- `p / q`, cancelled by `g` when `g` checks as a common divisor by exact division. -/
+/-- The fraction with both parts multiplied by `normUnit` of the leading coefficient of the
+denominator. Over a field the denominator becomes monic, so a constant has denominator `1`;
+over `ℤ` only the sign changes. -/
+def unitNorm (a : Frac n R) : Frac n R :=
+  let u : R := (normUnit (MvPoly.leadingCoeff a.den) : R)
+  if u == 1 then a else ⟨a.num * Poly.C u, a.den * Poly.C u⟩
+
+/-- `p / q`, cancelled by `g` when `g` checks as a common divisor by exact division, with the
+unit of the denominator normalized. -/
 def cancel (p q g : Poly n R) : Frac n R :=
-  if g == 0 then ⟨p, q⟩ else
-  let p' := Poly.exactDiv n p g
-  let q' := Poly.exactDiv n q g
-  if p' * g == p && q' * g == q then ⟨p', q'⟩ else ⟨p, q⟩
+  unitNorm <| if g == 0 then ⟨p, q⟩ else
+    let p' := Poly.exactDiv n p g
+    let q' := Poly.exactDiv n q g
+    if p' * g == p && q' * g == q then ⟨p', q'⟩ else ⟨p, q⟩
 
 /-- `p / q`, cancelled by a common divisor that is checked by exact division. -/
 def reduce (p q : Poly n R) : Frac n R :=
-  if q == 0 || p == 0 then zero else cancel p q (Poly.gcd n p q)
+  if q == 0 || p == 0 then zero else if q == Poly.C 1 then ⟨p, q⟩ else cancel p q (Poly.gcd n p q)
 
 /-- `a / d` for a polynomial `d`, cancelled by the common divisor of the numerator and `s` when it
 checks by exact division. Nothing else is cancelled. -/
@@ -82,6 +94,7 @@ def divPoly (a : Frac n R) (d s : Poly n R) : Frac n R :=
 def add (a b : Frac n R) : Frac n R :=
   let a := a.norm
   let b := b.norm
+  if a.denOne && b.denOne then ⟨a.num + b.num, Poly.C 1⟩ else
   if a.den == b.den then reduce (a.num + b.num) a.den else
   let g := Poly.gcd n a.den b.den
   let ad := Poly.exactDiv n a.den g
@@ -89,13 +102,14 @@ def add (a b : Frac n R) : Frac n R :=
   if ad * g == a.den && bd * g == b.den then
     let num := a.num * bd + b.num * ad
     let den := ad * b.den
-    if Poly.isUnitConst g then ⟨num, den⟩ else cancel num den (Poly.gcd n num g)
+    if Poly.isUnitConst g then unitNorm ⟨num, den⟩ else cancel num den (Poly.gcd n num g)
   else reduce (a.num * b.den + b.num * a.den) (a.den * b.den)
 
 /-- The fraction `a * b`, with each numerator cancelled against the other denominator. -/
 def mul (a b : Frac n R) : Frac n R :=
   let a := a.norm
   let b := b.norm
+  if a.denOne && b.denOne then ⟨a.num * b.num, Poly.C 1⟩ else
   let g₁ := Poly.gcd n a.num b.den
   let g₂ := Poly.gcd n b.num a.den
   let an := Poly.exactDiv n a.num g₁
@@ -103,7 +117,7 @@ def mul (a b : Frac n R) : Frac n R :=
   let bn := Poly.exactDiv n b.num g₂
   let ad := Poly.exactDiv n a.den g₂
   if an * g₁ == a.num && bd * g₁ == b.den && bn * g₂ == b.num && ad * g₂ == a.den then
-    ⟨an * bn, ad * bd⟩
+    unitNorm ⟨an * bn, ad * bd⟩
   else reduce (a.num * b.num) (a.den * b.den)
 
 /-- The fraction `a - b`. -/
