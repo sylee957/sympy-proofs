@@ -24,7 +24,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n ng : ℕ}
+  [UniGcd R] {nc n ng : ℕ}
 
 /-- The polynomial part `Q_{deg d} / lc d` of `Q / d`, for `deg Q ≤ deg d`. -/
 def polyPartQ (d Q : DensePoly (K R n)) : K R n := Q.coeff (d.size - 1) / d.leadingCoeff
@@ -45,7 +45,7 @@ def extendQuots (E : ℕ) (qs : List (DensePoly (K R n))) : List (DensePoly (K R
 
 /-- A problem at a step reduced to the level below. -/
 structure LogDown (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] (nc n : ℕ) where
+    [NormalizedGCDMonoid R] [UniGcd R] (nc n : ℕ) where
   /-- The elimination of the shape rows. -/
   shape : Elim
   /-- The elimination of the residue rows, at `(1, e, μ)`. -/

@@ -252,7 +252,7 @@ end DerPoly
 section Quot
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 open Hex
 
@@ -375,7 +375,7 @@ end Quot
 section Lists
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ}
+  [UniGcd R] {nc n : ℕ}
 
 theorem forall₂_mem_right {α β : Type} {P : α → β → Prop} {Q : β → Prop}
     (hPQ : ∀ a b, P a b → Q b) :
@@ -428,6 +428,7 @@ end Lists
 section Unpack
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc n : ℕ} [RationalRelations (K R nc)] (v : Fin n → K R (nc + n)) (m : Monomial (K R (nc + n)))
 
 open Hex
@@ -535,6 +536,7 @@ end Unpack
 section Facts
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n))) [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
 
@@ -662,6 +664,7 @@ end Facts
 section Up
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n)))
 
@@ -813,7 +816,7 @@ end Up
 section Gen
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n)))
 
 /-- The new unknown of the generator: one at `exp u`, none at a primitive `θ`. -/
@@ -871,12 +874,12 @@ theorem withGen_spec {B : Below R nc (nc + n)} {arg : Option (K R (nc + n))}
     rw [hb, hw, show (Monomial.prim w).logDer = 0 from rfl, map_zero, mul_zero, add_zero,
       ← intDot_eq_take]
 
-omit [Div R] [NormalizedGCDMonoid R] in
+omit [Div R] [NormalizedGCDMonoid R] [UniGcd R] in
 theorem take_append_genTail {μ : List ℤ} {L : ℕ} (hμ : μ.length = L) (t : ℤ) :
     (μ ++ genTail m t).take L = μ := by
   rw [← hμ, List.take_left]
 
-omit [Div R] [NormalizedGCDMonoid R] in
+omit [Div R] [NormalizedGCDMonoid R] [UniGcd R] in
 theorem length_append_genTail (μ : List ℤ) (t : ℤ) :
     (μ ++ genTail m t).length = μ.length + (genTail m 0).length := by
   cases m <;> simp [genTail]
@@ -895,6 +898,7 @@ end Gen
 section Sound
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n))) [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
 
@@ -951,7 +955,7 @@ end Sound
 section LogCombo
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ}
+  [UniGcd R] {nc n : ℕ}
 
 theorem logCombo_cons (v : Fin n → K R (nc + n)) (c : K R nc) (cs : List (K R nc))
     (ℓ : K R (nc + n))
@@ -1040,6 +1044,7 @@ end LogCombo
 section Down
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n))) [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
 
@@ -1106,6 +1111,7 @@ end Down
 section BelowWF
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n)))
 
@@ -1197,6 +1203,7 @@ end BelowWF
 section BelowDer
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n))) [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
 
@@ -1307,7 +1314,7 @@ end BelowDer
 section Exact
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
 
 /-- `logRelations` of a level decides every problem, well formed or not, as at the constants. -/
 def Below.LogExact (B : Below R nc (nc + n)) : Prop :=
@@ -1345,6 +1352,7 @@ end Exact
 section Decide
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n))) [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
 
@@ -1571,6 +1579,7 @@ end Decide
 section Direction
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n))) [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
 
@@ -1645,7 +1654,7 @@ theorem listDot_residueRow_gen {L i : ℕ} (hi : i < L) (ρ : K R nc) (γs : Lis
     List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hi]
   ring
 
-omit [Div R] [NormalizedGCDMonoid R] [CharZero R] [RationalRelations (K R nc)]
+omit [Div R] [NormalizedGCDMonoid R] [UniGcd R] [CharZero R] [RationalRelations (K R nc)]
   [LawfulRationalRelations (K R nc)] in
 theorem eq_take_append_genTail {μ : List ℤ} {L : ℕ} (hμ : μ.length = L + (genTail m 0).length) :
     μ = μ.take L ++ genTail m (μ.getD L 0) := by
@@ -1859,6 +1868,7 @@ end Direction
 section Complete
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n))) [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
 

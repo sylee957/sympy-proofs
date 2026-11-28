@@ -30,7 +30,7 @@ open Polynomial
 section Rho
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc : ℕ} {Ω : Type} [Field Ω] (ι : K R nc →+* Ω)
+  [UniGcd R] {nc : ℕ} {Ω : Type} [Field Ω] (ι : K R nc →+* Ω)
 
 open Hex
 
@@ -126,7 +126,7 @@ end Rho
 section Pieces
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 open Hex
 
@@ -203,7 +203,7 @@ end Pieces
 section Checks
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
       (m : Monomial (K R (nc + n)))
 
 open Hex
@@ -541,6 +541,7 @@ end LogDerivInt
 section Sound
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n)))
 
@@ -825,7 +826,7 @@ end IntRoots
 section IntRootsK
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc : ℕ} [CharZero R] [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
+  [UniGcd R] {nc : ℕ} [CharZero R] [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
 
 /-- `intRoots` finds exactly the integer roots of a nonzero `Σᵢ cᵢ zⁱ`. -/
 theorem mem_intRoots {cs : List (K R nc)} (hcs : listPoly cs ≠ 0) (t : ℤ) :
@@ -1003,11 +1004,11 @@ end IntRootsK
 section Chain
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [UniGcd R] {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 open Hex
 
-omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] in
+omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] [UniGcd R] in
 theorem mult_pos_iff {F : Type} [Field F] {p : F[X]} (hp : p ≠ 0) (t : AlgebraicClosure F) :
     0 < mult t p ↔ aeval t p = 0 := by
   unfold mult
@@ -1237,12 +1238,13 @@ end Local
 section PieceComplete
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n)))
 
 open Hex
 
-omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] in
+omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] [UniGcd R] in
 theorem mapM_isSome_of_forall {α β : Type} {f : α → Option β} :
     ∀ {l : List α}, (∀ a ∈ l, ∃ b, f a = some b) → ∃ l', l.mapM f = some l'
   | [], _ => ⟨[], rfl⟩
@@ -1251,7 +1253,7 @@ theorem mapM_isSome_of_forall {α β : Type} {f : α → Option β} :
     obtain ⟨l', hl'⟩ := mapM_isSome_of_forall fun x hx => h x (List.mem_cons_of_mem a hx)
     exact ⟨b :: l', by rw [List.mapM_cons, hb, hl']; rfl⟩
 
-omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] in
+omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] [UniGcd R] in
 theorem mapM_eq_some_map {α β : Type} {f : α → Option β} {g : α → β} :
     ∀ {l : List α}, (∀ a ∈ l, f a = some (g a)) → l.mapM f = some (l.map g)
   | [], _ => rfl
@@ -1260,7 +1262,7 @@ theorem mapM_eq_some_map {α β : Type} {f : α → Option β} {g : α → β} :
       mapM_eq_some_map fun x hx => h x (List.mem_cons_of_mem a hx)]
     rfl
 
-omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] in
+omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] [UniGcd R] in
 /-- A squarefree `p` divides every `q` that vanishes at its roots. -/
 theorem dvd_of_forall_root {F : Type} [Field F] [CharZero F] {p q : F[X]} (hp : Squarefree p)
     (h : ∀ t : AlgebraicClosure F, aeval t p = 0 → aeval t q = 0) : p ∣ q := by
@@ -1276,7 +1278,7 @@ theorem dvd_of_forall_root {F : Type} [Field F] [CharZero F] {p q : F[X]} (hp : 
   · have hq' := (mult_pos_iff hq t).mpr (h t ((mult_pos_iff hp0 t).mp hpos))
     omega
 
-omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] in
+omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] [UniGcd R] in
 theorem listPoly_range_coeff {F : Type} [Field F] (P : F[X]) {N : ℕ} (hN : P.natDegree < N) :
     listPoly ((List.range N).map P.coeff) = P := by
   ext i
@@ -1332,7 +1334,7 @@ theorem map_monicRes {Q A B : DensePoly (K R (nc + n))} (hQ : Q ≠ 0)
   rw [Bridge.toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, hres, map_inv₀, hlc,
     ← mul_assoc, ← C_mul, inv_mul_cancel₀ hκ0, C_1, one_mul]
 
-omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] in
+omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] [UniGcd R] in
 theorem mapM_map_eq_some {α β γ : Type} {h : α → γ} {f : γ → Option β} {g : α → β} :
     ∀ {l : List α}, (∀ a ∈ l, f (h a) = some (g a)) → (l.map h).mapM f = some (l.map g)
   | [], _ => rfl
@@ -1341,7 +1343,7 @@ theorem mapM_map_eq_some {α β γ : Type} {h : α → γ} {f : γ → Option β
       mapM_map_eq_some fun x hx => H x (List.mem_cons_of_mem a hx)]
     rfl
 
-omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] in
+omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] [UniGcd R] in
 theorem mod_eq_of_dvd_sub {F : Type} [Field F] {a b q : F[X]} (hq : q ≠ 0) (h : q ∣ a - b)
     (hb : b.degree < q.degree) : a % q = b := by
   have h1 : q ∣ a % q - b := by
@@ -1488,6 +1490,7 @@ end PieceComplete
 section CompleteHelpers
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n)))
 
@@ -1636,6 +1639,7 @@ end CompleteHelpers
 section Complete
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n)))
 
@@ -1648,7 +1652,7 @@ theorem exists_root_of_one_lt_size {P : DensePoly (K R (nc + n))} (hP : 1 < P.si
   IsAlgClosed.exists_aeval_eq_zero _ _
     (natDegree_pos_iff_degree_pos.mp (by rw [natDegree_polyVal]; omega)).ne'
 
-omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] in
+omit [CharZero R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R] [UniGcd R] in
 theorem map_intCast_list {A B : Type} [Ring A] [Ring B] (f : A →+* B) (ls : List ℤ) :
     (ls.map fun a : ℤ => (a : A)).map f = ls.map fun a : ℤ => (a : B) := by
   rw [List.map_map]

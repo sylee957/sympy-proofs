@@ -190,7 +190,7 @@ end Dense
 section Yun
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [CharZero R] {n : ℕ}
+  [UniGcd R] [CharZero R] {n : ℕ}
 
 /-- In characteristic `0`, a positive integer is not `0` in the tower. -/
 theorem K.natCast_ne_zero {m j : ℕ} (hj : j ≠ 0) : (j : K R m) ≠ 0 := by

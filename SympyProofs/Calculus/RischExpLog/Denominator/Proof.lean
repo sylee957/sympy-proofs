@@ -389,7 +389,7 @@ end Abstract
 section PolyVal
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 open Hex
 
@@ -427,8 +427,9 @@ theorem polyVal_gcd_associated [DecidableEq (Model k n)] (p q : DensePoly (K R (
   rw [polyVal, polyVal, polyVal, gcd_map]
   exact (Bridge.toPolynomial_gcd_associated p q).map (Polynomial.mapRingHom (K.val k))
 
-omit [DecidableEq R] in
-theorem toPolynomial_gcd_ne_zero_right [DecidableEq R] {p q : DensePoly (K R (nc + n))}
+omit [DecidableEq R] [UniGcd R] in
+theorem toPolynomial_gcd_ne_zero_right [DecidableEq R] [UniGcd R]
+    {p q : DensePoly (K R (nc + n))}
     (hq : q ≠ 0) :
     Bridge.toPolynomial (DensePoly.gcd p q) ≠ 0 := fun h0 =>
   toPolynomial_ne_zero.mpr hq (zero_dvd_iff.mp (h0 ▸ toPolynomial_gcd_dvd_right p q))
@@ -477,7 +478,7 @@ end PolyVal
 section Mult
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 open Hex
 
@@ -552,7 +553,7 @@ end Mult
 section Normal
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 open Hex
 
@@ -610,7 +611,7 @@ end Normal
 section Parts
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 open Hex
 
@@ -711,7 +712,7 @@ end Parts
 section Common
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 open Hex
 
@@ -795,7 +796,7 @@ end Common
 section Spec
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
       (m : Monomial (K R (nc + n)))
 
 open Hex
@@ -976,7 +977,7 @@ end Spec
 section Reduce
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
       (m : Monomial (K R (nc + n)))
 
 open Hex

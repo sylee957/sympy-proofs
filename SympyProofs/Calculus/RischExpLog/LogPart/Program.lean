@@ -25,7 +25,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n ng : ℕ}
+  [UniGcd R] {n ng : ℕ}
 
 /-- `a − z b` as a polynomial in `θ` with coefficients in `F[z]`. -/
 def subZMul (a b : DensePoly (K R n)) : DensePoly (DensePoly (K R n)) :=
@@ -109,7 +109,7 @@ def gcdMod : ℕ → DensePoly (K R n) → DensePoly (DensePoly (K R n)) →
 /-- The logarithmic part: the pairs `(P, S)`, the derivative `L` of `Σ α log S(α)`, and the
 polynomial `h − L`. -/
 structure LogPart (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] (n : ℕ) where
+    [NormalizedGCDMonoid R] [UniGcd R] (n : ℕ) where
   /-- The monic factors `P`, with constant coefficients, and the log arguments `S`. -/
   terms : List (DensePoly (K R n) × DensePoly (K R (n + 1)))
   /-- `L = Σ Σ_{P(α) = 0} α S(α)′ / S(α)`. -/
@@ -119,7 +119,7 @@ structure LogPart (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
 
 /-- The outcome of the residue criterion. -/
 inductive LogOutcome (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] (n : ℕ)
+    [NormalizedGCDMonoid R] [UniGcd R] (n : ℕ)
   /-- Some residue of `h` is not a constant. -/
   | nonconstant
   /-- The logarithmic part. -/

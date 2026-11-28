@@ -22,7 +22,7 @@ public import SympyProofs.Calculus.RischExpLog.Level.Proof
 namespace SympyProofs.Calculus.RischExpLog
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc : ℕ}
+  [UniGcd R] {nc : ℕ}
 
 /-- The constant system at a height equal to `a` is the one at `a`. -/
 theorem constRows_recast {a b : ℕ} (h : a = b) (as : List (K R a)) :

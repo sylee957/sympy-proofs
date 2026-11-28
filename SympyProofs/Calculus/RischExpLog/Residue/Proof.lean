@@ -62,7 +62,7 @@ end Root
 section Specialize
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ}
+  [UniGcd R] {nc n : ℕ}
 
 open Hex
 
@@ -145,7 +145,7 @@ end Specialize
 section Identity
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [CharZero R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [UniGcd R] [CharZero R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 open Hex
 
@@ -188,7 +188,7 @@ end Identity
 section Main
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (w : Fin n → K R (nc + n))
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (w : Fin n → K R (nc + n))
       (m : Monomial (K R (nc + n)))
 
 open Hex

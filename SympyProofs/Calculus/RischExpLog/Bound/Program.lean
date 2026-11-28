@@ -23,7 +23,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ}
+  [UniGcd R] {nc n : ℕ}
 
 /-- The natural number equal to a constant of `K R n`, if there is one. -/
 def natOfConst [RationalRelations (K R nc)] (c : K R n) : Option ℕ :=

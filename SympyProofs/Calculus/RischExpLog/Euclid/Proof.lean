@@ -66,7 +66,7 @@ theorem coeff_ofCoeffs_map {A B : Type} [Zero A] [DecidableEq A] [Zero B] [Decid
 end Dense
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 section Eval
 

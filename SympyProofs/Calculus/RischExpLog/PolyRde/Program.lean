@@ -24,12 +24,12 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n ng : ℕ}
+  [UniGcd R] {nc n ng : ℕ}
 
 /-- The polynomial solutions of `q′ + b q = Σⱼ cⱼ Gⱼ`: `q = Σₗ dₗ hₗ` for the constants `(c, d)`
 that satisfy the rows. -/
 structure PolySolution (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] (nc n : ℕ) where
+    [NormalizedGCDMonoid R] [UniGcd R] (nc n : ℕ) where
   /-- The basis `h₁, …, h_r`. -/
   basis : List (DensePoly (K R n))
   /-- Linear equations over `C` in `(c₁, …, cₘ, d₁, …, d_r)`. -/
@@ -78,7 +78,7 @@ def PolySolution.addC (s : PolySolution R nc n) (m : ℕ) (us : List (DensePoly 
 coefficients `d` are eliminated: `m` parameters `c`, the coefficients `d` of the basis, and rows
 over `C` in `(c, d)`. -/
 structure PolyElim (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] (nc n : ℕ) where
+    [NormalizedGCDMonoid R] [UniGcd R] (nc n : ℕ) where
   /-- The basis `h₁, …, h_r`. -/
   basis : List (DensePoly (K R n))
   /-- The offsets `u₁, …, uₘ`. -/

@@ -15,7 +15,7 @@ public import SympyProofs.Calculus.RischExpLog.Elementary.Program
 namespace SympyProofs.Calculus.RischExpLog
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ}
+  [UniGcd R] {nc n : ℕ}
 
 /-- The step `F(θ)` adds no constants, by the level below: for `θ′ = w`, `y′ = w` has no
 solution; for `θ′ = w θ`, the only integer `λ` with `λ w` a logarithmic derivative is `0`. -/

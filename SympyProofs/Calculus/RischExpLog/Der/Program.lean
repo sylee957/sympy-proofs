@@ -15,7 +15,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n ng : ℕ}
+  [UniGcd R] {n ng : ℕ}
 
 namespace K
 

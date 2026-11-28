@@ -190,7 +190,7 @@ end Abstract
 section Shape
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
       (m : Monomial (K R (nc + n)))
 
 open Hex
@@ -491,6 +491,7 @@ end Shape
 section Problem
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  [UniGcd R]
   {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
   (m : Monomial (K R (nc + n)))
 
@@ -627,7 +628,7 @@ end Problem
 section Check
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
       (m : Monomial (K R (nc + n)))
 
 open Hex
@@ -847,7 +848,7 @@ end LogDeriv
 section Transfer
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc : ℕ} [CharZero R] {n : ℕ} {k : Type} [Field k] [Algebra (K R nc) k]
+  [UniGcd R] {nc : ℕ} [CharZero R] {n : ℕ} {k : Type} [Field k] [Algebra (K R nc) k]
   {D : Derivation ℤ (Model k n) (Model k n)}
 
 /-- An integer solution that meets the rows of an elimination is `back μ` for an integral `μ`,

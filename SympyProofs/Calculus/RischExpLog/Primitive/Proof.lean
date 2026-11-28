@@ -22,7 +22,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ}
+  [UniGcd R] {nc n : ℕ}
 
 /-- An elementary answer at a primitive step has passed the check of its derivative. -/
 theorem integratePrim_sound {B : Below R nc (nc + n)} {v : Fin n → K R (nc + n)} {w₀ : K R (nc + n)}

@@ -25,6 +25,10 @@ in the `γ`s, over `ℚ`. -/
 instance {m : ℕ} : RationalRelations (K ℤ m) where
   rows cs := (constRows (nc := 0) m cs).map (·.map K.toRat)
 
+/-- A number field takes the subresultant chain for its common divisors. -/
+instance {p : Hex.DensePoly ℚ} [Fact (Irreducible (NumField.poly p))] :
+    UniGcd (NumField p) := ⟨Poly.subresultantGcd⟩
+
 /-- The constants of a number field `ℚ[t]/(p)`, for an irreducible `p` of degree `d`: one row per
 coordinate `i < d`, the coefficients of `tⁱ` in the remainders modulo `p`. -/
 instance {p : Hex.DensePoly ℚ} [Fact (Irreducible (NumField.poly p))] :

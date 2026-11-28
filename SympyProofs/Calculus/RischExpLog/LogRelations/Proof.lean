@@ -430,7 +430,7 @@ end Shift
 section QRows
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc : ℕ} [CharZero R] [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
+  [UniGcd R] {nc : ℕ} [CharZero R] [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
   (k : Type) [Field k] [Algebra (K R nc) k]
 
 /-- At a rational vector `q`, the rows over `ℚ` of rows over `C` hold exactly when the rows over
@@ -468,7 +468,7 @@ end QRows
 section Base
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ}
+  [UniGcd R] {nc n : ℕ}
 
 /-- `Σⱼ zⱼ xⱼ` for integers `zⱼ`. -/
 def intDot (zs : List ℤ) (xs : List (K R n)) : K R n :=
@@ -533,7 +533,7 @@ end Base
 section Subst
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc : ℕ} [CharZero R] {n : ℕ}
+  [UniGcd R] {nc : ℕ} [CharZero R] {n : ℕ}
 
 omit [CharZero R] in
 theorem ratDot_intCast (zs : List ℤ) (xs : List (K R (nc + n))) :
@@ -591,7 +591,7 @@ end Subst
 section WellFormed
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ}
+  [UniGcd R] {nc n : ℕ}
 
 /-- A well-formed problem: each `wⱼ` is a derivative plus `Σₖ cⱼₖ ℓₖ′/ℓₖ`, with each `ℓₖ ≠ 0`. -/
 structure LogProblem.WellFormed (v : Fin n → K R (nc + n)) (p : LogProblem R nc (nc + n))

@@ -173,6 +173,8 @@ def K.toBase : K F 0 → F :=
       fun c => by rw [Frac.toModel, map_div₀, modelToBase_toModel, modelToBase_toModel]
     rw [key, key, (Frac.sameValue_iff a b).mp h]
 
+variable [UniGcd F]
+
 /-- The element of `F` as a ring homomorphism. -/
 noncomputable def K.toBaseHom : K F 0 →+* F := modelToBase.comp K.toModelHom
 
@@ -207,7 +209,7 @@ end Base
 section Value
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc : ℕ}
+  [UniGcd R] {nc : ℕ}
 
 /-- An answer of `natValue` is the constant. -/
 theorem natValue_some [RationalRelations (K R nc)] {y : K R nc} {m : ℕ}
@@ -559,7 +561,7 @@ theorem natRootsQ_mem {p : Hex.DensePoly ℚ} (hp : p ≠ 0) (m : ℕ) :
     exact ⟨fun h => h.2, fun h => ⟨lt_doublingBound hp h _ 1 le_rfl, h⟩⟩
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc : ℕ}
+  [UniGcd R] {nc : ℕ}
 
 /-- The row polynomial over `ℚ` is `listPoly` of the row. -/
 theorem toPolynomial_ofCoeffs_toArray (q : List ℚ) :

@@ -22,7 +22,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n ng : ℕ}
+  [UniGcd R] {nc n ng : ℕ}
 
 /-- The squarefree part `f / gcd(f, ∂f)`, with each root of `f` once. -/
 def sqfPart (f : DensePoly (K R n)) : DensePoly (K R n) :=
@@ -31,7 +31,7 @@ def sqfPart (f : DensePoly (K R n)) : DensePoly (K R n) :=
 /-- The shape of `g₁, …, gₘ ∈ F(θ)`: over the common denominator `M`, `d` is the squarefree part of
 the normal part of `M`, `S = M / d`, and `gᵢ = Pᵢ / M` with `Pᵢ = S Qᵢ + Rᵢ`. -/
 structure Shape (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] (n : ℕ) where
+    [NormalizedGCDMonoid R] [UniGcd R] (n : ℕ) where
   /-- The squarefree part of the normal part of the common denominator. -/
   d : DensePoly (K R n)
   /-- The quotients `Qᵢ`. -/

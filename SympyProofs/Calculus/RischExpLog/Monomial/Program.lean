@@ -19,7 +19,7 @@ inductive Monomial (F : Type)
   | hexp (w : F)
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n ng : ℕ}
+  [UniGcd R] {n ng : ℕ}
 
 namespace Monomial
 

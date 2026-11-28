@@ -20,7 +20,7 @@ class RationalRelations (C : Type) where
 def rowValue (r q : List ℚ) : ℚ := (List.zipWith (· * ·) r q).sum
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc : ℕ}
+  [UniGcd R] {nc : ℕ}
 
 /-- The natural number equal to the constant `y`, if there is one. When `y = m` the rows of
 `[y, 1]` hold at `(1, −m)`, so a row `r` with `r₁ ≠ 0` gives `m = r₀ / r₁`, which is checked. -/

@@ -16,7 +16,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n ng : ℕ}
+  [UniGcd R] {n ng : ℕ}
 
 /-- The quotient rule with a common divisor `g` of `q` and `D q` cancelled. -/
 theorem quotient_rule_cancel {F : Type} [Field F] {Dp p q qb g W Dq : F} (hg : g ≠ 0)

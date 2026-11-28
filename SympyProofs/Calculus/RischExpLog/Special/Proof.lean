@@ -192,7 +192,7 @@ end Hexp
 section Parts
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 open Hex
 
@@ -336,7 +336,7 @@ end Parts
 section Iff
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
       (m : Monomial (K R (nc + n)))
 
 open Hex
@@ -634,7 +634,7 @@ end Iff
 section Bound
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n : ℕ} {k : Type} [Field k] [Algebra (K R nc) k] {v : Fin n → K R (nc + n)}
+  [UniGcd R] {nc n : ℕ} {k : Type} [Field k] [Algebra (K R nc) k] {v : Fin n → K R (nc + n)}
 
 open Hex
 

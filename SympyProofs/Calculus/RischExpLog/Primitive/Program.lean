@@ -21,7 +21,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {nc n ng : ℕ}
+  [UniGcd R] {nc n ng : ℕ}
 
 /-- The polynomial part `p` for a primitive `θ` with `θ′ = w₀`, from degree `j` down, adding the
 integrated terms to `q`. The constant left is integrated by limited integration or below. -/

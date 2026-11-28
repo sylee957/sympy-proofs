@@ -63,7 +63,7 @@ def zpow (a : Frac n R) : ℤ → Frac n R
 /-- The same fraction with a new variable `0` in front. -/
 def lift (a : Frac n R) : Frac (n + 1) R := ⟨Poly.lift a.num, Poly.lift a.den⟩
 
-variable [Div R] [IsDomain R] [NormalizedGCDMonoid R]
+variable [Div R] [IsDomain R] [NormalizedGCDMonoid R] [UniGcd R]
 
 /-- The fraction with both parts multiplied by `normUnit` of the leading coefficient of the
 denominator. Over a field the denominator becomes monic, so a constant has denominator `1`;
