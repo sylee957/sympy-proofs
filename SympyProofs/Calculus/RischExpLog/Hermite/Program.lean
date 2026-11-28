@@ -29,12 +29,12 @@ def polyPow (v : DensePoly (K R n)) : ℕ → DensePoly (K R n)
 
 /-- Whether `p` and `q` are coprime: their gcd is a nonzero constant. -/
 def coprime (p q : DensePoly (K R n)) : Bool :=
-  (DensePoly.xgcd p q).gcd.size == 1
+  (DensePoly.gcd p q).size == 1
 
 /-- `(b, c)` with `b p + c q = r` and `b` reduced modulo `q`, when `p` and `q` are coprime. The
 solution is checked. -/
 def solveBezout (p q r : DensePoly (K R n)) : Option (DensePoly (K R n) × DensePoly (K R n)) :=
-  let e := DensePoly.xgcd p q
+  let e := DensePoly.xgcdLeft p q
   if e.gcd.size == 1 then
     let b := DensePoly.scale (e.gcd.coeff 0)⁻¹ (e.left * r) % q
     let c := (r - b * p) / q

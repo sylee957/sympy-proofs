@@ -73,6 +73,7 @@ theorem solveBezout_spec {p q r b c : DensePoly (K R n)} (h : solveBezout p q r 
     b * p + c * q = r := by
   unfold solveBezout at h
   dsimp only at h
+  simp only [DensePoly.xgcdLeft_gcd_eq_xgcd, DensePoly.xgcdLeft_left_eq_xgcd] at h
   split at h
   · split at h
     · rename_i hc
@@ -88,6 +89,7 @@ theorem solveBezout_fst_degree {p q r b c : DensePoly (K R n)}
     (Bridge.toPolynomial b).degree < (Bridge.toPolynomial q).degree := by
   unfold solveBezout at h
   dsimp only at h
+  simp only [DensePoly.xgcdLeft_gcd_eq_xgcd, DensePoly.xgcdLeft_left_eq_xgcd] at h
   split at h
   · split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h
@@ -113,6 +115,7 @@ theorem toPolynomial_of_size_one {p : DensePoly (K R n)} (h : p.size = 1) :
 theorem coprime_spec {p q : DensePoly (K R n)} (h : coprime p q = true) :
     IsCoprime (Bridge.toPolynomial p) (Bridge.toPolynomial q) := by
   unfold coprime at h
+  rw [DensePoly.gcd_eq_xgcd_gcd] at h
   obtain ⟨hC, hne⟩ := toPolynomial_of_size_one (eq_of_beq h)
   have hb := Bridge.toPolynomial_xgcd_bezout_raw p q
   rw [hC] at hb
@@ -363,7 +366,7 @@ theorem xgcd_size_eq_one {p q : DensePoly (K R n)}
 theorem coprime_eq_true {p q : DensePoly (K R n)}
     (h : IsCoprime (Bridge.toPolynomial p) (Bridge.toPolynomial q)) : coprime p q = true := by
   unfold coprime
-  rw [xgcd_size_eq_one h]
+  rw [DensePoly.gcd_eq_xgcd_gcd, xgcd_size_eq_one h]
   rfl
 
 /-- `solveBezout` succeeds for coprime `p` and `q`. -/
@@ -375,6 +378,7 @@ theorem solveBezout_isSome {p q : DensePoly (K R n)} (r : DensePoly (K R n))
   rw [hC] at hbez
   unfold solveBezout
   dsimp only
+  simp only [DensePoly.xgcdLeft_gcd_eq_xgcd, DensePoly.xgcdLeft_left_eq_xgcd]
   split
   · split
     · exact ⟨_, _, rfl⟩

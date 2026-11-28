@@ -24,6 +24,42 @@ namespace SympyProofs.Calculus.RischExpLog
 
 open Polynomial
 
+section Derivatives
+
+variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
+  {n : ℕ}
+
+theorem getD_ofFn {α : Type} {m : ℕ} (f : Fin m → α) (i : Fin m) (d : α) :
+    (Array.ofFn f).getD i d = f i := by
+  simp [Array.getD]
+
+/-- `derArray` holds the derivatives of the generators. -/
+theorem Tower.derArray_getD : ∀ {n : ℕ} (t : Tower R n) (i : Fin n),
+    t.derArray.getD i 0 = t.der i
+  | _, .x, i => by
+    rw [Tower.derArray, getD_ofFn]
+    rfl
+  | _, .step t g, i => by
+    have h : (fun i : Fin _ => t.derArray.getD i 0) = t.der := funext (Tower.derArray_getD t)
+    simp only [Tower.derArray]
+    rw [h, getD_ofFn]
+    rfl
+
+theorem Tower.derArray_fn (t : Tower R n) : (fun i : Fin n => t.derArray.getD i 0) = t.der :=
+  funext (Tower.derArray_getD t)
+
+theorem stepLevel_eq [RationalRelations (K R 0)] (t : Tower R (n + 1)) (g : Gen (K R (n + 1)))
+    (L : Level R (n + 1)) :
+    stepLevel t g L = Level.step L.below t.der (g.monomial t.der) g.arg := by
+  simp only [stepLevel, Tower.derArray_fn]
+
+theorem Tower.admissible_step [RationalRelations (K R 0)] (t : Tower R (n + 1))
+    (g : Gen (K R (n + 1))) : (Tower.step t g).admissible =
+      (t.admissible && stepAdmissible t.level.below (g.monomial t.der)) := by
+  simp only [Tower.admissible, Tower.derArray_fn]
+
+end Derivatives
+
 section Spec
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
@@ -118,6 +154,7 @@ theorem stepLevel_spec {t : Tower R (n + 1)} {g : Gen (K R (n + 1))} {L : Level 
     (hL : L.Spec k t.der)
     (hk : ConstantsAre k (modelDer fun i => K.val k ((Tower.step t g).der i))) :
     (stepLevel t g L).Spec k (Tower.step t g).der := by
+  rw [stepLevel_eq]
   cases g with
   | log a =>
     have ha : a ≠ 0 := log_arg_ne_zero k hk
@@ -149,7 +186,9 @@ theorem Tower.integrate_check [RationalRelations (K R 0)] :
     ∀ {n : ℕ} (t : Tower R n) {f : K R n} {e : Elementary R n},
       t.integrate f = .elementary e → e.deriv (K.der t.der) = some f
   | _, .x, _, _, h => Level.step_integrate_sound h
-  | _, .step _ _, _, _, h => Level.step_integrate_sound h
+  | _, .step _ _, _, _, h => by
+    simp only [Tower.integrate, Tower.level, stepLevel_eq] at h
+    exact Level.step_integrate_sound h
 
 variable (k : Type) [Field k] [Algebra (K R 0) k] [IsAlgClosed k] [CharZero R]
   [RationalRelations (K R 0)] [LawfulRationalRelations (K R 0)]
@@ -198,7 +237,7 @@ theorem Tower.admissible_iff : ∀ {n : ℕ} (t : Tower R n), t.admissible = tru
           Admissible k (Tower.step t g).der := fun hk1 =>
       stepAdmissible_iff k t.der (g.monomial t.der) (Tower.level_spec k t hk1) hk1
         (Gen.hexp_of_monomial t.der g)
-    simp only [Tower.admissible, Bool.and_eq_true]
+    simp only [Tower.admissible_step, Bool.and_eq_true]
     constructor
     · rintro ⟨h1, h2⟩
       exact (hstep ((Tower.admissible_iff t).mp h1)).mp h2

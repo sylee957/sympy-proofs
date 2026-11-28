@@ -54,6 +54,16 @@ def Tower.der : {n : ℕ} → Tower R n → Fin n → K R n
   | _, .x => (Monomial.prim (1 : K R 0)).tower Fin.elim0
   | _, .step t g => (g.monomial t.der).tower t.der
 
+/-- The derivatives of the generators as an array, each computed once from the array below.
+`der` is a function, and each use of it computes the derivatives again, so the programs read
+this array. -/
+def Tower.derArray : {n : ℕ} → Tower R n → Array (K R n)
+  | _, .x => Array.ofFn ((Monomial.prim (1 : K R 0)).tower Fin.elim0)
+  | _, .step t g =>
+    let a := t.derArray
+    let v : Fin _ → K R _ := fun i => a.getD i 0
+    Array.ofFn ((g.monomial v).tower v)
+
 /-- A level: the solvers at one height. -/
 structure Level (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
     [NormalizedGCDMonoid R] (n : ℕ) where
@@ -91,7 +101,9 @@ def Level.x [RationalRelations (K R 0)] : Level R 1 :=
 /-- The level after the generator `g` over the tower `t`, from the level `L` of `t`. -/
 def stepLevel [RationalRelations (K R 0)] (t : Tower R (n + 1)) (g : Gen (K R (n + 1)))
     (L : Level R (n + 1)) : Level R (n + 2) :=
-  Level.step L.below t.der (g.monomial t.der) g.arg
+  let a := t.derArray
+  let v : Fin (n + 1) → K R (n + 1) := fun i => a.getD i 0
+  Level.step L.below v (g.monomial v) g.arg
 
 /-- The level of a tower. -/
 def Tower.level [RationalRelations (K R 0)] : {n : ℕ} → Tower R n → Level R n
@@ -101,7 +113,9 @@ def Tower.level [RationalRelations (K R 0)] : {n : ℕ} → Tower R n → Level 
 /-- The check that no step of a tower adds constants, each from the level below. -/
 def Tower.admissible [RationalRelations (K R 0)] : {n : ℕ} → Tower R n → Bool
   | _, .x => stepAdmissible (Level.base : Level R 0).below (.prim 1)
-  | _, .step t g => t.admissible && stepAdmissible t.level.below (g.monomial t.der)
+  | _, .step t g =>
+    let a := t.derArray
+    t.admissible && stepAdmissible t.level.below (g.monomial fun i => a.getD i 0)
 
 /-- Integration in the field of a tower: an elementary integral, checked by differentiating, or
 `nonelementary`. -/

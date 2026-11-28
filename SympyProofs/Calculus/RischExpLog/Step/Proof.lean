@@ -2,8 +2,10 @@ module
 
 public import SympyProofs.Calculus.RischExpLog.Step.Program
 public import SympyProofs.Calculus.RischExpLog.Bridge.Extra
+public import SympyProofs.Calculus.RischExpLog.Bridge.Resultant
 public import Mathlib.FieldTheory.RatFunc.Basic
 public import Mathlib.Algebra.MvPolynomial.Equiv
+public import HexMvPolyTheory.Aeval
 public import Mathlib.Tactic.Ring
 
 /-! One step of a tower. An element of `K R (n + 1)` is a quotient of two polynomials in the
@@ -188,14 +190,132 @@ theorem canonical_spec (P Q : DensePoly (K R n)) :
           rw [← Polynomial.C_mul, inv_mul_cancel₀ hc0, Polynomial.C_1, mul_one]
     exact ⟨by convert hcancel _ _, by convert hcancel _ _⟩
 
+/-- `atPoint` as a ring homomorphism. -/
+noncomputable def atPointHom : Poly n R →+* K R 0 :=
+  (ofPolyHom.comp (algebraMap R (Poly 0 R))).comp
+    (HexMvPolyTheory.eval₂Hom (RingHom.id R) point)
+
+theorem atPointHom_apply (c : Poly n R) : atPointHom c = atPoint c := by
+  simp only [atPointHom, RingHom.comp_apply, HexMvPolyTheory.eval₂Hom_apply,
+    HexMvPolyTheory.algebraMap_apply, ofPolyHom_apply, atPoint, Poly.C]
+  rfl
+
+theorem atPointHom_ne_zero {c : Poly n R} (h : MvPoly.eval point c ≠ 0) : atPointHom c ≠ 0 := by
+  rw [atPointHom_apply, atPoint, Ne, ofPoly_eq_zero]
+  intro h0
+  apply h
+  simpa [Poly.C, MvPoly.coeff_C] using congrArg (fun p : Poly 0 R => p.coeff Mono.zero) h0
+
+/-- What `coprimeAt` shows: the two parts are coprime over `K R n`, and the second is not `0`. -/
+theorem coprimeAt_spec {p q : Poly (n + 1) R} (h : coprimeAt p q = true) :
+    IsCoprime (Bridge.toPolynomial (polyView p)) (Bridge.toPolynomial (polyView q)) ∧
+      polyView q ≠ 0 := by
+  have hinj : Function.Injective (ofPolyHom (R := R) (n := n)) := ofPoly_injective
+  have hne : ∀ c : Poly (n + 1) R, (Poly.toUni c).size ≠ 0 → polyView c ≠ 0 := by
+    intro c hc h0
+    have h1 := toPolynomial_polyView c
+    rw [h0, Bridge.toPolynomial_zero] at h1
+    have h2 : Bridge.toPolynomial (Poly.toUni c) ≠ 0 := fun h3 => hc (by
+      rw [Bridge.toPolynomial_injective (h3.trans Bridge.toPolynomial_zero.symm),
+        DensePoly.size_zero])
+    exact (Polynomial.map_ne_zero_iff hinj).mpr h2 h1.symm
+  have hunit : ∀ c : Poly (n + 1) R, (Poly.toUni c).size = 1 →
+      IsUnit (Bridge.toPolynomial (polyView c)) := by
+    intro c hc
+    have h0 : Bridge.toPolynomial (polyView c) ≠ 0 := fun h0 =>
+      hne c (by omega) (Bridge.toPolynomial_injective (h0.trans Bridge.toPolynomial_zero.symm))
+    rw [Polynomial.isUnit_iff_degree_eq_zero, Polynomial.degree_eq_natDegree h0,
+      toPolynomial_polyView, Polynomial.natDegree_map_eq_of_injective hinj,
+      Bridge.natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one, hc]
+    rfl
+  have hcop : ∀ {x y : Polynomial (K R n)}, IsUnit y → IsCoprime x y := by
+    rintro x y ⟨u, rfl⟩
+    exact ⟨0, ↑u⁻¹, by simp⟩
+  simp only [coprimeAt, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at h
+  rcases h with (hQ | ⟨hP, hQ⟩) | ⟨⟨hp, hq⟩, hr⟩
+  · exact ⟨hcop (hunit q hQ), hne q (by omega)⟩
+  · exact ⟨(hcop (hunit p hP)).symm, hne q hQ⟩
+  have hlc : ∀ c : Poly (n + 1) R, MvPoly.eval point (Poly.toUni c).leadingCoeff ≠ 0 →
+      atPointHom (Bridge.toPolynomial (Poly.toUni c)).leadingCoeff ≠ 0 := fun c hc => by
+    rw [Bridge.leadingCoeff_toPolynomial]; exact atPointHom_ne_zero hc
+  have hmap : ∀ c : Poly (n + 1) R, Bridge.toPolynomial
+      (DensePoly.ofCoeffs ((Poly.toUni c).toArray.map atPoint)) =
+        (Bridge.toPolynomial (Poly.toUni c)).map atPointHom := by
+    intro c
+    rw [← Bridge.toPolynomial_ofCoeffs_map,
+      show (⇑atPointHom : Poly n R → K R 0) = atPoint from funext atPointHom_apply]
+  have hA : (Bridge.toPolynomial (Poly.toUni p)).resultant (Bridge.toPolynomial (Poly.toUni q))
+      (Bridge.toPolynomial (Poly.toUni p)).natDegree
+      (Bridge.toPolynomial (Poly.toUni q)).natDegree ≠ 0 := by
+    intro h0
+    apply hr
+    rw [DensePoly.toPolynomial_resultant, ← Bridge.natDegree_toPolynomial,
+      ← Bridge.natDegree_toPolynomial, hmap, hmap,
+      Polynomial.natDegree_map_of_leadingCoeff_ne_zero _ (hlc p hp),
+      Polynomial.natDegree_map_of_leadingCoeff_ne_zero _ (hlc q hq),
+      Polynomial.resultant_map_map, h0, map_zero]
+  have hQ0 : Bridge.toPolynomial (Poly.toUni q) ≠ 0 := fun h0 => hlc q hq (by
+    rw [h0, Polynomial.leadingCoeff_zero, map_zero])
+  refine ⟨?_, ?_⟩
+  · rw [toPolynomial_polyView, toPolynomial_polyView]
+    by_contra hc
+    have hF := (Polynomial.resultant_eq_zero_iff
+      (f := (Bridge.toPolynomial (Poly.toUni p)).map ofPolyHom)
+      (g := (Bridge.toPolynomial (Poly.toUni q)).map ofPolyHom)).mpr
+        ⟨Or.inr ((Polynomial.map_ne_zero_iff hinj).mpr hQ0), hc⟩
+    rw [Polynomial.natDegree_map_eq_of_injective hinj,
+      Polynomial.natDegree_map_eq_of_injective hinj, Polynomial.resultant_map_map] at hF
+    exact hA ((map_eq_zero_iff _ hinj).mp hF)
+  · intro h0
+    have h1 := toPolynomial_polyView q
+    rw [h0, Bridge.toPolynomial_zero] at h1
+    exact (Polynomial.map_ne_zero_iff hinj).mpr hQ0 h1.symm
+
+/-- The numerator and denominator of `P / Q` for coprime `P` and `Q`: each divided by the leading
+coefficient of `Q`. -/
+theorem num_denom_of_isCoprime {P Q : Polynomial (K R n)} (h : IsCoprime P Q) (hQ : Q ≠ 0) :
+    (algebraMap _ (RatFunc (K R n)) P / algebraMap _ _ Q).num =
+        Polynomial.C Q.leadingCoeff⁻¹ * P ∧
+      (algebraMap _ (RatFunc (K R n)) P / algebraMap _ _ Q).denom =
+        Polynomial.C Q.leadingCoeff⁻¹ * Q := by
+  have hg : gcd P Q = 1 := by
+    rw [← normalize_gcd, normalize_eq_one]
+    exact (gcd_isUnit_iff P Q).mpr h
+  have e1 : Polynomial.C (Q / gcd P Q).leadingCoeff⁻¹ * (P / gcd P Q) =
+      Polynomial.C Q.leadingCoeff⁻¹ * P := by
+    rw [hg, EuclideanDomain.div_one, EuclideanDomain.div_one]
+  have e2 : Polynomial.C (Q / gcd P Q).leadingCoeff⁻¹ * (Q / gcd P Q) =
+      Polynomial.C Q.leadingCoeff⁻¹ * Q := by
+    rw [hg, EuclideanDomain.div_one]
+  rw [RatFunc.num_div, RatFunc.denom_div _ hQ]
+  exact ⟨by convert e1, by convert e2⟩
+
+theorem fracSplit_spec (a : Frac (n + 1) R) :
+    Bridge.toPolynomial (fracSplit a).1 = (algebraMap _ (RatFunc (K R n))
+        (Bridge.toPolynomial (polyView a.num)) /
+          algebraMap _ _ (Bridge.toPolynomial (polyView a.den))).num ∧
+      Bridge.toPolynomial (fracSplit a).2 = (algebraMap _ (RatFunc (K R n))
+        (Bridge.toPolynomial (polyView a.num)) /
+          algebraMap _ _ (Bridge.toPolynomial (polyView a.den))).denom := by
+  unfold fracSplit
+  split
+  · rename_i h
+    obtain ⟨hc, hQ⟩ := coprimeAt_spec h
+    have hQ' : Bridge.toPolynomial (polyView a.den) ≠ 0 := fun h0 =>
+      hQ (Bridge.toPolynomial_injective (by rw [h0, Bridge.toPolynomial_zero]))
+    obtain ⟨h1, h2⟩ := num_denom_of_isCoprime hc hQ'
+    rw [h1, h2, Bridge.leadingCoeff_toPolynomial]
+    exact ⟨Bridge.toPolynomial_scale _ _, Bridge.toPolynomial_scale _ _⟩
+  · exact canonical_spec _ _
+
 /-- An element of `K R (n + 1)` as its coprime numerator and monic denominator in the newest
 generator over `K R n`. -/
 def split : K R (n + 1) → DensePoly (K R n) × DensePoly (K R n) :=
   Quotient.lift fracSplit fun a b h => by
     have e : stepHom (mk a) = stepHom (mk b) := congrArg stepHom (Quotient.sound h)
     rw [stepHom_mk, stepHom_mk] at e
-    obtain ⟨h1, h2⟩ := canonical_spec (polyView a.num) (polyView a.den)
-    obtain ⟨h3, h4⟩ := canonical_spec (polyView b.num) (polyView b.den)
+    obtain ⟨h1, h2⟩ := fracSplit_spec a
+    obtain ⟨h3, h4⟩ := fracSplit_spec b
     rw [e] at h1 h2
     exact Prod.ext (Bridge.toPolynomial_injective (h1.trans h3.symm))
       (Bridge.toPolynomial_injective (h2.trans h4.symm))
@@ -207,7 +327,7 @@ theorem toPolynomial_split (f : K R (n + 1)) :
   induction f using ind with
   | h a =>
     rw [stepHom_mk]
-    exact canonical_spec _ _
+    exact fracSplit_spec _
 
 theorem split_snd_monic (f : K R (n + 1)) : (Bridge.toPolynomial (split f).2).Monic := by
   rw [(toPolynomial_split f).2]
