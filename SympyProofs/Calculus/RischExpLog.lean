@@ -1,0 +1,33 @@
+module
+
+public import SympyProofs.Calculus.RischExpLog.Admissible.Proof
+public import SympyProofs.Calculus.RischExpLog.Bound.Proof
+public import SympyProofs.Calculus.RischExpLog.Constants.Proof
+public import SympyProofs.Calculus.RischExpLog.Denominator.Proof
+public import SympyProofs.Calculus.RischExpLog.Der.Proof
+public import SympyProofs.Calculus.RischExpLog.Elementary.Proof
+public import SympyProofs.Calculus.RischExpLog.Euclid.Proof
+public import SympyProofs.Calculus.RischExpLog.Hermite.Proof
+public import SympyProofs.Calculus.RischExpLog.Hyperexp.Proof
+public import SympyProofs.Calculus.RischExpLog.Level.Proof
+public import SympyProofs.Calculus.RischExpLog.Liouville.Proof
+public import SympyProofs.Calculus.RischExpLog.LogPart.Proof
+public import SympyProofs.Calculus.RischExpLog.LogRecursion.Proof
+public import SympyProofs.Calculus.RischExpLog.LogRelations.Proof
+public import SympyProofs.Calculus.RischExpLog.LogResidue.Proof
+public import SympyProofs.Calculus.RischExpLog.LogStep.Proof
+public import SympyProofs.Calculus.RischExpLog.Model.Proof
+public import SympyProofs.Calculus.RischExpLog.Normal.Proof
+public import SympyProofs.Calculus.RischExpLog.ParamRde.Proof
+public import SympyProofs.Calculus.RischExpLog.PolyRde.Proof
+public import SympyProofs.Calculus.RischExpLog.Primitive.Proof
+public import SympyProofs.Calculus.RischExpLog.Reduced.Proof
+public import SympyProofs.Calculus.RischExpLog.Residue.Proof
+public import SympyProofs.Calculus.RischExpLog.Simple.Proof
+public import SympyProofs.Calculus.RischExpLog.Special.Proof
+public import SympyProofs.Calculus.RischExpLog.Solve.Proof
+public import SympyProofs.Calculus.RischExpLog.Squarefree.Proof
+public import SympyProofs.Calculus.RischExpLog.Step.Proof
+
+/-! A verified decision procedure for elementary integration in towers of logarithms and
+exponentials, built on Hex. See `RischExpLog/README.md` for the design and the plan. -/

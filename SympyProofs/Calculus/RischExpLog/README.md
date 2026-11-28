@@ -1,0 +1,508 @@
+# RischExpLog
+
+A verified decision procedure for elementary integration in towers of logarithms and
+exponentials over a general field of constants. Polynomial arithmetic and its theory come from
+[Hex](https://github.com/leanprover/hex). Nothing is imported from `Calculus/Antiderivative`.
+
+A tower is `x, t₁, …, tₙ` with `x′ = 1`. Each `tᵢ` is either `log aᵢ`, with
+`tᵢ′ = aᵢ′ / aᵢ`, or `exp uᵢ`, with `tᵢ′ = uᵢ′ · tᵢ`, where `aᵢ, uᵢ ∈ Kᵢ₋₁`. For `f ∈ Kₙ`,
+`t.integrate f` returns an elementary antiderivative or `nonelementary`, and both answers are
+theorems.
+
+This file is the design and the plan. The [status table](#plan-and-status) is kept current.
+
+## Scope
+
+* **Generators.** `x`, then logarithms and exponentials of elements of the field below.
+  * There are no general primitives or hyperexponentials, where `θ′` or `θ′/θ` would be an
+    arbitrary element.
+  * There are no tangents. Over constants that contain `i`, the frontend writes a tangent as
+    `exp(2iu)`.
+  * There are no algebraic generators.
+* **Answers.** An antiderivative has the form `v₀ + Σᵢ Σ_{Rᵢ(α) = 0} α · log Sᵢ(α, t)`.
+  Residues stay as roots of `Rᵢ ∈ C[z]`, so the constants are never extended.
+* **Theorems.** Soundness and completeness. There is no `unknown`.
+* **Not at first.** The analytic meaning over `ℂ`, real forms with `arctan`, and a frontend
+  beyond towers given directly.
+
+## Constants
+
+* **Model constants `k`.** The theorems take place over `k`, any field of characteristic zero
+  that contains `C`, for example `ℂ`. Completeness assumes `k` is algebraically closed.
+* **Computational constants `C`.** The program computes over `C = K R 0 = Frac R`, where `R`
+  is a computable integral domain and every division happens in fractions. `ℝ` and `ℂ` can be
+  models but not computational constants.
+
+The interface consists of Mathlib's `[CommRing R] [IsDomain R] [DecidableEq R]`, with
+`[CharZero R]` in theorems only, and one data class, given on the computational constants
+`C = K R 0` itself, since a program sees an element of the quotient `K R 0` only through its
+operations:
+
+```lean
+class RationalRelations (C : Type) where
+  /-- Rational equations whose solutions are exactly the `q` with `Σ qⱼ cⱼ = 0`. -/
+  rows : List C → List (List ℚ)
+```
+
+Its law, `LawfulRationalRelations`, appears only in theorems. Each row has one entry per
+constant, and an integer vector `z` satisfies the rows exactly when `Σ zⱼ·cⱼ = 0` in `C`. So a
+rational vector `q` satisfies them exactly when `Σ qⱼ·cⱼ = 0` in any field of characteristic
+zero that contains `C` (`rows_iff_field`). Everything else is derived:
+
+* **Constants of `K R n`.** A constant `c` is read in `C` from the constant system of
+  `x₀ c + x₁ = 0`, which has the solution `(1, −c)` (`constValue`). For variables of
+  derivative 0, constant systems use coordinates in their monomials.
+* **Natural numbers.** When `y = m`, every row `r` of `[y, 1]` satisfies `r₀ = m r₁`, and some
+  row has `r₁ ≠ 0`, so `m` is read off and checked (`natValue`). Degree bounds use it.
+* **Natural-number roots of `Σ cⱼ zʲ`.** A root `m` makes `(mʲ)ⱼ` an integer relation, so it is a
+  root of every row polynomial over `ℚ`, and some row is nonzero. A root `m ≥ 1` of a nonzero
+  `Σᵢ qᵢ zⁱ` of degree `d` has `m |q_d| ≤ Σ_{i<d} |qᵢ|`, so there are finitely many candidates,
+  and each is checked (`natRoots`). Over `K R n`, `r(m) = 0` is the constant system
+  `Σⱼ mʲ rⱼ = 0`, and a nonzero row over `C` gives the candidates (`natRootsK`). Weak
+  normalization uses them.
+* **Integer roots of `Σ cⱼ zʲ`.** These are the natural roots at `z` and at `−z`. The residues
+  of `logRelations` use them.
+* **Factorization over `C`.** It is not needed; see [`logRelations`](#logrelations).
+
+A gcd on `R` (`NormalizedGCDMonoid`) only keeps fractions small. Common divisors are checked,
+not trusted.
+
+| Constants | `R` | `rows` | Stage |
+| --- | --- | --- | --- |
+| `ℚ` | `ℤ` | one row, the rational values of `c₁, …, c_k` | 2, 5d |
+| `ℚ(γ₁, …, γₘ)`, for example `ℚ(π, e)` with `π, e` independent | `ℤ`, with the `γᵢ` as variables of derivative 0 | one row per monomial in the `γ`s | 9 |
+| number fields | `Hex.NumberTower.Elem T` | one row per coordinate | 9 |
+| algebraic numbers | `Hex.AlgebraicNumber` | coordinates in a common field | 9 |
+
+## Representation
+
+```lean
+K R n   -- fractions p / q of two Hex.MvPoly n R, a quotient by p * q' = p' * q
+```
+
+* **One type former applied to a number.** `K R n` is not defined by recursion on the height.
+* **No nested fractions.** One numerator and one denominator over `R`.
+* **A lawful Mathlib `Field`.** Hex's theorems on division, gcd and Bézout apply to
+  `Hex.DensePoly (K R n)`.
+* **Checked divisors.** Fractions are reduced by a common divisor that is checked by exact
+  division, not trusted. The divisor comes from Hex's subresultant chain, with contents
+  removed recursively.
+* **Henrici's arithmetic.** A sum cancels the gcd of the two denominators first. A product
+  cancels each numerator against the other denominator. Only gcds of the inputs are
+  computed.
+* **One step's view.** `stepHom : K R (n + 1) →+* RatFunc (K R n)` is injective and sends
+  the newest generator, variable `0`, to `X`.
+  * `split f` is the coprime numerator and monic denominator of `f`, as `DensePoly (K R n)`.
+    It is computed with Hex's gcd over `K R n` and specified as `RatFunc.num` and
+    `RatFunc.denom` of `stepHom f`.
+  * `join N D` evaluates `N / D` at the newest generator, and `join (split f) = f`.
+* **The derivation.** `der v f = Σᵢ ∂f/∂tᵢ · vᵢ`, where `vᵢ` is the derivative of generator
+  `i`. It is one formula at every height.
+  * The quotient rule first cancels the repeated part of the denominator,
+    `g = gcd(q, ∂q/∂t₀, …)`. With `q̄ = q / g` and `D q = g · w`, it computes
+    `D (p / q) = (D p · q̄ − p · w) / (q · q̄)`.
+  * Only special factors, which divide their own derivative once denominators are cleared,
+    could cancel further. An example is `t = eᵘ`. Each is a factor of `q̄`, so a gcd of the
+    numerator with `q̄` cancels them, and the numerator meets no other gcd.
+
+## Principles
+
+1. **Hex computes, Mathlib proves.** Theorems about Hex's `DensePoly` and `MvPoly` come
+   through Hex's correspondences with `Polynomial` and `MvPolynomial`. The parts of Hex's
+   theory that do not compile with this project's Mathlib are vendored in `Bridge/`. Row
+   reduction enters through `HexRowReduce`'s own contracts, read as finite sums.
+2. **Mathlib's classes are the interface.** `RationalRelations` is the only class of our own,
+   and it holds data only.
+3. **Our data carries no proofs.** Hex's normalized representations carry Hex's own
+   invariant.
+4. **Programs are total.** Recursion is structural or on fuel.
+5. **One recursion.** As in Risch (1969), the proof is a simultaneous induction on the height,
+   covering (a) integration and (b) the parametric equation `y′ + f y = Σ cⱼ gⱼ`.
+   Generality and completeness come before speed.
+6. **Programs and proofs live in separate files.** See [Layout](#layout).
+
+## The recursion
+
+A level holds the solvers at one height. The step builds the next level from the one below,
+so each algorithm is written and proved once, for an arbitrary field below.
+
+```lean
+/-- A generator over the field below. -/
+inductive Gen (F : Type)
+  | log (a : F)   -- t′ = a′ / a
+  | exp (u : F)   -- t′ = u′ · t
+
+/-- `x`, then generators. The field of a tower of height `n` is `K R n`. -/
+inductive Tower (R : Type) : ℕ → Type
+  | x : Tower R 1                                                        -- x′ = 1
+  | step {n} (t : Tower R (n + 1)) (g : Gen (K R (n + 1))) : Tower R (n + 2)
+
+structure Level (R : Type) (n : ℕ) where
+  integrate : K R n → Result R n                   -- (a)
+  solve : K R n → List (K R n) → Solution R n      -- (b): a basis and constraints over C
+  logRelations : LogProblem R n → Option (List ℤ)  -- exponents making a log-derivative
+
+def Level.below (L : Level R n) : Below R n         -- the oracles of the next step
+def Level.base : Level R 0                          -- the constants, D = 0
+def Level.step (B : Below R n) (v : Fin n → K R n) (m : Monomial (K R n))
+    (arg : Option (K R n)) : Level R (n + 1)       -- one step, with B as oracles
+def Level.x : Level R 1                             -- the primitive step with x′ = 1
+def stepLevel (t : Tower R (n + 1)) (g : Gen (K R (n + 1))) (L : Level R (n + 1)) :
+    Level R (n + 2)
+def Tower.level : Tower R n → Level R n
+def Tower.admissible : Tower R n → Bool             -- no step adds constants
+```
+
+`Tower.der` holds the derivatives of the generators, the derivation of `K R n`. The level below
+sees `limitedIntegrate` and `risch` through `solve` (`Below.ofSolve`).
+
+At the base, `D = 0` on the constants. Only `0` has an elementary integral there, and
+`f y = Σ cⱼ gⱼ` is linear algebra. Rational integration is the step `x`, the primitive case
+with `x′ = 1`.
+
+| At height `n + 1` | Calls at height `n` | Uses of `rows` |
+| --- | --- | --- |
+| Hermite reduction | none (gcd and Bézout in `DensePoly (K R n)`) | none |
+| the logarithmic part: the Rothstein–Trager test, then Euclid's algorithm modulo the squarefree part `Q` of the resultant | none (a resultant in `t` over `K R n [z]`, gcds in `t` over `K R n [z]/(Q)`) | none |
+| logarithm or `x`: the polynomial part | `solve` with `f = 0` (limited integration); `integrate` for degree 0 | none |
+| exponential: the polynomial and `t`-adic parts | `solve` for each power of `t`; `integrate` for degree 0 | none |
+| `solve`: weak normalization, normal and special denominators, degree bounds, Rothstein's SPDE, the cancellation cases | `solve`; `logRelations` at an exponential | natural roots, rational relations |
+| `logRelations` | `logRelations`; `solve` at a logarithm | rational relations, natural roots |
+| a new generator has no new constants | `logRelations` at an exponential; `solve` at a primitive | rational relations |
+
+### `logRelations`
+
+This is the structure theorem in executable form.
+
+```lean
+structure LogProblem (R : Type) (n : ℕ) where
+  b : K R n                     -- the fixed element
+  ws : List (K R n)             -- w₁, …, wₘ, one for each unknown integer λⱼ
+  logs : List (K R n)           -- logarithm arguments ℓₖ
+  coeffs : List (List (K R 0))  -- cⱼₖ, the multiple of ℓₖ′/ℓₖ in wⱼ
+```
+
+`logRelations p` returns the `λ ∈ ℤᵐ` that makes `x(λ) = b + Σⱼ λⱼ wⱼ` a logarithmic derivative
+when exactly one vector does.
+
+* **Specification**, read in the model. An answer is a solution. A problem is well formed when
+  each `wⱼ − Σₖ cⱼₖ ℓₖ′/ℓₖ` is a derivative and each `ℓₖ` is nonzero, and rational combinations
+  of the `wⱼ` keep it well formed. For a well-formed problem an answer is the only solution, and a
+  solution is the answer when it is the only one.
+* **Uses.** `solve` asks `⟨α, [u′], [], [[]]⟩`, which has at most one solution since `exp u` is a
+  new monomial. A step `exp u` is admissible exactly when `⟨0, [u′], [], [[]]⟩` has the answer
+  `[0]`.
+* **At the constants,** `x(λ) = 0` is a linear system over `C`. Its rows over `ℚ` at `(1, λ)` are
+  solved exactly, and the answer is the solution when it is a single point and integral. This
+  needs no well-formedness.
+* **Elimination.** A linear condition over `C` on the integers `λ` is a set of rows over `ℚ`, by
+  `rows`. Hex's row reduction gives a particular solution `λ₀` that vanishes at the free
+  coordinates and a nullspace basis `N` that is the identity there. The problem continues in the
+  free coordinates `μ`, as `b + Σⱼ λ₀ⱼ wⱼ` with the columns `Σⱼ Nⱼₗ wⱼ`. An answer `μ` gives
+  `λ = λ₀ + N μ`, which is checked to be integral. The integer solutions of the rows are exactly
+  these `λ` with `μ` integral.
+* **Elimination keeps solutions.** When every solution meets the rows, the solutions in `μ` give
+  all the solutions, and one is unique exactly when the other is. Two solutions in `μ` give a
+  direction `δ` with `b + Σⱼ (λⱼ + D δⱼ) wⱼ` a logarithmic derivative for the integer `D` that
+  clears its denominators, since logarithmic derivatives are closed under integer combinations.
+
+At a step `F(θ)`, a logarithmic derivative is `z′/z` with `z = c θ^{e₀} ∏ P^{e_P}`. So `x(λ)` is
+one exactly when three conditions hold. The first two are rows, eliminated in turn, and the last is
+a problem one level down.
+
+1. **Shape.** Over the common denominator `M` of `b` and the `wⱼ`, let `d` be the squarefree part
+   of the normal part of `M`, and `M = S d`. With `gᵢ = Pᵢ / M` and `Pᵢ = S Qᵢ + Rᵢ`, the element
+   `d Σᵢ cᵢ gᵢ` is a polynomial of degree at most `deg d` exactly when `Σᵢ cᵢ Rᵢ = 0` and
+   `Σᵢ cᵢ Qᵢ` has no coefficient above `deg d`. These are rows at `(1, λ)`.
+   * A logarithmic derivative meets them. For `θ′` of degree at most `1`, `D a = κ a + r` with
+     `κ ∈ F` and `deg r < deg a`, so `z′/z` is `κ + R / E` with `deg R < deg E`. At an
+     irreducible `P` it is `e D P / P` up to an integral term, so it is integral when `P ∣ D P`
+     and has at most a simple pole when `P` is normal, and every normal factor of `M` divides `d`.
+   * After the rows, `b` and the `wⱼ` are `Q / d` with `deg Q ≤ deg d`, the quotients `Q`
+     combining like the elements. `d` is squarefree and normal.
+   * Each `ℓₖ` is then checked to be nonzero and each `wⱼ − Σₖ cⱼₖ ℓₖ′/ℓₖ` to have no normal
+     pole. In an admissible tower a well-formed problem passes: `wⱼ − Σₖ cⱼₖ ℓₖ′/ℓₖ` is a
+     derivative with at most simple normal poles, so it has none.
+2. **Integer residues.** The pieces refine `d` by `gcd`s with the chains `p, gcd(p, ∂p), …` of
+   the numerators and denominators of the `ℓₖ`, so that on a piece `Q` each `ℓₖ` has a single
+   order `νₖ(Q)`. At a root `β` of `Q`, the residue of `x(λ)` is the residue `ρ_β` of `b` plus
+   `Σⱼ λⱼ γⱼ(Q)`, where `γⱼ(Q) = Σₖ cⱼₖ νₖ(Q)` is the residue of `wⱼ`, since
+   `wⱼ − Σₖ cⱼₖ ℓₖ′/ℓₖ` has no normal pole.
+   * `γⱼ(Q)` is `Qⱼ / D d mod Q`, for `wⱼ = Qⱼ / d`, checked to be a constant.
+   * The `ρ_β` are the roots of the monic `S = res_θ(Q, Q_b − z D d)`, for `b = Q_b / d`. They
+     must be constants congruent modulo `ℤ`.
+   * With `N = deg Q` and `ρ̄` the mean of the roots, the roots of `N^N S(ρ̄ + z / N)` are then
+     integers congruent modulo `N`. They are found as natural roots at `z` and at `−z`, and this
+     is checked.
+   * A root `ρ_Q` gives the row `ρ_Q + Σⱼ λⱼ γⱼ(Q) − e_Q = 0`, with a new integer unknown `e_Q`
+     that is eliminated first.
+   * Where the rows hold at integers, every residue of `x(λ)` is an integer, so `x(λ) − κ + E w`
+     is a logarithmic derivative, for `κ ∈ F` the polynomial part of `x(λ)`, an integer `E`, and
+     `w = u′` at `exp u`, `w = 0` at a primitive `θ`.
+3. **Recursion.** The residue unknowns `e` are placed first, each with `w = 0`, and the residue rows
+   are eliminated. Then `b` and the `wⱼ` are still `Q / d` with `deg Q ≤ deg d`, and their
+   polynomial parts `κ = Q_{deg d} / lc d` are a problem one level down, with the leading
+   coefficients `lc ℓₖ` of the `ℓₖ` as arguments and the same constants `cⱼₖ`.
+   * At `log a`, `a` joins them, with the multiple `c` in `κⱼ − Σₖ cⱼₖ (lc ℓₖ)′/lc ℓₖ = y′ + c a′/a`
+     from limited integration below, checked to be a constant of `C`.
+   * At `exp u`, a new unknown joins, with `u′`. It is the exponent `−(e₀ + Σ_P e_P deg P)`.
+   * At `x`, the problem is at the constants.
+   * An answer below, without the new unknown, is substituted back through both eliminations, each
+     checked to be integral.
+
+In an admissible tower every solution meets the rows: the residue of a logarithmic derivative at
+a normal place is an integer, and a derivative has none. Where the rows hold at integers, `x(λ)`
+is a logarithmic derivative exactly when its polynomial part plus an integer multiple of `θ′/θ` is
+one below, since `D z / z` is `D l / l + e θ′/θ` plus a proper fraction for `l ∈ F`.
+
+* **The problem below is well formed** at `log a` and `exp u`. `wⱼ − Σₖ cⱼₖ ℓₖ′/ℓₖ = D y` has no
+  normal pole, so `y` has none. The polynomial part of `D y` is `D y₀ + c a′/a` at `log a`, as
+  `y = y₀ + c θ`, and `D y₀` at `exp u`, for the coefficient `y₀` of `θ⁰`. The polynomial part of
+  `ℓ′/ℓ` is `(lc ℓ)′/lc ℓ` plus an integer multiple of `θ′/θ`, and `u′ = D u`.
+* **At `x`** the constants decide every problem, well formed or not.
+* **The unknowns below are unique when those above are.** From two solutions below, a multiple of
+  their difference that clears the denominators of both back substitutions gives a second
+  solution above. The residue rows fix the residue unknowns, and the new unknown at `exp u` is
+  unique since `θ` is a new monomial.
+
+### `solve`
+
+`solve f [g₁, …, gₘ]` describes every solution of `y′ + f y = Σⱼ cⱼ gⱼ` with `y ∈ K` and constants
+`cⱼ`:
+
+```lean
+structure Solution (R : Type) (n : ℕ) where
+  basis : List (K R n)        -- h₁, …, h_r
+  rows : List (List (K R 0))  -- equations Σⱼ aⱼ cⱼ + Σₗ bₗ dₗ = 0 over C
+```
+
+The solutions are `y = Σₗ dₗ hₗ` for the constants `(c, d)` that satisfy the rows. In the model
+this holds with `y` in `Model k n` and the constants in `k`. Rows accumulate unreduced through the
+recursion.
+
+* **Linear algebra over `C`** is Hex's row reduction (`HexRowReduce`). Its answers are
+  certificates that also hold over `k`: a solution, or a combination of the rows that contradicts
+  the system.
+* **Constant systems.** `Σⱼ cⱼ aⱼ = 0` with `aⱼ ∈ K R n` holds exactly when, over a common
+  denominator, it holds for the coefficient of every monomial of the numerators. These are rows
+  over `R ⊂ C`.
+* **Limited integration and the Risch equation** are `solve` with `c₁ = 1`.
+
+At a step `K = F(θ)`, `solve` is Bronstein's parametric Risch algorithm:
+
+1. **Weak normalization.** `f` becomes `f − q′/q` and `y` becomes `q y`, so that no simple normal
+   pole of `f` has a positive integer residue. Let `f = a / d`, let `d₁` be the product of the
+   factors of `d` of multiplicity one, `d = d₁ d₂`, `A = a mod d₁` and `B = d₂ D d₁ mod d₁`. At a
+   factor `P` of `d₁` the residue of `f` is `c` exactly when `P ∣ A − c B`. So the integers are the
+   natural roots of `res_θ(d₁, A − z B)`, and `q = ∏ₙ gcd(A − n B, d₁)ⁿ`.
+2. **Normal denominator.** Let `d` and `e` be the normal denominators of `f` and of the `gⱼ`, and
+   `p = gcd(d, e)`. Every solution times `h = gcd(e, ∂e) / gcd(p, ∂p)` has no normal pole: a pole
+   of order `μ` at a normal `P` forces `μ + max(1, ν_P(d)) ≤ ν_P(e)`. Writing `y = q / h` gives
+   `a q′ + b q = Σⱼ cⱼ Gⱼ` with `a = d h`, `b = d h f − d h′` and `Gⱼ = d h² gⱼ`.
+3. **Special denominator.** For `θ = exp u`, the order of `y` at `θ` is bounded by the orders of
+   `b` and the `Gⱼ`. With `b = bₙ / θ^{k_b}`, `θ ∤ bₙ` or `k_b = 0`, and `e` the largest order of a
+   pole of a `Gⱼ` at `θ`, a pole of order `t` forces `t + k_b ≤ e`. The exception is `k_b = 0` with
+   `−bₙ(0) / a(0) + t u′` a logarithmic derivative; that `t` is the integer `λ` from below. With
+   `s` the larger bound, `r = θˢ q` is a polynomial.
+4. **Polynomial right side.** The canonical representation writes each `Gⱼ` as `Lⱼ + Fⱼ`, with `Lⱼ`
+   a polynomial over a power of `θ` and `Fⱼ` a proper fraction with a normal denominator. The `Fⱼ`
+   cancel, which is a constant system. Then `A r′ + B r = Σⱼ cⱼ Hⱼ` with `A = θ^{k_b} a`,
+   `B = bₙ − s u′ θ^{k_b} a` and the polynomials `Hⱼ = θ^{s + k_b} Lⱼ`.
+5. **Degree bound** of a solution `q` of `a q′ + b q = Σⱼ cⱼ Gⱼ`, with `A = deg a`, `B = deg b`,
+   `c = maxⱼ deg Gⱼ` and `α = −lc b / lc a`:
+
+   | `θ` | Case | Bound on `deg q` |
+   | --- | --- | --- |
+   | primitive | `B > A` | `c − B` |
+   | primitive | `B < A − 1` | `max(0, c − A + 1)` |
+   | primitive | `B = A − 1` | `max(0, c − A + 1, m)`, `m` the integer with `α = z′ + m θ′` (limited integration below) |
+   | primitive | `B = A` | `max(0, c − A + 1, m)`, `m` the integer with `β = z′ + m θ′`, `β = (a_{A−1} lc b / lc a − b_{A−1}) / lc a` |
+   | `exp u` | `B > A` | `c − B` |
+   | `exp u` | `B < A` | `max(0, c − A)` |
+   | `exp u` | `B = A` | `max(0, c − A, −λ)`, `λ` the integer that makes `α + λ u′` a logarithmic derivative below |
+
+   An integer that does not exist, or is negative, drops out of the bound. For `b = 0` the rows
+   `B < A − 1` and `B < A` apply.
+6. **Rothstein's SPDE** reduces `a` to `1`. Where `gcd(a, b)` must divide the right side, that is a
+   constant system. Then `q = a h + Σⱼ cⱼ rⱼ` with `b rⱼ + a sⱼ = Gⱼ`, and `h` solves
+   `a h′ + (b + a′) h = Σⱼ cⱼ (sⱼ − rⱼ′)` with `deg h ≤ N − deg a`; for `N < deg a`, `h = 0`.
+7. **The equation `q′ + b q = Σⱼ cⱼ Gⱼ` with `deg q ≤ N`.**
+   * `deg b ≥ 1`: no cancellation. The coefficients of `q` follow from the top by division, and
+     the remainder is a constant system.
+   * `b ∈ F`, `θ` primitive: from the top, `qᵢ′ + b qᵢ = Gᵢ − (i + 1) θ′ qᵢ₊₁`, each by `solve`
+     below.
+   * `b ∈ F`, `θ = exp u`: each `qᵢ′ + (b + i u′) qᵢ = Gᵢ` by `solve` below.
+8. **Assembly.** The polynomial solutions `Σₗ dₗ rₗ` of steps 6 and 7 give the basis
+   `rₗ / (θˢ h q)`. The rows are those of steps 4, 6 and 7, and rows that make the coefficients of
+   `Σₗ dₗ rₗ` above the degree bound vanish, since a basis element may exceed it.
+
+The integers `λ` of steps 3 and 5 come from `logRelations` below. The level below enters as the
+oracles `solve`, `logRelations` and `integrate`, and limited integration and the Risch equation
+derived from `solve` meet the specifications that the integration steps assume.
+
+## Specification
+
+* **The model.** For a field `k` that is a `C`-algebra, `Model k n` is the field of rational
+  functions in `n` variables over `k`. `modelDer w` is its derivation that vanishes on `k` and
+  sends generator `i` to `w i`. `K.val : K R n →+* Model k n` is injective, and
+  `val (der v f) = modelDer (val ∘ v) (val f)`.
+* **The step in the model.** `Model k (n + 1)` is the field of fractions of `(Model k n)[X]`,
+  with `X` the newest generator.
+  * When the lower generators keep their derivatives, the derivation is `stepDer`: the
+    derivation of `F(θ)` that extends the one of `F` by `θ′`.
+  * Step theorems are stated for any field of fractions `L` of `F[X]`.
+  * `stepVal` reads `K.stepHom` in the model, so `split f` describes `val f`.
+* **Admissible towers.** The generators are independent variables, so each is transcendental
+  over the field below. A tower is admissible over `k` when the constants of `Model k n` are
+  exactly `k`, as they are at height `0`. A Boolean check is proved equivalent, one step at a
+  time, when the constants below are `k` and the level below meets its specification: a
+  primitive `θ′ = w` is admissible exactly when `w` is not a derivative below, that is when
+  `risch 0 w` fails, and `exp u` exactly when `logRelations ⟨0, [u′], [], [[]]⟩ = some [0]`.
+* **Liouville forms.** A Liouville form of `f` is an identity `f = Σⱼ cⱼ · uⱼ′/uⱼ + v′` with
+  constants `cⱼ`. This is the form in Mathlib's `IsLiouville`. For an admissible tower the
+  constants are `k`.
+* **Answers are checked.** An answer `v + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` is differentiated
+  without its roots, as the coefficient of `z^{m−1}` in `z Sⱼ′ Sⱼ⁻¹ Rⱼ′ mod Rⱼ`, and compared
+  with the integrand. Soundness therefore assumes nothing of the level below, whose answers are
+  only candidates. Completeness assumes its specifications.
+* **Derivations.** Derivations are over `ℤ`, with the `ℤ`-algebra structure of the field, as
+  in Mathlib's `Differential`.
+  * A derivation of a field of fractions is built by the quotient rule, from an additive map
+    with the Leibniz rule.
+  * `Model` is a definition rather than an abbreviation of `FractionRing`. Otherwise the
+    `ℤ`-algebra of `FractionRing` would compete with the field's.
+  * For the same reason, no derivation is taken on `RatFunc`.
+
+For an admissible tower and an algebraically closed `k`:
+
+* `Tower.integrate_sound`: if `t.integrate f = .elementary a`, the Liouville form that `a`
+  denotes, with `α` running over the roots of each `Rᵢ` in `k`, is an identity for `val f`. It
+  needs nothing of the levels below.
+* `Tower.integrate_complete`: if `t.integrate f = .nonelementary`, then `val f` has no
+  Liouville form in `Model k n`.
+* `Tower.solve_spec`: `t.solve` returns exactly the solutions `(y, c)` of
+  `y′ + f y = Σ cⱼ gⱼ`.
+* `stepLevel_spec`: if a level meets its specification, so does the level after one
+  admissible step. By induction every level of an admissible tower meets its specification
+  (`Tower.level_spec`).
+* `Tower.admissible_iff`: the check `t.admissible` holds exactly when `t` is admissible, and
+  `x` is admissible.
+
+Liouville's theorem then rules out an antiderivative in any elementary extension. Mathlib
+supplies the algebraic step (`isLiouville_of_finiteDimensional`) and the composition of steps
+(`IsLiouville.trans`). The logarithm and exponential steps are proved here
+(`isLiouville_of_log`, `isLiouville_of_exp`).
+
+* `IsElementary F E`: `E` is a finite tower of steps over `F`, each finite, or generated by a
+  logarithm `θ′ = a′ / a` or an exponential `θ′ = u′ θ` of an element of the field below, and
+  each adding no constants.
+* `IsElementary.hasLiouvilleForm`: an element of `F` with an antiderivative in an elementary
+  extension has a Liouville form over `F`.
+* `Tower.no_elementary_antiderivative`: after `t.integrate f = .nonelementary`, `val f` has no
+  antiderivative in any elementary extension of `Model k n`.
+
+## Layout
+
+Each component is a directory with two files.
+
+* `Program.lean` holds the computation on plain data. It contains no theorem, no proposition
+  in a type and no proof argument.
+* `Proof.lean` holds the theorems and the maps into Mathlib that state them. It also holds each
+  definition that cannot be written without a proof: the quotient `K R n`, an operation lifted
+  to it from representatives, and an instance with laws.
+
+A program may use what an earlier `Proof.lean` defines. The quotient rule in
+`Der/Program.lean`, for example, computes in the field `K R n`.
+
+| Directory | `Program.lean` | `Proof.lean` |
+| --- | --- | --- |
+| `Poly/` | `Poly n R`, Hex's `MvPoly` in the lexicographic order; exact division; the checked common divisor | Hex's derivative is `MvPolynomial.pderiv`; `lift` is the inclusion of the coefficients in variable `0` |
+| `Field/` | `Frac n R`, a numerator and a denominator, with Henrici's arithmetic | the quotient `K R n`, its `Field` instance, the equivalence with `FractionRing (MvPolynomial (Fin n) R)`, `lift : K R n →+* K R (n + 1)` |
+| `Der/` | the derivation of a polynomial, the quotient rule | `der` on `K R n`, as a `Derivation` |
+| `Step/` | the view of a polynomial in the newest generator over `K R n`, the canonical form, `join` | `stepHom`, `split`, `join (split f) = f` |
+| `Constants/` | `RationalRelations`, the value of a row at a vector, the rows for `ℤ`; `natValue`, the natural number equal to a constant of `C`, from the rows; `natRoots`, the natural roots of `Σ cⱼ zʲ` over `C`, from a nonzero row and a bound over `ℚ` | `LawfulRationalRelations`, its proofs for `ℤ` and for `K ℤ 0` through the rational value, the rational relations in a field of characteristic zero; `natValue` finds every natural number; `natRoots` finds exactly the natural roots |
+| `Model/` | none | `Model k n` and `modelDer`, `K.val` and `val_der`, the step in the model (`stepDer`, `stepVal`), admissibility, Liouville forms |
+| `Monomial/` | the newest generator as a primitive or hyperexponential monomial, the derivation `polyD` of `F[θ]` | `polyD` is the derivation of the tower on polynomials in `θ` |
+| `Hermite/` | the canonical representation, Yun's squarefree factorization, Hermite reduction; every Bézout step, exact division and the simplicity of the result checked | `f = D g + h + r` for every result, with the special part of degree below `k`; the canonical representation has a proper normal part; when every squarefree normal polynomial is coprime to its derivative, as in an admissible tower, the checks pass and `hermiteReduce` never fails |
+| `LogPart/` | the Rothstein–Trager resultant `r` and its test; Euclid's algorithm for `d` and `a − z D d` over `F[z]/(Q)`, for the squarefree part `Q` of `r`, splitting `Q` where a leading coefficient is a zero divisor, which gives the pairs `(Rᵢ, Sᵢ)`; and `L = Σᵢ Σ_{Rᵢ(α) = 0} α Sᵢ(α)′/Sᵢ(α)` computed without the roots, as the coefficient of `z^{m−1}` in `z Sᵢ′ Sᵢ⁻¹ Rᵢ′ mod Rᵢ` | the sum over roots as that coefficient; `h − L` a polynomial, and `L` the sum over the residues in `k` |
+| `LogRelations/` | `LogProblem`; `Σₖ cₖ ℓₖ′/ℓₖ`; `eliminate`, rows over `ℚ` at `(1, λ)` solved by Hex's row reduction, with the problem in the free coordinates (`LogProblem.subst`) and the integral back substitution; the rows over `ℚ` of rows over `C`; `logRelations` at the constants | every rational solution of the rows is `λ₀ + Σₗ μₗ Nₗ` with `μ` its free coordinates, so integral with it and determined by it; a unique integer solution leaves no basis; the substituted problem at `μ` is the problem at `λ`; at a rational vector the rows over `ℚ` hold exactly when the rows over `C` do; well-formed problems, kept well formed by the substitution; at the constants the answer is exactly the unique integer solution |
+| `LogStep/` | the shape of `b` and the `wⱼ` at a step over a common denominator `M = S d`, with `d` the squarefree part of its normal part, and its rows; the quotients after the substitution; the check of the logarithm arguments | for `θ′` of degree at most `1` a logarithmic derivative is `κ + R / E` with `deg R < deg E`, integral at a special irreducible and with at most a simple pole at a normal one, so it meets the rows; where they hold, `Σᵢ cᵢ gᵢ = (Σᵢ cᵢ Qᵢ) / d` with `deg Σᵢ cᵢ Qᵢ ≤ deg d`, and `d` is squarefree and normal; the check gives no normal pole, and passes on a well-formed problem in an admissible tower; elimination by rows that every solution meets keeps the solutions and their uniqueness |
+| `LogResidue/` | the pieces of `d`, by `gcd`s with the chains of the numerators and denominators of the `ℓₖ`; on each piece `Q`, `D d` inverted modulo `Q`, the residues `γⱼ(Q) = Qⱼ / D d mod Q` checked to be constants, `S = res_θ(Q, Q_b − z D d)` made monic and checked to have constant coefficients, and the representative `ρ_Q` from the integer roots of `N^N S(ρ̄ + z / N)`; the rows `ρ_Q − e_Q + Σⱼ λⱼ γⱼ(Q) = 0` at `(1, e, λ)` | the pieces divide `d`, cover its roots and fix the order of every `ℓₖ`; every root of `S` is `ρ_Q` plus an integer, and the check passes when the roots are constants differing by integers; where the rows hold at integers every residue is an integer, and `x − κ + E w` is a logarithmic derivative; in an admissible tower, when no `wⱼ − Σₖ cⱼₖ ℓₖ′/ℓₖ` has a normal pole, as the check of the logarithm arguments gives, every piece passes its checks and every solution meets the rows |
+| `LogRecursion/` | the residue unknowns placed first with `w = 0` and the residue rows eliminated; the polynomial parts `Q_{deg d} / lc d` with the leading coefficients of the `ℓₖ` as the problem below; at `exp u` a new unknown with `u′`, at `log a` the argument `a` with the multiples of `a′/a` from limited integration below, checked to be constants; the back substitution through both eliminations; `logRelationsStep` | where the residue rows hold at integers, `x(λ)` is a logarithmic derivative when its polynomial part plus an integer multiple of `θ′/θ` is one below, so every answer is a solution; an element of `F` that is a logarithmic derivative in `F(θ)` is one in `F` up to such a multiple, so every solution goes down to one below; in an admissible tower the problem below of a well-formed problem is well formed at `log a` and `exp u`, and at `x` the constants decide every problem; a unique solution stays unique below; so the answer to a well-formed problem is its only solution, and a unique solution is found |
+| `Admissible/` | `stepAdmissible`, the check that a step adds no constants: for a primitive `θ′ = w`, the Risch equation `y′ = w` below has no solution; for `θ′ = w θ`, `logRelations` below answers `[0]` for `⟨0, [w], [], [[]]⟩` | with the constants `k` below, a primitive `θ` adds no constants exactly when `w` is not a derivative, since then a nonconstant polynomial has `D p ≠ 0`, every irreducible is normal and a constant has no pole; `θ′ = w θ` adds none exactly when only `λ = 0` makes `λ w` a logarithmic derivative, since then every `P` with `P(0) ≠ 0` is normal and a constant is a Laurent polynomial of one term; the check passes exactly then, by the specification of the level below, at `exp u` with `w = u′`; the constants of height `0` are `k` |
+| `Level/` | `Gen` and `Tower`, with the derivatives of the generators; `Level`, and its oracles `Level.below` through `Below.ofSolve`; the level of the constants, one step with the level below as oracles, the level of `x`, `stepLevel` and `Tower.level`; the check `Tower.admissible`; `Tower.integrate` and `Tower.solve` | the level of the constants meets its specification, and so does the level after one admissible step, a logarithm of a nonzero argument, so every level of an admissible tower does; an answer of integration passes the check of its derivative in every tower, so it is a Liouville form in an admissible one; `nonelementary` means no Liouville form, and `solve` is exact; the check holds exactly for admissible towers, and `x` is admissible |
+| `Liouville/` | none | `F(θ)` with `θ` transcendental and no new constants is a field of fractions of `F[X]` with the derivation `stepDer`, and a transcendental logarithm or exponential is a Liouville extension, by the coefficient problems of `Reduced/`; elementary extensions, towers of algebraic, logarithmic and exponential steps adding no constants, are Liouville, with Mathlib's algebraic step and composition; so after `nonelementary` the integrand has no antiderivative in an elementary extension of the model |
+| `Elementary/` | answers `v + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` and their derivative computed without the roots; `Below`, the level below as oracles: limited integration, the Risch equation `y′ + f y = g`, `integrate`, `solve` and `logRelations`; `Below.ofSolve`, with the first two derived from `solve` | an answer that passes the check is a Liouville form of the integrand; `Below.Spec`, the specification of the level below, which the level of the constants meets, and `Below.ofSolve` meets when `solve`, `integrate` and `logRelations` meet theirs; the answer a step assembles passes the check, the log terms of the logarithmic part with the computation of `logDeriv` and those from below once lifted |
+| `Primitive/` | the polynomial part for a primitive `θ`, by limited integration below; integration at a primitive step | its answers pass the check; when the level below meets its specification and `θ` is `x` over the constants or a logarithm, the coefficient problems of `Reduced/` are solved below and `nonelementary` means no Liouville form |
+| `Hyperexp/` | the Laurent part `Σᵢ pᵢ θⁱ` for a hyperexponential `θ` with `θ′ = w₀ θ`, each power `i ≠ 0` integrated as `yᵢ θⁱ` with `yᵢ′ + i w₀ yᵢ = pᵢ` from the Risch equation below, and `p₀` integrated below; integration at a hyperexponential step | its answers pass the check; when the level below meets its specification and `θ = exp u`, the Risch equations of `Reduced/` are solved below, `p₀` is integrated below, and `nonelementary` means no Liouville form |
+| `Solve/` | `Solution`; `solveRows`, a solution of rows over `C` with given first coordinates, by `HexRowReduce`; `constRows`, constant systems through `split` down the tower; `constValue`, a constant of `K R n` in `C`; `natRootsK`, the natural roots of a polynomial over `K R n`; limited integration and the Risch equation from `solve`; `solve` at the constants | `Solution.Exact`, the specification of `solve`; the answers of `solveRows` are certificates over any field that contains `C`; constant systems, `constValue` and `natRootsK` are exact; the derived oracles are sound and complete; `solve` at the constants is exact |
+| `ParamRde/` | `solveStep`, `solve` at a step: `normalReduce`, `specialReduce`, `degreeBound` and `polyRdeA`, with the basis `rₗ / (θˢ h q)` and rows for the coefficients above the bound | exact at one step in an admissible tower when the level below meets its specification: a solution gives a polynomial `θˢ h q y` within the degree bound, and each reduction is an equivalence |
+| `PolyRde/` | `q′ + b q = Σⱼ cⱼ Gⱼ` for `q ∈ F[θ]` with `deg q ≤ N`: division from the top for `deg b ≥ 1`, and for `b ∈ F` the coefficients from the top by `solve` below; `a q′ + b q = Σⱼ cⱼ Gⱼ` by Rothstein's SPDE: divide out `gcd(a, b)`, then `q = a h + Σⱼ cⱼ rⱼ` from `b rⱼ + a sⱼ = Gⱼ` | exact for every `N`: a solution minus the quotients would have its leading coefficient where the remainders vanish, and the coefficients from the top keep an invariant; SPDE by coprimality of `a` and `b`, each step lowering the bound by `deg a ≥ 1` |
+| `Denominator/` | the weak normalizer `q = ∏ₙ gcd(A − n B, d₁)ⁿ` over the natural roots of `res_θ(d₁, A − z B)`; the normal denominator `h = gcd(e, ∂e) / gcd(p, ∂p)`; the reduced equation `a z′ + b z = Σⱼ cⱼ Gⱼ` for `z = h q y` | at a normal irreducible `P`, orders are multiplicities of a root of `P`; `f − q′/q` has no positive integer residue at a simple pole; for a weakly normalized `f`, a pole of order `μ` of a solution forces `μ + max(1, ν_P(d)) ≤ ν_P(e)`, so `h y` has no normal pole; the reduced equation is equivalent, with `a(0) ≠ 0` for `θ = exp u`, and in an admissible tower `z` is a polynomial, divided by a power of `θ` for `θ = exp u` |
+| `Special/` | the Laurent parts and proper fractions of the right sides from the canonical representation, and their rows; `b = bₙ / θ^{k_b}` reduced; the special denominator `θˢ`, with the integer from `logRelations` below; the polynomial equation `A r′ + B r = Σⱼ cⱼ Hⱼ` for `r = θˢ z` | a combination of proper fractions with normal denominators is `0` once it is a polynomial over a power of `θ`; given the rows, the polynomial equation is equivalent; for `θ = exp u` in an admissible tower, every solution has `θˢ z` a polynomial: a pole above the bound leaves `θ` dividing the lowest term, unless `−bₙ(0) / a(0) + t u′` is a logarithmic derivative, and then `t` comes from `logRelations` |
+| `Bound/` | `degreeBound`, a bound on `deg q` for `a q′ + b q = Σⱼ cⱼ Gⱼ` from `deg a`, `deg b` and the `deg Gⱼ`, with the natural numbers from limited integration and `logRelations` below | in an admissible tower, every solution in the model is within the bound: the coefficients of degree `deg a + deg q` and `deg a + deg q − 1` vanish above the `Gⱼ` unless an equation below holds, since `θ′` is not a derivative for a primitive `θ`, `y θⁿ` is not a constant for `θ = exp u`, and the integer from `logRelations` is unique |
+| `Normal/` | none | for a step `F(θ)` with no new constants: the normal polynomials of a primitive or hyperexponential `θ`, orders at an irreducible, and the poles of derivatives; at a normal `P`, a Liouville form has no pole of its potential and a constant residue |
+| `Reduced/` | none | a polynomial, for a primitive `θ`, or a Laurent polynomial, for a hyperexponential `θ`, has a Liouville form only as `D q + g`, or `D q + g + c w`, with `q` of the same kind and `g` a Liouville form over `F`; its coefficient problems below are solvable; the residue at a normal `P` dividing a squarefree denominator is a constant |
+| `Squarefree/` | none, Yun's algorithm is in `Hermite/` | root multiplicities over an algebraic closure, through which divisibility, coprimality, squarefreeness and the gcd are read; the squarefree part `f / gcd(f, f′)` and Yun's factorization are correct in characteristic `0` |
+| `Residue/` | none | the resultant of `logPart` in an algebraic closure, `lc(d)ᴺ ∏_{d(β) = 0} (a(β) − z (D d)(β))`, from Hex's specialization of resultants at every point of `K R n`; at each root `β` the residue `a(β) / (D d)(β)` is a constant, in `k` for an admissible tower; so when the integrand has a Liouville form the monic resultant has constant coefficients and `logPart` does not answer `nonconstant` |
+| `Euclid/` | none, Euclid's algorithm over `F[z]/(Q)` is in `LogPart/` | at every root `α` of the modulus in the model, each step acts on the polynomials at `z = α` as Euclid's algorithm over the model; the factors multiply to the modulus up to a unit, and at each root `α` of its factor a remainder `G` is nonzero with exactly the common divisors of the two inputs at `α` |
+| `Simple/` | none | a simple `a / d` is a polynomial plus `Σ α D G_α / G_α` when the `α` are distinct constants of `F`, each `G_α` divides `d` and `a − α D d`, and every root of `d` is a root of some `G_α`; in an admissible tower a monic resultant with constant coefficients splits over `k`, its squarefree part has the residues as simple roots, the checks of `logTerms`, `logDeriv` and `h − L` pass, and `logPart` never fails |
+
+Later stages add one directory per algorithm of the recursion, in the same shape. `Bridge/`
+holds Hex's correspondence `DensePoly ↔ Polynomial`, its Euclidean algorithm, the recursive view
+of `MvPoly` and the specialization of resultants, vendored from Hex v0.10.0 and repaired for
+Mathlib v4.36.0; `Bridge/Extra.lean` adds what they lack. `Test/` holds small cases, each run
+alone with a hard time limit, and the compiled timings.
+
+## Plan and status
+
+| Stage | Contents | Done when | Status |
+| --- | --- | --- | --- |
+| 0 | this design | reviewed | done |
+| 1 | `Poly/`, `Field/`, `Der/`, `Step/`: `K R n` on `MvPoly`, the checked common divisor, the `Field` instance, the equivalence, `split`, `join`, `der` | laws proved; compiled timings of `+`, `×`, `⁻¹` and `D` at heights up to 3 recorded here | done; timings below |
+| 2 | `Constants/`: `RationalRelations`, its law, `ℤ` | the rows proved for `ℤ` | done |
+| 3 | `Model/`: the model, `val`, the step in the model, admissibility, Liouville forms | `val` is an injective hom commuting with `der` | done |
+| 4a | `Monomial/`, `Hermite/`: the derivation of `F[θ]`, the canonical representation, Yun's squarefree factorization, Hermite reduction with checked steps | `f = D g + h + r` whenever a result is returned, with `h` simple and `r` reduced | done |
+| 4b | `LogPart/`: the Rothstein–Trager resultant, the test that its roots are constants, Euclid's algorithm over `F[z]/(Q)` for the pairs `(Rᵢ, Sᵢ)`, the derivative `L` of the logarithmic part, and the check that `h − L` is a polynomial | `h = (h − L) + Σᵢ Σ_{Rᵢ(α) = 0} α Sᵢ(α)′/Sᵢ(α)` in the model, with every residue in `k` | done |
+| 4c | `Elementary/`, `Primitive/`: answers and their check, the oracles of the level below, the polynomial part for a primitive `θ`, integration at a primitive step | every elementary answer a Liouville form, with nothing assumed below | done |
+| 4d | `Hyperexp/`: the Laurent part for a hyperexponential `θ`, by the Risch equation below, and integration at a hyperexponential step | every elementary answer a Liouville form, with nothing assumed below | done |
+| 4e1 | `Normal/`: normal polynomials, orders at an irreducible, the poles of derivatives | at a normal `P`, a Liouville form has no pole of its potential and a constant residue | done |
+| 4e2 | `Reduced/`: Liouville forms of reduced elements, and the residue criterion | a reduced element has a Liouville form only with a reduced potential and logarithms over `F`, and its coefficient problems below are solvable | done |
+| 4e3 | `Squarefree/`, `Hermite/`: Yun's squarefree factorization correct, the Hex checks of Hermite reduction passing, normality from admissibility | in an admissible tower `hermiteReduce` never fails | done |
+| 4e4 | `Residue/`, `Bridge/Resultant.lean`: Hex's specialization of resultants vendored; `res(d, a − z Dd)` as a product over the roots of `d`; the residues constant | `nonconstant` means no Liouville form | done |
+| 4e5 | `Euclid/`, `Simple/`: Euclid's algorithm over `F[z]/(Q)` correct at every root of `Q`; a simple element with constant residues as a polynomial plus its logarithmic part; the checks of `logPart` passing | in an admissible tower `logPart` never fails | done |
+| 4e6 | `Elementary/`, `Primitive/`, `Hyperexp/`: `Below.Spec`, the specification of the level below; the assembled answers passing the check; the steps complete | `nonelementary` at a step means no Liouville form | done |
+| 5a | `Solve/`: `Solution` and its specification; linear algebra over `C` by `HexRowReduce`, with certificates; limited integration and the Risch equation from `solve`; `solve` at the constants | the derived oracles meet `Below.Spec`, and `solve` at the constants is exact | done |
+| 5b | `Solve/`, `PolyRde/`: constant systems; `q′ + b q = Σⱼ cⱼ Gⱼ` with `deg q ≤ N`: no cancellation, and the cancellation cases by `solve` below | exact for every `N` | done |
+| 5c | `PolyRde/`: Rothstein's SPDE, reducing `a q′ + b q = Σⱼ cⱼ Gⱼ` to `a = 1` | `a q′ + b q = Σⱼ cⱼ Gⱼ` with `deg q ≤ N` exact | done |
+| 5d | `Bound/`, `Constants/`: degree bounds; `logRelations` below as an oracle; natural numbers among the constants from the rows of `C` | every solution of `a q′ + b q = Σⱼ cⱼ Gⱼ` within the bound | done |
+| 5e | `Denominator/`, `Constants/`, `Solve/`: weak normalization, with natural roots from the rows; normal denominators | every solution within the normal denominator | done |
+| 5f | `Special/`: special denominators; the polynomial right side | every solution within the special denominator | done |
+| 5g | `ParamRde/`: `solve` at a step | `solve` proved exact at one step | done |
+| 6a | `LogRelations/`, `Elementary/`: `LogProblem` with logarithm arguments; elimination of rows over `ℚ` by Hex's row reduction; `logRelations` at the constants; the specification with uniqueness | elimination exact on integer solutions; `logRelations` at the constants exact; `solve` adapted | done |
+| 6b | `LogStep/`: the Laurent part and simple poles as the shape rows over a common denominator; the check of the logarithm arguments | a logarithmic derivative meets the rows, and after them `b` and the `wⱼ` are simple | done |
+| 6c | `LogResidue/`: the pieces, the residues on each piece, integer residues as rows | a logarithmic derivative meets the rows, and with them the normal part is a logarithmic derivative | done |
+| 6d | `LogRecursion/`: the recursion at `x`, `log a` and `exp u`; `logRelations` at a step | the specification met at one admissible step | done |
+| 6e | `Admissible/`: the check of a step | equivalent to no new constants | done |
+| 7 | `Level/`: `Level`, `stepLevel`, the induction | `stepLevel_spec`, `integrate_sound`, `integrate_complete`, `solve_spec` | done |
+| 8 | `Liouville/`: Liouville's theorem for the logarithm and exponential steps | no elementary antiderivative after `nonelementary` | done |
+| 9 | `ℚ(γ₁, …, γₘ)`, number fields and algebraic numbers as constants; a benchmark driver | instances lawful; Hebisch cases measured at 1 s | not started |
+
+Compiled timings in `K ℤ n` (`Test/Timing.lean`), in microseconds per operation. The tower is
+`x, eˣ, log x`. `f` and `g` are a quadratic over a quadratic and a quartic over a cubic in
+all the generators.
+
+| Height | `f + g` | `f · g` | `g⁻¹` | `D f` | `D² g` | `split g` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 15 | 25 | 0.5 | 45 | 128 | 96 |
+| 2 | 66 | 90 | 0.6 | 137 | 757 | 1,149 |
+| 3 | 150 | 585 | 0.8 | 572 | 22,168 | 5,478 |
+
+## Conventions
+
+* Lean 4 with the module system: `module`, `public import`, `@[expose] public section`.
+* No `sorry`, `axiom`, `native_decide` or `set_option`, and no warnings.
+* Lines of at most 100 characters. Every definition and main theorem has a docstring.
+* Tests are small and fast: one case per run with a hard time limit. A small case that takes
+  more than a second is profiled, not waited for.
+* A module is built by name. Benchmark answers are checked exactly by differentiating.
