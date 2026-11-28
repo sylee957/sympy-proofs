@@ -2,15 +2,20 @@ module
 
 public import SympyProofs.Calculus.RischExpLog.ConstantFields.Program
 public import SympyProofs.Calculus.RischExpLog.Solve.Proof
+public import SympyProofs.Calculus.RischExpLog.Level.Proof
 
-/-! The rows of the constant fields are lawful.
+/-! The rows of the constant fields are lawful, so the theorems of towers hold over each of them.
 
 * **`ℚ(γ₁, …, γₘ)`.** With `ℚ` as the constants of the model of `K ℤ m`, `constRows_spec` says
   that the rows hold at a rational vector exactly when its combination of the values in the
   model vanishes, and the model is injective. The specification is stated at the height
   `0 + m`, which `K.recast` identifies with `m`.
 * **Number fields.** The remainders modulo `p` have degree below `d`, so an integer combination
-  of the constants vanishes exactly when its coefficients of `1, t, …, t^{d−1}` do. -/
+  of the constants vanishes exactly when its coefficients of `1, t, …, t^{d−1}` do.
+* **Towers.** Over `ℚ(i)` and over `ℚ(γ₁, …, γₘ)`, a tower that passes its check
+  `t.admissible` integrates soundly and completely over every algebraically closed field that
+  contains its constants, by `Tower.integrate_sound` and `Tower.integrate_complete` with
+  `Tower.admissible_iff`. -/
 
 @[expose] public section
 
@@ -69,5 +74,56 @@ instance {p : Hex.DensePoly ℚ} [Fact (Irreducible (NumField.poly p))] :
       refine forall₂_congr fun i _ => ?_
       rw [rowValue, List.map_map, List.zipWith_map, List.zipWith_comm]
       simp only [Function.comp_def, mul_comm])
+
+section Towers
+
+variable {n : ℕ} (k : Type) [Field k] [IsAlgClosed k]
+
+/-- **Soundness over `ℚ(i)`.** In a tower over `ℚ(i)` that passes its check, an elementary answer
+`v + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` is an antiderivative over every algebraically closed `k` that
+contains `ℚ(i)`: with `α` over the roots of each `Rⱼ`, all in `k`, its derivative is the
+integrand, and no `Sⱼ(α)` vanishes. -/
+theorem Tower.integrate_sound_gaussian [Algebra (K (NumField NumField.gaussian) 0) k]
+    (t : Tower (NumField NumField.gaussian) 0 n) (ht : t.admissible = true)
+    {f : K (NumField NumField.gaussian) (0 + n)}
+    {e : Elementary (NumField NumField.gaussian) (0 + n)} (h : t.integrate f = .elementary e) :
+    K.val k f = modelDer (fun i => K.val k (t.der i)) (K.val k e.rational) +
+        (e.logs.map fun l => logSumAt k t.der l.1 l.2).sum ∧
+      ∀ l ∈ e.logs, ∀ β ∈ (zVal k l.1).roots,
+        β ∈ Set.range (algebraMap k (Model k n)) ∧ (zVal k l.2).eval β ≠ 0 :=
+  Tower.integrate_sound k t ((Tower.admissible_iff k t).mp ht) h
+
+/-- **Completeness over `ℚ(i)`.** In a tower over `ℚ(i)` that passes its check, `nonelementary`
+means that the integrand has no Liouville form over any algebraically closed `k` that contains
+`ℚ(i)`. -/
+theorem Tower.integrate_complete_gaussian [Algebra (K (NumField NumField.gaussian) 0) k]
+    (t : Tower (NumField NumField.gaussian) 0 n) (ht : t.admissible = true)
+    {f : K (NumField NumField.gaussian) (0 + n)} (h : t.integrate f = .nonelementary) :
+    ¬ HasLiouvilleForm (modelDer fun i => K.val k (t.der i)) (K.val k f) :=
+  Tower.integrate_complete k t ((Tower.admissible_iff k t).mp ht) h
+
+/-- **Soundness over `ℚ(γ₁, …, γₘ)`**, the rational functions in `m` indeterminates, and over `ℚ`
+for `m = 0`. In a tower over them that passes its check, an elementary answer
+`v + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` is an antiderivative over every algebraically closed `k` that
+contains them: with `α` over the roots of each `Rⱼ`, all in `k`, its derivative is the integrand,
+and no `Sⱼ(α)` vanishes. -/
+theorem Tower.integrate_sound_transcendental {m : ℕ} [Algebra (K ℤ m) k] (t : Tower ℤ m n)
+    (ht : t.admissible = true) {f : K ℤ (m + n)} {e : Elementary ℤ (m + n)}
+    (h : t.integrate f = .elementary e) :
+    K.val k f = modelDer (fun i => K.val k (t.der i)) (K.val k e.rational) +
+        (e.logs.map fun l => logSumAt k t.der l.1 l.2).sum ∧
+      ∀ l ∈ e.logs, ∀ β ∈ (zVal k l.1).roots,
+        β ∈ Set.range (algebraMap k (Model k n)) ∧ (zVal k l.2).eval β ≠ 0 :=
+  Tower.integrate_sound k t ((Tower.admissible_iff k t).mp ht) h
+
+/-- **Completeness over `ℚ(γ₁, …, γₘ)`**, the rational functions in `m` indeterminates, and over
+`ℚ` for `m = 0`. In a tower over them that passes its check, `nonelementary` means that the
+integrand has no Liouville form over any algebraically closed `k` that contains them. -/
+theorem Tower.integrate_complete_transcendental {m : ℕ} [Algebra (K ℤ m) k] (t : Tower ℤ m n)
+    (ht : t.admissible = true) {f : K ℤ (m + n)} (h : t.integrate f = .nonelementary) :
+    ¬ HasLiouvilleForm (modelDer fun i => K.val k (t.der i)) (K.val k f) :=
+  Tower.integrate_complete k t ((Tower.admissible_iff k t).mp ht) h
+
+end Towers
 
 end SympyProofs.Calculus.RischExpLog
