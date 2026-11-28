@@ -61,10 +61,12 @@ def fracSplit (a : Frac (n + 1) R) : DensePoly (K R n) × DensePoly (K R n) :=
   else canonical P Q
 
 /-- `P` evaluated at the newest generator. -/
+@[elab_without_expected_type]
 def evalGen (P : DensePoly (K R n)) : K R (n + 1) :=
   ∑ i ∈ Finset.range P.size, lift (P.coeff i) * gen 0 ^ i
 
 /-- `N / D`, evaluated at the newest generator. -/
+@[elab_without_expected_type]
 def join (N D : DensePoly (K R n)) : K R (n + 1) := evalGen N / evalGen D
 
 end K

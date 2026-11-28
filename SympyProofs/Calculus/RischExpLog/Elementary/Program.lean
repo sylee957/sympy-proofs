@@ -15,7 +15,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ}
+  {nc n : ℕ}
 
 /-- An elementary integral `rational + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` over `K R n`. -/
 structure Elementary (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
@@ -35,7 +35,7 @@ inductive Result (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
 
 /-- The level below, as a step uses it. Its answers are candidates, checked by the step. -/
 structure Below (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] (n : ℕ) where
+    [NormalizedGCDMonoid R] (nc n : ℕ) where
   /-- Limited integration: `(b, c)` with `a = D b + c w` and `c` a constant. -/
   limitedIntegrate : K R n → K R n → Option (K R n × K R n)
   /-- The Risch equation: `y` with `D y + f y = g`. -/
@@ -43,15 +43,15 @@ structure Below (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
   /-- Integration. -/
   integrate : K R n → Result R n
   /-- The parametric Risch equation `y′ + f y = Σⱼ cⱼ gⱼ`. -/
-  solve : K R n → List (K R n) → Solution R n
+  solve : K R n → List (K R n) → Solution R nc n
   /-- The structure theorem: the integers `λ` that make `b + Σⱼ λⱼ wⱼ` a logarithmic
   derivative, when they are unique. -/
-  logRelations : LogProblem R n → Option (List ℤ)
+  logRelations : LogProblem R nc n → Option (List ℤ)
 
 /-- The level of the constants, where `D = 0`: `a = D b + c w` has the solution `c = a / w`, or
 `c = 0` when `a = w = 0`; `f y = g` has the solution `y = g / f`; only `0` has an elementary
 integral; and only `0` is a logarithmic derivative, so `logRelations` solves a linear system. -/
-def Below.base [RationalRelations (K R 0)] : Below R 0 where
+def Below.base [RationalRelations (K R nc)] : Below R nc nc where
   limitedIntegrate a w :=
     if w == 0 then (if a == 0 then some (0, 0) else none) else some (0, a / w)
   risch f g := if f == 0 then (if g == 0 then some 0 else none) else some (g / f)
@@ -61,9 +61,9 @@ def Below.base [RationalRelations (K R 0)] : Below R 0 where
 
 /-- The level below from `solve`, `integrate` and `logRelations`: limited integration and the
 Risch equation are `solve` with `c₁ = 1`. -/
-def Below.ofSolve (solve : K R n → List (K R n) → Solution R n)
-    (integrate : K R n → Result R n) (logRelations : LogProblem R n → Option (List ℤ)) :
-    Below R n where
+def Below.ofSolve (solve : K R n → List (K R n) → Solution R nc n)
+    (integrate : K R n → Result R n) (logRelations : LogProblem R nc n → Option (List ℤ)) :
+    Below R nc n where
   limitedIntegrate := limitedIntegrateOf solve
   risch := rischOf solve
   integrate := integrate

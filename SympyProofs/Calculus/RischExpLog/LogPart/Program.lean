@@ -25,7 +25,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ}
+  {n ng : ℕ}
 
 /-- `a − z b` as a polynomial in `θ` with coefficients in `F[z]`. -/
 def subZMul (a b : DensePoly (K R n)) : DensePoly (DensePoly (K R n)) :=
@@ -41,16 +41,18 @@ def coeffZ (S : DensePoly (DensePoly (K R n))) (l : ℕ) : K R (n + 1) :=
   K.evalGen (DensePoly.ofCoeffs (S.toArray.map fun c => c.coeff l))
 
 /-- A polynomial in `θ` over `F[z]` as a polynomial in `z` over `F(θ)`, up to `z^{m−1}`. -/
+@[elab_without_expected_type]
 def toZPoly (S : DensePoly (DensePoly (K R n))) (m : ℕ) : DensePoly (K R (n + 1)) :=
   DensePoly.ofCoeffs ((List.range m).toArray.map (coeffZ S))
 
 /-- A polynomial in `z` over `F` as one over `F(θ)`. -/
+@[elab_without_expected_type]
 def liftZ (P : DensePoly (K R n)) : DensePoly (K R (n + 1)) :=
   DensePoly.ofCoeffs (P.toArray.map K.lift)
 
 /-- `Σ_{R(α) = 0} α S(α)′ / S(α)`, for `R` monic over `F` and `S` over `F(θ)`, computed as the
 coefficient of `z^{m−1}` in `z S′ S⁻¹ R′ mod R`; the inverse of `S` modulo `R` is checked. -/
-def logDeriv (w : Fin n → K R n) (m : Monomial (K R n)) (P : DensePoly (K R n))
+def logDeriv (w : Fin ng → K R n) (m : Monomial (K R n)) (P : DensePoly (K R n))
     (S : DensePoly (K R (n + 1))) : Option (K R (n + 1)) :=
   let Pz := liftZ P
   let e := DensePoly.xgcd S Pz
@@ -127,7 +129,7 @@ inductive LogOutcome (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R
 
 /-- The log terms and their derivatives for the pairs `(P, G)` of `gcdMod`: each `P` made monic,
 with constant coefficients, and `S = G` as a polynomial in `z` over `F(θ)`. -/
-def logTerms (w : Fin n → K R n) (m : Monomial (K R n)) :
+def logTerms (w : Fin ng → K R n) (m : Monomial (K R n)) :
     List (DensePoly (K R n) × DensePoly (DensePoly (K R n))) →
       Option (List (DensePoly (K R n) × DensePoly (K R (n + 1))) × K R (n + 1))
   | [] => some ([], 0)
@@ -145,7 +147,7 @@ def logTerms (w : Fin n → K R n) (m : Monomial (K R n)) :
 
 /-- The residue criterion and the logarithmic part of `h = a / d`, for `d` squarefree and
 normal. -/
-def logPart (w : Fin n → K R n) (m : Monomial (K R n)) (a d : DensePoly (K R n)) :
+def logPart (w : Fin ng → K R n) (m : Monomial (K R n)) (a d : DensePoly (K R n)) :
     LogOutcome R n :=
   if a == 0 then .found ⟨[], 0, 0⟩ else
   let dθ := constZ d

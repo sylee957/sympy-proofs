@@ -22,11 +22,12 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ}
+  {nc n : ℕ}
 
 /-- An elementary answer at a primitive step has passed the check of its derivative. -/
-theorem integratePrim_sound {B : Below R n} {v : Fin n → K R n} {w₀ : K R n}
-    {f : K R (n + 1)} {e : Elementary R (n + 1)} (h : integratePrim B v w₀ f = .elementary e) :
+theorem integratePrim_sound {B : Below R nc (nc + n)} {v : Fin n → K R (nc + n)} {w₀ : K R (nc + n)}
+    {f : K R (nc + (n + 1))} {e : Elementary R (nc + (n + 1))}
+        (h : integratePrim B v w₀ f = .elementary e) :
     e.deriv (K.der ((Monomial.prim w₀).tower v)) = some f := by
   unfold integratePrim at h
   split at h
@@ -46,26 +47,30 @@ theorem integratePrim_sound {B : Below R n} {v : Fin n → K R n} {w₀ : K R n}
 
 /-- An elementary answer at a primitive step is a Liouville form of the integrand, in the model
 over an algebraically closed `k` whose constants are `k`. -/
-theorem integratePrim_hasLiouvilleForm (k : Type) [Field k] [IsAlgClosed k] [Algebra (K R 0) k]
-    {B : Below R n} {v : Fin n → K R n} {w₀ : K R n} {f : K R (n + 1)}
-    {e : Elementary R (n + 1)}
-    (hk : ConstantsAre k (modelDer fun i => K.val k ((Monomial.prim w₀).tower v i)))
+theorem integratePrim_hasLiouvilleForm (k : Type) [Field k] [IsAlgClosed k] [Algebra (K R nc) k]
+    {B : Below R nc (nc + n)} {v : Fin n → K R (nc + n)} {w₀ : K R (nc + n)}
+        {f : K R (nc + (n + 1))}
+    {e : Elementary R (nc + (n + 1))}
+    (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i)))
     (h : integratePrim B v w₀ f = .elementary e) :
-    HasLiouvilleForm (modelDer fun i => K.val k ((Monomial.prim w₀).tower v i)) (K.val k f) :=
+    HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i))
+        (K.val k f) :=
   Elementary.hasLiouvilleForm k _ hk (integratePrim_sound h)
 
 section Complete
 
 open Polynomial
 
-variable (k : Type) [Field k] [Algebra (K R 0) k] {B : Below R n} {v : Fin n → K R n}
-  {w₀ : K R n}
+variable (k : Type) [Field k] [Algebra (K R nc) k] {B : Below R nc (nc + n)}
+    {v : Fin n → K R (nc + n)}
+  {w₀ : K R (nc + n)}
 
-omit [Algebra (K R 0) k] in
+omit [Algebra (K R nc) k] in
 /-- The coefficients of `polyD` for a primitive `θ`. -/
-theorem coeff_polyD_prim (v : Fin n → K R n) (w₀ : K R n) (q : DensePoly (K R n)) (i : ℕ) :
+theorem coeff_polyD_prim (v : Fin n → K R (nc + n)) (w₀ : K R (nc + n))
+    (q : DensePoly (K R (nc + n))) (i : ℕ) :
     (polyD v (.prim w₀) q).coeff i =
-      K.der v (q.coeff i) + q.coeff (i + 1) * ((i + 1 : ℕ) : K R n) * w₀ := by
+      K.der v (q.coeff i) + q.coeff (i + 1) * ((i + 1 : ℕ) : K R (nc + n)) * w₀ := by
   rw [← Bridge.coeff_toPolynomial, polyD, Bridge.toPolynomial_add, Bridge.toPolynomial_mul,
     Bridge.toPolynomial_derivative, Monomial.deriv, Bridge.toPolynomial_C, Polynomial.coeff_add,
     Polynomial.coeff_mul_C, Polynomial.coeff_derivative,
@@ -74,9 +79,9 @@ theorem coeff_polyD_prim (v : Fin n → K R n) (w₀ : K R n) (q : DensePoly (K 
   push_cast
   ring
 
-omit [Algebra (K R 0) k] in
+omit [Algebra (K R nc) k] in
 /-- A polynomial of size at most `1` is a constant. -/
-theorem evalGen_of_size_le_one {p : DensePoly (K R n)} (h : p.size ≤ 1) :
+theorem evalGen_of_size_le_one {p : DensePoly (K R (nc + n))} (h : p.size ≤ 1) :
     K.evalGen p = K.lift (p.coeff 0) := by
   unfold K.evalGen
   rcases Nat.lt_or_ge p.size 1 with h0 | h1
@@ -92,32 +97,32 @@ omit [IsAlgClosed k] in
 /-- The polynomial part for a primitive `θ` is integrated when it has a Liouville form: with `q'`
 integrated in `θ` and `g₀` integrated below by `e₀`, `p + D q = D q' + g₀`. -/
 theorem primPoly_spec (hB : B.Spec k v)
-    (hk : ConstantsAre k (modelDer fun i => K.val k ((Monomial.prim w₀).tower v i)))
-    (hw : n = 0 ∨ ∃ a : K R n, a ≠ 0 ∧ K.der v a = w₀ * a) :
-    ∀ (j : ℕ) (p q : DensePoly (K R n)), p.size ≤ j + 1 →
-      HasLiouvilleForm (modelDer fun i => K.val k ((Monomial.prim w₀).tower v i))
-        (K.val k (K.evalGen p)) →
-      ∃ (q' : DensePoly (K R n)) (e₀ : Elementary R n) (g₀ : K R n),
+    (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i)))
+    (hw : n = 0 ∨ ∃ a : K R (nc + n), a ≠ 0 ∧ K.der v a = w₀ * a) :
+    ∀ (j : ℕ) (p q : DensePoly (K R (nc + n))), p.size ≤ j + 1 →
+      HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i))
+        (K.val k (n := n + 1) (K.evalGen p)) →
+      ∃ (q' : DensePoly (K R (nc + n))) (e₀ : Elementary R (nc + n)) (g₀ : K R (nc + n)),
         primPoly B v w₀ j p q = some (q', e₀) ∧ e₀.deriv (K.der v) = some g₀ ∧
         K.evalGen p + K.der ((Monomial.prim w₀).tower v) (K.evalGen q) =
           K.der ((Monomial.prim w₀).tower v) (K.evalGen q') + K.lift g₀ := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
   have hc := noNewConstants_of_admissible v (.prim w₀) k hk
   have ht : (Bridge.toPolynomial (Monomial.prim w₀).deriv).map (K.val k) = C (K.val k w₀) := by
     rw [Monomial.deriv, Bridge.toPolynomial_C, Polynomial.map_C]
   rw [ht] at hc
-  have hform : ∀ p : DensePoly (K R n),
-      HasLiouvilleForm (modelDer fun i => K.val k ((Monomial.prim w₀).tower v i))
-        (K.val k (K.evalGen p)) →
+  have hform : ∀ p : DensePoly (K R (nc + n)),
+      HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i))
+        (K.val k (n := n + 1) (K.evalGen p)) →
       HasLiouvilleForm (stepDer (modelDer fun i => K.val k (v i))
           (algebraMap (Model k n)[X] (Model k (n + 1)) (C (K.val k w₀))))
         (algebraMap (Model k n)[X] (Model k (n + 1)) ((Bridge.toPolynomial p).map (K.val k))) := by
     intro p h
     rwa [modelDer_tower, ht, K.val_evalGen] at h
   have hθ : K.der ((Monomial.prim w₀).tower v) (K.gen 0) = K.lift w₀ := by
-    rw [K.der_gen, Monomial.tower, Fin.cons_zero, Monomial.deriv, K.evalGen_C]
-  have hdeg : ∀ (p : DensePoly (K R n)) (j : ℕ), p.size ≤ j + 1 →
+    rw [K.der_gen_zero, Monomial.tower, Fin.cons_zero, Monomial.deriv, K.evalGen_C]
+  have hdeg : ∀ (p : DensePoly (K R (nc + n))) (j : ℕ), p.size ≤ j + 1 →
       ((Bridge.toPolynomial p).map (K.val k)).natDegree ≤ j := fun p j hp => by
     rw [natDegree_map, Bridge.natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one]
     omega
@@ -171,20 +176,20 @@ theorem primPoly_spec (hB : B.Spec k v)
     | some bc =>
       obtain ⟨b', c'⟩ := bc
       obtain ⟨hab, hc'⟩ := hB.limitedIntegrate_sound hli
-      have hn0 : ((j + 2 : ℕ) : K R n) ≠ 0 := K.natCast_ne_zero (by omega)
-      have hdiv : K.der v (c' / ((j + 2 : ℕ) : K R n)) = 0 := by
+      have hn0 : ((j + 2 : ℕ) : K R (nc + n)) ≠ 0 := K.natCast_ne_zero (by omega)
+      have hdiv : K.der v (c' / ((j + 2 : ℕ) : K R (nc + n))) = 0 := by
         rw [← K.derivation_apply, Derivation.leibniz_div_const _ _ _ (Derivation.map_natCast _ _),
           K.derivation_apply, hc', smul_zero]
-      set q₀ := DensePoly.monomial (j + 2) (c' / ((j + 2 : ℕ) : K R n)) +
+      set q₀ := DensePoly.monomial (j + 2) (c' / ((j + 2 : ℕ) : K R (nc + n))) +
         DensePoly.monomial (j + 1) b' with hq₀
-      have hq₀c : ∀ i, q₀.coeff i = (if j + 2 = i then c' / ((j + 2 : ℕ) : K R n) else 0) +
+      have hq₀c : ∀ i, q₀.coeff i = (if j + 2 = i then c' / ((j + 2 : ℕ) : K R (nc + n)) else 0) +
           if j + 1 = i then b' else 0 := fun i => by
         rw [hq₀, ← Bridge.coeff_toPolynomial, Bridge.toPolynomial_add,
           Bridge.toPolynomial_monomial, Bridge.toPolynomial_monomial, Polynomial.coeff_add,
           coeff_monomial_apply, coeff_monomial_apply]
       have hp' : (p - polyD v (.prim w₀) q₀).size ≤ j + 1 := by
         refine size_le_of_coeff_eq_zero fun i hi => ?_
-        change _ = (0 : K R n)
+        change _ = (0 : K R (nc + n))
         rw [← Bridge.coeff_toPolynomial, Bridge.toPolynomial_sub, Polynomial.coeff_sub,
           Bridge.coeff_toPolynomial, Bridge.coeff_toPolynomial, coeff_polyD_prim, hq₀c, hq₀c]
         rcases Nat.lt_or_ge i (j + 2) with hlt | hge
@@ -206,8 +211,9 @@ theorem primPoly_spec (hB : B.Spec k v)
               show ¬ (j + 2 = i + 1) from by omega, show ¬ (j + 1 = i + 1) from by omega,
               ite_false, add_zero, zero_mul, K.der_zero]
             exact sub_zero _
-      have hLF' : HasLiouvilleForm (modelDer fun i => K.val k ((Monomial.prim w₀).tower v i))
-          (K.val k (K.evalGen (p - polyD v (.prim w₀) q₀))) := by
+      have hLF' : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1)
+          ((Monomial.prim w₀).tower v i))
+          (K.val k (n := n + 1) (K.evalGen (p - polyD v (.prim w₀) q₀))) := by
         rw [K.evalGen_sub, ← K.der_evalGen, map_sub, K.val_der]
         exact hLF.sub (HasLiouvilleForm.der _)
       obtain ⟨q', e₀, g₀, hrec, he₀, hid⟩ := ih _ (q + q₀) hp' hLF'
@@ -228,9 +234,9 @@ theorem primPoly_spec (hB : B.Spec k v)
 closed `k`, with the level below meeting its specification and `θ` either `x` over the constants
 or a logarithm `θ′ = a′ / a`, an integrand with a Liouville form has an elementary answer. -/
 theorem integratePrim_complete (hB : B.Spec k v)
-    (hk : ConstantsAre k (modelDer fun i => K.val k ((Monomial.prim w₀).tower v i)))
-    (hw : n = 0 ∨ ∃ a : K R n, a ≠ 0 ∧ K.der v a = w₀ * a) {f : K R (n + 1)}
-    (hf : HasLiouvilleForm (modelDer fun i => K.val k ((Monomial.prim w₀).tower v i))
+    (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i)))
+    (hw : n = 0 ∨ ∃ a : K R (nc + n), a ≠ 0 ∧ K.der v a = w₀ * a) {f : K R (nc + (n + 1))}
+    (hf : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i))
       (K.val k f)) :
     ∃ e, integratePrim B v w₀ f = .elementary e := by
   obtain ⟨hr, hh⟩ := hermiteReduce_isSome_of_admissible v (.prim w₀) k hk f
@@ -246,8 +252,9 @@ theorem integratePrim_complete (hB : B.Spec k v)
       lp.deriv := by
     rw [hfeq, hjoin, hsp, K.join, K.evalGen_zero, zero_div, add_zero, K.evalGen_add]
     ring
-  have hLFp : HasLiouvilleForm (modelDer fun i => K.val k ((Monomial.prim w₀).tower v i))
-      (K.val k (K.evalGen (hr.poly + lp.poly))) := by
+  have hLFp : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1)
+      ((Monomial.prim w₀).tower v i))
+      (K.val k (n := n + 1) (K.evalGen (hr.poly + lp.poly))) := by
     have e : K.evalGen (hr.poly + lp.poly) =
         f - K.der ((Monomial.prim w₀).tower v) hr.g - lp.deriv := by
       rw [hfp]
@@ -269,10 +276,10 @@ theorem integratePrim_complete (hB : B.Spec k v)
 
 /-- At a primitive step, `nonelementary` means that the integrand has no Liouville form. -/
 theorem integratePrim_nonelementary (hB : B.Spec k v)
-    (hk : ConstantsAre k (modelDer fun i => K.val k ((Monomial.prim w₀).tower v i)))
-    (hw : n = 0 ∨ ∃ a : K R n, a ≠ 0 ∧ K.der v a = w₀ * a) {f : K R (n + 1)}
+    (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i)))
+    (hw : n = 0 ∨ ∃ a : K R (nc + n), a ≠ 0 ∧ K.der v a = w₀ * a) {f : K R (nc + (n + 1))}
     (h : integratePrim B v w₀ f = .nonelementary) :
-    ¬ HasLiouvilleForm (modelDer fun i => K.val k ((Monomial.prim w₀).tower v i))
+    ¬ HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i))
       (K.val k f) := fun hf => by
   obtain ⟨e, he⟩ := integratePrim_complete k hB hk hw hf
   rw [he] at h

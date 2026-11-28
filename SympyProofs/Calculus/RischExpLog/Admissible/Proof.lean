@@ -146,7 +146,8 @@ end Abstract
 section Model
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ} (k : Type) [Field k] [Algebra (K R 0) k] (v : Fin n → K R n) (m : Monomial (K R n))
+  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+      (m : Monomial (K R (nc + n)))
 
 open Hex
 
@@ -162,7 +163,7 @@ theorem constantsAre_height_zero (w : Fin 0 → Model k 0) : ConstantsAre k (mod
 
 /-- With the constants `k` below, the step has the constants `k` exactly when it adds none. -/
 theorem constantsAre_tower_iff (hk0 : ConstantsAre k (modelDer fun i => K.val k (v i))) :
-    ConstantsAre k (modelDer fun i => K.val k (m.tower v i)) ↔
+    ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)) ↔
       NoNewConstants (Model k n) (stepDer (modelDer fun i => K.val k (v i))
         (algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k m.deriv))) := by
   constructor
@@ -182,8 +183,8 @@ end Model
 section Check
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R 0) k] (v : Fin n → K R n)
-  (m : Monomial (K R n))
+  {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  (m : Monomial (K R (nc + n)))
 
 open Hex
 
@@ -191,12 +192,13 @@ open Hex
 specification, the step adds no constants exactly when `stepAdmissible` passes: for a primitive
 `θ′ = w`, exactly when `w` is not a derivative below, and for `θ = exp u`, exactly when only
 `λ = 0` makes `λ u′` a logarithmic derivative below. -/
-theorem stepAdmissible_iff {B : Below R n} (hB : B.Spec k v)
+theorem stepAdmissible_iff {B : Below R nc (nc + n)} (hB : B.Spec k v)
     (hk0 : ConstantsAre k (modelDer fun i => K.val k (v i)))
     (hw : ∀ w₀, m = .hexp w₀ → ∃ u, K.der v u = w₀) :
-    stepAdmissible B m = true ↔ ConstantsAre k (modelDer fun i => K.val k (m.tower v i)) := by
+    stepAdmissible B m = true ↔ ConstantsAre k (modelDer fun i => K.val k (n := n + 1)
+        (m.tower v i)) := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
   rw [constantsAre_tower_iff k v m hk0]
   cases m with
   | prim w₀ =>
@@ -217,12 +219,12 @@ theorem stepAdmissible_iff {B : Below R n} (hB : B.Spec k v)
         exact prim_not_der hc (K.val k y) (by rw [← K.val_der, h])
   | hexp w₀ =>
     obtain ⟨u, hu⟩ := hw w₀ rfl
-    have hwf := LogProblem.wellFormed_single v (0 : K R n) (w := w₀) ⟨u, hu⟩
+    have hwf := LogProblem.wellFormed_single v (0 : K R (nc + n)) (w := w₀) ⟨u, hu⟩
     have e : polyVal k (Monomial.hexp w₀).deriv = C (K.val k w₀) * X := by
       change polyVal k (DensePoly.monomial 1 w₀) = _
       rw [polyVal_monomial, C_mul_X_eq_monomial]
     rw [e]
-    have hval : ∀ j : ℤ, (⟨0, [w₀], [], [[]]⟩ : LogProblem R n).value k [j] =
+    have hval : ∀ j : ℤ, (⟨0, [w₀], [], [[]]⟩ : LogProblem R nc (nc + n)).value k [j] =
         (j : Model k n) * K.val k w₀ := fun j => by
       simp [LogProblem.value]
     simp only [stepAdmissible, beq_iff_eq]

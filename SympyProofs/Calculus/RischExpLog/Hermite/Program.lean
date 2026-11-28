@@ -20,7 +20,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ}
+  {n ng : ℕ}
 
 /-- `vⁱ`, by repeated multiplication. -/
 def polyPow (v : DensePoly (K R n)) : ℕ → DensePoly (K R n)
@@ -58,7 +58,7 @@ def yun (f : DensePoly (K R n)) : List (DensePoly (K R n)) :=
   yunLoop f.size b (f.derivative / a - b.derivative)
 
 /-- One Hermite step on `a / (u vʲ⁺¹)`: `b / vʲ` is integrated, leaving `a' / (u vʲ)`. -/
-def hermiteStep (w : Fin n → K R n) (m : Monomial (K R n)) (u v a : DensePoly (K R n))
+def hermiteStep (w : Fin ng → K R n) (m : Monomial (K R n)) (u v a : DensePoly (K R n))
     (j : ℕ) : Option (DensePoly (K R n) × DensePoly (K R n)) :=
   match solveBezout (u * polyD w m v) v (DensePoly.scale (-(j : K R n))⁻¹ a) with
   | none => none
@@ -66,7 +66,7 @@ def hermiteStep (w : Fin n → K R n) (m : Monomial (K R n)) (u v a : DensePoly 
 
 /-- The Hermite steps that bring the multiplicity of `v` in `u vʲ⁺¹` down to `1`, adding the
 integrated parts to `g`. -/
-def hermiteInner (w : Fin n → K R n) (m : Monomial (K R n)) (u v : DensePoly (K R n)) :
+def hermiteInner (w : Fin ng → K R n) (m : Monomial (K R n)) (u v : DensePoly (K R n)) :
     ℕ → K R (n + 1) → DensePoly (K R n) → Option (K R (n + 1) × DensePoly (K R n))
   | 0, g, a => some (g, a)
   | j + 1, g, a =>
@@ -76,7 +76,7 @@ def hermiteInner (w : Fin n → K R n) (m : Monomial (K R n)) (u v : DensePoly (
 
 /-- Hermite reduction over the squarefree factors `vs`, the first of multiplicity `i`: each factor
 of multiplicity at least `2` is brought down to `1`. -/
-def hermiteOuter (w : Fin n → K R n) (m : Monomial (K R n)) :
+def hermiteOuter (w : Fin ng → K R n) (m : Monomial (K R n)) :
     List (DensePoly (K R n)) → ℕ → K R (n + 1) → DensePoly (K R n) → DensePoly (K R n) →
       Option (K R (n + 1) × DensePoly (K R n) × DensePoly (K R n))
   | [], _, g, a, d => some (g, a, d)
@@ -89,7 +89,7 @@ def hermiteOuter (w : Fin n → K R n) (m : Monomial (K R n)) :
     | some (g', a') => hermiteOuter w m vs (i + 1) g' a' (u * v)
 
 /-- Hermite reduction of `a / d`, for `d` normal: `(g, a', d')` with `a / d = D g + a' / d'`. -/
-def hermite (w : Fin n → K R n) (m : Monomial (K R n)) (a d : DensePoly (K R n)) :
+def hermite (w : Fin ng → K R n) (m : Monomial (K R n)) (a d : DensePoly (K R n)) :
     Option (K R (n + 1) × DensePoly (K R n) × DensePoly (K R n)) :=
   hermiteOuter w m (yun d) 1 0 a d
 
@@ -150,12 +150,12 @@ structure HermiteResult (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Di
   k : ℕ
 
 /-- Whether `d` is squarefree and normal for `polyD w m`. -/
-def isSimple (w : Fin n → K R n) (m : Monomial (K R n)) (d : DensePoly (K R n)) : Bool :=
+def isSimple (w : Fin ng → K R n) (m : Monomial (K R n)) (d : DensePoly (K R n)) : Bool :=
   coprime d d.derivative && coprime d (polyD w m d)
 
 /-- Hermite reduction of `f ∈ F(θ)`: `f = D g + num / den + poly + special / θᵏ`, with
 `num / den` simple. -/
-def hermiteReduce (w : Fin n → K R n) (m : Monomial (K R n)) (f : K R (n + 1)) :
+def hermiteReduce (w : Fin ng → K R n) (m : Monomial (K R n)) (f : K R (n + 1)) :
     Option (HermiteResult R n) :=
   let s := K.split f
   match canonicalRep m s.1 s.2 with

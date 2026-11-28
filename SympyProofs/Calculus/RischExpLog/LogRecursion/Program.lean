@@ -24,7 +24,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ}
+  {nc n ng : ℕ}
 
 /-- The polynomial part `Q_{deg d} / lc d` of `Q / d`, for `deg Q ≤ deg d`. -/
 def polyPartQ (d Q : DensePoly (K R n)) : K R n := Q.coeff (d.size - 1) / d.leadingCoeff
@@ -35,7 +35,7 @@ def leadCoeffK (ℓ : K R (n + 1)) : K R n := (K.split ℓ).1.leadingCoeff
 
 /-- The problem with `E` new unknowns placed first, each with `w = 0` and no logarithm
 multiple. -/
-def LogProblem.extend (p : LogProblem R n) (E : ℕ) : LogProblem R n :=
+def LogProblem.extend (p : LogProblem R nc n) (E : ℕ) : LogProblem R nc n :=
   ⟨p.b, List.replicate E 0 ++ p.ws, p.logs,
     List.replicate E (List.replicate p.logs.length 0) ++ p.coeffs⟩
 
@@ -45,7 +45,7 @@ def extendQuots (E : ℕ) (qs : List (DensePoly (K R n))) : List (DensePoly (K R
 
 /-- A problem at a step reduced to the level below. -/
 structure LogDown (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] (n : ℕ) where
+    [NormalizedGCDMonoid R] (nc n : ℕ) where
   /-- The elimination of the shape rows. -/
   shape : Elim
   /-- The elimination of the residue rows, at `(1, e, μ)`. -/
@@ -53,13 +53,13 @@ structure LogDown (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
   /-- The number of residue unknowns `e`. -/
   nres : ℕ
   /-- The polynomial parts, with the leading coefficients of the `ℓₖ` as logarithm arguments. -/
-  below : LogProblem R n
+  below : LogProblem R nc n
 
 /-- The reduction of a problem at a step to the level below: the shape rows are eliminated, the
 logarithm arguments checked, the residue rows eliminated with their unknowns placed first, and
 the polynomial parts taken. -/
-def logDown [RationalRelations (K R 0)] (v : Fin n → K R n) (m : Monomial (K R n))
-    (p : LogProblem R (n + 1)) : Option (LogDown R n) :=
+def logDown [RationalRelations (K R nc)] (v : Fin ng → K R n) (m : Monomial (K R n))
+    (p : LogProblem R nc (n + 1)) : Option (LogDown R nc n) :=
   match shapeElim m p with
   | none => none
   | some e₁ =>
@@ -67,7 +67,7 @@ def logDown [RationalRelations (K R 0)] (v : Fin n → K R n) (m : Monomial (K R
     let p₁ := p.subst e₁
     let qs₁ := substQuots e₁ sh.quots
     if !logArgsOk v m p₁ then none else
-    match residueRows v m sh.d qs₁ p₁.logs with
+    match residueRows (nc := nc) v m sh.d qs₁ p₁.logs with
     | none => none
     | some rows =>
       match eliminate (qRows rows) (rows.length + p₁.ws.length) with
@@ -79,14 +79,14 @@ def logDown [RationalRelations (K R 0)] (v : Fin n → K R n) (m : Monomial (K R
           ((p₁.extend rows.length).subst e₂).coeffs⟩⟩
 
 /-- The unknowns of the problem from the free coordinates of the second elimination. -/
-def LogDown.back (dn : LogDown R n) (μ : List ℤ) : Option (List ℤ) :=
+def LogDown.back (dn : LogDown R nc n) (μ : List ℤ) : Option (List ℤ) :=
   match dn.residue.back μ with
   | none => none
   | some eμ => dn.shape.back (eμ.drop dn.nres)
 
 /-- The multiple `c` of `w` in `y − Σₖ cₖ ℓₖ′/ℓₖ = z′ + c w`, from limited integration below. -/
-def logMultiple (B : Below R n) (v : Fin n → K R n) (w y : K R n) (cs : List (K R 0))
-    (ls : List (K R n)) : Option (K R 0) :=
+def logMultiple (B : Below R nc n) (v : Fin ng → K R n) (w y : K R n) (cs : List (K R nc))
+    (ls : List (K R n)) : Option (K R nc) :=
   match B.limitedIntegrate (y - logCombo v cs ls) w with
   | some (_, c) => constValue c
   | none => none
@@ -94,8 +94,8 @@ def logMultiple (B : Below R n) (v : Fin n → K R n) (w y : K R n) (cs : List (
 /-- The problem below with the part of the generator: at `exp u`, a new unknown with `u′`; at
 `log a`, for `arg = some a`, the argument `a` with the multiples of `a′/a` from limited
 integration; at `x`, for `arg = none`, nothing. -/
-def withGen (B : Below R n) (v : Fin n → K R n) (m : Monomial (K R n)) (arg : Option (K R n))
-    (q : LogProblem R n) : Option (LogProblem R n) :=
+def withGen (B : Below R nc n) (v : Fin ng → K R n) (m : Monomial (K R n)) (arg : Option (K R n))
+    (q : LogProblem R nc n) : Option (LogProblem R nc n) :=
   match m, arg with
   | .hexp w, _ => some ⟨q.b, q.ws ++ [w], q.logs, q.coeffs ++ [List.replicate q.logs.length 0]⟩
   | .prim _, none => some q
@@ -108,8 +108,8 @@ def withGen (B : Below R n) (v : Fin n → K R n) (m : Monomial (K R n)) (arg : 
 
 /-- `logRelations` at the step `F(θ)`, with the level below as oracles: the problem reduced to the
 level below, solved there, and the answer substituted back. -/
-def logRelationsStep [RationalRelations (K R 0)] (B : Below R n) (v : Fin n → K R n)
-    (m : Monomial (K R n)) (arg : Option (K R n)) (p : LogProblem R (n + 1)) :
+def logRelationsStep [RationalRelations (K R nc)] (B : Below R nc n) (v : Fin ng → K R n)
+    (m : Monomial (K R n)) (arg : Option (K R n)) (p : LogProblem R nc (n + 1)) :
     Option (List ℤ) :=
   match logDown v m p with
   | none => none

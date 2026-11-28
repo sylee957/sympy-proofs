@@ -407,6 +407,7 @@ theorem toModel_surjective : Function.Surjective (toModel (R := R) (n := n)) := 
   exact ⟨mk ⟨p, q⟩, rfl⟩
 
 /-- The field `K R n` inside `K R (n + 1)`: no dependence on the newest generator. -/
+@[elab_without_expected_type]
 def lift : K R n → K R (n + 1) := Quotient.map Frac.lift (respects₁ Frac.toModel_lift)
 
 @[simp] theorem toModel_lift (x : K R n) : (lift x).toModel = liftModel x.toModel := by
@@ -664,6 +665,14 @@ def liftHom : K R n →+* K R (n + 1) where
   map_add' _ _ := toModel_injective (by simp)
 
 @[simp] theorem liftHom_apply (x : K R n) : liftHom x = lift x := rfl
+
+/-- `x` at the height `b`, when `b` is its own height `a`, and `0` otherwise. Programs read the
+constants `K R nc` with it in a field whose height they compare with `nc`. -/
+def recast {a b : ℕ} (x : K R a) : K R b := if h : a = b then h ▸ x else 0
+
+@[simp] theorem recast_self (x : K R n) : recast (b := n) x = x := by simp [recast]
+
+@[simp] theorem recast_eq_id : (recast : K R n → K R n) = id := funext recast_self
 
 end K
 

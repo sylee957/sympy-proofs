@@ -21,11 +21,11 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ}
+  {nc n ng : ℕ}
 
 /-- The polynomial part `p` for a primitive `θ` with `θ′ = w₀`, from degree `j` down, adding the
 integrated terms to `q`. The constant left is integrated by limited integration or below. -/
-def primPoly (B : Below R n) (v : Fin n → K R n) (w₀ : K R n) :
+def primPoly (B : Below R nc n) (v : Fin ng → K R n) (w₀ : K R n) :
     ℕ → DensePoly (K R n) → DensePoly (K R n) → Option (DensePoly (K R n) × Elementary R n)
   | 0, p, q =>
     match B.limitedIntegrate (p.coeff 0) w₀ with
@@ -44,7 +44,7 @@ def primPoly (B : Below R n) (v : Fin n → K R n) (w₀ : K R n) :
 
 /-- Integration at a primitive step: Hermite reduction, the logarithmic part, the polynomial part
 and the constant left. The answer is checked by differentiating. -/
-def integratePrim (B : Below R n) (v : Fin n → K R n) (w₀ : K R n) (f : K R (n + 1)) :
+def integratePrim (B : Below R nc n) (v : Fin ng → K R n) (w₀ : K R n) (f : K R (n + 1)) :
     Result R (n + 1) :=
   match hermiteReduce v (.prim w₀) f with
   | none => .nonelementary

@@ -31,13 +31,15 @@ This file is the design and the plan. The [status table](#plan-and-status) is ke
 
 * **Model constants `k`.** The theorems take place over `k`, any field of characteristic zero
   that contains `C`, for example `ℂ`. Completeness assumes `k` is algebraically closed.
-* **Computational constants `C`.** The program computes over `C = K R 0 = Frac R`, where `R`
-  is a computable integral domain and every division happens in fractions. `ℝ` and `ℂ` can be
-  models but not computational constants.
+* **Computational constants `C`.** The program computes over `C = K R nc`, the fractions in
+  `nc` constant variables over `R`, where `R` is a computable integral domain and every division
+  happens in fractions. The constants are the last `nc` variables of every field of a tower,
+  with derivative `0`, so the field at height `d` is `K R (nc + d)`. `ℝ` and `ℂ` can be models
+  but not computational constants.
 
 The interface consists of Mathlib's `[CommRing R] [IsDomain R] [DecidableEq R]`, with
 `[CharZero R]` in theorems only, and one data class, given on the computational constants
-`C = K R 0` itself, since a program sees an element of the quotient `K R 0` only through its
+`C = K R nc` itself, since a program sees an element of the quotient `K R nc` only through its
 operations:
 
 ```lean
@@ -51,14 +53,15 @@ constant, and an integer vector `z` satisfies the rows exactly when `Σ zⱼ·c�
 rational vector `q` satisfies them exactly when `Σ qⱼ·cⱼ = 0` in any field of characteristic
 zero that contains `C` (`rows_iff_field`). Everything else is derived:
 
-* **Constants of `K R n`.** A constant `c` is read in `C` from the constant system of
-  `x₀ c + x₁ = 0`, which has the solution `(1, −c)` (`constValue`).
+* **Constants of `K R (nc + d)`.** A constant `c` is read in `C` from the constant system of
+  `x₀ c + x₁ = 0`, which has the solution `(1, −c)` (`constValue`). The constant systems go down
+  the tower by `split` to the height `nc` of the constants `K R nc` (`constRows`).
 * **Natural numbers.** When `y = m`, every row `r` of `[y, 1]` satisfies `r₀ = m r₁`, and some
   row has `r₁ ≠ 0`, so `m` is read off and checked (`natValue`). Degree bounds use it.
 * **Natural-number roots of `Σ cⱼ zʲ`.** A root `m` makes `(mʲ)ⱼ` an integer relation, so it is a
   root of every row polynomial over `ℚ`, and some row is nonzero. A root `m ≥ 1` of a nonzero
   `Σᵢ qᵢ zⁱ` of degree `d` has `m |q_d| ≤ Σ_{i<d} |qᵢ|`, so there are finitely many candidates,
-  and each is checked (`natRoots`). Over `K R n`, `r(m) = 0` is the constant system
+  and each is checked (`natRoots`). Over `K R (nc + d)`, `r(m) = 0` is the constant system
   `Σⱼ mʲ rⱼ = 0`, and a nonzero row over `C` gives the candidates (`natRootsK`). Weak
   normalization uses them.
 * **Integer roots of `Σ cⱼ zʲ`.** These are the natural roots at `z` and at `−z`. The residues
@@ -68,8 +71,8 @@ zero that contains `C` (`rows_iff_field`). Everything else is derived:
 A gcd on `R` (`NormalizedGCDMonoid`) only keeps fractions small. Common divisors are checked,
 not trusted. On a field `R` it is Mathlib's gcd of a group with zero.
 
-When `R` is a field, a constant of `C = K R 0` stands for an element of `R` (`K.toBase`), and
-rows given on these elements are lawful for `C` when they are lawful for `R`
+When `R` is a field and `nc = 0`, a constant of `C = K R 0` stands for an element of `R`
+(`K.toBase`), and rows given on these elements are lawful for `C` when they are lawful for `R`
 (`K.lawful_of_toBase`).
 
 A number field is `NumField p = ℚ[t]/(p)`, for an irreducible `p` given as a `Fact`. It computes
@@ -77,12 +80,16 @@ with Hex's `DensePoly ℚ` and takes its laws from Mathlib's `AdjoinRoot`. Hex's
 `NumberTower.Elem` and `AlgebraicNumber` have lawful fields only in Hex's theory, which does not
 compile with Mathlib v4.36.0.
 
-| Constants | `R` | `rows` | Stage |
+| Constants | `R`, `nc` | `rows` | Stage |
 | --- | --- | --- | --- |
-| `ℚ` | `ℤ` | one row, the rational values of `c₁, …, c_k` | 2, 5d |
-| `ℚ(γ₁, …, γₘ)`, for example `ℚ(π, e)` with `π, e` independent | `K ℤ m`, whose variables are the `γᵢ` | one row per monomial in the `γ`s, from `constRows m` over `K ℤ 0`, read in `ℚ` | 9 |
-| number fields | `NumField p` | one row per coordinate in `1, t, …, t^{d−1}`, from the remainders modulo `p` | 9 |
-| algebraic numbers | `NumField p`, for `p` the minimal polynomial of a primitive element of the field they generate | as for number fields | 9 |
+| `ℚ(γ₁, …, γₘ)`, for example `ℚ(π, e)` with `π, e` independent, and `ℚ` for `m = 0` | `ℤ`, `nc = m`, the `γᵢ` the constant variables | one row per monomial in the `γ`s, from `constRows` of `K ℤ m` over `K ℤ 0`, read in `ℚ`; for `m = 0`, the rational values | 2, 9, 12 |
+| number fields | `NumField p`, `nc = 0` | one row per coordinate in `1, t, …, t^{d−1}`, from the remainders modulo `p` | 9 |
+| algebraic numbers | `NumField p`, for `p` the minimal polynomial of a primitive element of the field they generate, `nc = 0` | as for number fields | 9 |
+
+With the constants as variables, `K ℤ (nc + d)` has one numerator and one denominator over `ℤ`,
+and the tests of coprimality at a point evaluate the `γᵢ` with the generators. In the model the
+constant variables are elements of `k`: `K.val k : K R (nc + d) →+* Model k d` sends each to its
+value under `K R nc →+* k`, and the generators to the variables of `Model k d`.
 
 ## Representation
 
@@ -150,33 +157,49 @@ inductive Gen (F : Type)
   | log (a : F)   -- t′ = a′ / a
   | exp (u : F)   -- t′ = u′ · t
 
-/-- `x`, then generators. The field of a tower of height `n` is `K R n`. -/
-inductive Tower (R : Type) : ℕ → Type
-  | x : Tower R 1                                                        -- x′ = 1
-  | step {n} (t : Tower R (n + 1)) (g : Gen (K R (n + 1))) : Tower R (n + 2)
+/-- `x`, then generators, over the constants `K R nc`. A tower with `d` generators has the
+field `K R (nc + d)`, and `nc + (d + 1)` is `(nc + d) + 1`, so a step adds the variable `0`. -/
+inductive Tower (R : Type) (nc : ℕ) : ℕ → Type
+  | x : Tower R nc 1                                                     -- x′ = 1
+  | step {d} (t : Tower R nc (d + 1)) (g : Gen (K R (nc + (d + 1)))) : Tower R nc (d + 2)
 
-structure Level (R : Type) (n : ℕ) where
-  integrate : K R n → Result R n                   -- (a)
-  solve : K R n → List (K R n) → Solution R n      -- (b): a basis and constraints over C
-  logRelations : LogProblem R n → Option (List ℤ)  -- exponents making a log-derivative
+structure Level (R : Type) (nc n : ℕ) where
+  integrate : K R n → Result R n                       -- (a)
+  solve : K R n → List (K R n) → Solution R nc n       -- (b): constraints over C
+  logRelations : LogProblem R nc n → Option (List ℤ)   -- log-derivative exponents
 
-def Level.below (L : Level R n) : Below R n         -- the oracles of the next step
-def Level.base : Level R 0                          -- the constants, D = 0
-def Level.step (B : Below R n) (v : Fin n → K R n) (m : Monomial (K R n))
-    (arg : Option (K R n)) : Level R (n + 1)       -- one step, with B as oracles
-def Level.x : Level R 1                             -- the primitive step with x′ = 1
-def stepLevel (t : Tower R (n + 1)) (g : Gen (K R (n + 1))) (L : Level R (n + 1)) :
-    Level R (n + 2)
-def Tower.level : Tower R n → Level R n
-def Tower.admissible : Tower R n → Bool             -- no step adds constants
+def Level.below (L : Level R nc n) : Below R nc n   -- the oracles of the next step
+def Level.base : Level R nc nc                      -- the constants, D = 0
+def Level.step (B : Below R nc n) (v : Fin ng → K R n) (m : Monomial (K R n))
+    (arg : Option (K R n)) : Level R nc (n + 1)    -- one step, with B as oracles
+def Level.x : Level R nc (nc + 1)                   -- x′ = 1, with D = 0 below
+def stepLevel (t : Tower R nc (d + 1)) (g : Gen (K R (nc + (d + 1))))
+    (L : Level R nc (nc + (d + 1))) : Level R nc (nc + (d + 2))
+def Tower.level : Tower R nc d → Level R nc (nc + d)
+def Tower.admissible : Tower R nc d → Bool          -- no step adds constants
 ```
 
-`Tower.der` holds the derivatives of the generators, the derivation of `K R n`. The programs
-read them from `Tower.derArray`, where each is computed once from those below, since each use of
-the function `Tower.der` computes them again. The level below sees `limitedIntegrate` and `risch`
-through `solve` (`Below.ofSolve`).
+The programs have one height `n`, that of the field `K R n`. The number `nc` of constants is a
+second index only where constants are stored: `Solution`, `LogProblem`, `Below` and `Level`
+take rows and coefficients over `K R nc`. Only a tower counts its generators, so that its
+induction lines up with the model, and its field is `K R (nc + d)`.
 
-At the base, `D = 0` on the constants. Only `0` has an elementary integral there, and
+* **Derivations.** A derivation is given by the derivatives of its `ng` generators,
+  `v : Fin ng → K R n`, and `K.der v` treats every later variable as a constant.
+* **Crossing to the constants.** `K.ofBase` lifts a constant of `K R nc` to `K R n`, and
+  `constRows` goes down by `split` until the height is `nc`. Both read the constants there with
+  `K.recast`, the identity of a field read at an equal height, and `0` at any other.
+* **Theorems.** They are stated in the model at `n = nc + d`. `K.val k (K.der v f)` is the
+  derivative of `K.val k f` in the model whose generator `i` has derivative `K.val k (v i)`, with
+  nothing to assume about the constants. The programs one height up (`lift`, `evalGen`, `join`,
+  `Monomial.tower`, `liftZ`, `toZPoly`) are elaborated without the expected type, so their
+  heights stay `nc + d` in the model.
+* **Derivatives of a tower.** `Tower.derArray` holds the derivatives of the generators, each
+  computed once from those below; `Tower.der` is its specification.
+
+The level below sees `limitedIntegrate` and `risch` through `solve` (`Below.ofSolve`).
+
+At the base, `D = 0` on the constants `K R nc`. Only `0` has an elementary integral there, and
 `f y = Σ cⱼ gⱼ` is linear algebra. Rational integration is the step `x`, the primitive case
 with `x′ = 1`.
 
@@ -195,11 +218,11 @@ with `x′ = 1`.
 This is the structure theorem in executable form.
 
 ```lean
-structure LogProblem (R : Type) (n : ℕ) where
-  b : K R n                     -- the fixed element
-  ws : List (K R n)             -- w₁, …, wₘ, one for each unknown integer λⱼ
-  logs : List (K R n)           -- logarithm arguments ℓₖ
-  coeffs : List (List (K R 0))  -- cⱼₖ, the multiple of ℓₖ′/ℓₖ in wⱼ
+structure LogProblem (R : Type) (nc n : ℕ) where
+  b : K R n                      -- the fixed element
+  ws : List (K R n)              -- w₁, …, wₘ, one for each unknown integer λⱼ
+  logs : List (K R n)            -- logarithm arguments ℓₖ
+  coeffs : List (List (K R nc))  -- cⱼₖ, the multiple of ℓₖ′/ℓₖ in wⱼ
 ```
 
 `logRelations p` returns the `λ ∈ ℤᵐ` that makes `x(λ) = b + Σⱼ λⱼ wⱼ` a logarithmic derivative
@@ -291,13 +314,13 @@ one below, since `D z / z` is `D l / l + e θ′/θ` plus a proper fraction for 
 `cⱼ`:
 
 ```lean
-structure Solution (R : Type) (n : ℕ) where
-  basis : List (K R n)        -- h₁, …, h_r
-  rows : List (List (K R 0))  -- equations Σⱼ aⱼ cⱼ + Σₗ bₗ dₗ = 0 over C
+structure Solution (R : Type) (nc n : ℕ) where
+  basis : List (K R n)         -- h₁, …, h_r
+  rows : List (List (K R nc))  -- equations Σⱼ aⱼ cⱼ + Σₗ bₗ dₗ = 0 over C
 ```
 
 The solutions are `y = Σₗ dₗ hₗ` for the constants `(c, d)` that satisfy the rows. In the model
-this holds with `y` in `Model k n` and the constants in `k`. Rows accumulate unreduced through the
+this holds with `y` in `Model k d` and the constants in `k`, for the field `K R (nc + d)`. Rows accumulate unreduced through the
 recursion.
 
 * **Linear algebra over `C`** is Hex's row reduction (`HexRowReduce`). Its answers are
@@ -369,8 +392,9 @@ derived from `solve` meet the specifications that the integration steps assume.
 
 * **The model.** For a field `k` that is a `C`-algebra, `Model k n` is the field of rational
   functions in `n` variables over `k`. `modelDer w` is its derivation that vanishes on `k` and
-  sends generator `i` to `w i`. `K.val : K R n →+* Model k n` is injective, and
-  `val (der v f) = modelDer (val ∘ v) (val f)`.
+  sends generator `i` to `w i`. `K.val k : K R (nc + n) →+* Model k n` sends the generators to
+  the variables and each constant variable to its value under `K R nc →+* k`. It is injective,
+  and `val (der v f) = modelDer (val ∘ v) (val f)` for `v : Fin n → K R (nc + n)`.
 * **The step in the model.** `Model k (n + 1)` is the field of fractions of `(Model k n)[X]`,
   with `X` the newest generator.
   * When the lower generators keep their derivatives, the derivation is `stepDer`: the
@@ -442,10 +466,10 @@ A program may use what an earlier `Proof.lean` defines. The quotient rule in
 | Directory | `Program.lean` | `Proof.lean` |
 | --- | --- | --- |
 | `Poly/` | `Poly n R`, Hex's `MvPoly` in the lexicographic order; exact division; the checked common divisor, with a test of coprimality at a point | Hex's derivative is `MvPolynomial.pderiv`; `lift` is the inclusion of the coefficients in variable `0` |
-| `Field/` | `Frac n R`, a numerator and a denominator, with Henrici's arithmetic, the unit of the denominator normalized, and denominators `1` without gcds | the quotient `K R n`, its `Field` instance, the equivalence with `FractionRing (MvPolynomial (Fin n) R)`, `lift : K R n →+* K R (n + 1)` |
+| `Field/` | `Frac n R`, a numerator and a denominator, with Henrici's arithmetic, the unit of the denominator normalized, and denominators `1` without gcds | the quotient `K R n`, its `Field` instance, the equivalence with `FractionRing (MvPolynomial (Fin n) R)`, `lift : K R n →+* K R (n + 1)`; `K.recast`, a field read at an equal height |
 | `Der/` | the derivation of a polynomial, the quotient rule | `der` on `K R n`, as a `Derivation` |
 | `Step/` | the view of a polynomial in the newest generator over `K R n`, the canonical form, `join`; `coprimeAt`, coprimality by a resultant at a point | `stepHom`, `split`, `join (split f) = f`; a nonzero resultant at a point makes the two parts coprime over `K R n` |
-| `Constants/` | `RationalRelations`, the value of a row at a vector, the rows for `ℤ`; `natValue`, the natural number equal to a constant of `C`, from the rows; `natRoots`, the natural roots of `Σ cⱼ zʲ` over `C`, from a nonzero row and a bound over `ℚ` | `LawfulRationalRelations`, its proofs for `ℤ` and for `K ℤ 0` through the rational value, the rational relations in a field of characteristic zero; `natValue` finds every natural number; `natRoots` finds exactly the natural roots; over a field `R`, the element `K.toBase` of `R` that a constant stands for, an injective ring homomorphism, and lawful rows on `C` from lawful rows on `R` |
+| `Constants/` | `RationalRelations`, the value of a row at a vector; `natValue`, the natural number equal to a constant of `C`, from the rows; `natRoots`, the natural roots of `Σ cⱼ zʲ` over `C`, from a nonzero row and a bound over `ℚ` | `LawfulRationalRelations`, the rational value of a constant of `K ℤ 0`, the rational relations in a field of characteristic zero; `natValue` finds every natural number; `natRoots` finds exactly the natural roots; over a field `R`, the element `K.toBase` of `R` that a constant stands for, an injective ring homomorphism, and lawful rows on `C` from lawful rows on `R` |
 | `Model/` | none | `Model k n` and `modelDer`, `K.val` and `val_der`, the step in the model (`stepDer`, `stepVal`), admissibility, Liouville forms |
 | `Monomial/` | the newest generator as a primitive or hyperexponential monomial, the derivation `polyD` of `F[θ]` | `polyD` is the derivation of the tower on polynomials in `θ` |
 | `Hermite/` | the canonical representation, Yun's squarefree factorization, Hermite reduction; every Bézout step, exact division and the simplicity of the result checked | `f = D g + h + r` for every result, with the special part of degree below `k`; the canonical representation has a proper normal part; when every squarefree normal polynomial is coprime to its derivative, as in an admissible tower, the checks pass and `hermiteReduce` never fails |
@@ -458,11 +482,11 @@ A program may use what an earlier `Proof.lean` defines. The quotient rule in
 | `Level/` | `Gen` and `Tower`, with the derivatives of the generators, and `Tower.derArray` computing each once; `Level`, and its oracles `Level.below` through `Below.ofSolve`; the level of the constants, one step with the level below as oracles, the level of `x`, `stepLevel` and `Tower.level`; the check `Tower.admissible`; `Tower.integrate` and `Tower.solve` | `derArray` holds the derivatives; the level of the constants meets its specification, and so does the level after one admissible step, a logarithm of a nonzero argument, so every level of an admissible tower does; an answer of integration passes the check of its derivative in every tower, so it is a Liouville form in an admissible one; `nonelementary` means no Liouville form, and `solve` is exact; the check holds exactly for admissible towers, and `x` is admissible |
 | `Liouville/` | none | `F(θ)` with `θ` transcendental and no new constants is a field of fractions of `F[X]` with the derivation `stepDer`, and a transcendental logarithm or exponential is a Liouville extension, by the coefficient problems of `Reduced/`; elementary extensions, towers of algebraic, logarithmic and exponential steps adding no constants, are Liouville, with Mathlib's algebraic step and composition; so after `nonelementary` the integrand has no antiderivative in an elementary extension of the model |
 | `NumField/` | representatives of `ℚ[t]/(p)` in Hex's `DensePoly ℚ`: the product reduced modulo `p`, the inverse from the extended gcd of the remainder with `p`, powers, and equality of remainders; `t² + 1` for `ℚ(i)` | the quotient `NumField p`, valued in Mathlib's `AdjoinRoot`; its `Field` instance for an irreducible `p`, a `Fact`, with the laws transported, as for `K R n`; the inverse, since the extended gcd of a nonzero class is a nonzero constant; `CharZero` and the equivalence with `AdjoinRoot`; the remainder `canon` has degree below `deg p`, so an integer combination vanishes exactly when its coordinates do |
-| `ConstantFields/` | the rows of `ℚ(γ₁, …, γₘ)`, with `R = K ℤ m`: `constRows m` at the elements of `K ℤ m`, read in `ℚ`; the rows of a number field, one per coordinate of the remainders | the rows of `ℚ(γ₁, …, γₘ)` are lawful: by `constRows_spec` over `ℚ`, they hold at a rational vector exactly when its combination of the values in the model of `K ℤ m` vanishes, and the model is injective; the rows of a number field are lawful by the coordinates |
+| `ConstantFields/` | the rows of `ℚ(γ₁, …, γₘ)`, with `R = ℤ` and `C = K ℤ m`: `constRows` from `K ℤ m` to `K ℤ 0`, read in `ℚ`; the rows of a number field, one per coordinate of the remainders | the rows of `ℚ(γ₁, …, γₘ)` are lawful: by `constRows_spec` over `ℚ`, they hold at a rational vector exactly when its combination of the values in the model of `K ℤ (0 + m)` vanishes, `K.recast` reads `K ℤ m` there, and the model is injective; the rows of a number field are lawful by the coordinates |
 | `Elementary/` | answers `v + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` and their derivative computed without the roots; `Below`, the level below as oracles: limited integration, the Risch equation `y′ + f y = g`, `integrate`, `solve` and `logRelations`; `Below.ofSolve`, with the first two derived from `solve` | an answer that passes the check is a Liouville form of the integrand; `Below.Spec`, the specification of the level below, which the level of the constants meets, and `Below.ofSolve` meets when `solve`, `integrate` and `logRelations` meet theirs; the answer a step assembles passes the check, the log terms of the logarithmic part with the computation of `logDeriv` and those from below once lifted |
 | `Primitive/` | the polynomial part for a primitive `θ`, by limited integration below; integration at a primitive step | its answers pass the check; when the level below meets its specification and `θ` is `x` over the constants or a logarithm, the coefficient problems of `Reduced/` are solved below and `nonelementary` means no Liouville form |
 | `Hyperexp/` | the Laurent part `Σᵢ pᵢ θⁱ` for a hyperexponential `θ` with `θ′ = w₀ θ`, each power `i ≠ 0` integrated as `yᵢ θⁱ` with `yᵢ′ + i w₀ yᵢ = pᵢ` from the Risch equation below, and `p₀` integrated below; integration at a hyperexponential step | its answers pass the check; when the level below meets its specification and `θ = exp u`, the Risch equations of `Reduced/` are solved below, `p₀` is integrated below, and `nonelementary` means no Liouville form |
-| `Solve/` | `Solution`; `solveRows`, a solution of rows over `C` with given first coordinates, by `HexRowReduce`; `constRows`, constant systems through `split` down the tower; `constValue`, a constant of `K R n` in `C`; `natRootsK`, the natural roots of a polynomial over `K R n`; limited integration and the Risch equation from `solve`; `solve` at the constants | `Solution.Exact`, the specification of `solve`; the answers of `solveRows` are certificates over any field that contains `C`; constant systems, `constValue` and `natRootsK` are exact; the derived oracles are sound and complete; `solve` at the constants is exact |
+| `Solve/` | `Solution`; `solveRows`, a solution of rows over `C` with given first coordinates, by `HexRowReduce`; `K.ofBase`, a constant of `C` in `K R n`; `constRows`, constant systems through `split` down the tower to the height `nc`; `constValue`, a constant of `K R n` in `C`; `natRootsK`, the natural roots of a polynomial over `K R n`; limited integration and the Risch equation from `solve`; `solve` at the constants | `Solution.Exact`, the specification of `solve`; the answers of `solveRows` are certificates over any field that contains `C`; constant systems, `constValue` and `natRootsK` are exact; the derived oracles are sound and complete; `solve` at the constants is exact |
 | `ParamRde/` | `solveStep`, `solve` at a step: `normalReduce`, `specialReduce`, `degreeBound` and `polyRdeA`, with the basis `rₗ / (θˢ h q)` and rows for the coefficients above the bound | exact at one step in an admissible tower when the level below meets its specification: a solution gives a polynomial `θˢ h q y` within the degree bound, and each reduction is an equivalence |
 | `PolyRde/` | `q′ + b q = Σⱼ cⱼ Gⱼ` for `q ∈ F[θ]` with `deg q ≤ N`: division from the top for `deg b ≥ 1`, and for `b ∈ F` the coefficients from the top by `solve` below, each step reduced by eliminating the coefficients of the basis with the rows; `a q′ + b q = Σⱼ cⱼ Gⱼ` by Rothstein's SPDE: divide out `gcd(a, b)`, then `q = a h + Σⱼ cⱼ rⱼ` from `b rⱼ + a sⱼ = Gⱼ` | exact for every `N`: a solution minus the quotients would have its leading coefficient where the remainders vanish, and the coefficients from the top keep an invariant, which the reduction keeps since an elimination step loses a coordinate of every solution and gives it back as `−Σ_{j ≠ a} σⱼ xⱼ` (`reduce_values`); SPDE by coprimality of `a` and `b`, each step lowering the bound by `deg a ≥ 1` |
 | `Denominator/` | the weak normalizer `q = ∏ₙ gcd(A − n B, d₁)ⁿ` over the natural roots of `res_θ(d₁, A − z B)`; the normal denominator `h = gcd(e, ∂e) / gcd(p, ∂p)`; the reduced equation `a z′ + b z = Σⱼ cⱼ Gⱼ` for `z = h q y` | at a normal irreducible `P`, orders are multiplicities of a root of `P`; `f − q′/q` has no positive integer residue at a simple pole; for a weakly normalized `f`, a pole of order `μ` of a solution forces `μ + max(1, ν_P(d)) ≤ ν_P(e)`, so `h y` has no normal pole; the reduced equation is equivalent, with `a(0) ≠ 0` for `θ = exp u`, and in an admissible tower `z` is a polynomial, divided by a power of `θ` for `θ = exp u` |
@@ -515,6 +539,7 @@ Mathlib v4.36.0; `Bridge/Extra.lean` adds what they lack.
 | 9 | `NumField/`, `ConstantFields/`: `ℚ(γ₁, …, γₘ)`, number fields and algebraic numbers as constants; a benchmark driver with one verified integrator per constant field, in [`RischExpLogFrontend/`](../RischExpLogFrontend/README.md) | instances lawful; Hebisch cases measured at 1 s | done |
 | 10 | `PolyRde/`: the solutions of each coefficient step reduced to a basis of their solution space before the next | the basis within the parameters plus one; the Hebisch timeouts measured again | done; `solve (−1) [xᵏ log x]` over `ℚ(x, log x)` keeps a basis of one element, and the Hebisch suite verifies 9,649 of 10,335 |
 | 11 | `Poly/`, `Step/`, `Level/`, `Hermite/`: coprimality by a resultant at a point, in the checked common divisor and in `split`; common divisors with a normalized leading coefficient; the derivatives of the generators computed once per level; Hex's gcd without cofactors, and one cofactor where one is used | `split` proved as before; the Hebisch timeouts measured again | done; the Hebisch suite verifies 10,034 of 10,335 |
+| 12 | Constants as variables: `C = K R nc`, the last `nc` variables of each field, with derivative `0`. The programs at one height `n`, with `nc` an index of the structures that store constants, derivations on the generators, and `K.ofBase` and `constRows` reading the constants at the height `nc` with `K.recast`; towers by their number of generators `d`, with the field `K R (nc + d)`; `K.val k : K R (nc + d) →+* Model k d`, the constant variables in `k`. `ℚ(γ₁, …, γₘ)` over `R = ℤ`, and `ℚ` its case `m = 0`, with one rows instance on `K ℤ m`. Removed: the coefficient field `K ℤ m` and its rows through `K.toBase`, the rows of `ℤ` and `K ℤ 0`, and the frontend's separate version over `ℚ` | the theorems of towers, levels and constants stated in the model at `nc + d` and proved; the Hebisch suite measured again | done; the Hebisch suite verifies 10,142 of 10,335, with a median of 5 ms for a verified case |
 
 Compiled timings in `K ℤ n` at stage 1, in microseconds per operation. The tower is
 `x, eˣ, log x`. `f` and `g` are a quadratic over a quadratic and a quartic over a cubic in

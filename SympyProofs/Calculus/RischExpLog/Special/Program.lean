@@ -25,7 +25,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ}
+  {nc n : ℕ}
 
 /-- The Laurent part `Q / θᵏ` of `G`, as `(Q, k)`, and its proper fraction with a normal
 denominator, from the canonical representation `G = p + s / θᵏ + c / e`. -/
@@ -46,12 +46,12 @@ def Monomial.logDer : Monomial (K R n) → K R n
 
 /-- The integer `t` that makes `α + t w` a logarithmic derivative, from `logRelations` below,
 or `0`. -/
-def specialDegree (B : Below R n) (α w : K R n) : ℕ := logDegree B α (-w)
+def specialDegree (B : Below R nc n) (α w : K R n) : ℕ := logDegree B α (-w)
 
 /-- The equation after the special denominator: every solution is `z = r / θˢ`, with `r` a
 polynomial solving `A r′ + B r = Σⱼ cⱼ Hⱼ` and the `cⱼ` satisfying the rows. -/
 structure SpecialReduction (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] (n : ℕ) where
+    [NormalizedGCDMonoid R] (nc n : ℕ) where
   /-- The power of `θ` in the special denominator. -/
   s : ℕ
   /-- `A = θ^{k_b} a`. -/
@@ -61,7 +61,7 @@ structure SpecialReduction (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] 
   /-- `Hⱼ = θ^{s + k_b} Qⱼ / θ^{kⱼ}`. -/
   Hs : List (DensePoly (K R n))
   /-- `Σⱼ cⱼ Fⱼ = 0` for the proper fractions `Fⱼ` of the `Gⱼ`, as rows over `C`. -/
-  rows : List (List (K R 0))
+  rows : List (List (K R nc))
 
 /-- `b = bNum / θ^bExp` as `bₙ / θ^{k_b}` with `θ ∤ bₙ` or `k_b = 0`. -/
 def reduceLaurent (bNum : DensePoly (K R n)) (bExp : ℕ) : DensePoly (K R n) × ℕ :=
@@ -75,7 +75,7 @@ def maxPole (parts : List (DensePoly (K R n) × ℕ × K R (n + 1))) : ℕ :=
 /-- The power `s` of the special denominator, for `b = bₙ / θ^{k_b}` and the largest pole order
 `e` of the right sides: `e − k_b`, and for `θ = exp u` with `k_b = 0` and `bₙ(0) ≠ 0` also the
 integer `t` that makes `−bₙ(0) / a(0) + t u′` a logarithmic derivative below. -/
-def specialExp (B : Below R n) (m : Monomial (K R n)) (a bn : DensePoly (K R n)) (kb e : ℕ) :
+def specialExp (B : Below R nc n) (m : Monomial (K R n)) (a bn : DensePoly (K R n)) (kb e : ℕ) :
     ℕ :=
   match m with
   | .prim _ => e - kb
@@ -86,8 +86,8 @@ def specialExp (B : Below R n) (m : Monomial (K R n)) (a bn : DensePoly (K R n))
 
 /-- The special denominator and the polynomial right side of `a z′ + b z = Σⱼ cⱼ Gⱼ`, for
 `b = bNum / θ^bExp`. -/
-def specialReduce (B : Below R n) (m : Monomial (K R n)) (a bNum : DensePoly (K R n))
-    (bExp : ℕ) (Gs : List (K R (n + 1))) : SpecialReduction R n :=
+def specialReduce (B : Below R nc n) (m : Monomial (K R n)) (a bNum : DensePoly (K R n))
+    (bExp : ℕ) (Gs : List (K R (n + 1))) : SpecialReduction R nc n :=
   let bk := reduceLaurent bNum bExp
   let parts := Gs.map (laurentPart m)
   let s := specialExp B m a bk.1 bk.2 (maxPole parts)

@@ -30,20 +30,20 @@ open Polynomial
 section Rho
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {Ω : Type} [Field Ω] (ι : K R 0 →+* Ω)
+  {nc : ℕ} {Ω : Type} [Field Ω] (ι : K R nc →+* Ω)
 
 open Hex
 
-theorem toPolynomial_linFactor (c : K R 0) : Bridge.toPolynomial (linFactor c) = X - C c := by
+theorem toPolynomial_linFactor (c : K R nc) : Bridge.toPolynomial (linFactor c) = X - C c := by
   rw [linFactor, Bridge.toPolynomial_sub, Bridge.toPolynomial_monomial, Bridge.toPolynomial_C,
     ← C_mul_X_pow_eq_monomial, C_1, one_mul, pow_one]
 
 /-- Horner's rule from index `a`: the coefficients `cⱼ N^{N−(a+j)}` in powers of `z − s`, at
 `z = N σ + s`, give `N^{N−a} Σⱼ cⱼ σʲ`. -/
-theorem eval_shift_aux (s : K R 0) (N : ℕ) (σ : Ω) :
-    ∀ (cs : List (K R 0)) (a : ℕ), a + cs.length ≤ N + 1 →
+theorem eval_shift_aux (s : K R nc) (N : ℕ) (σ : Ω) :
+    ∀ (cs : List (K R nc)) (a : ℕ), a + cs.length ≤ N + 1 →
       ((Bridge.toPolynomial (((List.range' a cs.length).zip cs).foldr (fun ic acc =>
-          acc * linFactor s + DensePoly.C (ic.2 * (N : K R 0) ^ (N - ic.1))) 0)).map ι).eval
+          acc * linFactor s + DensePoly.C (ic.2 * (N : K R nc) ^ (N - ic.1))) 0)).map ι).eval
         ((N : Ω) * σ + ι s) =
         (N : Ω) ^ (N - a) * ((listPoly cs).map ι).eval σ
   | [], a, _ => by simp [listPoly]
@@ -65,7 +65,7 @@ theorem eval_shift_aux (s : K R 0) (N : ℕ) (σ : Ω) :
       ring
 
 /-- `T(N σ + s_{N−1}) = N^N S(σ)` for `T = shiftRoots S`. -/
-theorem eval_shiftRoots (ss : List (K R 0)) (σ : Ω) :
+theorem eval_shiftRoots (ss : List (K R nc)) (σ : Ω) :
     ((Bridge.toPolynomial (shiftRoots ss)).map ι).eval
         (((ss.length - 1 : ℕ) : Ω) * σ + ι (ss.getD (ss.length - 1 - 1) 0)) =
       ((ss.length - 1 : ℕ) : Ω) ^ (ss.length - 1) * ((listPoly ss).map ι).eval σ := by
@@ -73,14 +73,14 @@ theorem eval_shiftRoots (ss : List (K R 0)) (σ : Ω) :
   rw [Nat.sub_zero] at h
   rw [← h, shiftRoots, List.range_eq_range']
 
-theorem toPolynomial_foldr_mul (l : List (DensePoly (K R 0))) :
+theorem toPolynomial_foldr_mul (l : List (DensePoly (K R nc))) :
     Bridge.toPolynomial (l.foldr (· * ·) 1) = (l.map Bridge.toPolynomial).prod := by
   induction l with
   | nil => simp [Bridge.toPolynomial_one]
   | cons a l ih => rw [List.foldr_cons, Bridge.toPolynomial_mul, ih, List.map_cons, List.prod_cons]
 
 /-- Every root of `S` is `ρ_Q` plus an integer, for `ρ_Q` from `rhoRep`. -/
-theorem rhoRep_sound [RationalRelations (K R 0)] [CharZero Ω] {ss : List (K R 0)} {ρ : K R 0}
+theorem rhoRep_sound [RationalRelations (K R nc)] [CharZero Ω] {ss : List (K R nc)} {ρ : K R nc}
     (h : rhoRep ss = some ρ) {σ : Ω} (hσ : ((listPoly ss).map ι).eval σ = 0) :
     ∃ z : ℤ, σ = ι ρ + z := by
   unfold rhoRep at h
@@ -99,7 +99,7 @@ theorem rhoRep_sound [RationalRelations (K R 0)] [CharZero Ω] {ss : List (K R 0
     have hN0 : (N : Ω) ≠ 0 := Nat.cast_ne_zero.mpr h0.1
     set rs := (t₀ :: ts).filter fun t => (t - t₀) % (N : ℤ) == 0
     have hdvd : Bridge.toPolynomial T ∣ Bridge.toPolynomial
-        ((rs.map fun t => polyPow (linFactor ((t : ℤ) : K R 0)) N).foldr (· * ·) 1) := by
+        ((rs.map fun t => polyPow (linFactor ((t : ℤ) : K R nc)) N).foldr (· * ·) 1) := by
       rw [← EuclideanDomain.mod_eq_zero, ← Bridge.toPolynomial_mod, hP, Bridge.toPolynomial_zero]
     have hTe : ((Bridge.toPolynomial T).map ι).eval ((N : Ω) * σ + ι s) = 0 := by
       rw [← hT, eval_shiftRoots, hσ, mul_zero]
@@ -126,12 +126,12 @@ end Rho
 section Pieces
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ} (k : Type) [Field k] [Algebra (K R 0) k]
+  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 open Hex
 
 /-- A nonzero polynomial with a root is not constant. -/
-theorem one_lt_size_of_aeval {P : DensePoly (K R n)} (hP : P ≠ 0)
+theorem one_lt_size_of_aeval {P : DensePoly (K R (nc + n))} (hP : P ≠ 0)
     {β : AlgebraicClosure (Model k n)} (hβ : aeval β (polyVal k P) = 0) : 1 < P.size := by
   by_contra h
   have hP' := polyVal_ne_zero k hP
@@ -141,7 +141,7 @@ theorem one_lt_size_of_aeval {P : DensePoly (K R n)} (hP : P ≠ 0)
 
 /-- A refinement keeps the pieces nonzero divisors of `D`, and a root of a piece is a root of one
 of its parts. -/
-theorem refineBy_spec (a D : DensePoly (K R n)) (Ps : List (DensePoly (K R n)))
+theorem refineBy_spec (a D : DensePoly (K R (nc + n))) (Ps : List (DensePoly (K R (nc + n))))
     (hPs : ∀ P ∈ Ps, P ≠ 0 ∧ Bridge.toPolynomial P ∣ Bridge.toPolynomial D) :
     (∀ P ∈ refineBy a Ps, P ≠ 0 ∧ Bridge.toPolynomial P ∣ Bridge.toPolynomial D) ∧
     ∀ β : AlgebraicClosure (Model k n), (∃ P ∈ Ps, aeval β (polyVal k P) = 0) →
@@ -172,9 +172,9 @@ theorem refineBy_spec (a D : DensePoly (K R n)) (Ps : List (DensePoly (K R n)))
     · exact ⟨_, hmem _ (Or.inr rfl) hq0 h, h⟩
 
 /-- Refinements keep the pieces nonzero divisors of `D` and the roots of the start. -/
-theorem foldr_refineBy_spec (D : DensePoly (K R n)) (init : List (DensePoly (K R n)))
+theorem foldr_refineBy_spec (D : DensePoly (K R (nc + n))) (init : List (DensePoly (K R (nc + n))))
     (hinit : ∀ P ∈ init, P ≠ 0 ∧ Bridge.toPolynomial P ∣ Bridge.toPolynomial D) :
-    ∀ as : List (DensePoly (K R n)),
+    ∀ as : List (DensePoly (K R (nc + n))),
       (∀ P ∈ as.foldr refineBy init, P ≠ 0 ∧ Bridge.toPolynomial P ∣ Bridge.toPolynomial D) ∧
       ∀ β : AlgebraicClosure (Model k n), (∃ P ∈ init, aeval β (polyVal k P) = 0) →
         ∃ P ∈ as.foldr refineBy init, aeval β (polyVal k P) = 0
@@ -185,7 +185,7 @@ theorem foldr_refineBy_spec (D : DensePoly (K R n)) (init : List (DensePoly (K R
     exact ⟨h3, fun β hβ => h4 β (h2 β hβ)⟩
 
 /-- The pieces are nonzero divisors of `d`, and every root of `d` is a root of a piece. -/
-theorem pieces_spec {d : DensePoly (K R n)} (hd : d ≠ 0) (logs : List (K R (n + 1))) :
+theorem pieces_spec {d : DensePoly (K R (nc + n))} (hd : d ≠ 0) (logs : List (K R (nc + (n + 1)))) :
     (∀ P ∈ pieces d logs, P ≠ 0 ∧ Bridge.toPolynomial P ∣ Bridge.toPolynomial d) ∧
     ∀ β : AlgebraicClosure (Model k n), aeval β (polyVal k d) = 0 →
       ∃ P ∈ pieces d logs, aeval β (polyVal k P) = 0 := by
@@ -203,7 +203,8 @@ end Pieces
 section Checks
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ} (k : Type) [Field k] [Algebra (K R 0) k] (v : Fin n → K R n) (m : Monomial (K R n))
+  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+      (m : Monomial (K R (nc + n)))
 
 open Hex
 
@@ -227,7 +228,7 @@ theorem mapM_option_forall₂ {α β : Type} {f : α → Option β} :
         subst h
         exact List.Forall₂.cons hfa (mapM_option_forall₂ hl)
 
-omit [Field k] [Algebra (K R 0) k] in
+omit [Field k] [Algebra (K R nc) k] in
 theorem forall₂_getD {α β : Type} {P : α → β → Prop} {a : α} {b : β} :
     ∀ {l : List α} {l' : List β}, List.Forall₂ P l l' → ∀ j < l.length, P (l.getD j a) (l'.getD j b)
   | [], [], _, j, hj => absurd hj (Nat.not_lt_zero _)
@@ -237,28 +238,29 @@ theorem forall₂_getD {α β : Type} {P : α → β → Prop} {a : α} {b : β}
     | succ j => exact forall₂_getD h j (by simpa using hj)
 
 /-- The constants `C` in an algebraic closure of the model. -/
-noncomputable def cVal (n : ℕ) : K R 0 →+* AlgebraicClosure (Model k n) :=
+noncomputable def cVal (n : ℕ) : K R nc →+* AlgebraicClosure (Model k n) :=
   (algebraMap (Model k n) (AlgebraicClosure (Model k n))).comp
-    ((algebraMap k (Model k n)).comp (algebraMap (K R 0) k))
+    ((algebraMap k (Model k n)).comp (algebraMap (K R nc) k))
 
-theorem closureVal_ofBase (c : K R 0) : closureVal k (K.ofBase n c) = cVal k n c := by
+theorem closureVal_ofBase (c : K R nc) : closureVal k (K.ofBase (nc + n) c) = cVal k n c := by
   simp only [closureVal, cVal, RingHom.comp_apply, K.val_ofBase]
 
-theorem aeval_mod {x Q : DensePoly (K R n)} {β : AlgebraicClosure (Model k n)}
+theorem aeval_mod {x Q : DensePoly (K R (nc + n))} {β : AlgebraicClosure (Model k n)}
     (hβ : aeval β (polyVal k Q) = 0) : aeval β (polyVal k (x % Q)) = aeval β (polyVal k x) := by
   have hdm := EuclideanDomain.div_add_mod (polyVal k x) (polyVal k Q)
   rw [polyVal_mod]
   conv_rhs => rw [← hdm]
   rw [map_add, map_mul, hβ, zero_mul, zero_add]
 
-theorem constOf_some {p : DensePoly (K R n)} {c : K R 0} (h : constOf p = some c) :
-    polyVal k p = C (algebraMap k (Model k n) (algebraMap (K R 0) k c)) := by
+theorem constOf_some {p : DensePoly (K R (nc + n))} {c : K R nc}
+    (h : constOf (nc := nc) p = some c) :
+    polyVal k p = C (algebraMap k (Model k n) (algebraMap (K R nc) k c)) := by
   unfold constOf at h
   split_ifs at h with hs
   rw [polyVal_of_size_le_one k hs, ← constValue_some h, K.val_ofBase]
 
 /-- At a root `β` of `Q` with `A(β) = z B(β)`, `res_θ(Q, A − z B)` vanishes at `z`. -/
-theorem eval_resultant_root [CharZero R] {Q A B : DensePoly (K R n)} (hQ : Q ≠ 0)
+theorem eval_resultant_root [CharZero R] {Q A B : DensePoly (K R (nc + n))} (hQ : Q ≠ 0)
     {β : AlgebraicClosure (Model k n)} (hβ : aeval β (polyVal k Q) = 0)
     {z : AlgebraicClosure (Model k n)} (hz : aeval β (polyVal k A) = z * aeval β (polyVal k B)) :
     ((Bridge.toPolynomial (DensePoly.resultant (constZ Q) (subZMul A B))).map
@@ -273,16 +275,17 @@ theorem eval_resultant_root [CharZero R] {Q A B : DensePoly (K R n)} (hQ : Q ≠
 
 /-- What the checks of a piece give at a root `β` of `Q`: `(D d)(β) ≠ 0`,
 `Qⱼ(β) = γⱼ (D d)(β)`, and `Q_b(β) = (ρ + z) (D d)(β)` for an integer `z`. -/
-theorem pieceResidues_sound [CharZero R] [RationalRelations (K R 0)]
-    {d Qb Q : DensePoly (K R n)} {Qs : List (DensePoly (K R n))} {ρ : K R 0} {γs : List (K R 0)}
-    (h : pieceResidues v m d Qb Qs Q = some (ρ, γs)) (hQ : Q ≠ 0)
+theorem pieceResidues_sound [CharZero R] [RationalRelations (K R nc)]
+    {d Qb Q : DensePoly (K R (nc + n))} {Qs : List (DensePoly (K R (nc + n)))} {ρ : K R nc}
+        {γs : List (K R nc)}
+    (h : pieceResidues (nc := nc) v m d Qb Qs Q = some (ρ, γs)) (hQ : Q ≠ 0)
     {β : AlgebraicClosure (Model k n)} (hβ : aeval β (polyVal k Q) = 0) :
     aeval β (polyVal k (polyD v m d)) ≠ 0 ∧
     List.Forall₂ (fun Qj γ => aeval β (polyVal k Qj) =
       cVal k n γ * aeval β (polyVal k (polyD v m d))) Qs γs ∧
     ∃ z : ℤ, aeval β (polyVal k Qb) = (cVal k n ρ + z) * aeval β (polyVal k (polyD v m d)) := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
   have : CharZero (AlgebraicClosure (Model k n)) :=
     charZero_of_injective_algebraMap (algebraMap (Model k n) _).injective
   unfold pieceResidues at h
@@ -315,7 +318,8 @@ theorem pieceResidues_sound [CharZero R] [RationalRelations (K R 0)]
           ext i
           rw [coeff_map, coeff_map, coeff_listPoly, Bridge.coeff_toPolynomial]
           by_cases hi : i < S.size
-          · have h4 := forall₂_getD (a := (0 : K R n)) (b := (0 : K R 0)) hf i (by simpa using hi)
+          · have h4 := forall₂_getD (a := (0 : K R (nc + n))) (b := (0 : K R nc)) hf i
+              (by simpa using hi)
             rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi,
               Option.map_some, Option.getD_some] at h4
             rw [← constValue_some h4, closureVal_ofBase]
@@ -537,8 +541,8 @@ end LogDerivInt
 section Sound
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R 0) k] (v : Fin n → K R n)
-  (m : Monomial (K R n))
+  {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  (m : Monomial (K R (nc + n)))
 
 open Hex
 
@@ -560,12 +564,13 @@ theorem coeff_one_polyVal_deriv : (polyVal k m.deriv).coeff 1 = K.val k m.logDer
     rw [polyVal_monomial, coeff_monomial_same]
 
 /-- `Q_b + Σⱼ λⱼ Qⱼ` in the model, for `quots = Q_b :: Q₁ :: …`. -/
-noncomputable def comboPoly (quots : List (DensePoly (K R n))) (ls : List ℤ) : (Model k n)[X] :=
+noncomputable def comboPoly (quots : List (DensePoly (K R (nc + n)))) (ls : List ℤ) :
+    (Model k n)[X] :=
   polyVal k (quots.headD 0) +
     listDot (ls.map fun a : ℤ => C (a : Model k n)) (quots.tail.map (polyVal k))
 
 omit [CharZero R] in
-theorem aeval_comboPoly (quots : List (DensePoly (K R n))) (ls : List ℤ)
+theorem aeval_comboPoly (quots : List (DensePoly (K R (nc + n)))) (ls : List ℤ)
     (β : AlgebraicClosure (Model k n)) :
     aeval β (comboPoly k quots ls) = aeval β (polyVal k (quots.headD 0)) +
       listDot (ls.map fun a : ℤ => (a : AlgebraicClosure (Model k n)))
@@ -581,7 +586,7 @@ theorem aeval_comboPoly (quots : List (DensePoly (K R n))) (ls : List ℤ)
   simp
 
 omit [CharZero R] in
-theorem natDegree_comboPoly_le {quots : List (DensePoly (K R n))} (ls : List ℤ) {N : ℕ}
+theorem natDegree_comboPoly_le {quots : List (DensePoly (K R (nc + n)))} (ls : List ℤ) {N : ℕ}
     (hdeg : ∀ Q ∈ quots, (polyVal k Q).natDegree ≤ N) : (comboPoly k quots ls).natDegree ≤ N := by
   rw [natDegree_le_iff_coeff_eq_zero]
   intro j hj
@@ -611,11 +616,13 @@ theorem natDegree_comboPoly_le {quots : List (DensePoly (K R n))} (ls : List ℤ
     listDot_map_zero]
 
 /-- Where the residue rows hold at integers, every residue at a root `β` of `d` is an integer. -/
-theorem residueRows_residues [RationalRelations (K R 0)] {d : DensePoly (K R n)} (hd0 : d ≠ 0)
-    {quots : List (DensePoly (K R n))} {logs : List (K R (n + 1))} {rows : List (List (K R 0))}
-    (hr : residueRows v m d quots logs = some rows) (es ls : List ℤ)
+theorem residueRows_residues [RationalRelations (K R nc)] {d : DensePoly (K R (nc + n))}
+    (hd0 : d ≠ 0)
+    {quots : List (DensePoly (K R (nc + n)))} {logs : List (K R (nc + (n + 1)))}
+        {rows : List (List (K R nc))}
+    (hr : residueRows (nc := nc) v m d quots logs = some rows) (es ls : List ℤ)
     (hes : es.length = rows.length)
-    (hrows : ∀ row ∈ rows, listDot (row.map (algebraMap (K R 0) k))
+    (hrows : ∀ row ∈ rows, listDot (row.map (algebraMap (K R nc) k))
       ((1 :: es ++ ls).map fun a : ℤ => (a : k)) = 0)
     {β : AlgebraicClosure (Model k n)} (hβ : aeval β (polyVal k d) = 0) :
     aeval β (polyVal k (polyD v m d)) ≠ 0 ∧ ∃ r : ℤ,
@@ -632,14 +639,14 @@ theorem residueRows_residues [RationalRelations (K R 0)] {d : DensePoly (K R n)}
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hP
     have hlen := hf.length_eq
     have hi' : i < rs.length := hlen ▸ hi
-    have hpr : pieceResidues v m d (quots.headD 0) quots.tail (pieces d logs)[i] =
+    have hpr : pieceResidues (nc := nc) v m d (quots.headD 0) quots.tail (pieces d logs)[i] =
         some (rs[i].1, rs[i].2) := (List.forall₂_iff_get.mp hf).2 i hi hi'
     obtain ⟨hD0, hγ, z, hz⟩ := pieceResidues_sound k v m hpr
       ((pieces_spec k hd0 logs).1 _ (List.getElem_mem hi)).1 hPβ
     refine ⟨hD0, es.getD i 0 + z, ?_⟩
-    have hmem : rs[i].1 :: (unitRow rs.length i).map (- ·) ++ rs[i].2 ∈
+    have hmem : rs[i].1 :: (unitRow (nc := nc) rs.length i).map (- ·) ++ rs[i].2 ∈
         ((List.range rs.length).zip rs).map fun irs =>
-          irs.2.1 :: (unitRow rs.length irs.1).map (- ·) ++ irs.2.2 :=
+          irs.2.1 :: (unitRow (nc := nc) rs.length irs.1).map (- ·) ++ irs.2.2 :=
       List.mem_map.mpr ⟨(i, rs[i]), List.mem_iff_getElem.mpr ⟨i, by simp [hi'], by simp⟩, rfl⟩
     have hrow := hrows _ hmem
     have hesl : es.length = rs.length := by rw [hes]; simp
@@ -651,8 +658,8 @@ theorem residueRows_residues [RationalRelations (K R 0)] {d : DensePoly (K R n)}
     have hrow' := congrArg ψ hrow
     rw [map_add, map_add, map_neg, ← listDot_map, map_zero, List.map_map, List.map_map,
       getD_map_of_zero _ 0 _ (by simp), map_intCast] at hrow'
-    have hψ : ∀ c : K R 0, ψ (algebraMap (K R 0) k c) = cVal k n c := fun c => rfl
-    have hγs : (rs[i].2.map (ψ ∘ algebraMap (K R 0) k)) = rs[i].2.map (cVal k n) :=
+    have hψ : ∀ c : K R nc, ψ (algebraMap (K R nc) k c) = cVal k n c := fun c => rfl
+    have hγs : (rs[i].2.map (ψ ∘ algebraMap (K R nc) k)) = rs[i].2.map (cVal k n) :=
       List.map_congr_left fun c _ => hψ c
     have hls : (ls.map (ψ ∘ fun a : ℤ => (a : k))) =
         ls.map fun a : ℤ => (a : AlgebraicClosure (Model k n)) :=
@@ -668,14 +675,15 @@ theorem residueRows_residues [RationalRelations (K R 0)] {d : DensePoly (K R n)}
 `x = (Q_b + Σⱼ λⱼ Qⱼ) / d` is `x₀` plus a logarithmic derivative, up to an integer multiple of
 `θ′/θ`: its residues are integers, so `x − Σ_r r G_r′/G_r` is a polynomial for `G_r = gcd(d,
 Q_x − r D d)` made monic, and comparing polynomial parts gives `x₀ − E θ′/θ`. -/
-theorem residueRows_sound [RationalRelations (K R 0)] {d : DensePoly (K R n)} (hd0 : d ≠ 0)
-    (hd : Squarefree (polyVal k d)) {quots : List (DensePoly (K R n))} {logs : List (K R (n + 1))}
-    {rows : List (List (K R 0))} (hr : residueRows v m d quots logs = some rows)
+theorem residueRows_sound [RationalRelations (K R nc)] {d : DensePoly (K R (nc + n))} (hd0 : d ≠ 0)
+    (hd : Squarefree (polyVal k d)) {quots : List (DensePoly (K R (nc + n)))}
+        {logs : List (K R (nc + (n + 1)))}
+    {rows : List (List (K R nc))} (hr : residueRows (nc := nc) v m d quots logs = some rows)
     (hdeg : ∀ Q ∈ quots, (polyVal k Q).natDegree ≤ (polyVal k d).natDegree)
     (es ls : List ℤ) (hes : es.length = rows.length)
-    (hrows : ∀ row ∈ rows, listDot (row.map (algebraMap (K R 0) k))
+    (hrows : ∀ row ∈ rows, listDot (row.map (algebraMap (K R nc) k))
       ((1 :: es ++ ls).map fun a : ℤ => (a : k)) = 0) :
-    ∃ E : ℤ, IsLogDeriv (modelDer fun i => K.val k (m.tower v i))
+    ∃ E : ℤ, IsLogDeriv (modelDer fun i => K.val k (n := n + 1) (m.tower v i))
       (algebraMap (Model k n)[X] (Model k (n + 1)) (comboPoly k quots ls) /
           algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k d) -
         algebraMap (Model k n)[X] (Model k (n + 1))
@@ -684,7 +692,7 @@ theorem residueRows_sound [RationalRelations (K R 0)] {d : DensePoly (K R n)} (h
           algebraMap (Model k n)[X] (Model k (n + 1)) (C (K.val k m.logDer))) := by
   classical
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
   set Qx := comboPoly k quots ls with hQx
   set dd := polyVal k d with hdd
   set δ := polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv)
@@ -817,11 +825,11 @@ end IntRoots
 section IntRootsK
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [CharZero R] [RationalRelations (K R 0)] [LawfulRationalRelations (K R 0)]
+  {nc : ℕ} [CharZero R] [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
 
 /-- `intRoots` finds exactly the integer roots of a nonzero `Σᵢ cᵢ zⁱ`. -/
-theorem mem_intRoots {cs : List (K R 0)} (hcs : listPoly cs ≠ 0) (t : ℤ) :
-    t ∈ intRoots cs ↔ (listPoly cs).eval (t : K R 0) = 0 := by
+theorem mem_intRoots {cs : List (K R nc)} (hcs : listPoly cs ≠ 0) (t : ℤ) :
+    t ∈ intRoots cs ↔ (listPoly cs).eval (t : K R nc) = 0 := by
   have halt := listPoly_alt_ne_zero hcs
   unfold intRoots
   rw [List.mem_append, List.mem_map, List.mem_map]
@@ -836,13 +844,13 @@ theorem mem_intRoots {cs : List (K R 0)} (hcs : listPoly cs ≠ 0) (t : ℤ) :
     rcases le_or_gt 0 t with h0 | h0
     · refine Or.inl ⟨t.toNat, ?_, Int.toNat_of_nonneg h0⟩
       rw [natRoots_mem hcs, ← eval_listPoly]
-      have : ((t.toNat : ℕ) : K R 0) = (t : K R 0) := by
+      have : ((t.toNat : ℕ) : K R nc) = (t : K R nc) := by
         rw [← Int.cast_natCast, Int.toNat_of_nonneg h0]
       rw [this]
       exact h
     · refine Or.inr ⟨(-t).toNat, ?_, by omega⟩
       rw [natRoots_mem halt, ← eval_listPoly, eval_listPoly_alt]
-      have : -(((-t).toNat : ℕ) : K R 0) = (t : K R 0) := by
+      have : -(((-t).toNat : ℕ) : K R nc) = (t : K R nc) := by
         rw [← Int.cast_natCast, Int.toNat_of_nonneg (by omega)]
         push_cast
         ring
@@ -852,15 +860,15 @@ theorem mem_intRoots {cs : List (K R 0)} (hcs : listPoly cs ≠ 0) (t : ℤ) :
 /-- `rhoRep` finds a root of `S = ∏_{a ∈ M} (z − a)` when the roots differ by integers: the roots
 `N a + s_{N−1}` of `T` are integers, all found and congruent modulo `N`, and `T` divides
 `∏ (z − t)^N` over them. -/
-theorem rhoRep_complete {M : Multiset (K R 0)} (hM : M ≠ 0)
-    (hcong : ∀ a ∈ M, ∀ b ∈ M, ∃ z : ℤ, a - b = z) {ss : List (K R 0)}
+theorem rhoRep_complete {M : Multiset (K R nc)} (hM : M ≠ 0)
+    (hcong : ∀ a ∈ M, ∀ b ∈ M, ∃ z : ℤ, a - b = z) {ss : List (K R nc)}
     (hss : listPoly ss = (M.map fun a => X - C a).prod)
     (hlen : ss.length = Multiset.card M + 1) :
     ∃ ρ ∈ M, rhoRep ss = some ρ := by
   classical
   set N := Multiset.card M with hN
   have hN0 : N ≠ 0 := fun h => hM (Multiset.card_eq_zero.mp h)
-  have hNK : (N : K R 0) ≠ 0 := Nat.cast_ne_zero.mpr hN0
+  have hNK : (N : K R nc) ≠ 0 := Nat.cast_ne_zero.mpr hN0
   set Pc := (M.map fun a => X - C a).prod with hPc
   have hPm : Pc.Monic := monic_multiset_prod_of_monic _ _ fun a _ => monic_X_sub_C a
   have hPdeg : Pc.natDegree = N := natDegree_multiset_prod_X_sub_C_eq_card M
@@ -874,23 +882,23 @@ theorem rhoRep_complete {M : Multiset (K R 0)} (hM : M ≠ 0)
     rw [hcoeff, ← hPdeg, ← nextCoeff_of_natDegree_pos (by omega), hPc,
       multiset_prod_X_sub_C_nextCoeff]
   choose! zf hzf using hcong
-  set tf : K R 0 → ℤ := fun a => (M.map (zf a)).sum with htfdef
-  have htf : ∀ a ∈ M, (N : K R 0) * a + ss.getD (N - 1) 0 = tf a := by
+  set tf : K R nc → ℤ := fun a => (M.map (zf a)).sum with htfdef
+  have htf : ∀ a ∈ M, (N : K R nc) * a + ss.getD (N - 1) 0 = tf a := by
     intro a ha
-    have h1 : (N : K R 0) * a = (M.map fun _ => a).sum := by
+    have h1 : (N : K R nc) * a = (M.map fun _ => a).sum := by
       rw [Multiset.map_const', Multiset.sum_replicate, nsmul_eq_mul]
-    have h2 : (M.map fun b => a - b).sum = ((M.map (zf a)).sum : K R 0) := by
+    have h2 : (M.map fun b => a - b).sum = ((M.map (zf a)).sum : K R nc) := by
       rw [Int.cast_multiset_sum, Multiset.map_map]
       exact congrArg Multiset.sum (Multiset.map_congr rfl fun b hb => hzf a ha b hb)
     have h3 : (M.map fun b => a - b).sum = (M.map fun _ => a).sum - M.sum := by
       rw [Multiset.sum_map_sub, Multiset.map_id']
     rw [hs, h1, ← sub_eq_add_neg, ← h3, h2]
   set T := shiftRoots ss with hT
-  have hTpoly : Bridge.toPolynomial T = (M.map fun a => X - C ((tf a : ℤ) : K R 0)).prod := by
+  have hTpoly : Bridge.toPolynomial T = (M.map fun a => X - C ((tf a : ℤ) : K R nc)).prod := by
     apply Polynomial.funext
     intro τ
-    have h := eval_shiftRoots (RingHom.id (K R 0)) ss ((τ - ss.getD (N - 1) 0) / N)
-    have hτ : (N : K R 0) * ((τ - ss.getD (N - 1) 0) / N) + ss.getD (N - 1) 0 = τ := by
+    have h := eval_shiftRoots (RingHom.id (K R nc)) ss ((τ - ss.getD (N - 1) 0) / N)
+    have hτ : (N : K R nc) * ((τ - ss.getD (N - 1) 0) / N) + ss.getD (N - 1) 0 = τ := by
       field_simp
       ring
     rw [Polynomial.map_id, Polynomial.map_id, hlen, Nat.add_sub_cancel, hss,
@@ -922,15 +930,15 @@ theorem rhoRep_complete {M : Multiset (K R 0)} (hM : M ≠ 0)
   have hrs : ∀ a ∈ M, tf a ∈ rs := by
     intro a ha
     refine List.mem_filter.mpr ⟨hcons ▸ (hroots _).mpr ⟨a, ha, rfl⟩, ?_⟩
-    have h1 : ((tf a - t₀ : ℤ) : K R 0) = ((N * zf a a₀ : ℤ) : K R 0) := by
+    have h1 : ((tf a - t₀ : ℤ) : K R nc) = ((N * zf a a₀ : ℤ) : K R nc) := by
       push_cast
       rw [ht₀, ← htf a ha, ← htf a₀ ha₀, ← hzf a ha a₀ ha₀]
       ring
     rw [Int.cast_inj.mp h1, Int.mul_emod_right]
     rfl
   have hdvd : Bridge.toPolynomial T ∣ Bridge.toPolynomial
-      ((rs.map fun t => polyPow (linFactor ((t : ℤ) : K R 0)) N).foldr (· * ·) 1) := by
-    set Mt := M.map fun a => ((tf a : ℤ) : K R 0)
+      ((rs.map fun t => polyPow (linFactor ((t : ℤ) : K R nc)) N).foldr (· * ·) 1) := by
+    set Mt := M.map fun a => ((tf a : ℤ) : K R nc)
     have hle : Mt ≤ N • Mt.dedup := by
       rw [Multiset.le_iff_count]
       intro x
@@ -940,22 +948,22 @@ theorem rhoRep_complete {M : Multiset (K R 0)} (hM : M ≠ 0)
         exact (Multiset.count_le_card x Mt).trans (by simp [Mt, N])
       · rw [Multiset.count_eq_zero.mpr hx]
         exact Nat.zero_le _
-    have hsub : Mt.dedup ≤ ((rs.map fun t : ℤ => (t : K R 0) : List (K R 0)) : Multiset _) := by
+    have hsub : Mt.dedup ≤ ((rs.map fun t : ℤ => (t : K R nc) : List (K R nc)) : Multiset _) := by
       rw [Multiset.le_iff_subset (Multiset.nodup_dedup Mt)]
       intro x hx
       obtain ⟨a, ha, rfl⟩ := Multiset.mem_map.mp (Multiset.mem_dedup.mp hx)
       exact Multiset.mem_coe.mpr (List.mem_map.mpr ⟨tf a, hrs a ha, rfl⟩)
     rw [hTpoly, toPolynomial_foldr_mul, List.map_map]
-    have h1 : (M.map fun a => X - C ((tf a : ℤ) : K R 0)).prod =
+    have h1 : (M.map fun a => X - C ((tf a : ℤ) : K R nc)).prod =
         (Mt.map fun c => X - C c).prod := by
       rw [Multiset.map_map]
       rfl
     have h2 :
-        ((rs.map (Bridge.toPolynomial ∘ fun t : ℤ => polyPow (linFactor (t : K R 0)) N)).prod) =
-        (((rs.map fun t : ℤ => (t : K R 0) : List (K R 0)) : Multiset _).map
+        ((rs.map (Bridge.toPolynomial ∘ fun t : ℤ => polyPow (linFactor (t : K R nc)) N)).prod) =
+        (((rs.map fun t : ℤ => (t : K R nc) : List (K R nc)) : Multiset _).map
           fun c => X - C c).prod ^ N := by
-      have hpow : ∀ l : List ℤ, ((l.map fun t : ℤ => X - C (t : K R 0)).prod) ^ N =
-          (l.map fun t : ℤ => (X - C (t : K R 0)) ^ N).prod := by
+      have hpow : ∀ l : List ℤ, ((l.map fun t : ℤ => X - C (t : K R nc)).prod) ^ N =
+          (l.map fun t : ℤ => (X - C (t : K R nc)) ^ N).prod := by
         intro l
         induction l with
         | nil => simp
@@ -972,7 +980,7 @@ theorem rhoRep_complete {M : Multiset (K R 0)} (hM : M ≠ 0)
     exact pow_dvd_pow_of_dvd (Multiset.prod_dvd_prod_of_le (Multiset.map_le_map hsub)) N
   refine ⟨a₀, ha₀, ?_⟩
   have hmod :
-      (rs.map fun t => polyPow (linFactor ((t : ℤ) : K R 0)) N).foldr (· * ·) 1 % T = 0 := by
+      (rs.map fun t => polyPow (linFactor ((t : ℤ) : K R nc)) N).foldr (· * ·) 1 % T = 0 := by
     apply Bridge.toPolynomial_injective
     rw [Bridge.toPolynomial_mod, Bridge.toPolynomial_zero]
     exact EuclideanDomain.mod_eq_zero.mpr hdvd
@@ -981,7 +989,7 @@ theorem rhoRep_complete {M : Multiset (K R 0)} (hM : M ≠ 0)
     ite_false, ← hT]
   rw [hcons]
   dsimp only
-  have hc : (List.foldr (· * ·) 1 (List.map (fun t => polyPow (linFactor ((t : ℤ) : K R 0)) N)
+  have hc : (List.foldr (· * ·) 1 (List.map (fun t => polyPow (linFactor ((t : ℤ) : K R nc)) N)
       ((t₀ :: ts).filter fun t => (t - t₀) % (N : ℤ) == 0)) % T != 0) = false :=
     bne_eq_false_iff_eq.mpr hmod
   rw [hc]
@@ -995,7 +1003,7 @@ end IntRootsK
 section Chain
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R 0) k]
+  {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 open Hex
 
@@ -1005,7 +1013,7 @@ theorem mult_pos_iff {F : Type} [Field F] {p : F[X]} (hp : p ≠ 0) (t : Algebra
   unfold mult
   rw [rootMultiplicity_pos (Polynomial.map_ne_zero hp), IsRoot, eval_map, ← aeval_def]
 
-theorem size_gcd_derivative_lt {p : DensePoly (K R n)} (hp : p ≠ 0) (h1 : 1 < p.size) :
+theorem size_gcd_derivative_lt {p : DensePoly (K R (nc + n))} (hp : p ≠ 0) (h1 : 1 < p.size) :
     (DensePoly.gcd p p.derivative).size < p.size := by
   have hp0 := toPolynomial_ne_zero.mpr hp
   have hd0 : p.derivative ≠ 0 := by
@@ -1026,7 +1034,7 @@ theorem size_gcd_derivative_lt {p : DensePoly (K R n)} (hp : p ≠ 0) (h1 : 1 < 
 
 /-- Two points that agree on the roots of the chain of `p` have the same multiplicity in `p`. -/
 theorem mult_eq_of_multChain [CharZero (Model k n)] :
-    ∀ (fuel : ℕ) (p : DensePoly (K R n)), p ≠ 0 → p.size ≤ fuel →
+    ∀ (fuel : ℕ) (p : DensePoly (K R (nc + n))), p ≠ 0 → p.size ≤ fuel →
       ∀ t t' : AlgebraicClosure (Model k n), (∀ A ∈ multChain fuel p,
         (aeval t (polyVal k A) = 0 ↔ aeval t' (polyVal k A) = 0)) →
         mult t (polyVal k p) = mult t' (polyVal k p)
@@ -1048,8 +1056,8 @@ theorem mult_eq_of_multChain [CharZero (Model k n)] :
 omit [CharZero R] in
 /-- After a refinement by `a` of squarefree pieces, the roots of each part are all roots of `a`
 or none. -/
-theorem refineBy_split (a : DensePoly (K R n)) (Ps : List (DensePoly (K R n)))
-    (hPs : ∀ Q ∈ Ps, Q ≠ 0 ∧ ∀ t, mult t (polyVal k Q) ≤ 1) {P : DensePoly (K R n)}
+theorem refineBy_split (a : DensePoly (K R (nc + n))) (Ps : List (DensePoly (K R (nc + n))))
+    (hPs : ∀ Q ∈ Ps, Q ≠ 0 ∧ ∀ t, mult t (polyVal k Q) ≤ 1) {P : DensePoly (K R (nc + n))}
     (hP : P ∈ refineBy a Ps) :
     (∃ Q ∈ Ps, polyVal k P ∣ polyVal k Q) ∧
       ∀ t t' : AlgebraicClosure (Model k n), aeval t (polyVal k P) = 0 →
@@ -1090,10 +1098,10 @@ theorem mult_le_of_dvd' {p q : (Model k n)[X]} (hp : p ≠ 0) (hq : q ≠ 0) (h 
 omit [CharZero R] in
 /-- Refinements of squarefree pieces: every piece has its roots all roots of each refiner, or
 none. -/
-theorem foldr_refineBy_split [CharZero (Model k n)] (D : DensePoly (K R n)) (hD0 : D ≠ 0)
-    (hD : Squarefree (polyVal k D)) (init : List (DensePoly (K R n)))
+theorem foldr_refineBy_split [CharZero (Model k n)] (D : DensePoly (K R (nc + n))) (hD0 : D ≠ 0)
+    (hD : Squarefree (polyVal k D)) (init : List (DensePoly (K R (nc + n))))
     (hinit : ∀ P ∈ init, P ≠ 0 ∧ Bridge.toPolynomial P ∣ Bridge.toPolynomial D) :
-    ∀ as : List (DensePoly (K R n)), ∀ P ∈ as.foldr refineBy init, ∀ a ∈ as,
+    ∀ as : List (DensePoly (K R (nc + n))), ∀ P ∈ as.foldr refineBy init, ∀ a ∈ as,
       ∀ t t' : AlgebraicClosure (Model k n), aeval t (polyVal k P) = 0 →
         aeval t' (polyVal k P) = 0 → (aeval t (polyVal k a) = 0 ↔ aeval t' (polyVal k a) = 0)
   | [], _, _, a, ha => absurd ha List.not_mem_nil
@@ -1116,14 +1124,15 @@ theorem foldr_refineBy_split [CharZero (Model k n)] (D : DensePoly (K R n)) (hD0
 
 /-- On a piece, every `ℓₖ` has a single order: its numerator and denominator have the same
 multiplicity at all the roots. -/
-theorem mult_split_const {d : DensePoly (K R n)} (hd0 : d ≠ 0) (hd : Squarefree (polyVal k d))
-    {logs : List (K R (n + 1))} {P : DensePoly (K R n)} (hP : P ∈ pieces d logs)
-    {ℓ : K R (n + 1)} (hℓ : ℓ ∈ logs) (hℓ0 : ℓ ≠ 0) {t t' : AlgebraicClosure (Model k n)}
+theorem mult_split_const {d : DensePoly (K R (nc + n))} (hd0 : d ≠ 0)
+    (hd : Squarefree (polyVal k d))
+    {logs : List (K R (nc + (n + 1)))} {P : DensePoly (K R (nc + n))} (hP : P ∈ pieces d logs)
+    {ℓ : K R (nc + (n + 1))} (hℓ : ℓ ∈ logs) (hℓ0 : ℓ ≠ 0) {t t' : AlgebraicClosure (Model k n)}
     (ht : aeval t (polyVal k P) = 0) (ht' : aeval t' (polyVal k P) = 0) :
     mult t (polyVal k (K.split ℓ).1) = mult t' (polyVal k (K.split ℓ).1) ∧
       mult t (polyVal k (K.split ℓ).2) = mult t' (polyVal k (K.split ℓ).2) := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
   have hinit : ∀ Q ∈ [d].filter (fun P => 1 < P.size),
       Q ≠ 0 ∧ Bridge.toPolynomial Q ∣ Bridge.toPolynomial d := by
     intro Q hQ
@@ -1228,8 +1237,8 @@ end Local
 section PieceComplete
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R 0) k] (v : Fin n → K R n)
-  (m : Monomial (K R n))
+  {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  (m : Monomial (K R (nc + n)))
 
 open Hex
 
@@ -1280,7 +1289,7 @@ theorem listPoly_range_coeff {F : Type} [Field F] (P : F[X]) {N : ℕ} (hN : P.n
 
 /-- The monic `res_θ(Q, A − z B)` in an algebraic closure of the model is
 `∏_{Q(t) = 0} (z − A(t) / B(t))`, when `B` does not vanish at the roots of `Q`. -/
-theorem map_monicRes {Q A B : DensePoly (K R n)} (hQ : Q ≠ 0)
+theorem map_monicRes {Q A B : DensePoly (K R (nc + n))} (hQ : Q ≠ 0)
     (hb0 : ∀ t ∈ ((Bridge.toPolynomial Q).map (closureVal k)).roots,
       ((Bridge.toPolynomial B).map (closureVal k)).eval t ≠ 0) :
     (Bridge.toPolynomial (monicRes Q A B)).map (closureVal k) =
@@ -1346,21 +1355,21 @@ theorem mod_eq_of_dvd_sub {F : Type} [Field F] {a b q : F[X]} (hq : q ≠ 0) (h 
 /-- **Completeness of a piece.** When `D d` is coprime to the squarefree piece `Q`, each `Qⱼ` is a
 constant `γ` of `C` times `D d` at the roots of `Q`, and `Q_b` is `ρ(t) D d` with `ρ(t)` in `C`
 differing by integers, the checks of the piece pass. -/
-theorem pieceResidues_isSome [RationalRelations (K R 0)] [LawfulRationalRelations (K R 0)]
-    {d Qb Q : DensePoly (K R n)} {Qs : List (DensePoly (K R n))} (hQ1 : 1 < Q.size)
+theorem pieceResidues_isSome [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
+    {d Qb Q : DensePoly (K R (nc + n))} {Qs : List (DensePoly (K R (nc + n)))} (hQ1 : 1 < Q.size)
     (hQsq : Squarefree (polyVal k Q))
     (hcop : IsCoprime (Bridge.toPolynomial (polyD v m d)) (Bridge.toPolynomial Q))
-    (hγ : ∀ Qj ∈ Qs, ∃ γ : K R 0, ∀ t : AlgebraicClosure (Model k n),
+    (hγ : ∀ Qj ∈ Qs, ∃ γ : K R nc, ∀ t : AlgebraicClosure (Model k n),
       aeval t (polyVal k Q) = 0 →
         aeval t (polyVal k Qj) = cVal k n γ * aeval t (polyVal k (polyD v m d)))
-    (ρc : AlgebraicClosure (Model k n) → K R 0)
+    (ρc : AlgebraicClosure (Model k n) → K R nc)
     (hρ : ∀ t : AlgebraicClosure (Model k n), aeval t (polyVal k Q) = 0 →
       aeval t (polyVal k Qb) = cVal k n (ρc t) * aeval t (polyVal k (polyD v m d)))
     (hρz : ∀ t t' : AlgebraicClosure (Model k n), aeval t (polyVal k Q) = 0 →
       aeval t' (polyVal k Q) = 0 → ∃ z : ℤ, ρc t - ρc t' = z) :
-    ∃ r, pieceResidues v m d Qb Qs Q = some r := by
+    ∃ r, pieceResidues (nc := nc) v m d Qb Qs Q = some r := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
   have hQ0 : Q ≠ 0 := fun h => by
     rw [h] at hQ1
     exact absurd hQ1 (by simp)
@@ -1376,20 +1385,21 @@ theorem pieceResidues_isSome [RationalRelations (K R 0)] [LawfulRationalRelation
     have := size_eq_natDegree_add_one (toPolynomial_ne_zero.mpr hQ0)
     omega
   -- the residues of the `wⱼ`
-  obtain ⟨γs, hγs⟩ : ∃ γs, Qs.mapM (fun Qj => constOf ((Qj * inv) % Q)) = some γs := by
+  obtain ⟨γs, hγs⟩ : ∃ γs, Qs.mapM (fun Qj => constOf (nc := nc) ((Qj * inv) % Q)) = some γs := by
     refine mapM_isSome_of_forall fun Qj hQj => ?_
     obtain ⟨γ, hγ'⟩ := hγ Qj hQj
     refine ⟨γ, ?_⟩
     have hdvd : Bridge.toPolynomial Q ∣
-        Bridge.toPolynomial (Qj * inv) - Bridge.toPolynomial (DensePoly.C (K.ofBase n γ)) := by
+        Bridge.toPolynomial (Qj * inv) - Bridge.toPolynomial
+            (DensePoly.C (K.ofBase (nc + n) γ)) := by
       apply (map_dvd_map' (K.val k)).mp
       rw [Polynomial.map_sub]
-      change polyVal k Q ∣ polyVal k (Qj * inv) - polyVal k (DensePoly.C (K.ofBase n γ))
+      change polyVal k Q ∣ polyVal k (Qj * inv) - polyVal k (DensePoly.C (K.ofBase (nc + n) γ))
       refine dvd_of_forall_root hQsq fun t ht => ?_
       rw [map_sub, polyVal_mul, map_mul, polyVal_C, aeval_C, hγ' t ht, mul_assoc, hinv t ht,
         mul_one, K.val_ofBase, sub_eq_zero]
       rfl
-    have hC : (Qj * inv) % Q = DensePoly.C (K.ofBase n γ) := by
+    have hC : (Qj * inv) % Q = DensePoly.C (K.ofBase (nc + n) γ) := by
       apply Bridge.toPolynomial_injective
       rw [Bridge.toPolynomial_mod]
       refine mod_eq_of_dvd_sub (toPolynomial_ne_zero.mpr hQ0) hdvd ?_
@@ -1418,7 +1428,7 @@ theorem pieceResidues_isSome [RationalRelations (K R 0)] [LawfulRationalRelation
     rw [hρ t ((hroots t).mp ht), mul_div_cancel_right₀ _ (by
       rw [← closureVal_eval]
       exact hb0 t ht)]
-  have hcoeffS : ∀ i, (monicRes Q Qb Dd).coeff i = K.ofBase n (Pc.coeff i) := by
+  have hcoeffS : ∀ i, (monicRes Q Qb Dd).coeff i = K.ofBase (nc + n) (Pc.coeff i) := by
     intro i
     apply closureVal_injective k
     rw [closureVal_ofBase, ← Bridge.coeff_toPolynomial, ← coeff_map, hSP, coeff_map]
@@ -1431,7 +1441,7 @@ theorem pieceResidues_isSome [RationalRelations (K R 0)] [LawfulRationalRelation
   have hsize : (monicRes Q Qb Dd).size = Multiset.card M + 1 := by
     rw [size_eq_natDegree_add_one (toPolynomial_ne_zero.mpr hS0),
       ← natDegree_map_eq_of_injective (closureVal_injective k), hSP,
-      natDegree_map_eq_of_injective (cVal (R := R) k n).injective,
+      natDegree_map_eq_of_injective (cVal (R := R) (nc := nc) k n).injective,
       natDegree_multiset_prod_X_sub_C_eq_card]
   have hss : ((List.range (monicRes Q Qb Dd).size).map (monicRes Q Qb Dd).coeff).mapM constValue =
       some ((List.range (monicRes Q Qb Dd).size).map Pc.coeff) :=
@@ -1463,7 +1473,7 @@ theorem pieceResidues_isSome [RationalRelations (K R 0)] [LawfulRationalRelation
     bne_eq_false_iff_eq.mpr hsz
   have h2 : (polyD v m d * DensePoly.scale ((DensePoly.xgcd (polyD v m d) Q).gcd.coeff 0)⁻¹
       (DensePoly.xgcd (polyD v m d) Q).left % Q != 1) = false := bne_eq_false_iff_eq.mpr hmod
-  have h3 : Qs.mapM (fun Qj => constOf ((Qj * DensePoly.scale
+  have h3 : Qs.mapM (fun Qj => constOf (nc := nc) ((Qj * DensePoly.scale
       ((DensePoly.xgcd (polyD v m d) Q).gcd.coeff 0)⁻¹
         (DensePoly.xgcd (polyD v m d) Q).left) % Q)) = some γs := hγs
   have h4 : ((List.range (monicRes Q Qb (polyD v m d)).size).map
@@ -1478,19 +1488,19 @@ end PieceComplete
 section CompleteHelpers
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R 0) k] (v : Fin n → K R n)
-  (m : Monomial (K R n))
+  {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  (m : Monomial (K R (nc + n)))
 
 open Hex
 
 omit [CharZero R] in
 /-- A residue row at `(1, e, λ)`: `ρ − e_i + Σⱼ γⱼ λⱼ`. -/
-theorem listDot_residueRow {L i : ℕ} (hi : i < L) (ρ : K R 0) (γs : List (K R 0))
+theorem listDot_residueRow {L i : ℕ} (hi : i < L) (ρ : K R nc) (γs : List (K R nc))
     (es ls : List ℤ) (hes : es.length = L) :
-    listDot ((ρ :: (unitRow L i).map (- ·) ++ γs).map (algebraMap (K R 0) k))
+    listDot ((ρ :: (unitRow (nc := nc) L i).map (- ·) ++ γs).map (algebraMap (K R nc) k))
         ((1 :: es ++ ls).map fun a : ℤ => (a : k)) =
-      algebraMap (K R 0) k ρ - (es.getD i 0 : k) +
-        listDot (γs.map (algebraMap (K R 0) k)) (ls.map fun a : ℤ => (a : k)) := by
+      algebraMap (K R nc) k ρ - (es.getD i 0 : k) +
+        listDot (γs.map (algebraMap (K R nc) k)) (ls.map fun a : ℤ => (a : k)) := by
   rw [List.map_append, List.map_append, listDot_append (by simp [hes, unitRow]),
     List.map_cons, List.map_cons, listDot_cons, listDot_neg_left,
     listDot_unitRow hi _ (by simp [hes]), Int.cast_one, mul_one,
@@ -1499,7 +1509,7 @@ theorem listDot_residueRow {L i : ℕ} (hi : i < L) (ρ : K R 0) (γs : List (K 
 
 omit [CharZero R] in
 /-- The pieces are not constant. -/
-theorem pieces_size (d : DensePoly (K R n)) (logs : List (K R (n + 1))) :
+theorem pieces_size (d : DensePoly (K R (nc + n))) (logs : List (K R (nc + (n + 1)))) :
     ∀ P ∈ pieces d logs, 1 < P.size := by
   unfold pieces
   generalize refiners logs = as
@@ -1517,7 +1527,7 @@ theorem pieces_size (d : DensePoly (K R n)) (logs : List (K R (n + 1))) :
 omit [CharZero R] in
 /-- `x = b + Σⱼ λⱼ wⱼ` times `d` from the quotients of its terms. -/
 theorem val_intDot_mul {dd : (Model k n)[X]} :
-    ∀ {ws : List (K R (n + 1))} {Qs : List (DensePoly (K R n))},
+    ∀ {ws : List (K R (nc + (n + 1)))} {Qs : List (DensePoly (K R (nc + n)))},
       List.Forall₂ (fun w Q => K.val k w * algebraMap (Model k n)[X] (Model k (n + 1)) dd =
         algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k Q)) ws Qs →
       ∀ ls : List ℤ, K.val k (intDot ls ws) * algebraMap (Model k n)[X] (Model k (n + 1)) dd =
@@ -1536,18 +1546,19 @@ theorem val_intDot_mul {dd : (Model k n)[X]} :
           map_intCast C a, map_intCast]
 
 /-- The order `mult_t N − mult_t M` of `ℓ = N / M` at `t`, in `C`. -/
-noncomputable def ordAt (t : AlgebraicClosure (Model k n)) (ℓ : K R (n + 1)) : K R 0 :=
-  (((mult t (polyVal k (K.split ℓ).1) : ℤ) - mult t (polyVal k (K.split ℓ).2) : ℤ) : K R 0)
+noncomputable def ordAt (t : AlgebraicClosure (Model k n)) (ℓ : K R (nc + (n + 1))) : K R nc :=
+  (((mult t (polyVal k (K.split ℓ).1) : ℤ) - mult t (polyVal k (K.split ℓ).2) : ℤ) : K R nc)
 
 /-- `Σₖ cₖ ordₜ(ℓₖ)`, the residue of `Σₖ cₖ ℓₖ′/ℓₖ` at `t`. -/
-noncomputable def resAt (t : AlgebraicClosure (Model k n)) (cs : List (K R 0))
-    (ls : List (K R (n + 1))) : K R 0 :=
+noncomputable def resAt (t : AlgebraicClosure (Model k n)) (cs : List (K R nc))
+    (ls : List (K R (nc + (n + 1)))) : K R nc :=
   (List.zipWith (fun c ℓ => c * ordAt k t ℓ) cs ls).sum
 
 omit [CharZero R] in
 /-- Points with the same orders of the `ℓₖ` give the same residue. -/
 theorem resAt_congr {t t' : AlgebraicClosure (Model k n)} :
-    ∀ (cs : List (K R 0)) (ls : List (K R (n + 1))), (∀ ℓ ∈ ls, ordAt k t ℓ = ordAt k t' ℓ) →
+    ∀ (cs : List (K R nc)) (ls : List (K R (nc + (n + 1)))),
+        (∀ ℓ ∈ ls, ordAt k t ℓ = ordAt k t' ℓ) →
       resAt k t cs ls = resAt k t' cs ls
   | [], _, _ => by simp [resAt]
   | _ :: _, [], _ => by simp [resAt]
@@ -1561,11 +1572,11 @@ theorem resAt_congr {t t' : AlgebraicClosure (Model k n)} :
 integral term. -/
 theorem integralAt_logCombo_sub {P : (Model k n)[X]} (hP : Irreducible P)
     {t : AlgebraicClosure (Model k n)} (ht : aeval t P = 0) :
-    ∀ (cs : List (K R 0)) (ls : List (K R (n + 1))), (∀ ℓ ∈ ls, ℓ ≠ 0) →
-      IntegralAt P (K.val k (logCombo (m.tower v) cs ls) -
+    ∀ (cs : List (K R nc)) (ls : List (K R (nc + (n + 1)))), (∀ ℓ ∈ ls, ℓ ≠ 0) →
+      IntegralAt P (K.val k (n := n + 1) (logCombo (m.tower v) cs ls) -
         algebraMap (Model k n)[X] (Model k (n + 1))
-          (C (algebraMap k (Model k n) (algebraMap (K R 0) k (resAt k t cs ls)))) *
-          (modelDer (fun i => K.val k (m.tower v i))
+          (C (algebraMap k (Model k n) (algebraMap (K R nc) k (resAt k t cs ls)))) *
+          (modelDer (fun i => K.val k (n := n + 1) (m.tower v i))
             (algebraMap (Model k n)[X] (Model k (n + 1)) P) /
               algebraMap (Model k n)[X] (Model k (n + 1)) P))
   | [], ls, _ => by
@@ -1578,7 +1589,7 @@ theorem integralAt_logCombo_sub {P : (Model k n)[X]} (hP : Irreducible P)
     exact IntegralAt.zero hP.prime
   | c :: cs, ℓ :: ls, hℓ => by
     have : CharZero (Model k n) :=
-      charZero_of_injective_ringHom (K.val_injective (R := R) (n := n) k)
+      charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
     have ih := integralAt_logCombo_sub hP ht cs ls fun x hx => hℓ x (List.mem_cons_of_mem ℓ hx)
     have hℓ0 := hℓ ℓ List.mem_cons_self
     have hN0 : polyVal k (K.split ℓ).1 ≠ 0 := by
@@ -1587,30 +1598,30 @@ theorem integralAt_logCombo_sub {P : (Model k n)[X]} (hP : Irreducible P)
     have hM0 := polyVal_ne_zero k (split_snd_ne_zero ℓ)
     have hlog := integralAt_logDer_sub_mult (L := Model k (n + 1))
       (modelDer fun i => K.val k (v i)) (polyVal k m.deriv) hN0 hM0 hP ht
-    have htow : modelDer (fun i => K.val k (m.tower v i)) =
+    have htow : modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) =
         stepDer (modelDer fun i => K.val k (v i))
           (algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k m.deriv)) := modelDer_tower v m k
     rw [← htow, ← val_eq_split] at hlog
-    have hc : IntegralAt P (K.val k (K.ofBase (n + 1) c)) := by
+    have hc : IntegralAt P (K.val k (K.ofBase (nc + (n + 1)) c)) := by
       rw [K.val_ofBase, algebraMap_const k]
       exact integralAt_algebraMap hP.prime _
-    have e : K.val k (logCombo (m.tower v) (c :: cs) (ℓ :: ls)) -
+    have e : K.val k (n := n + 1) (logCombo (m.tower v) (c :: cs) (ℓ :: ls)) -
         algebraMap (Model k n)[X] (Model k (n + 1))
-          (C (algebraMap k (Model k n) (algebraMap (K R 0) k (resAt k t (c :: cs) (ℓ :: ls))))) *
-          (modelDer (fun i => K.val k (m.tower v i))
+          (C (algebraMap k (Model k n) (algebraMap (K R nc) k (resAt k t (c :: cs) (ℓ :: ls))))) *
+          (modelDer (fun i => K.val k (n := n + 1) (m.tower v i))
             (algebraMap (Model k n)[X] (Model k (n + 1)) P) /
               algebraMap (Model k n)[X] (Model k (n + 1)) P) =
-        K.val k (K.ofBase (n + 1) c) *
-          (modelDer (fun i => K.val k (m.tower v i)) (K.val k ℓ) / K.val k ℓ -
+        K.val k (K.ofBase (nc + (n + 1)) c) *
+          (modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) (K.val k ℓ) / K.val k ℓ -
             (((mult t (polyVal k (K.split ℓ).1) : ℤ) - mult t (polyVal k (K.split ℓ).2) : ℤ) :
               Model k (n + 1)) *
-            (modelDer (fun i => K.val k (m.tower v i))
+            (modelDer (fun i => K.val k (n := n + 1) (m.tower v i))
               (algebraMap (Model k n)[X] (Model k (n + 1)) P) /
                 algebraMap (Model k n)[X] (Model k (n + 1)) P)) +
-        (K.val k (logCombo (m.tower v) cs ls) -
+        (K.val k (n := n + 1) (logCombo (m.tower v) cs ls) -
           algebraMap (Model k n)[X] (Model k (n + 1))
-            (C (algebraMap k (Model k n) (algebraMap (K R 0) k (resAt k t cs ls)))) *
-            (modelDer (fun i => K.val k (m.tower v i))
+            (C (algebraMap k (Model k n) (algebraMap (K R nc) k (resAt k t cs ls)))) *
+            (modelDer (fun i => K.val k (n := n + 1) (m.tower v i))
               (algebraMap (Model k n)[X] (Model k (n + 1)) P) /
                 algebraMap (Model k n)[X] (Model k (n + 1)) P)) := by
       simp only [logCombo, resAt, ordAt, List.zipWith_cons_cons, List.sum_cons, map_add,
@@ -1625,14 +1636,14 @@ end CompleteHelpers
 section Complete
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R 0) k] (v : Fin n → K R n)
-  (m : Monomial (K R n))
+  {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  (m : Monomial (K R (nc + n)))
 
 open Hex
 
 omit [CharZero R] in
 /-- A polynomial of positive degree has a root in an algebraic closure of the model. -/
-theorem exists_root_of_one_lt_size {P : DensePoly (K R n)} (hP : 1 < P.size) :
+theorem exists_root_of_one_lt_size {P : DensePoly (K R (nc + n))} (hP : 1 < P.size) :
     ∃ t : AlgebraicClosure (Model k n), aeval t (polyVal k P) = 0 :=
   IsAlgClosed.exists_aeval_eq_zero _ _
     (natDegree_pos_iff_degree_pos.mp (by rw [natDegree_polyVal]; omega)).ne'
@@ -1646,7 +1657,7 @@ theorem map_intCast_list {A B : Type} [Ring A] [Ring B] (f : A →+* B) (ls : Li
 omit [CharZero R] in
 /-- What the check of the logarithm arguments gives at a normal irreducible `P`: each
 `wⱼ − Σₖ cⱼₖ ℓₖ′/ℓₖ` is integral there, as a polynomial over a power of `θ`. -/
-theorem integralAt_of_logArgsOk (p : LogProblem R (n + 1)) (h : logArgsOk v m p = true) :
+theorem integralAt_of_logArgsOk (p : LogProblem R nc (nc + (n + 1))) (h : logArgsOk v m p = true) :
     ∀ j < p.ws.length, ∀ P : (Model k n)[X], Irreducible P →
       ¬ P ∣ polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv) P →
         IntegralAt P
@@ -1670,10 +1681,11 @@ theorem integralAt_of_logArgsOk (p : LogProblem R (n + 1)) (h : logArgsOk v m p 
 normal pole. When `b + Σⱼ λⱼ wⱼ` is a logarithmic derivative, the residue rows are computed and hold
 at `(1, e, λ)` for integers `e`: its residues are integers, and on each piece the residue of `wⱼ`
 is the constant `Σₖ cⱼₖ νₖ`. -/
-theorem residueRows_complete [RationalRelations (K R 0)] [LawfulRationalRelations (K R 0)]
-    (hk : ConstantsAre k (modelDer fun i => K.val k (m.tower v i)))
-    {d : DensePoly (K R n)} (hd0 : d ≠ 0) (hdsq : Squarefree (Bridge.toPolynomial d))
-    (hdn : NormalFor m d) (p : LogProblem R (n + 1)) {quots : List (DensePoly (K R n))}
+theorem residueRows_complete [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
+    (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
+    {d : DensePoly (K R (nc + n))} (hd0 : d ≠ 0) (hdsq : Squarefree (Bridge.toPolynomial d))
+    (hdn : NormalFor m d) (p : LogProblem R nc (nc + (n + 1)))
+        {quots : List (DensePoly (K R (nc + n)))}
     (hq : List.Forall₂ (fun g Q => K.val k g *
         algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k d) =
       algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k Q)) (p.b :: p.ws) quots)
@@ -1682,19 +1694,20 @@ theorem residueRows_complete [RationalRelations (K R 0)] [LawfulRationalRelation
       ¬ P ∣ polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv) P →
         IntegralAt P
           (K.val k (p.ws.getD j 0 - logCombo (m.tower v) (p.coeffs.getD j []) p.logs)))
-    {ls : List ℤ} (hsol : IsLogDeriv (modelDer fun i => K.val k (m.tower v i)) (p.value k ls)) :
-    ∃ rows, residueRows v m d quots p.logs = some rows ∧ ∃ es : List ℤ,
-      es.length = rows.length ∧ ∀ row ∈ rows, listDot (row.map (algebraMap (K R 0) k))
+    {ls : List ℤ} (hsol : IsLogDeriv (modelDer fun i => K.val k (n := n + 1) (m.tower v i))
+        (p.value k ls)) :
+    ∃ rows, residueRows (nc := nc) v m d quots p.logs = some rows ∧ ∃ es : List ℤ,
+      es.length = rows.length ∧ ∀ row ∈ rows, listDot (row.map (algebraMap (K R nc) k))
         ((1 :: es ++ ls).map fun a : ℤ => (a : k)) = 0 := by
   classical
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
   set alg := algebraMap (Model k n)[X] (Model k (n + 1))
   set dd := polyVal k d with hdd
   set Dd := polyVal k (polyD v m d) with hDd
   have hdsq' : Squarefree dd :=
     ((PerfectField.separable_iff_squarefree.mpr hdsq).map (f := K.val k)).squarefree
-  have htow : modelDer (fun i => K.val k (m.tower v i)) =
+  have htow : modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) =
       stepDer (modelDer fun i => K.val k (v i)) (alg (polyVal k m.deriv)) := modelDer_tower v m k
   have hDdδ : Dd = polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv) dd :=
     polyVal_polyD k v m d
@@ -1720,7 +1733,7 @@ theorem residueRows_complete [RationalRelations (K R 0)] [LawfulRationalRelation
     exact ⟨minpoly.irreducible hti, minpoly.dvd _ _ ht, minpoly.aeval _ _⟩
   -- the residues of `x` are integers
   obtain ⟨u, hu0, hu⟩ := hsol
-  have hxu : p.value k ls = modelDer (fun i => K.val k (m.tower v i)) u / u :=
+  have hxu : p.value k ls = modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) u / u :=
     eq_div_of_mul_eq hu0 hu.symm
   have hres : ∀ t : AlgebraicClosure (Model k n), aeval t dd = 0 →
       ∃ e : ℤ, aeval t Qx = e * aeval t Dd := by
@@ -1764,7 +1777,7 @@ theorem residueRows_complete [RationalRelations (K R 0)] [LawfulRationalRelation
     refine resAt_congr k cs p.logs fun ℓ hℓ => ?_
     obtain ⟨h1, h2⟩ := mult_split_const k hd0 hdsq' hP hℓ (hl ℓ hℓ) ht ht'
     simp only [ordAt, h1, h2]
-  set resL : AlgebraicClosure (Model k n) → List (K R 0) := fun t =>
+  set resL : AlgebraicClosure (Model k n) → List (K R nc) := fun t =>
     (List.range p.ws.length).map fun j => resAt k t (p.coeffs.getD j []) p.logs with hresL
   have hQsres : ∀ t : AlgebraicClosure (Model k n), aeval t dd = 0 →
       Qs.map (fun Q => aeval t (polyVal k Q)) = (resL t).map fun γ => cVal k n γ * aeval t Dd := by
@@ -1775,14 +1788,14 @@ theorem residueRows_complete [RationalRelations (K R 0)] [LawfulRationalRelation
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some] at h
     simp only [List.getElem_map, List.getElem_range, resL]
     exact h
-  have hlsc := map_intCast_list (cVal (R := R) k n) ls
+  have hlsc := map_intCast_list (cVal (R := R) (nc := nc) k n) ls
   -- every piece passes its checks
-  have hsome : ∀ P ∈ pieces d p.logs, ∃ r, pieceResidues v m d Qb Qs P = some r := by
+  have hsome : ∀ P ∈ pieces d p.logs, ∃ r, pieceResidues (nc := nc) v m d Qb Qs P = some r := by
     intro P hP
     have hP1 := pieces_size d p.logs P hP
     refine pieceResidues_isSome k v m hP1 (Squarefree.squarefree_of_dvd (hPdd P hP) hdsq')
       (hcopd.symm.of_isCoprime_of_dvd_right (hPs.1 P hP).2) ?_
-      (fun t => (rfun t : K R 0) - listDot (ls.map fun a : ℤ => (a : K R 0)) (resL t)) ?_ ?_
+      (fun t => (rfun t : K R nc) - listDot (ls.map fun a : ℤ => (a : K R nc)) (resL t)) ?_ ?_
     · intro Qj hQj
       obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hQj
       obtain ⟨t₀, ht₀⟩ := exists_root_of_one_lt_size k hP1
@@ -1810,13 +1823,13 @@ theorem residueRows_complete [RationalRelations (K R 0)] [LawfulRationalRelation
   have hlen := hf.length_eq
   -- the integers `e`, one for each piece
   have hpe : ∀ i, i < rs.length → ∃ e : ℤ,
-      algebraMap (K R 0) k (rs.getD i (0, [])).1 - (e : k) +
-        listDot ((rs.getD i (0, [])).2.map (algebraMap (K R 0) k))
+      algebraMap (K R nc) k (rs.getD i (0, [])).1 - (e : k) +
+        listDot ((rs.getD i (0, [])).2.map (algebraMap (K R nc) k))
           (ls.map fun a : ℤ => (a : k)) = 0 := by
     intro i hi
     have hi' : i < (pieces d p.logs).length := hlen ▸ hi
     have hPi : (pieces d p.logs)[i] ∈ pieces d p.logs := List.getElem_mem hi'
-    have hpr : pieceResidues v m d Qb Qs (pieces d p.logs)[i] =
+    have hpr : pieceResidues (nc := nc) v m d Qb Qs (pieces d p.logs)[i] =
         some ((rs.getD i (0, [])).1, (rs.getD i (0, [])).2) := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
       exact (List.forall₂_iff_get.mp hf).2 i hi' hi
@@ -1831,10 +1844,10 @@ theorem residueRows_complete [RationalRelations (K R 0)] [LawfulRationalRelation
       (g := fun γ => cVal k n γ * aeval t Dd) hγ, listDot_map_mul_left] at h
     set ψ := (algebraMap (Model k n) (AlgebraicClosure (Model k n))).comp
       (algebraMap k (Model k n))
-    have hψ : ∀ c : K R 0, ψ (algebraMap (K R 0) k c) = cVal k n c := fun c => rfl
+    have hψ : ∀ c : K R nc, ψ (algebraMap (K R nc) k c) = cVal k n c := fun c => rfl
     apply ψ.injective
     rw [map_add, map_sub, map_zero, hψ, map_intCast, ← listDot_map, List.map_map, List.map_map]
-    have h1 : (rs.getD i (0, [])).2.map (ψ ∘ algebraMap (K R 0) k) =
+    have h1 : (rs.getD i (0, [])).2.map (ψ ∘ algebraMap (K R nc) k) =
         (rs.getD i (0, [])).2.map (cVal k n) := List.map_congr_left fun c _ => hψ c
     have h2 : ls.map (ψ ∘ fun a : ℤ => (a : k)) =
         ls.map fun a : ℤ => (a : AlgebraicClosure (Model k n)) :=
@@ -1845,7 +1858,7 @@ theorem residueRows_complete [RationalRelations (K R 0)] [LawfulRationalRelation
     linear_combination -h
   choose! efun hefun using hpe
   refine ⟨((List.range rs.length).zip rs).map fun irs =>
-      irs.2.1 :: (unitRow rs.length irs.1).map (- ·) ++ irs.2.2, ?_,
+      irs.2.1 :: (unitRow (nc := nc) rs.length irs.1).map (- ·) ++ irs.2.2, ?_,
     (List.range rs.length).map efun, by simp, ?_⟩
   · unfold residueRows
     simp only [List.headD_cons, List.tail_cons, hrs]

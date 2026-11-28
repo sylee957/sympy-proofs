@@ -22,7 +22,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ}
+  {nc n ng : ℕ}
 
 /-- The squarefree part `f / gcd(f, ∂f)`, with each root of `f` once. -/
 def sqfPart (f : DensePoly (K R n)) : DensePoly (K R n) :=
@@ -48,7 +48,7 @@ def stepShape (m : Monomial (K R n)) (gs : List (K R (n + 1))) : Shape R n :=
   ⟨d, ps.map (· / S), ps.map (· % S)⟩
 
 /-- The rows over `C` at `c`: `Σᵢ cᵢ Rᵢ = 0`, and `Σᵢ cᵢ Qᵢ` has no coefficient above `deg d`. -/
-def Shape.rows (sh : Shape R n) : List (List (K R 0)) :=
+def Shape.rows (sh : Shape R n) : List (List (K R nc)) :=
   polyRows sh.rems ++ topRows sh.quots (sh.d.size - 1)
 
 /-- `Σⱼ qⱼ pⱼ` for rationals `qⱼ` and polynomials `pⱼ`. -/
@@ -62,13 +62,13 @@ def substQuots (e : Elim) : List (DensePoly (K R n)) → List (DensePoly (K R n)
   | qb :: qs => (qb + ratComb e.point qs) :: e.basis.map (ratComb · qs)
 
 /-- The elimination of the shape rows of a problem at a step. -/
-def shapeElim [RationalRelations (K R 0)] (m : Monomial (K R n)) (p : LogProblem R (n + 1)) :
+def shapeElim [RationalRelations (K R nc)] (m : Monomial (K R n)) (p : LogProblem R nc (n + 1)) :
     Option Elim :=
-  eliminate (qRows (stepShape m (p.b :: p.ws)).rows) p.ws.length
+  eliminate (qRows (nc := nc) (stepShape m (p.b :: p.ws)).rows) p.ws.length
 
 /-- The logarithm arguments are nonzero, and each `wⱼ − Σₖ cⱼₖ ℓₖ′/ℓₖ` has no normal pole: the
 normal part of its denominator is a constant. -/
-def logArgsOk (v : Fin n → K R n) (m : Monomial (K R n)) (p : LogProblem R (n + 1)) : Bool :=
+def logArgsOk (v : Fin ng → K R n) (m : Monomial (K R n)) (p : LogProblem R nc (n + 1)) : Bool :=
   p.logs.all (· != 0) && (List.range p.ws.length).all fun j =>
     (normalPart m (K.split (p.ws.getD j 0 -
       logCombo (m.tower v) (p.coeffs.getD j []) p.logs)).2).size == 1

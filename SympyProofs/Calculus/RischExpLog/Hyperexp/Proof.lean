@@ -21,11 +21,12 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ}
+  {nc n : ℕ}
 
 /-- An elementary answer at a hyperexponential step has passed the check of its derivative. -/
-theorem integrateHexp_sound {B : Below R n} {v : Fin n → K R n} {w₀ : K R n}
-    {f : K R (n + 1)} {e : Elementary R (n + 1)} (h : integrateHexp B v w₀ f = .elementary e) :
+theorem integrateHexp_sound {B : Below R nc (nc + n)} {v : Fin n → K R (nc + n)} {w₀ : K R (nc + n)}
+    {f : K R (nc + (n + 1))} {e : Elementary R (nc + (n + 1))}
+        (h : integrateHexp B v w₀ f = .elementary e) :
     e.deriv (K.der ((Monomial.hexp w₀).tower v)) = some f := by
   unfold integrateHexp at h
   split at h
@@ -45,34 +46,35 @@ theorem integrateHexp_sound {B : Below R n} {v : Fin n → K R n} {w₀ : K R n}
 
 /-- An elementary answer at a hyperexponential step is a Liouville form of the integrand, in the
 model over an algebraically closed `k` whose constants are `k`. -/
-theorem integrateHexp_hasLiouvilleForm (k : Type) [Field k] [IsAlgClosed k] [Algebra (K R 0) k]
-    {B : Below R n} {v : Fin n → K R n} {w₀ : K R n} {f : K R (n + 1)}
-    {e : Elementary R (n + 1)}
-    (hk : ConstantsAre k (modelDer fun i => K.val k ((Monomial.hexp w₀).tower v i)))
+theorem integrateHexp_hasLiouvilleForm (k : Type) [Field k] [IsAlgClosed k] [Algebra (K R nc) k]
+    {B : Below R nc (nc + n)} {v : Fin n → K R (nc + n)} {w₀ : K R (nc + n)}
+        {f : K R (nc + (n + 1))}
+    {e : Elementary R (nc + (n + 1))}
+    (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i)))
     (h : integrateHexp B v w₀ f = .elementary e) :
-    HasLiouvilleForm (modelDer fun i => K.val k ((Monomial.hexp w₀).tower v i)) (K.val k f) :=
+    HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i))
+        (K.val k f) :=
   Elementary.hasLiouvilleForm k _ hk (integrateHexp_sound h)
 
 section Complete
 
 open Polynomial
 
-theorem K.gen_ne_zero (i : Fin n) : (K.gen i : K R n) ≠ 0 := fun h => by
-  have h1 := congrArg (K.val (K R 0)) h
-  rw [K.val_gen, map_zero] at h1
-  exact MvPolynomial.X_ne_zero i
-    ((IsFractionRing.injective (MvPolynomial (Fin n) (K R 0)) (Model (K R 0) n))
-      (h1.trans (map_zero _).symm))
+theorem K.gen_ne_zero {N : ℕ} (i : Fin N) : (K.gen i : K R N) ≠ 0 := by
+  rw [K.gen, Ne, K.ofPoly_eq_zero]
+  intro h
+  have h1 := congrArg HexMvPolyTheory.toMvPolynomial h
+  simp [Poly.X] at h1
 
 /-- The derivative of a power of a hyperexponential `θ`: `(θⁱ)′ = i w₀ θⁱ`. -/
-theorem der_hexp_zpow (v : Fin n → K R n) (w₀ : K R n) (i : ℤ) :
+theorem der_hexp_zpow (v : Fin n → K R (nc + n)) (w₀ : K R (nc + n)) (i : ℤ) :
     K.der ((Monomial.hexp w₀).tower v) (K.gen 0 ^ i) =
-      (i : K R (n + 1)) * K.lift w₀ * K.gen 0 ^ i := by
+      (i : K R (nc + (n + 1))) * K.lift w₀ * K.gen 0 ^ i := by
   have hθ : K.der ((Monomial.hexp w₀).tower v) (K.gen 0) = K.lift w₀ * K.gen 0 := by
-    rw [K.der_gen, Monomial.tower, Fin.cons_zero, Monomial.deriv, K.evalGen_monomial, pow_one]
+    rw [K.der_gen_zero, Monomial.tower, Fin.cons_zero, Monomial.deriv, K.evalGen_monomial, pow_one]
   rw [← K.derivation_apply, Derivation.leibniz_zpow, K.derivation_apply, hθ, zsmul_eq_mul,
     smul_eq_mul, zpow_sub_one₀ (K.gen_ne_zero 0)]
-  field_simp [K.gen_ne_zero (R := R) (n := n + 1) 0]
+  field_simp [K.gen_ne_zero (R := R) (N := nc + (n + 1)) 0]
 
 /-- A list sum over `List.range` is the sum over `Finset.range`. -/
 theorem list_sum_range {M : Type} [AddCommMonoid M] (f : ℕ → M) (N : ℕ) :
@@ -83,12 +85,12 @@ theorem list_sum_range {M : Type} [AddCommMonoid M] (f : ℕ → M) (N : ℕ) :
 
 /-- The Laurent terms `(i, pᵢ)` are the Laurent polynomial `p + s / θᵏ` without its constant
 term. -/
-theorem laurentTerms_sum (p s : DensePoly (K R n)) (e : ℕ) (hs : s.size ≤ e) :
-    ((laurentTerms p s e).map fun t => K.lift t.2 * (K.gen 0 : K R (n + 1)) ^ t.1).sum =
+theorem laurentTerms_sum (p s : DensePoly (K R (nc + n))) (e : ℕ) (hs : s.size ≤ e) :
+    ((laurentTerms p s e).map fun t => K.lift t.2 * (K.gen 0 : K R (nc + (n + 1))) ^ t.1).sum =
       K.evalGen p - K.lift (p.coeff 0) + K.join s (DensePoly.monomial e 1) := by
-  have hfilter : ∀ l : List (ℤ × K R n),
-      ((l.filter (·.2 != 0)).map fun t => K.lift t.2 * (K.gen 0 : K R (n + 1)) ^ t.1).sum =
-        (l.map fun t => K.lift t.2 * (K.gen 0 : K R (n + 1)) ^ t.1).sum := by
+  have hfilter : ∀ l : List (ℤ × K R (nc + n)),
+      ((l.filter (·.2 != 0)).map fun t => K.lift t.2 * (K.gen 0 : K R (nc + (n + 1))) ^ t.1).sum =
+        (l.map fun t => K.lift t.2 * (K.gen 0 : K R (nc + (n + 1))) ^ t.1).sum := by
     intro l
     induction l with
     | nil => rfl
@@ -98,7 +100,7 @@ theorem laurentTerms_sum (p s : DensePoly (K R n)) (e : ℕ) (hs : s.size ≤ e)
           ← K.liftHom_apply, map_zero, zero_mul, zero_add]
       · rw [List.filter_cons_of_pos (by simp [ht]), List.map_cons, List.map_cons, List.sum_cons,
           List.sum_cons, ih]
-  have h0 : (K.gen 0 : K R (n + 1)) ≠ 0 := K.gen_ne_zero 0
+  have h0 : (K.gen 0 : K R (nc + (n + 1))) ≠ 0 := K.gen_ne_zero 0
   unfold laurentTerms
   rw [hfilter, List.map_append, List.sum_append, List.map_map, List.map_map]
   congr 1
@@ -131,17 +133,18 @@ theorem laurentTerms_sum (p s : DensePoly (K R n)) (e : ℕ) (hs : s.size ≤ e)
     change K.liftHom 0 * _ = 0
     rw [map_zero, zero_mul]
 
-variable (k : Type) [Field k] [Algebra (K R 0) k] {B : Below R n} {v : Fin n → K R n}
-  {w₀ : K R n}
+variable (k : Type) [Field k] [Algebra (K R nc) k] {B : Below R nc (nc + n)}
+    {v : Fin n → K R (nc + n)}
+  {w₀ : K R (nc + n)}
 
 /-- The Laurent part is integrated term by term when each Risch equation has a solution. -/
 theorem laurentIntegrate_spec (hB : B.Spec k v) :
-    ∀ ts : List (ℤ × K R n),
+    ∀ ts : List (ℤ × K R (nc + n)),
       (∀ t ∈ ts, ∃ y : Model k n, modelDer (fun i => K.val k (v i)) y +
-        K.val k ((t.1 : K R n) * w₀) * y = K.val k t.2) →
+        K.val k ((t.1 : K R (nc + n)) * w₀) * y = K.val k t.2) →
       ∃ Y, laurentIntegrate B w₀ ts = some Y ∧
         K.der ((Monomial.hexp w₀).tower v) Y =
-          (ts.map fun t => K.lift t.2 * (K.gen 0 : K R (n + 1)) ^ t.1).sum := by
+          (ts.map fun t => K.lift t.2 * (K.gen 0 : K R (nc + (n + 1))) ^ t.1).sum := by
   intro ts
   induction ts with
   | nil => intro _; exact ⟨0, rfl, by simp [K.der_zero]⟩
@@ -150,7 +153,7 @@ theorem laurentIntegrate_spec (hB : B.Spec k v) :
     obtain ⟨Y₀, hY₀, hdY₀⟩ := ih fun t' ht' => h t' (List.mem_cons_of_mem _ ht')
     obtain ⟨y₀, hy₀⟩ := h t List.mem_cons_self
     obtain ⟨i, a⟩ := t
-    cases hr : B.risch ((i : K R n) * w₀) a with
+    cases hr : B.risch ((i : K R (nc + n)) * w₀) a with
     | none => exact absurd hy₀ (hB.risch_complete hr y₀)
     | some y =>
       have hy := hB.risch_sound hr
@@ -167,13 +170,13 @@ variable [IsAlgClosed k] [CharZero R]
 algebraically closed `k`, with the level below meeting its specification and `θ = exp u`, an
 integrand with a Liouville form has an elementary answer. -/
 theorem integrateHexp_complete (hB : B.Spec k v)
-    (hk : ConstantsAre k (modelDer fun i => K.val k ((Monomial.hexp w₀).tower v i)))
-    (hw : ∃ u : K R n, K.der v u = w₀) {f : K R (n + 1)}
-    (hf : HasLiouvilleForm (modelDer fun i => K.val k ((Monomial.hexp w₀).tower v i))
+    (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i)))
+    (hw : ∃ u : K R (nc + n), K.der v u = w₀) {f : K R (nc + (n + 1))}
+    (hf : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i))
       (K.val k f)) :
     ∃ e, integrateHexp B v w₀ f = .elementary e := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
   obtain ⟨hr, hh⟩ := hermiteReduce_isSome_of_admissible v (.hexp w₀) k hk f
   obtain ⟨lp, hlp⟩ := logPart_found k v (.hexp w₀) hk hh hf
   obtain ⟨hfeq, -, -, -, -⟩ := hermiteReduce_spec v (.hexp w₀) hh
@@ -185,8 +188,9 @@ theorem integrateHexp_complete (hB : B.Spec k v)
         lp.deriv := by
     rw [hfeq, hjoin, K.evalGen_add]
     ring
-  have hLF : HasLiouvilleForm (modelDer fun i => K.val k ((Monomial.hexp w₀).tower v i))
-      (K.val k (K.evalGen (hr.poly + lp.poly) +
+  have hLF : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1)
+      ((Monomial.hexp w₀).tower v i))
+      (K.val k (n := n + 1) (K.evalGen (hr.poly + lp.poly) +
         K.join hr.special (DensePoly.monomial hr.k 1))) := by
     have e : K.evalGen (hr.poly + lp.poly) + K.join hr.special (DensePoly.monomial hr.k 1) =
         f - K.der ((Monomial.hexp w₀).tower v) hr.g - lp.deriv := by
@@ -203,12 +207,12 @@ theorem integrateHexp_complete (hB : B.Spec k v)
     rw [Monomial.deriv, Bridge.toPolynomial_monomial, ← C_mul_X_pow_eq_monomial,
       Polynomial.map_mul, Polynomial.map_C, Polynomial.map_pow, Polynomial.map_X, pow_one]
   rw [ht] at hc
-  have hmono : (Bridge.toPolynomial (DensePoly.monomial hr.k (1 : K R n))).map (K.val k) =
+  have hmono : (Bridge.toPolynomial (DensePoly.monomial hr.k (1 : K R (nc + n)))).map (K.val k) =
       X ^ hr.k := by
     rw [Bridge.toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1, one_mul,
       Polynomial.map_pow, Polynomial.map_X]
   have hX : algebraMap (Model k n)[X] (Model k (n + 1)) X ≠ 0 := algebraMap_ne_zero X_ne_zero
-  have e : K.val k (K.evalGen p + K.join hr.special (DensePoly.monomial hr.k 1)) =
+  have e : K.val k (n := n + 1) (K.evalGen p + K.join hr.special (DensePoly.monomial hr.k 1)) =
       algebraMap (Model k n)[X] (Model k (n + 1))
           ((Bridge.toPolynomial p).map (K.val k) * X ^ hr.k +
             (Bridge.toPolynomial hr.special).map (K.val k)) /
@@ -229,7 +233,7 @@ theorem integrateHexp_complete (hB : B.Spec k v)
     exact map_zero _
   -- the Risch equations of the Laurent terms have solutions
   have hterms : ∀ t ∈ laurentTerms p hr.special hr.k, ∃ y : Model k n,
-      modelDer (fun i => K.val k (v i)) y + K.val k ((t.1 : K R n) * w₀) * y =
+      modelDer (fun i => K.val k (v i)) y + K.val k ((t.1 : K R (nc + n)) * w₀) * y =
         K.val k t.2 := by
     intro t ht
     unfold laurentTerms at ht
@@ -282,10 +286,10 @@ theorem integrateHexp_complete (hB : B.Spec k v)
 /-- At a hyperexponential step, `nonelementary` means that the integrand has no Liouville
 form. -/
 theorem integrateHexp_nonelementary (hB : B.Spec k v)
-    (hk : ConstantsAre k (modelDer fun i => K.val k ((Monomial.hexp w₀).tower v i)))
-    (hw : ∃ u : K R n, K.der v u = w₀) {f : K R (n + 1)}
+    (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i)))
+    (hw : ∃ u : K R (nc + n), K.der v u = w₀) {f : K R (nc + (n + 1))}
     (h : integrateHexp B v w₀ f = .nonelementary) :
-    ¬ HasLiouvilleForm (modelDer fun i => K.val k ((Monomial.hexp w₀).tower v i))
+    ¬ HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i))
       (K.val k f) := fun hf => by
   obtain ⟨e, he⟩ := integrateHexp_complete k hB hk hw hf
   rw [he] at h

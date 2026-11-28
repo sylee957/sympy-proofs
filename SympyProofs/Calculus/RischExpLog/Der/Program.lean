@@ -4,7 +4,9 @@ public import SympyProofs.Calculus.RischExpLog.Field.Proof
 
 /-! The derivation of a tower on representatives: `D p = Σᵢ ∂p/∂xᵢ · vᵢ` on a polynomial, where
 `vᵢ` is the derivative of generator `i`, and the quotient rule on a fraction, with the repeated
-part of the denominator cancelled first. It is one formula at every height. -/
+part of the denominator cancelled first. It is one formula at every height. The derivatives `v`
+are those of the first `ng` variables, the generators; the later variables are constants, with
+derivative `0`. -/
 
 @[expose] public section
 
@@ -13,13 +15,18 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ}
+  {n ng : ℕ}
 
 namespace K
 
-/-- `Σᵢ ∂p/∂xᵢ · vᵢ`: the derivation of polynomials that sends `xᵢ` to `vᵢ`. -/
-def polyDer (v : Fin n → K R n) (p : Poly n R) : K R n :=
-  ∑ i, ofPoly (MvPoly.derivative i p) * v i
+/-- The derivative of variable `i`: `vᵢ` for the first `ng` variables, `0` for the constants
+after them. -/
+def varDer (v : Fin ng → K R n) (i : Fin n) : K R n := (List.ofFn v).getD i 0
+
+/-- `Σᵢ ∂p/∂xᵢ · vᵢ` over the first `ng` variables: the derivation of polynomials that sends `xᵢ`
+to `vᵢ` and the later variables to `0`. -/
+def polyDer (v : Fin ng → K R n) (p : Poly n R) : K R n :=
+  ∑ i : Fin n, if i.val < ng then ofPoly (MvPoly.derivative i p) * varDer v i else 0
 
 /-- The quotient rule on one fraction `p / q`. Let `g` be the repeated part of `q` and
 `q̄ = q / g`. Then `D q = g · w` with `w = Σᵢ (∂q/∂xᵢ / g) · vᵢ`, and
@@ -28,15 +35,16 @@ that divide their own derivative, such as `t = eᵘ`, and those of the denominat
 Each is a factor of `q̄`, so a gcd of the numerator with `q̄` cancels them, and the numerator meets
 no other gcd. If an exact division by `g` fails its check, the quotient rule is used as it
 stands. -/
-def fracDer (v : Fin n → K R n) (a : Frac n R) : K R n :=
+def fracDer (v : Fin ng → K R n) (a : Frac n R) : K R n :=
   let p := a.num
   let q := a.den
-  let g := Poly.repeatedPart q
+  let g := Poly.repeatedPart ng q
   let qbar := Poly.exactDiv n q g
   let dq : Fin n → Poly n R := fun i => Poly.exactDiv n (MvPoly.derivative i q) g
   if g != 0 && qbar * g == q &&
-      (List.finRange n).all fun i => dq i * g == MvPoly.derivative i q then
-    divPoly (polyDer v p * ofPoly qbar - ofPoly p * ∑ i, ofPoly (dq i) * v i) (q * qbar) qbar
+      (List.finRange n).all fun i => decide (ng ≤ i.val) || dq i * g == MvPoly.derivative i q then
+    divPoly (polyDer v p * ofPoly qbar - ofPoly p *
+      ∑ i : Fin n, (if i.val < ng then ofPoly (dq i) * varDer v i else 0)) (q * qbar) qbar
   else
     (polyDer v p * ofPoly q - ofPoly p * polyDer v q) / ofPoly q ^ 2
 

@@ -190,19 +190,20 @@ end Abstract
 section Shape
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ} (k : Type) [Field k] [Algebra (K R 0) k] (v : Fin n → K R n) (m : Monomial (K R n))
+  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+      (m : Monomial (K R (nc + n)))
 
 open Hex
 
 /-- The squarefree part of a nonzero polynomial is nonzero and divides it. -/
-theorem sqfPart_parts {f : DensePoly (K R n)} (hf : f ≠ 0) :
+theorem sqfPart_parts {f : DensePoly (K R (nc + n))} (hf : f ≠ 0) :
     sqfPart f ≠ 0 ∧ Bridge.toPolynomial (sqfPart f) ∣ Bridge.toPolynomial f :=
   have hg0 := gcd_ne_zero_left (q := f.derivative) hf
   have hgd := toPolynomial_gcd_dvd_left f f.derivative
   ⟨div_ne_zero_of_dvd hf hg0 hgd, toPolynomial_div_dvd hg0 hgd⟩
 
 /-- The squarefree part has each root once. -/
-theorem mult_polyVal_sqfPart [CharZero (Model k n)] {f : DensePoly (K R n)} (hf : f ≠ 0)
+theorem mult_polyVal_sqfPart [CharZero (Model k n)] {f : DensePoly (K R (nc + n))} (hf : f ≠ 0)
     (t : AlgebraicClosure (Model k n)) :
     mult t (polyVal k (sqfPart f)) = if 1 ≤ mult t (polyVal k f) then 1 else 0 := by
   have hg0 := gcd_ne_zero_left (q := f.derivative) hf
@@ -211,7 +212,7 @@ theorem mult_polyVal_sqfPart [CharZero (Model k n)] {f : DensePoly (K R n)} (hf 
   rw [mult_polyVal_div k hf hg0 hgd, mult_polyVal_gcd_derivative k hf]
   split_ifs <;> omega
 
-theorem normalPart_dvd {M : DensePoly (K R n)} (hM : M ≠ 0) :
+theorem normalPart_dvd {M : DensePoly (K R (nc + n))} (hM : M ≠ 0) :
     Bridge.toPolynomial (normalPart m M) ∣ Bridge.toPolynomial M :=
   ⟨Bridge.toPolynomial (DensePoly.monomial (specialOrder m M) 1), by
     rw [← Bridge.toPolynomial_mul]
@@ -219,7 +220,7 @@ theorem normalPart_dvd {M : DensePoly (K R n)} (hM : M ≠ 0) :
 
 /-- The parts of the shape: the common denominator `M` and `d` are nonzero, `d ∣ M`, and
 `S = M / d` is nonzero with `d S = M`. -/
-theorem stepShape_parts (gs : List (K R (n + 1))) :
+theorem stepShape_parts (gs : List (K R (nc + (n + 1)))) :
     commonDen gs ≠ 0 ∧ (stepShape m gs).d ≠ 0 ∧ commonDen gs / (stepShape m gs).d ≠ 0 ∧
       polyVal k (stepShape m gs).d * polyVal k (commonDen gs / (stepShape m gs).d) =
         polyVal k (commonDen gs) := by
@@ -230,7 +231,7 @@ theorem stepShape_parts (gs : List (K R (n + 1))) :
   exact ⟨hM, hd, div_ne_zero_of_dvd hM hd hdM, polyVal_mul_div k hd hdM⟩
 
 /-- Each `g` is `P / M` over the common denominator, with `P = N (M / D)` for `g = N / D`. -/
-theorem val_eq_common {gs : List (K R (n + 1))} {g : K R (n + 1)} (hg : g ∈ gs) :
+theorem val_eq_common {gs : List (K R (nc + (n + 1)))} {g : K R (nc + (n + 1))} (hg : g ∈ gs) :
     K.val k g = algebraMap (Model k n)[X] (Model k (n + 1))
         (polyVal k ((K.split g).1 * (commonDen gs / (K.split g).2))) /
       algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k (commonDen gs)) := by
@@ -247,7 +248,7 @@ theorem val_eq_common {gs : List (K R (n + 1))} {g : K R (n + 1)} (hg : g ∈ gs
   field_simp
 
 /-- Division with remainder, read in the model. -/
-theorem polyVal_div_add_mod (P S : DensePoly (K R n)) :
+theorem polyVal_div_add_mod (P S : DensePoly (K R (nc + n))) :
     polyVal k (P / S) * polyVal k S + polyVal k (P % S) = polyVal k P := by
   rw [← polyVal_mul, ← polyVal_add]
   exact congrArg (polyVal k) (Bridge.field_divMod_spec P S)
@@ -271,7 +272,7 @@ theorem listDot_alg_map {α : Type} (cs : List k) (l : List α) (f : α → (Mod
   rfl
 
 /-- `Σᵢ cᵢ gᵢ` over the common denominator: `(S Σᵢ cᵢ Qᵢ + Σᵢ cᵢ Rᵢ) / M`. -/
-theorem stepShape_combo (gs : List (K R (n + 1))) (cs : List k) :
+theorem stepShape_combo (gs : List (K R (nc + (n + 1)))) (cs : List k) :
     listDot (cs.map (algebraMap k (Model k (n + 1)))) (gs.map (K.val k)) =
       algebraMap (Model k n)[X] (Model k (n + 1))
           (polyVal k (commonDen gs / (stepShape m gs).d) *
@@ -291,27 +292,28 @@ theorem stepShape_combo (gs : List (K R (n + 1))) (cs : List k) :
     rw [val_eq_common k hg, polyVal_div_add_mod]
   rw [hval, listDot_div', listDot_alg_map, listDot_map_add, listDot_map_mul_left, mul_comm]
   simp only [stepShape, List.map_map, Function.comp_def]
+  rfl
 
 /-- The shape rows hold at `c` exactly when `Σᵢ cᵢ Rᵢ = 0` and `deg Σᵢ cᵢ Qᵢ ≤ deg d`. -/
-theorem shape_rows_iff (sh : Shape R n) (cs : List k) (hr : cs.length = sh.rems.length)
+theorem shape_rows_iff (sh : Shape R (nc + n)) (cs : List k) (hr : cs.length = sh.rems.length)
     (hq : cs.length = sh.quots.length) :
-    (∀ row ∈ sh.rows, listDot (row.map (algebraMap (K R 0) k)) cs = 0) ↔
+    (∀ row ∈ sh.rows, listDot (row.map (algebraMap (K R nc) k)) cs = 0) ↔
       listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (sh.rems.map (polyVal k)) = 0 ∧
         (listDot (cs.map fun c => C (algebraMap k (Model k n) c))
           (sh.quots.map (polyVal k))).natDegree ≤ sh.d.size - 1 := by
   rw [Shape.rows, List.forall_mem_append, ← polyRows_spec k _ cs hr, ← topRows_spec k _ _ cs hq,
     natDegree_le_iff_coeff_eq_zero]
 
-theorem stepShape_rems_length (gs : List (K R (n + 1))) :
+theorem stepShape_rems_length (gs : List (K R (nc + (n + 1)))) :
     (stepShape m gs).rems.length = gs.length := by
   simp [stepShape]
 
-theorem stepShape_quots_length (gs : List (K R (n + 1))) :
+theorem stepShape_quots_length (gs : List (K R (nc + (n + 1)))) :
     (stepShape m gs).quots.length = gs.length := by
   simp [stepShape]
 
-theorem stepShape_rows_length (gs : List (K R (n + 1))) :
-    ∀ row ∈ (stepShape m gs).rows, row.length = gs.length := by
+theorem stepShape_rows_length (gs : List (K R (nc + (n + 1)))) :
+    ∀ row ∈ (stepShape m gs).rows (nc := nc), row.length = gs.length := by
   intro row hrow
   rcases List.mem_append.mp hrow with h | h
   · obtain ⟨i, -, h⟩ := List.mem_flatMap.mp h
@@ -320,12 +322,12 @@ theorem stepShape_rows_length (gs : List (K R (n + 1))) :
 
 /-- Every normal irreducible factor of the common denominator divides `d`: its roots are not `0`
 for `θ = exp u`, so they are roots of the normal part, and simple roots of its squarefree part. -/
-theorem dvd_stepShape_d [CharZero R] (gs : List (K R (n + 1))) {P : (Model k n)[X]}
+theorem dvd_stepShape_d [CharZero R] (gs : List (K R (nc + (n + 1)))) {P : (Model k n)[X]}
     (hP : Irreducible P) (hPM : P ∣ polyVal k (commonDen gs))
     (hn : ¬ P ∣ polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv) P) :
     P ∣ polyVal k (stepShape m gs).d := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
   obtain ⟨β, hβ⟩ := exists_root_closure hP
   have hM := commonDen_ne_zero gs
   have hE := normalPart_ne_zero m hM
@@ -341,7 +343,7 @@ theorem dvd_stepShape_d [CharZero R] (gs : List (K R (n + 1))) {P : (Model k n)[
   change P ∣ polyVal k (sqfPart (normalPart m (commonDen gs)))
   simpa using (pow_dvd_iff_le_mult hP hβ (polyVal_ne_zero k hd) 1).mpr h2.ge
 
-omit [Algebra (K R 0) k] in
+omit [Algebra (K R nc) k] in
 /-- A combination with constant coefficients of polynomials of degree below `deg S`. -/
 theorem degree_listDot_C_lt (cs : List k) (ps : List (Model k n)[X]) {S : (Model k n)[X]}
     (hS : S ≠ 0) (h : ∀ p ∈ ps, p.degree < S.degree) :
@@ -355,7 +357,7 @@ theorem degree_listDot_C_lt (cs : List k) (ps : List (Model k n)[X]) {S : (Model
     exact this j hj
   rw [coeff_listDot_C, hz, listDot_map_zero]
 
-theorem natDegree_polyVal_deriv_le (m : Monomial (K R n)) :
+theorem natDegree_polyVal_deriv_le (m : Monomial (K R (nc + n))) :
     (polyVal k m.deriv).natDegree ≤ 1 := by
   cases m with
   | prim w₀ =>
@@ -368,8 +370,10 @@ theorem natDegree_polyVal_deriv_le (m : Monomial (K R n)) :
     exact natDegree_monomial_le _
 
 /-- Where the shape rows hold, `Σᵢ cᵢ gᵢ = (Σᵢ cᵢ Qᵢ) / d` with `deg Σᵢ cᵢ Qᵢ ≤ deg d`. -/
-theorem stepShape_of_rows (gs : List (K R (n + 1))) (cs : List k) (hcs : cs.length = gs.length)
-    (hrows : ∀ row ∈ (stepShape m gs).rows, listDot (row.map (algebraMap (K R 0) k)) cs = 0) :
+theorem stepShape_of_rows (gs : List (K R (nc + (n + 1)))) (cs : List k)
+    (hcs : cs.length = gs.length)
+    (hrows : ∀ row ∈ (stepShape m gs).rows (nc := nc), listDot (row.map (algebraMap (K R nc) k))
+        cs = 0) :
     listDot (cs.map (algebraMap k (Model k (n + 1)))) (gs.map (K.val k)) *
         algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k (stepShape m gs).d) =
       algebraMap (Model k n)[X] (Model k (n + 1))
@@ -391,11 +395,11 @@ theorem stepShape_of_rows (gs : List (K R (n + 1))) (cs : List k) (hcs : cs.leng
 
 /-- Every logarithmic derivative meets the shape rows: `x d` is a polynomial `p` of degree at most
 `deg d`, so `S Σᵢ cᵢ Qᵢ + Σᵢ cᵢ Rᵢ = S p`, and the remainder is `0` by degree. -/
-theorem stepShape_rows_of_isLogDeriv [CharZero R] (gs : List (K R (n + 1))) (cs : List k)
+theorem stepShape_rows_of_isLogDeriv [CharZero R] (gs : List (K R (nc + (n + 1)))) (cs : List k)
     (hcs : cs.length = gs.length)
-    (h : IsLogDeriv (modelDer fun i => K.val k (m.tower v i))
+    (h : IsLogDeriv (modelDer fun i => K.val k (n := n + 1) (m.tower v i))
       (listDot (cs.map (algebraMap k (Model k (n + 1)))) (gs.map (K.val k)))) :
-    ∀ row ∈ (stepShape m gs).rows, listDot (row.map (algebraMap (K R 0) k)) cs = 0 := by
+    ∀ row ∈ (stepShape m gs).rows (nc := nc), listDot (row.map (algebraMap (K R nc) k)) cs = 0 := by
   obtain ⟨hM, hd, hS, hdS⟩ := stepShape_parts k m gs
   have hcombo := stepShape_combo k m gs cs
   rw [modelDer_tower v m k] at h
@@ -440,10 +444,10 @@ theorem stepShape_rows_of_isLogDeriv [CharZero R] (gs : List (K R (n + 1))) (cs 
   exact hpdeg
 
 /-- The squarefree part `d` is squarefree in the model. -/
-theorem squarefree_polyVal_stepShape_d [CharZero R] (gs : List (K R (n + 1))) :
+theorem squarefree_polyVal_stepShape_d [CharZero R] (gs : List (K R (nc + (n + 1)))) :
     Squarefree (polyVal k (stepShape m gs).d) := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
   have hE := normalPart_ne_zero m (commonDen_ne_zero gs)
   rw [squarefree_iff_mult (polyVal_ne_zero k (stepShape_parts k m gs).2.1)]
   intro t
@@ -451,8 +455,8 @@ theorem squarefree_polyVal_stepShape_d [CharZero R] (gs : List (K R (n + 1))) :
   rw [mult_polyVal_sqfPart k hE]
   split_ifs <;> omega
 
-/-- The squarefree part `d` is squarefree over `K R n`. -/
-theorem squarefree_stepShape_d [CharZero R] (gs : List (K R (n + 1))) :
+/-- The squarefree part `d` is squarefree over `K R (nc + n)`. -/
+theorem squarefree_stepShape_d [CharZero R] (gs : List (K R (nc + (n + 1)))) :
     Squarefree (Bridge.toPolynomial (stepShape m gs).d) := by
   have hE := normalPart_ne_zero m (commonDen_ne_zero gs)
   have h := sqfPart_spec (toPolynomial_ne_zero.mpr hE)
@@ -463,9 +467,10 @@ theorem squarefree_stepShape_d [CharZero R] (gs : List (K R (n + 1))) :
   rw [h.2.2.2 t]
   split_ifs <;> omega
 
-omit [Field k] [Algebra (K R 0) k] in
+omit [Field k] [Algebra (K R nc) k] in
 /-- The squarefree part `d` is normal: prime to `θ` for `θ = exp u`. -/
-theorem normalFor_stepShape_d (gs : List (K R (n + 1))) : NormalFor m (stepShape m gs).d := by
+theorem normalFor_stepShape_d (gs : List (K R (nc + (n + 1)))) : NormalFor m
+    (stepShape m gs).d := by
   have hM := commonDen_ne_zero gs
   have hE := normalPart_spec m hM
   obtain ⟨-, hdE⟩ := sqfPart_parts (normalPart_ne_zero m hM)
@@ -475,7 +480,8 @@ theorem normalFor_stepShape_d (gs : List (K R (n + 1))) : NormalFor m (stepShape
     change (stepShape (.hexp w₀) gs).d.coeff 0 ≠ 0
     intro h0
     apply hE.2
-    have hX : (X : (K R n)[X]) ∣ Bridge.toPolynomial (normalPart (.hexp w₀) (commonDen gs)) :=
+    have hX : (X : (K R (nc + n))[X]) ∣ Bridge.toPolynomial (normalPart (.hexp w₀)
+        (commonDen gs)) :=
       (X_dvd_iff.mpr (by rw [Bridge.coeff_toPolynomial]; exact h0)).trans hdE
     rw [← Bridge.coeff_toPolynomial]
     exact X_dvd_iff.mp hX
@@ -485,13 +491,13 @@ end Shape
 section Problem
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R 0) k] (v : Fin n → K R n)
-  (m : Monomial (K R n))
+  {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  (m : Monomial (K R (nc + n)))
 
 open Hex
 
 omit [CharZero R] in
-theorem val_ratDot (qs : List ℚ) (xs : List (K R n)) :
+theorem val_ratDot (qs : List ℚ) (xs : List (K R (nc + n))) :
     K.val k (ratDot qs xs) = listDot (qs.map fun q : ℚ => (q : Model k n)) (xs.map (K.val k)) := by
   induction qs generalizing xs with
   | nil => simp [ratDot]
@@ -505,7 +511,7 @@ theorem val_ratDot (qs : List ℚ) (xs : List (K R n)) :
         List.map_cons, listDot_cons, h]
 
 omit [CharZero R] in
-theorem polyVal_ratComb (qs : List ℚ) (ps : List (DensePoly (K R n))) :
+theorem polyVal_ratComb (qs : List ℚ) (ps : List (DensePoly (K R (nc + n)))) :
     polyVal k (ratComb qs ps) =
       listDot (qs.map fun q : ℚ => C (q : Model k n)) (ps.map (polyVal k)) := by
   induction qs generalizing ps with
@@ -521,9 +527,9 @@ theorem polyVal_ratComb (qs : List ℚ) (ps : List (DensePoly (K R n))) :
 
 /-- At a rational vector `q` that satisfies the shape rows over `ℚ`, `Σᵢ qᵢ gᵢ = (Σᵢ qᵢ Qᵢ) / d`
 with `deg Σᵢ qᵢ Qᵢ ≤ deg d`. -/
-theorem stepShape_at_rat [RationalRelations (K R 0)] [LawfulRationalRelations (K R 0)]
-    (gs : List (K R (n + 1))) (q : List ℚ) (hq : q.length = gs.length)
-    (hrows : ∀ ρ ∈ qRows (stepShape m gs).rows, rowValue ρ q = 0) :
+theorem stepShape_at_rat [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
+    (gs : List (K R (nc + (n + 1)))) (q : List ℚ) (hq : q.length = gs.length)
+    (hrows : ∀ ρ ∈ qRows (stepShape m gs).rows (nc := nc), rowValue ρ q = 0) :
     listDot (q.map fun a : ℚ => (a : Model k (n + 1))) (gs.map (K.val k)) *
         algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k (stepShape m gs).d) =
       algebraMap (Model k n)[X] (Model k (n + 1))
@@ -532,26 +538,26 @@ theorem stepShape_at_rat [RationalRelations (K R 0)] [LawfulRationalRelations (K
       ((stepShape m gs).quots.map (polyVal k))).natDegree ≤
         (polyVal k (stepShape m gs).d).natDegree := by
   have hC := (qRows_iff k _ q fun r hr => by rw [stepShape_rows_length m gs r hr, hq]).mp hrows
-  have h := stepShape_of_rows k m gs (q.map fun a : ℚ => algebraMap (K R 0) k (a : K R 0))
+  have h := stepShape_of_rows k m gs (q.map fun a : ℚ => algebraMap (K R nc) k (a : K R nc))
     (by rw [List.length_map, hq]) hC
-  have e1 : (q.map fun a : ℚ => algebraMap (K R 0) k (a : K R 0)).map
+  have e1 : (q.map fun a : ℚ => algebraMap (K R nc) k (a : K R nc)).map
       (algebraMap k (Model k (n + 1))) = q.map fun a : ℚ => (a : Model k (n + 1)) := by
     rw [List.map_map]
     exact List.map_congr_left fun a _ =>
-      map_ratCast ((algebraMap k (Model k (n + 1))).comp (algebraMap (K R 0) k)) a
-  have e2 : ((q.map fun a : ℚ => algebraMap (K R 0) k (a : K R 0)).map
+      map_ratCast ((algebraMap k (Model k (n + 1))).comp (algebraMap (K R nc) k)) a
+  have e2 : ((q.map fun a : ℚ => algebraMap (K R nc) k (a : K R nc)).map
       fun c => C (algebraMap k (Model k n) c)) = q.map fun a : ℚ => C (a : Model k n) := by
     rw [List.map_map]
     exact List.map_congr_left fun a _ => congrArg C
-      (map_ratCast ((algebraMap k (Model k n)).comp (algebraMap (K R 0) k)) a)
+      (map_ratCast ((algebraMap k (Model k n)).comp (algebraMap (K R nc) k)) a)
   rw [e1, e2] at h
   exact h
 
 /-- Every solution meets the shape rows over `ℚ` at `(1, λ)`. -/
-theorem shapeRows_of_isLogDeriv [RationalRelations (K R 0)] [LawfulRationalRelations (K R 0)]
-    (p : LogProblem R (n + 1)) {ls : List ℤ} (hls : ls.length = p.ws.length)
-    (h : IsLogDeriv (modelDer fun i => K.val k (m.tower v i)) (p.value k ls)) :
-    ∀ ρ ∈ qRows (stepShape m (p.b :: p.ws)).rows,
+theorem shapeRows_of_isLogDeriv [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
+    (p : LogProblem R nc (nc + (n + 1))) {ls : List ℤ} (hls : ls.length = p.ws.length)
+    (h : IsLogDeriv (modelDer fun i => K.val k (n := n + 1) (m.tower v i)) (p.value k ls)) :
+    ∀ ρ ∈ qRows (stepShape m (p.b :: p.ws)).rows (nc := nc),
       rowValue ρ (1 :: ls.map fun a : ℤ => (a : ℚ)) = 0 := by
   have hlen : (1 :: ls.map fun a : ℤ => (a : ℚ)).length = (p.b :: p.ws).length := by simp [hls]
   refine (qRows_iff k _ _ fun r hr => by rw [stepShape_rows_length m _ r hr, hlen]).mpr ?_
@@ -564,32 +570,33 @@ theorem shapeRows_of_isLogDeriv [RationalRelations (K R 0)] [LawfulRationalRelat
   · congr 1
     exact List.map_congr_left fun a _ => by
       simp only [Function.comp_apply]
-      have := map_ratCast ((algebraMap k (Model k (n + 1))).comp (algebraMap (K R 0) k)) (a : ℚ)
+      have := map_ratCast ((algebraMap k (Model k (n + 1))).comp (algebraMap (K R nc) k)) (a : ℚ)
       rw [RingHom.comp_apply] at this
       rw [this, Rat.cast_intCast]
 
 omit [CharZero R] in
-theorem stepShape_quots_cons (p : LogProblem R (n + 1)) :
+theorem stepShape_quots_cons (p : LogProblem R nc (nc + (n + 1))) :
     ∃ qb qs, (stepShape m (p.b :: p.ws)).quots = qb :: qs ∧ qs.length = p.ws.length := by
   refine ⟨_, _, rfl, ?_⟩
   simp
 
 /-- After the elimination of the shape rows, `b` and every `w` of the new problem are `Q / d` with
 `deg Q ≤ deg d`, for the quotients of `substQuots`. -/
-theorem shapeElim_simple [RationalRelations (K R 0)] [LawfulRationalRelations (K R 0)]
-    (p : LogProblem R (n + 1)) {e : Elim} (he : shapeElim m p = some e) :
+theorem shapeElim_simple [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
+    (p : LogProblem R nc (nc + (n + 1))) {e : Elim} (he : shapeElim m p = some e) :
     ∀ gQ ∈ ((p.subst e).b :: (p.subst e).ws).zip
         (substQuots e (stepShape m (p.b :: p.ws)).quots),
       K.val k gQ.1 * algebraMap (Model k n)[X] (Model k (n + 1))
           (polyVal k (stepShape m (p.b :: p.ws)).d) =
         algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k gQ.2) ∧
       (polyVal k gQ.2).natDegree ≤ (polyVal k (stepShape m (p.b :: p.ws)).d).natDegree := by
-  have he' : eliminate (qRows (stepShape m (p.b :: p.ws)).rows) p.ws.length = some e := he
+  have he' : eliminate (qRows (stepShape m (p.b :: p.ws)).rows (nc := nc)) p.ws.length
+      = some e := he
   obtain ⟨hpl, hbl⟩ := eliminate_length he'
   obtain ⟨qb, qs, hq, hqs⟩ := stepShape_quots_cons m p
   have key : ∀ (c : ℚ) (N : List ℚ), N.length = p.ws.length →
-      (∀ ρ ∈ qRows (stepShape m (p.b :: p.ws)).rows, rowValue ρ (c :: N) = 0) →
-      K.val k ((c : K R (n + 1)) * p.b + ratDot N p.ws) *
+      (∀ ρ ∈ qRows (stepShape m (p.b :: p.ws)).rows (nc := nc), rowValue ρ (c :: N) = 0) →
+      K.val k ((c : K R (nc + (n + 1))) * p.b + ratDot N p.ws) *
           algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k (stepShape m (p.b :: p.ws)).d) =
         algebraMap (Model k n)[X] (Model k (n + 1))
           (C (c : Model k n) * polyVal k qb + polyVal k (ratComb N qs)) ∧
@@ -620,12 +627,13 @@ end Problem
 section Check
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ} (k : Type) [Field k] [Algebra (K R 0) k] (v : Fin n → K R n) (m : Monomial (K R n))
+  {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+      (m : Monomial (K R (nc + n)))
 
 open Hex
 
-omit [Field k] [Algebra (K R 0) k] in
-theorem specialOrder_eq_zero_or (m : Monomial (K R n)) (D : DensePoly (K R n)) :
+omit [Field k] [Algebra (K R nc) k] in
+theorem specialOrder_eq_zero_or (m : Monomial (K R (nc + n))) (D : DensePoly (K R (nc + n))) :
     specialOrder m D = 0 ∨ ∃ w₀, m = .hexp w₀ := by
   cases m with
   | prim w₀ => exact Or.inl rfl
@@ -633,7 +641,7 @@ theorem specialOrder_eq_zero_or (m : Monomial (K R n)) (D : DensePoly (K R n)) :
 
 /-- What the check of the logarithm arguments gives: each `ℓₖ ≠ 0`, and each
 `wⱼ − Σₖ cⱼₖ ℓₖ′/ℓₖ` is a polynomial over a power of `θ`, a polynomial for a primitive `θ`. -/
-theorem logArgsOk_spec (p : LogProblem R (n + 1)) (h : logArgsOk v m p = true) :
+theorem logArgsOk_spec (p : LogProblem R nc (nc + (n + 1))) (h : logArgsOk v m p = true) :
     (∀ ℓ ∈ p.logs, ℓ ≠ 0) ∧ ∀ j < p.ws.length, ∃ (P : (Model k n)[X]) (s : ℕ),
       (s = 0 ∨ ∃ w₀, m = .hexp w₀) ∧
       K.val k (p.ws.getD j 0 - logCombo (m.tower v) (p.coeffs.getD j []) p.logs) =
@@ -670,9 +678,9 @@ theorem logArgsOk_spec (p : LogProblem R (n + 1)) (h : logArgsOk v m p = true) :
 /-- At an irreducible `P`, `P Σₖ cₖ ℓₖ′/ℓₖ` is integral: each `ℓₖ′/ℓₖ` is `e P′/P` up to an
 integral term. -/
 theorem integralAt_mul_val_logCombo {P : (Model k n)[X]} (hP : Irreducible P)
-    (cs : List (K R 0)) (ls : List (K R (n + 1))) :
+    (cs : List (K R nc)) (ls : List (K R (nc + (n + 1)))) :
     IntegralAt P (algebraMap (Model k n)[X] (Model k (n + 1)) P *
-      K.val k (logCombo (m.tower v) cs ls)) := by
+      K.val k (n := n + 1) (logCombo (m.tower v) cs ls)) := by
   have hD := modelDer_tower_algebraMap k v m
   have hPL : algebraMap (Model k n)[X] (Model k (n + 1)) P ≠ 0 := algebraMap_ne_zero hP.ne_zero
   induction cs generalizing ls with
@@ -691,28 +699,28 @@ theorem integralAt_mul_val_logCombo {P : (Model k n)[X]} (hP : Irreducible P)
       refine IntegralAt.add hP.prime ?_ h
       obtain ⟨e, he⟩ := exists_logDer_sub hD hP (K.val k ℓ)
       have hB : IntegralAt P (algebraMap (Model k n)[X] (Model k (n + 1)) P *
-          (modelDer (fun i => K.val k (m.tower v i)) (K.val k ℓ) / K.val k ℓ)) := by
+          (modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) (K.val k ℓ) / K.val k ℓ)) := by
         have hPP : algebraMap (Model k n)[X] (Model k (n + 1)) P *
-            (modelDer (fun i => K.val k (m.tower v i))
+            (modelDer (fun i => K.val k (n := n + 1) (m.tower v i))
               (algebraMap (Model k n)[X] (Model k (n + 1)) P) /
                 algebraMap (Model k n)[X] (Model k (n + 1)) P) =
-            modelDer (fun i => K.val k (m.tower v i))
+            modelDer (fun i => K.val k (n := n + 1) (m.tower v i))
               (algebraMap (Model k n)[X] (Model k (n + 1)) P) := mul_div_cancel₀ _ hPL
         have e1 : algebraMap (Model k n)[X] (Model k (n + 1)) P *
-            (modelDer (fun i => K.val k (m.tower v i)) (K.val k ℓ) / K.val k ℓ) =
+            (modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) (K.val k ℓ) / K.val k ℓ) =
             algebraMap (Model k n)[X] (Model k (n + 1)) P *
-              (modelDer (fun i => K.val k (m.tower v i)) (K.val k ℓ) / K.val k ℓ -
-                e * (modelDer (fun i => K.val k (m.tower v i))
+              (modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) (K.val k ℓ) / K.val k ℓ -
+                e * (modelDer (fun i => K.val k (n := n + 1) (m.tower v i))
                   (algebraMap (Model k n)[X] (Model k (n + 1)) P) /
                     algebraMap (Model k n)[X] (Model k (n + 1)) P)) +
-              e * modelDer (fun i => K.val k (m.tower v i))
+              e * modelDer (fun i => K.val k (n := n + 1) (m.tower v i))
                 (algebraMap (Model k n)[X] (Model k (n + 1)) P) := by
           linear_combination (e : Model k (n + 1)) * hPP
         rw [e1]
         refine ((integralAt_algebraMap hP.prime P).mul hP.prime he).add hP.prime ?_
         rw [hD]
         exact (integralAt_intCast hP.prime e).mul hP.prime (integralAt_algebraMap hP.prime _)
-      have hA : IntegralAt P (K.val k (K.ofBase (n + 1) c)) := by
+      have hA : IntegralAt P (K.val k (K.ofBase (nc + (n + 1)) c)) := by
         rw [K.val_ofBase, algebraMap_const k]
         exact integralAt_algebraMap hP.prime _
       rw [map_mul, map_div₀, K.val_der,
@@ -722,8 +730,8 @@ theorem integralAt_mul_val_logCombo {P : (Model k n)[X]} (hP : Irreducible P)
 
 /-- In an admissible tower, an irreducible factor of a normal polynomial is normal. -/
 theorem not_dvd_delta_of_dvd [CharZero R]
-    (hk : ConstantsAre k (modelDer fun i => K.val k (m.tower v i)))
-    {E : DensePoly (K R n)} (hE : NormalFor m E) {P : (Model k n)[X]} (hP : Irreducible P)
+    (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
+    {E : DensePoly (K R (nc + n))} (hE : NormalFor m E) {P : (Model k n)[X]} (hP : Irreducible P)
     (hPE : P ∣ polyVal k E) :
     ¬ P ∣ polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv) P := by
   have hc := noNewConstants_of_admissible v m k hk
@@ -750,14 +758,14 @@ theorem not_dvd_delta_of_dvd [CharZero R]
 whose `wⱼ` have at most simple normal poles: `wⱼ − Σₖ cⱼₖ ℓₖ′/ℓₖ = D u` has at most simple normal
 poles, so `u` has none, and neither has `D u`. -/
 theorem logArgsOk_of_wellFormed [CharZero R]
-    (hk : ConstantsAre k (modelDer fun i => K.val k (m.tower v i)))
-    (p : LogProblem R (n + 1)) (hp : p.WellFormed (m.tower v))
+    (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
+    (p : LogProblem R nc (nc + (n + 1))) (hp : p.WellFormed (m.tower v))
     (hs : ∀ w ∈ p.ws, ∀ P : (Model k n)[X], Irreducible P →
       ¬ P ∣ polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv) P →
         IntegralAt P (algebraMap (Model k n)[X] (Model k (n + 1)) P * K.val k w)) :
     logArgsOk v m p = true := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
   have hD := modelDer_tower_algebraMap k v m
   simp only [logArgsOk, Bool.and_eq_true, List.all_eq_true, bne_iff_ne, ne_eq, List.mem_range,
     beq_iff_eq]
@@ -777,7 +785,7 @@ theorem logArgsOk_of_wellFormed [CharZero R]
     have hw := hs _ hmem P hP hn
     have hl := integralAt_mul_val_logCombo k v m hP (p.coeffs.getD j []) p.logs
     have hPu : IntegralAt P (algebraMap (Model k n)[X] (Model k (n + 1)) P *
-        modelDer (fun i => K.val k (m.tower v i)) (K.val k u)) := by
+        modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) (K.val k u)) := by
       rw [← K.val_der, ← hyu, hy, map_sub, mul_sub]
       exact hw.sub hP.prime hl
     rw [hyu, K.val_der]
@@ -839,12 +847,12 @@ end LogDeriv
 section Transfer
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [CharZero R] {n : ℕ} {k : Type} [Field k] [Algebra (K R 0) k]
+  {nc : ℕ} [CharZero R] {n : ℕ} {k : Type} [Field k] [Algebra (K R nc) k]
   {D : Derivation ℤ (Model k n) (Model k n)}
 
 /-- An integer solution that meets the rows of an elimination is `back μ` for an integral `μ`,
 and `μ` gives the same element. -/
-theorem elim_solution {p : LogProblem R n} {rows : List (List ℚ)} {e : Elim}
+theorem elim_solution {p : LogProblem R nc (nc + n)} {rows : List (List ℚ)} {e : Elim}
     (he : eliminate rows p.ws.length = some e) {ls : List ℤ} (hls : ls.length = p.ws.length)
     (hrows : ∀ r ∈ rows, rowValue r (1 :: ls.map fun a : ℤ => (a : ℚ)) = 0) :
     ∃ μ : List ℤ, μ.length = e.basis.length ∧ e.back μ = some ls ∧
@@ -862,7 +870,7 @@ theorem elim_solution {p : LogProblem R n} {rows : List (List ℚ)} {e : Elim}
 /-- Elimination by rows keeps a unique solution unique. When `μ'` also solves the substituted
 problem, `λ₁ = λ₀ + Σₗ μ'ₗ Nₗ` makes `b + Σⱼ λ₁ⱼ wⱼ` a logarithmic derivative, and so does
 `λ + D (λ₁ − λ)` for the integer `D` that clears the denominators of `λ₁ − λ`. -/
-theorem elim_unique {p : LogProblem R n} {rows : List (List ℚ)} {e : Elim}
+theorem elim_unique {p : LogProblem R nc (nc + n)} {rows : List (List ℚ)} {e : Elim}
     (he : eliminate rows p.ws.length = some e) {ls : List ℤ} (hls : ls.length = p.ws.length)
     (hsol : IsLogDeriv D (K.val k (p.b + intDot ls p.ws)))
     (huniq : ∀ ms : List ℤ, ms.length = p.ws.length →
@@ -884,13 +892,13 @@ theorem elim_unique {p : LogProblem R n} {rows : List (List ℚ)} {e : Elim}
       Option.map_some, Option.getD_some]
   set l₂ := (List.range m).map fun j => ls.getD j 0 + z.getD j 0 with hl₂
   have hsum : p.b + intDot l₂ p.ws = (p.b + intDot ls p.ws) +
-      (Dn : K R n) * ((p.b + ratDot l₁ p.ws) - (p.b + intDot ls p.ws)) := by
+      (Dn : K R (nc + n)) * ((p.b + ratDot l₁ p.ws) - (p.b + intDot ls p.ws)) := by
     rw [← ratDot_intCast l₂, ← ratDot_intCast ls, ratDot_eq_sum, ratDot_eq_sum, ratDot_eq_sum]
     have e1 : ∀ j ∈ Finset.range m,
-        ((((l₂.map fun a : ℤ => (a : ℚ)).getD j 0 : ℚ) : K R n) * p.ws.getD j 0) =
-          (((ls.map fun a : ℤ => (a : ℚ)).getD j 0 : ℚ) : K R n) * p.ws.getD j 0 +
-            (Dn : K R n) * ((l₁.getD j 0 : K R n) * p.ws.getD j 0 -
-              (((ls.map fun a : ℤ => (a : ℚ)).getD j 0 : ℚ) : K R n) * p.ws.getD j 0) := by
+        ((((l₂.map fun a : ℤ => (a : ℚ)).getD j 0 : ℚ) : K R (nc + n)) * p.ws.getD j 0) =
+          (((ls.map fun a : ℤ => (a : ℚ)).getD j 0 : ℚ) : K R (nc + n)) * p.ws.getD j 0 +
+            (Dn : K R (nc + n)) * ((l₁.getD j 0 : K R (nc + n)) * p.ws.getD j 0 -
+              (((ls.map fun a : ℤ => (a : ℚ)).getD j 0 : ℚ) : K R (nc + n)) * p.ws.getD j 0) := by
       intro j hj
       have hj' := Finset.mem_range.mp hj
       have hl₂j : (l₂.map fun a : ℤ => (a : ℚ)).getD j 0 =
@@ -902,8 +910,8 @@ theorem elim_unique {p : LogProblem R n} {rows : List (List ℚ)} {e : Elim}
       have hlsj : (ls.map fun a : ℤ => (a : ℚ)).getD j 0 = ((ls.getD j 0 : ℤ) : ℚ) :=
         getD_map_of_zero _ 0 _ (by simp) j
       rw [hl₂j, hlsj]
-      have h2 : (((z.getD j 0 : ℤ) : ℚ) : K R n) =
-          (((l₁.getD j 0 - (ls.getD j 0 : ℚ)) * Dn : ℚ) : K R n) := by rw [hzj j hj']
+      have h2 : (((z.getD j 0 : ℤ) : ℚ) : K R (nc + n)) =
+          (((l₁.getD j 0 - (ls.getD j 0 : ℚ)) * Dn : ℚ) : K R (nc + n)) := by rw [hzj j hj']
       push_cast at h2 ⊢
       rw [h2]
       ring
@@ -935,7 +943,7 @@ theorem elim_unique {p : LogProblem R n} {rows : List (List ℚ)} {e : Elim}
 
 /-- Elimination by rows that every solution meets: when the substituted problem has the unique
 solution `μ`, its back substitution is the unique solution of the problem. -/
-theorem elim_unique_down {p : LogProblem R n} {rows : List (List ℚ)} {e : Elim}
+theorem elim_unique_down {p : LogProblem R nc (nc + n)} {rows : List (List ℚ)} {e : Elim}
     (he : eliminate rows p.ws.length = some e)
     (hnec : ∀ ms : List ℤ, ms.length = p.ws.length → IsLogDeriv D (K.val k (p.b + intDot ms p.ws)) →
       ∀ r ∈ rows, rowValue r (1 :: ms.map fun a : ℤ => (a : ℚ)) = 0)

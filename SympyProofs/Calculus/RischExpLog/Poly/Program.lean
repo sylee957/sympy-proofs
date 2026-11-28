@@ -127,10 +127,10 @@ def gcd : (n : ℕ) → Poly n R → Poly n R → Poly n R
     normalizeLc <|
       if isUnitConst c then ofUni G else ofUni (DensePoly.ofCoeffs (G.toArray.map (c * ·)))
 
-/-- A common divisor of `q` and its partial derivatives, meant to be the greatest: the repeated
-part of `q`. Callers check it by exact division. -/
-def repeatedPart {n : ℕ} (q : Poly n R) : Poly n R :=
-  (List.finRange n).foldl (fun g i => gcd n g (MvPoly.derivative i q)) q
+/-- A common divisor of `q` and its partial derivatives in the first `m` variables, meant to be
+the greatest: the repeated part of `q` in them. Callers check it by exact division. -/
+def repeatedPart {n : ℕ} (m : ℕ) (q : Poly n R) : Poly n R :=
+  (List.finRange n).foldl (fun g i => if i.val < m then gcd n g (MvPoly.derivative i q) else g) q
 
 end Poly
 

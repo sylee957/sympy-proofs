@@ -26,7 +26,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  {n : ℕ}
+  {nc n ng : ℕ}
 
 /-- The product of the factors of multiplicity one of `d`: with `g = gcd(d, ∂d)`, the squarefree
 part `d / g` divided by its common factors with `g`. -/
@@ -42,14 +42,14 @@ def normalizerProd (A B d₁ : DensePoly (K R n)) (ns : List ℕ) : DensePoly (K
 
 /-- The weak normalizer `q` of `f`: the product over the positive integer residues `c` at the
 simple poles of `gcd(A − c B, d₁)ᶜ`. -/
-def weakNormalizer [RationalRelations (K R 0)] (v : Fin n → K R n) (m : Monomial (K R n))
+def weakNormalizer [RationalRelations (K R nc)] (v : Fin ng → K R n) (m : Monomial (K R n))
     (f : K R (n + 1)) : DensePoly (K R n) :=
   let s := K.split f
   let d₁ := simplePart s.2
   let A := s.1 % d₁
   let B := (s.2 / d₁ * polyD v m d₁) % d₁
   let r := DensePoly.resultant (constZ d₁) (subZMul A B)
-  normalizerProd A B d₁ ((natRootsK r).filter (0 < ·))
+  normalizerProd A B d₁ ((natRootsK (nc := nc) r).filter (0 < ·))
 
 /-- The normal part of `d`: `d` without its factor `θᵏ`, for a hyperexponential `θ`. -/
 def normalPart (m : Monomial (K R n)) (d : DensePoly (K R n)) : DensePoly (K R n) :=
@@ -86,9 +86,9 @@ structure NormalReduction (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [
   Gs : List (K R (n + 1))
 
 /-- Weak normalization, then the normal denominator. -/
-def normalReduce [RationalRelations (K R 0)] (v : Fin n → K R n) (m : Monomial (K R n))
+def normalReduce [RationalRelations (K R nc)] (v : Fin ng → K R n) (m : Monomial (K R n))
     (f : K R (n + 1)) (gs : List (K R (n + 1))) : NormalReduction R n :=
-  let q := weakNormalizer v m f
+  let q := weakNormalizer (nc := nc) v m f
   let Q := K.evalGen q
   let f₁ := f - K.evalGen (polyD v m q) / Q
   let gs₁ := gs.map (Q * ·)
