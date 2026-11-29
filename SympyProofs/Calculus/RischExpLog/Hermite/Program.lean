@@ -10,8 +10,10 @@ written `f = D g + h + r`:
 * `r = p + s / θᵏ` is reduced: a polynomial, and for a hyperexponential `θ` a special part.
 
 `canonicalRep` splits `N / D` into its polynomial, special and normal parts. `hermite` reduces
-the normal part, with Yun's squarefree factorization. Each Bézout solution, exact division and
-the final simplicity of `d` are checked; a failed check gives `none`. -/
+the normal part, with Yun's squarefree factorization. Each exact division and the final
+simplicity of `d` are checked; a failed check gives `none`. A Bézout step needs no check: once the
+gcd of Hex's extended Euclidean algorithm, with monic remainders, is a constant, the reduced
+solution exists. -/
 
 @[expose] public section
 
@@ -31,14 +33,14 @@ def polyPow (v : DensePoly (K R n)) : ℕ → DensePoly (K R n)
 def coprime (p q : DensePoly (K R n)) : Bool :=
   (DensePoly.gcd p q).size == 1
 
-/-- `(b, c)` with `b p + c q = r` and `b` reduced modulo `q`, when `p` and `q` are coprime. The
-solution is checked. -/
+/-- `(b, c)` with `b p + c q = r` and `b` reduced modulo `q`, when `p` and `q` are coprime. Hex's
+extended Euclidean algorithm with monic remainders gives `u p ≡ g` modulo `q`. When the gcd `g` is
+a constant, `b = u r / g mod q`, `q` divides `r − b p`, and `c = (r − b p) / q`. -/
 def solveBezout (p q r : DensePoly (K R n)) : Option (DensePoly (K R n) × DensePoly (K R n)) :=
-  let e := DensePoly.xgcdLeft p q
+  let e := DensePoly.xgcdLeftMonic p q
   if e.gcd.size == 1 then
     let b := DensePoly.scale (e.gcd.coeff 0)⁻¹ (e.left * r) % q
-    let c := (r - b * p) / q
-    if b * p + c * q == r then some (b, c) else none
+    some (b, (r - b * p) / q)
   else none
 
 /-- The loop of Yun's algorithm: from `b` and `d = c - b′`, the next factor `gcd b d`. -/

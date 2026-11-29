@@ -1786,7 +1786,7 @@ theorem spde_exact {solve : K R (nc + n) → List (K R (nc + n)) → Solution R 
     generalize b / g = b' at hcop ⊢
     have hpa0 : polyVal k a' ≠ 0 := Polynomial.map_ne_zero hTa0
     have hsome : ∀ H, ∃ p, solveBezout b' a' H = some p := fun H => by
-      obtain ⟨r, s, h⟩ := solveBezout_isSome H hcop.symm hTa0
+      obtain ⟨r, s, h⟩ := solveBezout_isSome H hcop.symm
       exact ⟨(r, s), h⟩
     have hbez : ∀ H, polyVal k ((solveBezout b' a' H).getD (0, 0)).1 * polyVal k b' +
         polyVal k ((solveBezout b' a' H).getD (0, 0)).2 * polyVal k a' = polyVal k H := by

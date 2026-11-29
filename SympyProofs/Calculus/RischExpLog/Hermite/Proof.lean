@@ -71,36 +71,17 @@ end K
 theorem eq_of_beq_poly {p q : DensePoly (K R (nc + n))} (h : (p == q) = true) : p = q :=
   beq_iff_eq.mp h
 
-theorem solveBezout_spec {p q r b c : DensePoly (K R (nc + n))}
-    (h : solveBezout p q r = some (b, c)) :
-    b * p + c * q = r := by
-  unfold solveBezout at h
-  dsimp only at h
-  simp only [DensePoly.xgcdLeft_gcd_eq_xgcd, DensePoly.xgcdLeft_left_eq_xgcd] at h
-  split at h
-  · split at h
-    · rename_i hc
-      simp only [Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      exact eq_of_beq_poly hc
-    · exact absurd h (by simp)
-  · exact absurd h (by simp)
-
 /-- The first Bézout coefficient of `solveBezout` is reduced modulo `q`. -/
 theorem solveBezout_fst_degree {p q r b c : DensePoly (K R (nc + n))}
     (h : solveBezout p q r = some (b, c)) (hq : Bridge.toPolynomial q ≠ 0) :
     (Bridge.toPolynomial b).degree < (Bridge.toPolynomial q).degree := by
   unfold solveBezout at h
   dsimp only at h
-  simp only [DensePoly.xgcdLeft_gcd_eq_xgcd, DensePoly.xgcdLeft_left_eq_xgcd] at h
-  split at h
-  · split at h
-    · simp only [Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, -⟩ := h
-      rw [Bridge.toPolynomial_mod]
-      exact degree_mod_lt _ hq
-    · exact absurd h (by simp)
-  · exact absurd h (by simp)
+  split_ifs at h
+  simp only [Option.some.injEq, Prod.mk.injEq] at h
+  obtain ⟨rfl, -⟩ := h
+  rw [Bridge.toPolynomial_mod]
+  exact degree_mod_lt _ hq
 
 /-- A polynomial of size `1` is a nonzero constant. -/
 theorem toPolynomial_of_size_one {p : DensePoly (K R (nc + n))} (h : p.size = 1) :
@@ -114,6 +95,44 @@ theorem toPolynomial_of_size_one {p : DensePoly (K R (nc + n))} (h : p.size = 1)
   split_ifs with hi
   · rw [hi]
   · exact DensePoly.coeff_eq_zero_of_size_le p (by omega)
+
+/-- The Bézout step: `u p + t q = g` for the constant gcd `g`, so `q` divides `r − b p` for
+`b = u r / g mod q`. -/
+theorem solveBezout_spec {p q r b c : DensePoly (K R (nc + n))}
+    (h : solveBezout p q r = some (b, c)) :
+    b * p + c * q = r := by
+  unfold solveBezout at h
+  dsimp only at h
+  split_ifs at h with hg
+  simp only [Option.some.injEq, Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl⟩ := h
+  obtain ⟨t, ht⟩ := DensePoly.xgcdLeftMonic_bezout p q
+  obtain ⟨hC, hne⟩ := toPolynomial_of_size_one (beq_iff_eq.mp hg)
+  set g₀ := (DensePoly.xgcdLeftMonic p q).gcd.coeff 0
+  set u := (DensePoly.xgcdLeftMonic p q).left
+  set b := DensePoly.scale g₀⁻¹ (u * r) % q
+  have hbez := congrArg Bridge.toPolynomial ht
+  rw [Bridge.toPolynomial_add, Bridge.toPolynomial_mul, Bridge.toPolynomial_mul, hC] at hbez
+  have hTb : Bridge.toPolynomial b =
+      (C g₀⁻¹ * (Bridge.toPolynomial u * Bridge.toPolynomial r)) % Bridge.toPolynomial q := by
+    rw [Bridge.toPolynomial_mod, Bridge.toPolynomial_scale, Bridge.toPolynomial_mul]
+  have hg : C g₀⁻¹ * C g₀ = (1 : (K R (nc + n))[X]) := by rw [← C_mul, inv_mul_cancel₀ hne, C_1]
+  have hdvd : Bridge.toPolynomial q ∣ Bridge.toPolynomial (r - b * p) := by
+    rw [Bridge.toPolynomial_sub, Bridge.toPolynomial_mul, hTb, EuclideanDomain.mod_eq_sub_mul_div]
+    refine ⟨C g₀⁻¹ * Bridge.toPolynomial r * Bridge.toPolynomial t +
+      C g₀⁻¹ * (Bridge.toPolynomial u * Bridge.toPolynomial r) / Bridge.toPolynomial q *
+        Bridge.toPolynomial p, ?_⟩
+    linear_combination (-(C g₀⁻¹ * Bridge.toPolynomial r)) * hbez - Bridge.toPolynomial r * hg
+  have hspec := congrArg Bridge.toPolynomial (Bridge.field_divMod_spec (r - b * p) q)
+  have hrem : Bridge.toPolynomial (DensePoly.divMod (r - b * p) q).2 = 0 := by
+    change Bridge.toPolynomial ((r - b * p) % q) = 0
+    rw [Bridge.toPolynomial_mod, EuclideanDomain.mod_eq_zero.mpr hdvd]
+  rw [Bridge.toPolynomial_add, Bridge.toPolynomial_mul, hrem, add_zero] at hspec
+  apply Bridge.toPolynomial_injective
+  rw [Bridge.toPolynomial_add, Bridge.toPolynomial_mul, Bridge.toPolynomial_mul]
+  change _ + Bridge.toPolynomial (DensePoly.divMod (r - b * p) q).1 * _ = _
+  rw [hspec, Bridge.toPolynomial_sub, Bridge.toPolynomial_mul]
+  ring
 
 theorem coprime_spec {p q : DensePoly (K R (nc + n))} (h : coprime p q = true) :
     IsCoprime (Bridge.toPolynomial p) (Bridge.toPolynomial q) := by
@@ -374,45 +393,16 @@ theorem coprime_eq_true {p q : DensePoly (K R (nc + n))}
   rw [DensePoly.gcd_eq_xgcd_gcd, xgcd_size_eq_one h]
   rfl
 
-/-- `solveBezout` succeeds for coprime `p` and `q`. -/
+/-- `solveBezout` succeeds for coprime `p` and `q`: the gcd divides both, so it is a unit. -/
 theorem solveBezout_isSome {p q : DensePoly (K R (nc + n))} (r : DensePoly (K R (nc + n)))
-    (h : IsCoprime (Bridge.toPolynomial p) (Bridge.toPolynomial q))
-    (hq : Bridge.toPolynomial q ≠ 0) : ∃ b c, solveBezout p q r = some (b, c) := by
-  obtain ⟨hC, hne⟩ := toPolynomial_of_size_one (xgcd_size_eq_one h)
-  have hbez := Bridge.toPolynomial_xgcd_bezout_raw p q
-  rw [hC] at hbez
+    (h : IsCoprime (Bridge.toPolynomial p) (Bridge.toPolynomial q)) :
+    ∃ b c, solveBezout p q r = some (b, c) := by
+  have hu : IsUnit (Bridge.toPolynomial (DensePoly.xgcdLeftMonic p q).gcd) :=
+    h.isUnit_of_dvd' (Bridge.toPolynomial_dvd (DensePoly.xgcdLeftMonic_dvd p q).1)
+      (Bridge.toPolynomial_dvd (DensePoly.xgcdLeftMonic_dvd p q).2)
   unfold solveBezout
-  dsimp only
-  simp only [DensePoly.xgcdLeft_gcd_eq_xgcd, DensePoly.xgcdLeft_left_eq_xgcd]
-  split
-  · split
-    · exact ⟨_, _, rfl⟩
-    · rename_i hfail
-      exfalso
-      apply hfail
-      set g₀ := (DensePoly.xgcd p q).gcd.coeff 0
-      set b := DensePoly.scale g₀⁻¹ ((DensePoly.xgcd p q).left * r) % q
-      have hTb : Bridge.toPolynomial b = (C g₀⁻¹ * (Bridge.toPolynomial (DensePoly.xgcd p q).left *
-          Bridge.toPolynomial r)) % Bridge.toPolynomial q := by
-        rw [Bridge.toPolynomial_mod, Bridge.toPolynomial_scale, Bridge.toPolynomial_mul]
-      have hg : C g₀⁻¹ * C g₀ = (1 : (K R (nc + n))[X]) := by rw [← C_mul, inv_mul_cancel₀ hne, C_1]
-      have hdvd : Bridge.toPolynomial q ∣ Bridge.toPolynomial (r - b * p) := by
-        rw [Bridge.toPolynomial_sub, Bridge.toPolynomial_mul, hTb,
-          EuclideanDomain.mod_eq_sub_mul_div]
-        refine ⟨C g₀⁻¹ * Bridge.toPolynomial r * Bridge.toPolynomial (DensePoly.xgcd p q).right +
-          C g₀⁻¹ * (Bridge.toPolynomial (DensePoly.xgcd p q).left * Bridge.toPolynomial r) /
-            Bridge.toPolynomial q * Bridge.toPolynomial p, ?_⟩
-        linear_combination (-(C g₀⁻¹ * Bridge.toPolynomial r)) * hbez -
-          Bridge.toPolynomial r * hg
-      obtain ⟨c', hc'⟩ := hdvd
-      rw [beq_iff_eq]
-      apply Bridge.toPolynomial_injective
-      rw [Bridge.toPolynomial_add, Bridge.toPolynomial_mul, Bridge.toPolynomial_mul,
-        toPolynomial_div hq ⟨c', hc'⟩, hc', mul_div_cancel_left₀ _ hq, mul_comm c', ← hc',
-        Bridge.toPolynomial_sub, Bridge.toPolynomial_mul]
-      ring
-  · rename_i hfail
-    exact absurd (by rw [xgcd_size_eq_one h]; rfl) hfail
+  simp only [size_eq_one_of_isUnit hu, beq_self_eq_true, ↓reduceIte]
+  exact ⟨_, _, rfl⟩
 
 theorem coeff_divTheta (k : ℕ) (D : DensePoly (K R (nc + n))) (j : ℕ) :
     (divTheta k D).coeff j = D.coeff (k + j) := by
@@ -500,11 +490,7 @@ theorem canonicalRep_isSome (m : Monomial (K R (nc + n))) (N : DensePoly (K R (n
         cases m with
         | prim w => exact absurd rfl hk
         | hexp w => exact hen
-      have hmono : Bridge.toPolynomial (DensePoly.monomial (specialOrder m D) (1 : K R (nc + n)))
-          ≠ 0 := by
-        rw [Bridge.toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1, one_mul]
-        exact pow_ne_zero _ X_ne_zero
-      obtain ⟨b, c, hs⟩ := solveBezout_isSome (DensePoly.divMod N D).2 hcop hmono
+      obtain ⟨b, c, hs⟩ := solveBezout_isSome (DensePoly.divMod N D).2 hcop
       rw [hs]
       exact ⟨_, rfl, rfl⟩
 
@@ -535,8 +521,7 @@ variable [CharZero R] (w : Fin n → K R (nc + n)) (m : Monomial (K R (nc + n)))
 omit [CharZero R] in
 /-- `hermiteInner` succeeds when `u D v` and `v` are coprime. -/
 theorem hermiteInner_isSome {u v : DensePoly (K R (nc + n))}
-    (hcop : IsCoprime (Bridge.toPolynomial (u * polyD w m v)) (Bridge.toPolynomial v))
-    (hv : Bridge.toPolynomial v ≠ 0) :
+    (hcop : IsCoprime (Bridge.toPolynomial (u * polyD w m v)) (Bridge.toPolynomial v)) :
     ∀ (j : ℕ) (g : K R (nc + (n + 1))) (a : DensePoly (K R (nc + n))),
       ∃ g' a', hermiteInner w m u v j g a = some (g', a') := by
   intro j
@@ -545,7 +530,7 @@ theorem hermiteInner_isSome {u v : DensePoly (K R (nc + n))}
   | succ j ih =>
     intro g a
     obtain ⟨b, c, hs⟩ := solveBezout_isSome (DensePoly.scale (-((j + 1 : ℕ) : K R (nc + n)))⁻¹ a)
-        hcop hv
+        hcop
     simp only [hermiteInner, hermiteStep, hs]
     exact ih _ _
 
@@ -654,7 +639,7 @@ theorem hermiteOuter_isSome
           (Bridge.toPolynomial v) := by
         rw [Bridge.toPolynomial_mul, hTu]
         exact hcopu.mul_left (hnormal v hv0 hsq hnv).symm
-      obtain ⟨g₁, a₁, hin⟩ := hermiteInner_isSome w m hcop hv0 (i - 1) g a
+      obtain ⟨g₁, a₁, hin⟩ := hermiteInner_isSome w m hcop (i - 1) g a
       simp only [hin]
       refine ih (i + 1) g₁ a₁ _ (by omega) hvs' hlen' ?_ fun t => ?_
       · rw [Bridge.toPolynomial_mul, hTu]
