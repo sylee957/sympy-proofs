@@ -191,28 +191,27 @@ end Hexp
 
 section Parts
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
 open Hex
 
-theorem polyVal_monomial_one (j : ℕ) : polyVal k (DensePoly.monomial j (1 : K R (nc + n)))
+theorem polyVal_monomial_one (j : ℕ) : polyVal k (DensePoly.monomial j (1 : K (nc + n)))
     = X ^ j := by
   rw [polyVal_monomial, map_one, ← C_mul_X_pow_eq_monomial, C_1, one_mul]
 
-theorem val_join (N D : DensePoly (K R (nc + n))) :
+theorem val_join (N D : DensePoly (K (nc + n))) :
     K.val k (n := n + 1) (K.join N D) = algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k N) /
       algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k D) := by
   rw [K.join, map_div₀, K.val_evalGen_polyVal, K.val_evalGen_polyVal]
 
-theorem val_join_monomial (N : DensePoly (K R (nc + n))) (j : ℕ) :
+theorem val_join_monomial (N : DensePoly (K (nc + n))) (j : ℕ) :
     K.val k (n := n + 1) (K.join N (DensePoly.monomial j 1)) =
       algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k N) /
         algebraMap (Model k n)[X] (Model k (n + 1)) X ^ j := by
   rw [val_join, polyVal_monomial_one, map_pow]
 
 /-- Dividing out `θʲ` when it divides. -/
-theorem polyVal_divTheta {P : DensePoly (K R (nc + n))} {j : ℕ} (h : X ^ j ∣ polyVal k P) :
+theorem polyVal_divTheta {P : DensePoly (K (nc + n))} {j : ℕ} (h : X ^ j ∣ polyVal k P) :
     polyVal k (divTheta j P) * X ^ j = polyVal k P := by
   have hlow : ∀ i < j, P.coeff i = 0 := fun i hi => by
     have := (X_pow_dvd_iff.mp h) i hi
@@ -221,7 +220,7 @@ theorem polyVal_divTheta {P : DensePoly (K R (nc + n))} {j : ℕ} (h : X ^ j ∣
   rw [polyVal_mul, polyVal_monomial_one]
 
 /-- `Q / θᵏ` has at most a pole of order `poleOrder Q k`. -/
-theorem X_pow_dvd_of_poleOrder (Q : DensePoly (K R (nc + n))) (j : ℕ) :
+theorem X_pow_dvd_of_poleOrder (Q : DensePoly (K (nc + n))) (j : ℕ) :
     X ^ (j - poleOrder Q j) ∣ polyVal k Q := by
   unfold poleOrder
   split_ifs with h0
@@ -234,21 +233,21 @@ theorem X_pow_dvd_of_poleOrder (Q : DensePoly (K R (nc + n))) (j : ℕ) :
     intro d hd
     rw [coeff_polyVal, (ordTheta_spec hQ).2 d hd, map_zero]
 
-theorem poleOrder_le (Q : DensePoly (K R (nc + n))) (j : ℕ) : poleOrder Q j ≤ j := by
+theorem poleOrder_le (Q : DensePoly (K (nc + n))) (j : ℕ) : poleOrder Q j ≤ j := by
   unfold poleOrder
   split_ifs <;> omega
 
-theorem le_maxPole {parts : List (DensePoly (K R (nc + n)) × ℕ × K R (nc + (n + 1)))} {p}
+theorem le_maxPole {parts : List (DensePoly (K (nc + n)) × ℕ × K (nc + (n + 1)))} {p}
     (hp : p ∈ parts) : poleOrder p.1 p.2.1 ≤ maxPole parts :=
   le_foldr_max (List.mem_map.mpr ⟨p, hp, rfl⟩)
 
 /-- The Laurent part and the proper fraction of `G`: `G = Q / θᵏ + F`, with `F` a proper
 fraction with a normal denominator. -/
-theorem laurentPart_spec (m : Monomial (K R (nc + n))) (G : K R (nc + (n + 1))) :
+theorem laurentPart_spec (m : Monomial (K (nc + n))) (G : K (nc + (n + 1))) :
     K.val k G = algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k (laurentPart m G).1) /
         algebraMap (Model k n)[X] (Model k (n + 1)) X ^ (laurentPart m G).2.1 +
       K.val k (n := n + 1) (laurentPart m G).2.2 ∧
-    ∃ num den : DensePoly (K R (nc + n)), den ≠ 0 ∧ NormalFor m den ∧
+    ∃ num den : DensePoly (K (nc + n)), den ≠ 0 ∧ NormalFor m den ∧
       (Bridge.toPolynomial num).degree < (Bridge.toPolynomial den).degree ∧
       (laurentPart m G).2.2 = K.join num den := by
   obtain ⟨c, hc, hcden⟩ := canonicalRep_isSome m (K.split G).1 (split_snd_ne_zero G)
@@ -269,18 +268,18 @@ theorem laurentPart_spec (m : Monomial (K R (nc + n))) (G : K R (nc + (n + 1))) 
   · rw [hcden]
     exact (normalPart_spec m (split_snd_ne_zero G)).2
 
-omit [Field k] [Algebra (K R nc) k] in
-theorem laurentPart_k_prim {w₀ : K R (nc + n)} (G : K R (nc + (n + 1))) :
+omit [Field k] [Algebra (K nc) k] in
+theorem laurentPart_k_prim {w₀ : K (nc + n)} (G : K (nc + (n + 1))) :
     (laurentPart (.prim w₀) G).2.1 = 0 := by
   obtain ⟨c, hc, -⟩ := canonicalRep_isSome (.prim w₀) (K.split G).1 (split_snd_ne_zero G)
   unfold laurentPart
   rw [hc]
   exact canonicalRep_k_prim hc
 
-omit [Field k] [Algebra (K R nc) k] in
+omit [Field k] [Algebra (K nc) k] in
 /-- For a primitive `θ` the right sides have no special part. -/
-theorem maxPole_prim {w₀ : K R (nc + n)} :
-    ∀ Gs : List (K R (nc + (n + 1))), maxPole (Gs.map (laurentPart (.prim w₀))) = 0
+theorem maxPole_prim {w₀ : K (nc + n)} :
+    ∀ Gs : List (K (nc + (n + 1))), maxPole (Gs.map (laurentPart (.prim w₀))) = 0
   | [] => rfl
   | G :: Gs => by
     have ih := maxPole_prim (w₀ := w₀) Gs
@@ -291,13 +290,13 @@ theorem maxPole_prim {w₀ : K R (nc + n)} :
     rw [List.map_cons, List.map_cons, List.foldr_cons, ih, h0]
     rfl
 
-theorem polyVal_divTheta_zero (j : ℕ) : polyVal k (divTheta j (0 : DensePoly (K R (nc + n))))
+theorem polyVal_divTheta_zero (j : ℕ) : polyVal k (divTheta j (0 : DensePoly (K (nc + n))))
     = 0 := by
   ext i
   rw [coeff_polyVal, coeff_divTheta, DensePoly.coeff_zero, map_zero, coeff_zero]
 
 /-- `b = bNum / θ^bExp` is `bₙ / θ^{k_b}` with `θ ∤ bₙ` or `k_b = 0`. -/
-theorem reduceLaurent_spec (bNum : DensePoly (K R (nc + n))) (bExp : ℕ) :
+theorem reduceLaurent_spec (bNum : DensePoly (K (nc + n))) (bExp : ℕ) :
     K.val k (n := n + 1) (K.join bNum (DensePoly.monomial bExp 1)) =
         K.val k (n := n + 1) (K.join (reduceLaurent bNum bExp).1
           (DensePoly.monomial (reduceLaurent bNum bExp).2 1)) ∧
@@ -335,9 +334,8 @@ end Parts
 
 section Iff
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
-      (m : Monomial (K R (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
+      (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -358,7 +356,7 @@ theorem tower_der_X_pow (s : ℕ) (hs : s = 0 ∨ ∃ w₀, m = .hexp w₀) :
       ring
 
 /-- The right side split into Laurent parts and proper fractions. -/
-theorem listDot_laurentPart (Gs : List (K R (nc + (n + 1)))) (cs : List k) :
+theorem listDot_laurentPart (Gs : List (K (nc + (n + 1)))) (cs : List k) :
     listDot (cs.map (algebraMap k (Model k (n + 1)))) (Gs.map (K.val k)) =
       listDot (cs.map (algebraMap k (Model k (n + 1))))
           (Gs.map fun G => algebraMap (Model k n)[X] (Model k (n + 1))
@@ -370,7 +368,7 @@ theorem listDot_laurentPart (Gs : List (K R (nc + (n + 1)))) (cs : List k) :
   congr 1
   exact List.map_congr_left fun G _ => (laurentPart_spec k m G).1
 
-theorem specialExp_ge (B : Below R nc (nc + n)) (a bn : DensePoly (K R (nc + n))) (kb e : ℕ) :
+theorem specialExp_ge (B : Below nc (nc + n)) (a bn : DensePoly (K (nc + n))) (kb e : ℕ) :
     e - kb ≤ specialExp B m a bn kb e := by
   cases m with
   | prim w₀ => exact le_rfl
@@ -381,7 +379,7 @@ theorem specialExp_ge (B : Below R nc (nc + n)) (a bn : DensePoly (K R (nc + n))
     · exact le_rfl
 
 /-- `θ^{s + k_b}` times a Laurent part is the polynomial `Hⱼ`. -/
-theorem val_H {Q : DensePoly (K R (nc + n))} {j s kb : ℕ} (hs : poleOrder Q j ≤ s + kb) :
+theorem val_H {Q : DensePoly (K (nc + n))} {j s kb : ℕ} (hs : poleOrder Q j ≤ s + kb) :
     K.val k (n := n + 1) (K.evalGen (divTheta j (DensePoly.monomial (s + kb) 1 * Q))) =
       algebraMap (Model k n)[X] (Model k (n + 1)) X ^ (s + kb) *
         (algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k Q) /
@@ -403,38 +401,38 @@ theorem val_H {Q : DensePoly (K R (nc + n))} {j s kb : ℕ} (hs : poleOrder Q j 
   field_simp
   exact e
 
-omit [Field k] [Algebra (K R nc) k] in
-theorem specialReduce_rows_eq (B : Below R nc (nc + n)) (a bNum : DensePoly (K R (nc + n)))
+omit [Field k] [Algebra (K nc) k] in
+theorem specialReduce_rows_eq (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n)))
     (bExp : ℕ)
-    (Gs : List (K R (nc + (n + 1)))) :
+    (Gs : List (K (nc + (n + 1)))) :
     (specialReduce B m a bNum bExp Gs).rows =
       constRows (nc := nc) (nc + (n + 1)) ((Gs.map (laurentPart m)).map (·.2.2)) := by
   simp only [specialReduce]
   rfl
 
-omit [Field k] [Algebra (K R nc) k] in
-theorem specialReduce_s_eq (B : Below R nc (nc + n)) (a bNum : DensePoly (K R (nc + n))) (bExp : ℕ)
-    (Gs : List (K R (nc + (n + 1)))) :
+omit [Field k] [Algebra (K nc) k] in
+theorem specialReduce_s_eq (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n))) (bExp : ℕ)
+    (Gs : List (K (nc + (n + 1)))) :
     (specialReduce B m a bNum bExp Gs).s = specialExp B m a (reduceLaurent bNum bExp).1
       (reduceLaurent bNum bExp).2 (maxPole (Gs.map (laurentPart m))) := by
   simp only [specialReduce]
 
-omit [Field k] [Algebra (K R nc) k] in
+omit [Field k] [Algebra (K nc) k] in
 /-- For a primitive `θ` there is no special denominator. -/
-theorem specialReduce_s_prim (B : Below R nc (nc + n)) {w₀ : K R (nc + n)}
-    (a bNum : DensePoly (K R (nc + n)))
-    (bExp : ℕ) (Gs : List (K R (nc + (n + 1)))) : (specialReduce B (.prim w₀) a bNum bExp Gs).s
+theorem specialReduce_s_prim (B : Below nc (nc + n)) {w₀ : K (nc + n)}
+    (a bNum : DensePoly (K (nc + n)))
+    (bExp : ℕ) (Gs : List (K (nc + (n + 1)))) : (specialReduce B (.prim w₀) a bNum bExp Gs).s
         = 0 := by
   rw [specialReduce_s_eq, maxPole_prim]
   simp only [specialExp, Nat.zero_sub]
 
 /-- Given the rows, the reduction is exact: for `r = θˢ z`, `a z′ + b z = Σⱼ cⱼ Gⱼ` holds exactly
 when `A r′ + B r = Σⱼ cⱼ Hⱼ`. -/
-theorem specialReduce_iff (B : Below R nc (nc + n)) (a bNum : DensePoly (K R (nc + n))) (bExp : ℕ)
-    (Gs : List (K R (nc + (n + 1)))) (z : Model k (n + 1)) (cs : List k)
+theorem specialReduce_iff (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n))) (bExp : ℕ)
+    (Gs : List (K (nc + (n + 1)))) (z : Model k (n + 1)) (cs : List k)
         (hcs : cs.length = Gs.length)
     (hrows : ∀ row ∈ (specialReduce B m a bNum bExp Gs).rows,
-      listDot (row.map (algebraMap (K R nc) k)) cs = 0) :
+      listDot (row.map (algebraMap (K nc) k)) cs = 0) :
     K.val k (n := n + 1) (K.evalGen a) * modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) z +
         K.val k (n := n + 1) (K.join bNum (DensePoly.monomial bExp 1)) * z =
         listDot (cs.map (algebraMap k (Model k (n + 1)))) (Gs.map (K.val k)) ↔
@@ -487,7 +485,7 @@ theorem specialReduce_iff (B : Below R nc (nc + n)) (a bNum : DensePoly (K R (nc
       θ ^ bk.2 * K.val k (n := n + 1) (K.evalGen a) := by
     rw [K.evalGen_mul, map_mul, K.val_evalGen_polyVal k (DensePoly.monomial _ _),
       polyVal_monomial_one, map_pow]
-  have hvB : K.val k (n := n + 1) (K.evalGen (bk.1 - DensePoly.scale ((s : K R (nc + n)) * m.logDer)
+  have hvB : K.val k (n := n + 1) (K.evalGen (bk.1 - DensePoly.scale ((s : K (nc + n)) * m.logDer)
       (DensePoly.monomial bk.2 1 * a))) =
       algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k bk.1) -
         (s : Model k (n + 1)) * algebraMap (Model k n)[X] (Model k (n + 1))
@@ -516,7 +514,7 @@ theorem specialReduce_iff (B : Below R nc (nc + n)) (a bNum : DensePoly (K R (nc
   rw [key]
   exact ⟨fun e => by rw [e], fun e => mul_left_cancel₀ hθk e⟩
 
-omit [Field k] [Algebra (K R nc) k] in
+omit [Field k] [Algebra (K nc) k] in
 theorem foldr_max_eq_zero {l : List ℕ} (h : ∀ a ∈ l, a = 0) : l.foldr max 0 = 0 := by
   induction l with
   | nil => rfl
@@ -554,14 +552,14 @@ theorem listDot_laurent (cs : List k) (ps : List ((Model k n)[X] × ℕ)) {K μ 
 
 /-- When `Σⱼ cⱼ Gⱼ` is a polynomial over a power of `θ`, and a polynomial for a primitive `θ`, the
 proper fractions cancel: the rows hold. -/
-theorem specialReduce_rows (B : Below R nc (nc + n)) (a bNum : DensePoly (K R (nc + n))) (bExp : ℕ)
-    (Gs : List (K R (nc + (n + 1)))) {cs : List k} (hcs : cs.length = Gs.length)
+theorem specialReduce_rows (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n))) (bExp : ℕ)
+    (Gs : List (K (nc + (n + 1)))) {cs : List k} (hcs : cs.length = Gs.length)
     {P : (Model k n)[X]} {T : ℕ} (hT : T = 0 ∨ ∃ w₀, m = .hexp w₀)
     (hG : listDot (cs.map (algebraMap k (Model k (n + 1)))) (Gs.map (K.val k)) *
         algebraMap (Model k n)[X] (Model k (n + 1)) X ^ T =
       algebraMap (Model k n)[X] (Model k (n + 1)) P) :
     ∀ row ∈ (specialReduce B m a bNum bExp Gs).rows,
-      listDot (row.map (algebraMap (K R nc) k)) cs = 0 := by
+      listDot (row.map (algebraMap (K nc) k)) cs = 0 := by
   have hθ0 : algebraMap (Model k n)[X] (Model k (n + 1)) X ≠ 0 := algebraMap_ne_zero X_ne_zero
   rw [specialReduce_rows_eq]
   refine (constRows_spec k (n + 1) _ cs (by simp [hcs])).mp ?_
@@ -574,7 +572,7 @@ theorem specialReduce_rows (B : Below R nc (nc + n)) (a bNum : DensePoly (K R (n
       exact le_foldr_max (List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨G, hG, rfl⟩, rfl⟩))
     (fun p _ => by simp)
   have hsplit := listDot_laurentPart k m Gs cs
-  set ps := Gs.map fun G : K R (nc + n + 1) => (polyVal k (num G), polyVal k (den G)) with hps
+  set ps := Gs.map fun G : K (nc + n + 1) => (polyVal k (num G), polyVal k (den G)) with hps
   have hcs' : cs.map (algebraMap k (Model k (n + 1))) =
       (cs.map (algebraMap k (Model k n))).map fun c =>
         algebraMap (Model k n)[X] (Model k (n + 1)) (C c) := by
@@ -595,7 +593,7 @@ theorem specialReduce_rows (B : Below R nc (nc + n)) (a bNum : DensePoly (K R (n
         algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k (den G)) := fun G => by
     rw [(hnd G).2.2.2, val_join]
   simp only [hFval] at hsplit ⊢
-  set E := (Gs.map fun x : K R (nc + n + 1) => polyVal k (den x)).prod with hE
+  set E := (Gs.map fun x : K (nc + n + 1) => polyVal k (den x)).prod with hE
   have hE0 : E ≠ 0 := List.prod_ne_zero fun h0 => by
     obtain ⟨G, -, hG0⟩ := List.mem_map.mp h0
     exact polyVal_ne_zero k (hnd G).1 hG0
@@ -633,14 +631,13 @@ end Iff
 
 section Bound
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} {k : Type} [Field k] [Algebra (K R nc) k] {v : Fin n → K R (nc + n)}
+variable {nc n : ℕ} {k : Type} [Field k] [Algebra (K nc) k] {v : Fin n → K (nc + n)}
 
 open Hex
 
 /-- The integer from `logRelations` for the special denominator: if `α + N w` is a logarithmic
 derivative in the model and at most one integer does this, `specialDegree` finds it. -/
-theorem specialDegree_eq {B : Below R nc (nc + n)} (hB : B.Spec k v) {α w : K R (nc + n)}
+theorem specialDegree_eq {B : Below nc (nc + n)} (hB : B.Spec k v) {α w : K (nc + n)}
     (hw : ∃ u, K.der v u = w)
     (huniq : ∀ μ₁ μ₂ : ℤ,
       IsLogDeriv (modelDer fun i => K.val k (v i)) (K.val k α + (μ₁ : Model k n) * K.val k w) →
@@ -674,11 +671,11 @@ theorem foldr_max_le {l : List ℕ} {M : ℕ} (h : ∀ a ∈ l, a ≤ M) : l.fol
 /-- Every solution is within the special denominator. For `θ = exp u` in an admissible tower,
 when the level below meets its specification, a solution `z = p / θᵀ` of `a z′ + b z = Σⱼ cⱼ Gⱼ`
 with `a(0) ≠ 0` has `θˢ z` a polynomial. -/
-theorem specialReduce_hexp [CharZero R] {B : Below R nc (nc + n)} (hB : B.Spec k v)
-    {w₀ : K R (nc + n)}
+theorem specialReduce_hexp {B : Below nc (nc + n)} (hB : B.Spec k v)
+    {w₀ : K (nc + n)}
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i)))
-    (hu : ∃ u, K.der v u = w₀) {a : DensePoly (K R (nc + n))} (ha : a.coeff 0 ≠ 0)
-    (bNum : DensePoly (K R (nc + n))) (bExp : ℕ) (Gs : List (K R (nc + (n + 1))))
+    (hu : ∃ u, K.der v u = w₀) {a : DensePoly (K (nc + n))} (ha : a.coeff 0 ≠ 0)
+    (bNum : DensePoly (K (nc + n))) (bExp : ℕ) (Gs : List (K (nc + (n + 1))))
         {z : Model k (n + 1)}
     {cs : List k} (hcs : cs.length = Gs.length) {p₀ : (Model k n)[X]} {T₀ : ℕ}
     (hz : z = algebraMap (Model k n)[X] (Model k (n + 1)) p₀ /
@@ -691,7 +688,7 @@ theorem specialReduce_hexp [CharZero R] {B : Below R nc (nc + n)} (hB : B.Spec k
         (specialReduce B (.hexp w₀) a bNum bExp Gs).s * z =
       algebraMap (Model k n)[X] (Model k (n + 1)) r := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
   have hθ0 : algebraMap (Model k n)[X] (Model k (n + 1)) X ≠ 0 := algebraMap_ne_zero X_ne_zero
   have ht : (Bridge.toPolynomial (Monomial.hexp w₀).deriv).map (K.val k) =
       C (K.val k w₀) * X := by
@@ -809,11 +806,11 @@ theorem specialReduce_hexp [CharZero R] {B : Below R nc (nc + n)} (hB : B.Spec k
 an admissible tower when the level below meets its specification: `θˢ h q y` is a polynomial,
 for `h q` from weak normalization and the normal denominator and `θˢ` the special
 denominator. -/
-theorem solution_special_hexp [CharZero R] [RationalRelations (K R nc)]
-    [LawfulRationalRelations (K R nc)] {B : Below R nc (nc + n)} (hB : B.Spec k v)
-        {w₀ : K R (nc + n)}
+theorem solution_special_hexp [RationalRelations (K nc)]
+    [LawfulRationalRelations (K nc)] {B : Below nc (nc + n)} (hB : B.Spec k v)
+        {w₀ : K (nc + n)}
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i)))
-    (hu : ∃ u, K.der v u = w₀) (f : K R (nc + (n + 1))) (gs : List (K R (nc + (n + 1))))
+    (hu : ∃ u, K.der v u = w₀) (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1))))
     {y : Model k (n + 1)} {cs : List k} (hcs : cs.length = gs.length)
     (hy : modelDer (fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i)) y
         + K.val k f * y =

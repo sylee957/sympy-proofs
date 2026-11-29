@@ -21,21 +21,19 @@ namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n ng : ℕ}
+variable {nc n ng : ℕ}
 
 /-- A logarithmic-derivative problem: the integers `λ` for which `b + Σⱼ λⱼ wⱼ` is a logarithmic
 derivative, with `wⱼ` a derivative plus `Σₖ cⱼₖ ℓₖ′/ℓₖ`. -/
-structure LogProblem (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] [PolyGcd R] (nc n : ℕ) where
+structure LogProblem (nc n : ℕ) where
   /-- The fixed element. -/
-  b : K R n
+  b : K n
   /-- The elements multiplied by the unknown integers. -/
-  ws : List (K R n)
+  ws : List (K n)
   /-- The logarithm arguments `ℓₖ`. -/
-  logs : List (K R n)
+  logs : List (K n)
   /-- The constants `cⱼₖ`, one row for each unknown. -/
-  coeffs : List (List (K R nc))
+  coeffs : List (List (K nc))
 
 /-- `Σⱼ qⱼ xⱼ` for rationals `qⱼ`. -/
 def ratDot {A : Type} [Field A] (qs : List ℚ) (xs : List A) : A :=
@@ -73,23 +71,23 @@ def Elim.back (e : Elim) (μ : List ℤ) : Option (List ℤ) :=
   if q.all (·.den == 1) then some (q.map (·.num)) else none
 
 /-- The rows over `ℚ` of linear conditions over `C`. -/
-def qRows [RationalRelations (K R nc)] (rows : List (List (K R nc))) : List (List ℚ) :=
+def qRows [RationalRelations (K nc)] (rows : List (List (K nc))) : List (List ℚ) :=
   rows.flatMap RationalRelations.rows
 
 /-- The problem in the coordinates `μ` of `λ = λ₀ + Σₗ μₗ Nₗ`: `b + Σⱼ λ₀ⱼ wⱼ`, and for each `Nₗ`
 the element `Σⱼ Nₗⱼ wⱼ` with the constants `Σⱼ Nₗⱼ cⱼₖ`. -/
-def LogProblem.subst (p : LogProblem R nc n) (e : Elim) : LogProblem R nc n :=
+def LogProblem.subst (p : LogProblem nc n) (e : Elim) : LogProblem nc n :=
   ⟨p.b + ratDot e.point p.ws, e.basis.map (ratDot · p.ws), p.logs,
     e.basis.map fun N => (List.range p.logs.length).map fun k =>
       ratDot N (p.coeffs.map (·.getD k 0))⟩
 
 /-- `Σₖ cₖ ℓₖ′/ℓₖ`, for constants `cₖ` and the derivation of `v`. -/
-def logCombo (v : Fin ng → K R n) (cs : List (K R nc)) (ls : List (K R n)) : K R n :=
+def logCombo (v : Fin ng → K n) (cs : List (K nc)) (ls : List (K n)) : K n :=
   (List.zipWith (fun c ℓ => K.ofBase n c * (K.der v ℓ / ℓ)) cs ls).sum
 
 /-- `logRelations` at the constants, where only `0` is a logarithmic derivative: the unique
 integral solution of `b + Σⱼ λⱼ wⱼ = 0`, from its rows over `ℚ`. -/
-def logRelationsBase [RationalRelations (K R nc)] (p : LogProblem R nc nc) : Option (List ℤ) :=
+def logRelationsBase [RationalRelations (K nc)] (p : LogProblem nc nc) : Option (List ℤ) :=
   match eliminate (RationalRelations.rows (p.b :: p.ws)) p.ws.length with
   | some e => if e.basis.isEmpty then e.back [] else none
   | none => none

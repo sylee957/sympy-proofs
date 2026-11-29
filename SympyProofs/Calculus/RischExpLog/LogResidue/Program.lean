@@ -24,54 +24,53 @@ namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n ng : ℕ}
+variable {nc n ng : ℕ}
 
 /-- Each piece `Q` split by `a` into `gcd(Q, a)` and `Q / gcd(Q, a)`, keeping the pieces that are
 not constant. -/
-def refineBy (a : DensePoly (K R n)) (pieces : List (DensePoly (K R n))) :
-    List (DensePoly (K R n)) :=
+def refineBy (a : DensePoly (K n)) (pieces : List (DensePoly (K n))) :
+    List (DensePoly (K n)) :=
   pieces.flatMap fun Q =>
     let g := gcdMonic Q a
     [g, Q / g].filter fun P => 1 < P.size
 
 /-- `p, gcd(p, ∂p), …` while not constant: the roots of the `i`th are the roots of `p` of
 multiplicity above `i`. -/
-def multChain : ℕ → DensePoly (K R n) → List (DensePoly (K R n))
+def multChain : ℕ → DensePoly (K n) → List (DensePoly (K n))
   | 0, _ => []
   | fuel + 1, p => if p.size ≤ 1 then [] else p :: multChain fuel (gcdMonic p p.derivative)
 
 /-- The chains of the numerators and denominators of the `ℓₖ`. -/
-def refiners (logs : List (K R (n + 1))) : List (DensePoly (K R n)) :=
+def refiners (logs : List (K (n + 1))) : List (DensePoly (K n)) :=
   logs.flatMap fun ℓ => multChain (K.split ℓ).1.size (K.split ℓ).1 ++
     multChain (K.split ℓ).2.size (K.split ℓ).2
 
 /-- The pieces of `d`: factors of `d` on which every `ℓₖ` has a single order. -/
-def pieces (d : DensePoly (K R n)) (logs : List (K R (n + 1))) : List (DensePoly (K R n)) :=
+def pieces (d : DensePoly (K n)) (logs : List (K (n + 1))) : List (DensePoly (K n)) :=
   (refiners logs).foldr refineBy ([d].filter fun P => 1 < P.size)
 
 /-- The constant of `C` that a polynomial of size at most `1` is, if any. -/
-def constOf (p : DensePoly (K R n)) : Option (K R nc) :=
+def constOf (p : DensePoly (K n)) : Option (K nc) :=
   if p.size ≤ 1 then constValue (p.coeff 0) else none
 
 /-- The monic `res_θ(Q, Q_b − z D d)`, whose roots are the `Q_b(β) / (D d)(β)` at the roots `β` of
 `Q`. -/
-def monicRes (Q Qb Dd : DensePoly (K R n)) : DensePoly (K R n) :=
+def monicRes (Q Qb Dd : DensePoly (K n)) : DensePoly (K n) :=
   let r := resZ Q Qb Dd
   DensePoly.scale r.leadingCoeff⁻¹ r
 
 /-- `z − c` over `C`. -/
-def linFactor (c : K R nc) : DensePoly (K R nc) := DensePoly.monomial 1 1 - DensePoly.C c
+def linFactor (c : K nc) : DensePoly (K nc) := DensePoly.monomial 1 1 - DensePoly.C c
 
 /-- `Σᵢ sᵢ N^{N−i} (z − s_{N−1})ⁱ = N^N S((z − s_{N−1}) / N)` for `S = Σᵢ sᵢ zⁱ` of degree `N`, by
 Horner's rule: its roots are `N σ + s_{N−1}` for the roots `σ` of `S`. -/
-def shiftRoots (ss : List (K R nc)) : DensePoly (K R nc) :=
+def shiftRoots (ss : List (K nc)) : DensePoly (K nc) :=
   let N := ss.length - 1
   ((List.range ss.length).zip ss).foldr (fun ic acc =>
-    acc * linFactor (ss.getD (N - 1) 0) + DensePoly.C (ic.2 * (N : K R nc) ^ (N - ic.1))) 0
+    acc * linFactor (ss.getD (N - 1) 0) + DensePoly.C (ic.2 * (N : K nc) ^ (N - ic.1))) 0
 
 /-- The integer roots of a nonzero `Σᵢ cᵢ zⁱ` over `C`: the natural roots at `z` and at `−z`. -/
-def intRoots [RationalRelations (K R nc)] (cs : List (K R nc)) : List ℤ :=
+def intRoots [RationalRelations (K nc)] (cs : List (K nc)) : List ℤ :=
   (natRoots cs).map (fun m : ℕ => (m : ℤ)) ++
     (natRoots ((List.range cs.length).map fun i => (-1) ^ i * cs.getD i 0)).map
       fun m : ℕ => -(m : ℤ)
@@ -80,7 +79,7 @@ def intRoots [RationalRelations (K R nc)] (cs : List (K R nc)) : List ℤ :=
 `ℤ`: the roots `t` of `T = N^N S((z − s_{N−1}) / N)` are integers congruent modulo `N`, and
 `ρ_Q = (t₀ − s_{N−1}) / N` for the first. `T ∣ ∏ (z − t)^N` is checked, over the integer roots `t`
 congruent to `t₀`. -/
-def rhoRep [RationalRelations (K R nc)] (ss : List (K R nc)) : Option (K R nc) :=
+def rhoRep [RationalRelations (K nc)] (ss : List (K nc)) : Option (K nc) :=
   let N := ss.length - 1
   if N == 0 || ss.getLast? != some 1 then none else
   let T := shiftRoots ss
@@ -88,16 +87,16 @@ def rhoRep [RationalRelations (K R nc)] (ss : List (K R nc)) : Option (K R nc) :
   | [] => none
   | t₀ :: ts =>
     let rs := (t₀ :: ts).filter fun t => (t - t₀) % (N : ℤ) == 0
-    let P := (rs.map fun t => polyPow (linFactor ((t : ℤ) : K R nc)) N).foldr (· * ·) 1
+    let P := (rs.map fun t => polyPow (linFactor ((t : ℤ) : K nc)) N).foldr (· * ·) 1
     if P % T != 0 then none else
-    some (((t₀ : ℤ) - ss.getD (N - 1) 0) / (N : K R nc))
+    some (((t₀ : ℤ) - ss.getD (N - 1) 0) / (N : K nc))
 
 /-- The residues at the roots of a piece `Q` of `d`, for `x(λ) = (Q_b + Σⱼ λⱼ Qⱼ) / d`: `ρ_Q`, with
 every residue of `b` on `Q` equal to `ρ_Q` plus an integer, and the residues `γⱼ(Q)` of the `wⱼ`,
 constants of `C`. -/
-def pieceResidues [RationalRelations (K R nc)] (v : Fin ng → K R n) (m : Monomial (K R n))
-    (d Qb : DensePoly (K R n)) (Qs : List (DensePoly (K R n))) (Q : DensePoly (K R n)) :
-    Option (K R nc × List (K R nc)) :=
+def pieceResidues [RationalRelations (K nc)] (v : Fin ng → K n) (m : Monomial (K n))
+    (d Qb : DensePoly (K n)) (Qs : List (DensePoly (K n))) (Q : DensePoly (K n)) :
+    Option (K nc × List (K nc)) :=
   let Dd := polyD v m d
   let e := DensePoly.xgcdLeftMonic Dd Q
   if e.gcd.size != 1 then none else
@@ -113,9 +112,9 @@ def pieceResidues [RationalRelations (K R nc)] (v : Fin ng → K R n) (m : Monom
 
 /-- The rows of integer residues at `(1, e, λ)`: for the `i`th piece, `ρ_Q − e_i + Σⱼ λⱼ γⱼ(Q) = 0`,
 with the residues of `quots = Q_b :: Q₁ :: …`. -/
-def residueRows [RationalRelations (K R nc)] (v : Fin ng → K R n) (m : Monomial (K R n))
-    (d : DensePoly (K R n)) (quots : List (DensePoly (K R n))) (logs : List (K R (n + 1))) :
-    Option (List (List (K R nc))) :=
+def residueRows [RationalRelations (K nc)] (v : Fin ng → K n) (m : Monomial (K n))
+    (d : DensePoly (K n)) (quots : List (DensePoly (K n))) (logs : List (K (n + 1))) :
+    Option (List (List (K nc))) :=
   let Ps := pieces d logs
   match (Ps.mapM (pieceResidues v m d (quots.headD 0) quots.tail)) with
   | none => none

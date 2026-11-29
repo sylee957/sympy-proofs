@@ -4,7 +4,7 @@ public import Mathlib.Data.Rat.Defs
 public import SympyProofs.Calculus.RischExpLog.Field.Proof
 
 /-! The one data class the constants provide: the rational relations among a list of constants,
-as rational linear equations. The programs use it on the computational constants `C = K R nc`,
+as rational linear equations. The programs use it on the computational constants `C = K nc`,
 and a constant that is a natural number is found from its rows. -/
 
 @[expose] public section
@@ -19,17 +19,16 @@ class RationalRelations (C : Type) where
 /-- The value `Σⱼ rⱼ qⱼ` of the row `r` at the vector `q`. -/
 def rowValue (r q : List ℚ) : ℚ := (List.zipWith (· * ·) r q).sum
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc : ℕ}
+variable {nc : ℕ}
 
 /-- The natural number equal to the constant `y`, if there is one. When `y = m` the rows of
 `[y, 1]` hold at `(1, −m)`, so a row `r` with `r₁ ≠ 0` gives `m = r₀ / r₁`, which is checked. -/
-def natValue [RationalRelations (K R nc)] (y : K R nc) : Option ℕ :=
+def natValue [RationalRelations (K nc)] (y : K nc) : Option ℕ :=
   match (RationalRelations.rows [y, 1]).find? fun r => r.getD 1 0 != 0 with
   | none => none
   | some r =>
     let m := (r.getD 0 0 / r.getD 1 0).num.toNat
-    if y == (m : K R nc) then some m else none
+    if y == (m : K nc) then some m else none
 
 /-- `Σⱼ cⱼ xʲ`, by Horner's rule. -/
 def evalList {α : Type} [Add α] [Mul α] [Zero α] (cs : List α) (x : α) : α :=
@@ -67,10 +66,10 @@ def natRootsQ (p : Hex.DensePoly ℚ) : List ℕ :=
 /-- The natural roots of `Σⱼ cⱼ zʲ` over `C`, for `c ≠ 0`. A root `m` makes `(mʲ)ⱼ` an integer
 relation among the `cⱼ`, so it is a root of every row. A nonzero row bounds the candidates,
 which are checked. -/
-def natRoots [RationalRelations (K R nc)] (cs : List (K R nc)) : List ℕ :=
+def natRoots [RationalRelations (K nc)] (cs : List (K nc)) : List ℕ :=
   match (RationalRelations.rows cs).find? fun q => q.any (· != 0) with
   | none => []
   | some q =>
-    (natRootsQ (Hex.DensePoly.ofCoeffs q.toArray)).filter fun m => evalList cs (m : K R nc) == 0
+    (natRootsQ (Hex.DensePoly.ofCoeffs q.toArray)).filter fun m => evalList cs (m : K nc) == 0
 
 end SympyProofs.Calculus.RischExpLog

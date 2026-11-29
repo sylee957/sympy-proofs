@@ -125,14 +125,13 @@ end Residues
 
 section Steps
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ}
+variable {nc n : ℕ}
 
 open Hex
 
 /-- `P` scaled by the inverse of its leading coefficient keeps its size and has leading
 coefficient `1`. -/
-theorem scale_monic {P : DensePoly (K R (nc + n))} (hP : P ≠ 0) :
+theorem scale_monic {P : DensePoly (K (nc + n))} (hP : P ≠ 0) :
     Bridge.toPolynomial (DensePoly.scale P.leadingCoeff⁻¹ P) =
         C P.leadingCoeff⁻¹ * Bridge.toPolynomial P ∧
       (DensePoly.scale P.leadingCoeff⁻¹ P).size = P.size ∧
@@ -153,7 +152,7 @@ theorem scale_monic {P : DensePoly (K R (nc + n))} (hP : P ≠ 0) :
       Bridge.leadingCoeff_toPolynomial, inv_mul_cancel₀ hlc]
 
 /-- A degree below that of `P` is below the size of its monic associate minus one. -/
-theorem degree_lt_size_scale {P : DensePoly (K R (nc + n))} (hP : P ≠ 0) {c : (K R (nc + n))[X]}
+theorem degree_lt_size_scale {P : DensePoly (K (nc + n))} (hP : P ≠ 0) {c : (K (nc + n))[X]}
     (h : c.degree < (Bridge.toPolynomial P).degree) :
     c.degree < ((DensePoly.scale P.leadingCoeff⁻¹ P).size - 1 : ℕ) := by
   have hP0 : Bridge.toPolynomial P ≠ 0 := toPolynomial_ne_zero.mpr hP
@@ -161,7 +160,7 @@ theorem degree_lt_size_scale {P : DensePoly (K R (nc + n))} (hP : P ≠ 0) {c : 
     ← degree_eq_natDegree hP0]
   exact h
 
-theorem coeff_toZPoly (S : DensePoly (DensePoly (K R (nc + n)))) (m l : ℕ) :
+theorem coeff_toZPoly (S : DensePoly (DensePoly (K (nc + n)))) (m l : ℕ) :
     (toZPoly S m).coeff l = if l < m then coeffZ S l else 0 := by
   unfold toZPoly
   rw [DensePoly.coeff_ofCoeffs, Array.getD_eq_getD_getElem?, Array.getElem?_map]
@@ -178,12 +177,12 @@ theorem eval_eq_sum_range_of_degree_lt {A : Type} [Field A] {p : A[X]} {m : ℕ}
   · simp [hp]
   · exact eval_eq_sum_range' ((natDegree_lt_iff_degree_lt hp).mpr h) x
 
-variable (k : Type) [Field k] [Algebra (K R nc) k] (w : Fin n → K R (nc + n))
-    (m : Monomial (K R (nc + n)))
+variable (k : Type) [Field k] [Algebra (K nc) k] (w : Fin n → K (nc + n))
+    (m : Monomial (K (nc + n)))
 
 /-- A log argument read at a residue: when every coefficient of `G` has degree below `m` in `z`,
 `toZPoly G m` at `z = α` is `evθ α G`, a polynomial in `θ` over the model. -/
-theorem eval_toZPoly {G : DensePoly (DensePoly (K R (nc + n)))} {m : ℕ}
+theorem eval_toZPoly {G : DensePoly (DensePoly (K (nc + n)))} {m : ℕ}
     (hG : ∀ i, (Bridge.toPolynomial (G.coeff i)).degree < m) (α : Model k n) :
     (zVal k (n' := n + 1) (toZPoly G m)).eval (liftModel α) =
       algebraMap (Model k n)[X] (Model k (n + 1)) (evθ k α G) := by
@@ -193,7 +192,7 @@ theorem eval_toZPoly {G : DensePoly (DensePoly (K R (nc + n)))} {m : ℕ}
   have hBc : ∀ l i, (B l).coeff i = K.val k ((G.coeff i).coeff l) := by
     intro l i
     rw [hB, coeff_map, Bridge.coeff_toPolynomial,
-      coeff_ofCoeffs_map (fun c : DensePoly (K R (nc + n)) => c.coeff l)
+      coeff_ofCoeffs_map (fun c : DensePoly (K (nc + n)) => c.coeff l)
           (DensePoly.coeff_zero l) G i]
   have hz : zVal k (n' := n + 1) (toZPoly G m) = (∑ l ∈ Finset.range m, monomial l (B l)).map
       (algebraMap (Model k n)[X] (Model k (n + 1))) := by
@@ -213,7 +212,7 @@ theorem eval_toZPoly {G : DensePoly (DensePoly (K R (nc + n)))} {m : ℕ}
   rw [eval_monomial, ← C_pow, coeff_mul_C, hBc, coeff_map, Bridge.coeff_toPolynomial]
 
 /-- When `val f` is a polynomial in `θ` over the model, the denominator of `split f` is `1`. -/
-theorem split_snd_eq_one {x : K R (nc + (n + 1))} {q : (Model k n)[X]}
+theorem split_snd_eq_one {x : K (nc + (n + 1))} {q : (Model k n)[X]}
     (h : K.val k x = algebraMap (Model k n)[X] (Model k (n + 1)) q) : (K.split x).2 = 1 := by
   have hval := congrArg (K.val k (n := n + 1)) (K.join_split x)
   rw [K.join, map_div₀, K.val_evalGen, K.val_evalGen, h] at hval
@@ -239,7 +238,7 @@ variable [IsAlgClosed k]
 /-- `logDeriv` succeeds when `S` vanishes at no root of the monic `P` with constant
 coefficients. -/
 theorem logDeriv_isSome (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
-    {P : DensePoly (K R (nc + n))} {S : DensePoly (K R (nc + (n + 1)))} (hm : P.leadingCoeff = 1)
+    {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n + 1)))} (hm : P.leadingCoeff = 1)
     (hc : ∀ j, K.der w (P.coeff j) = 0) (hsize : 1 < P.size)
     (hS : ∀ α ∈ zRoots k P, (zVal k S).eval (liftModel α) ≠ 0) :
     ∃ Li, logDeriv w m P S = some Li := by
@@ -281,7 +280,7 @@ theorem logDeriv_isSome (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
 coefficients, the coefficients of `G` of degree below that of `P`, and `G` nonzero at every root
 of `P`. The log arguments are the `G` read as polynomials in `z` over `F(θ)`. -/
 theorem logTerms_eq_some (hk : ConstantsAre k (modelDer fun i => K.val k (w i))) :
-    ∀ ps : List (DensePoly (K R (nc + n)) × DensePoly (DensePoly (K R (nc + n)))),
+    ∀ ps : List (DensePoly (K (nc + n)) × DensePoly (DensePoly (K (nc + n)))),
       (∀ x ∈ ps, 1 < x.1.size ∧
         (∀ j, K.der w ((DensePoly.scale x.1.leadingCoeff⁻¹ x.1).coeff j) = 0) ∧
         (∀ i, (Bridge.toPolynomial (x.2.coeff i)).degree < (Bridge.toPolynomial x.1).degree) ∧
@@ -327,29 +326,25 @@ end Steps
 
 section Complete
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R]
-  {nc : ℕ} [CharZero R] {n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (w : Fin n → K R (nc + n))
-  (m : Monomial (K R (nc + n)))
+variable
+  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (w : Fin n → K (nc + n))
+  (m : Monomial (K (nc + n)))
 
 open Hex
 
-omit [CharZero R] in
-theorem evθ_constZ (α : Model k n) (d : DensePoly (K R (nc + n))) :
+theorem evθ_constZ (α : Model k n) (d : DensePoly (K (nc + n))) :
     evθ k α (constZ d) = (Bridge.toPolynomial d).map (K.val k) := by
   ext i
   rw [coeff_evθ, coeff_constZ, evZ_C, coeff_map, Bridge.coeff_toPolynomial]
 
-omit [CharZero R] in
-theorem evθ_subZMul (α : Model k n) (A B : DensePoly (K R (nc + n))) :
+theorem evθ_subZMul (α : Model k n) (A B : DensePoly (K (nc + n))) :
     evθ k α (subZMul A B) =
       (Bridge.toPolynomial A).map (K.val k) - C α * (Bridge.toPolynomial B).map (K.val k) := by
   ext i
   rw [coeff_evθ, coeff_subZMul, evZ_sub, evZ_C, evZ_monomial_one, coeff_sub, coeff_C_mul,
     coeff_map, coeff_map, Bridge.coeff_toPolynomial, Bridge.coeff_toPolynomial, mul_comm]
 
-omit [CharZero R] in
-theorem zRoots_scale {P : DensePoly (K R (nc + n))} (hP : P ≠ 0) :
+theorem zRoots_scale {P : DensePoly (K (nc + n))} (hP : P ≠ 0) :
     zRoots k (DensePoly.scale P.leadingCoeff⁻¹ P) = zRoots k P := by
   have hlc : P.leadingCoeff ≠ 0 := by
     rw [← Bridge.leadingCoeff_toPolynomial]
@@ -359,11 +354,10 @@ theorem zRoots_scale {P : DensePoly (K R (nc + n))} (hP : P ≠ 0) :
 
 variable [IsAlgClosed k]
 
-omit [CharZero R] in
 /-- A monic divisor of a monic polynomial with constant coefficients has constant coefficients:
 both split over `k`. -/
 theorem der_coeff_of_dvd (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
-    {f P : DensePoly (K R (nc + n))} (hf : f.leadingCoeff = 1) (hc : ∀ j, K.der w (f.coeff j) = 0)
+    {f P : DensePoly (K (nc + n))} (hf : f.leadingCoeff = 1) (hc : ∀ j, K.der w (f.coeff j) = 0)
     (hP : P.leadingCoeff = 1) (hdvd : Bridge.toPolynomial P ∣ Bridge.toPolynomial f) (j : ℕ) :
     K.der w (P.coeff j) = 0 := by
   obtain ⟨hsplit, hmon, hroots⟩ := roots_of_const k w hk hf hc
@@ -382,14 +376,14 @@ theorem der_coeff_of_dvd (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
 answers `found` or `nonconstant`. -/
 theorem logPartExact_ne_failed (hk : ConstantsAre k
     (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
-    {a d : DensePoly (K R (nc + n))} (hd : d ≠ 0)
+    {a d : DensePoly (K (nc + n))} (hd : d ≠ 0)
     (hsep : IsCoprime (Bridge.toPolynomial d) (Bridge.toPolynomial d).derivative)
     (hcopD : IsCoprime (Bridge.toPolynomial d) (Bridge.toPolynomial (polyD w m d))) :
     logPartExact w m a d ≠ .failed := by
   have hk0 : ConstantsAre k (modelDer fun i => K.val k (w i)) :=
     constantsAre_of_admissible w m k hk
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
   obtain ⟨hr0, hb0, hmon⟩ := map_monic_resultant k w m (a := a) hd hcopD
   unfold logPartExact
   dsimp only
@@ -472,7 +466,7 @@ theorem logPartExact_ne_failed (hk : ConstantsAre k
   have hδ : polyDelta D t dF = (Bridge.toPolynomial (polyD w m d)).map (K.val k) :=
     (map_val_polyD w m k d).symm
   set Mp : Multiset (Model k n × (Model k n)[X]) :=
-    (ps : Multiset (DensePoly (K R (nc + n)) × DensePoly (DensePoly (K R (nc + n))))).bind fun x =>
+    (ps : Multiset (DensePoly (K (nc + n)) × DensePoly (DensePoly (K (nc + n))))).bind fun x =>
       (zRoots k x.1).map fun α => (α, evθ k α x.2) with hMp
   have hmemMp : ∀ y ∈ Mp, ∃ x ∈ ps, y.1 ∈ zRoots k x.1 ∧ y.2 = evθ k y.1 x.2 := by
     intro y hy
@@ -497,7 +491,7 @@ theorem logPartExact_ne_failed (hk : ConstantsAre k
     have h := ((hout x hx).2.2.2 α (isRoot_of_mem_roots hα)).2 (evθ k α x.2)
     rw [evθ_constZ, evθ_subZMul, ← hδ] at h
     exact h.mp dvd_rfl
-  have hmapι : ∀ p : DensePoly (K R (nc + n)), (Bridge.toPolynomial p).map (closureVal k) =
+  have hmapι : ∀ p : DensePoly (K (nc + n)), (Bridge.toPolynomial p).map (closureVal k) =
       ((Bridge.toPolynomial p).map (K.val k)).map
         (algebraMap (Model k n) (AlgebraicClosure (Model k n))) := fun p => by
     rw [Polynomial.map_map]
@@ -594,7 +588,7 @@ theorem logPartExact_ne_failed (hk : ConstantsAre k
 `logPartExact`. -/
 theorem logPart_ne_failed (hk : ConstantsAre k
     (modelDer fun i => K.val k (n := n + 1) (m.tower w i))) {nc' : ℕ}
-    {a d : DensePoly (K R (nc + n))} (hd : d ≠ 0)
+    {a d : DensePoly (K (nc + n))} (hd : d ≠ 0)
     (hsep : IsCoprime (Bridge.toPolynomial d) (Bridge.toPolynomial d).derivative)
     (hcopD : IsCoprime (Bridge.toPolynomial d) (Bridge.toPolynomial (polyD w m d))) :
     logPart (nc := nc') w m a d ≠ .failed := by
@@ -605,7 +599,7 @@ theorem logPart_ne_failed (hk : ConstantsAre k
 /-- The logarithmic part is complete: in an admissible tower, when the integrand has a Liouville
 form, `logPart` finds the logarithmic part of the simple part of Hermite reduction. -/
 theorem logPart_found (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
-    {nc' : ℕ} {f : K R (nc + (n + 1))} {hr : HermiteResult R (nc + n)}
+    {nc' : ℕ} {f : K (nc + (n + 1))} {hr : HermiteResult (nc + n)}
     (hh : hermiteReduce w m f = some hr)
     (hf : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower w i)) (K.val k f)) :
     ∃ lp, logPart (nc := nc') w m hr.num hr.den = .found lp := by

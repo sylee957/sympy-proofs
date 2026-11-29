@@ -106,15 +106,14 @@ end Local
 
 section Step
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {k : ℕ}
+variable {k : ℕ}
 
-/-- A polynomial over `K R k` at the newest variable of `K R (k + 1)`. -/
-noncomputable def genEval (k : ℕ) : (K R k)[X] →+* K R (k + 1) :=
+/-- A polynomial over `K k` at the newest variable of `K (k + 1)`. -/
+noncomputable def genEval (k : ℕ) : (K k)[X] →+* K (k + 1) :=
   eval₂RingHom K.liftHom (K.gen 0)
 
-theorem stepHom_genEval (p : (K R k)[X]) :
-    K.stepHom (genEval k p) = algebraMap (K R k)[X] (RatFunc (K R k)) p := by
+theorem stepHom_genEval (p : (K k)[X]) :
+    K.stepHom (genEval k p) = algebraMap (K k)[X] (RatFunc (K k)) p := by
   rw [genEval, coe_eval₂RingHom, hom_eval₂, K.stepHom_gen_zero]
   conv_rhs => rw [← eval₂_C_X (p := p), hom_eval₂]
   congr 1
@@ -122,21 +121,21 @@ theorem stepHom_genEval (p : (K R k)[X]) :
   simp only [RingHom.comp_apply, K.liftHom_apply, K.stepHom_lift]
   rfl
 
-theorem genEval_injective (k : ℕ) : Function.Injective (genEval (R := R) k) := fun p q h => by
+theorem genEval_injective (k : ℕ) : Function.Injective (genEval k) := fun p q h => by
   have h' := congrArg K.stepHom h
   rw [stepHom_genEval, stepHom_genEval] at h'
-  exact IsFractionRing.injective (K R k)[X] (RatFunc (K R k)) h'
+  exact IsFractionRing.injective (K k)[X] (RatFunc (K k)) h'
 
-theorem evalGen_eq_genEval (P : DensePoly (K R k)) :
+theorem evalGen_eq_genEval (P : DensePoly (K k)) :
     K.evalGen P = genEval k (Bridge.toPolynomial P) :=
   K.stepHom_injective (by rw [K.stepHom_evalGen, stepHom_genEval])
 
-theorem ofPoly_eq_genEval (p : Poly (k + 1) R) :
+theorem ofPoly_eq_genEval (p : Poly (k + 1)) :
     K.ofPoly p = genEval k (Bridge.toPolynomial (K.polyView p)) :=
   K.stepHom_injective (by rw [K.stepHom_ofPoly, K.ratEmbed_toMvPolynomial, stepHom_genEval])
 
 /-- `x ε(D) = ε(N)` for the parts `(N, D)` of `split x`. -/
-theorem mul_genEval_split (x : K R (k + 1)) :
+theorem mul_genEval_split (x : K (k + 1)) :
     x * genEval k (Bridge.toPolynomial (K.split x).2) =
       genEval k (Bridge.toPolynomial (K.split x).1) := by
   have hne : K.evalGen (K.split x).2 ≠ 0 := by
@@ -147,41 +146,41 @@ theorem mul_genEval_split (x : K R (k + 1)) :
         K.join (K.split x).1 (K.split x).2 * K.evalGen (K.split x).2 := by rw [K.join_split]
     _ = K.evalGen (K.split x).1 := by rw [K.join, div_mul_cancel₀ _ hne]
 
-theorem K.splitValue_eq (t : ℕ) (x : K R (k + 1)) :
+theorem K.splitValue_eq (t : ℕ) (x : K (k + 1)) :
     K.splitValue t x =
-      if (Bridge.toPolynomial (K.split x).2).eval (t : K R k) = 0 then none
-      else some ((Bridge.toPolynomial (K.split x).1).eval (t : K R k) /
-        (Bridge.toPolynomial (K.split x).2).eval (t : K R k)) := by
+      if (Bridge.toPolynomial (K.split x).2).eval (t : K k) = 0 then none
+      else some ((Bridge.toPolynomial (K.split x).1).eval (t : K k) /
+        (Bridge.toPolynomial (K.split x).2).eval (t : K k)) := by
   simp only [K.splitValue, Bridge.eval_toPolynomial, DensePoly.eval_eq_evalImpl, beq_iff_eq]
 
-theorem K.splitValue_zero (t : ℕ) : K.splitValue t (0 : K R (k + 1)) = some 0 := by
+theorem K.splitValue_zero (t : ℕ) : K.splitValue t (0 : K (k + 1)) = some 0 := by
   rw [K.splitValue_eq, (K.toPolynomial_split 0).1, (K.toPolynomial_split 0).2, map_zero,
     RatFunc.num_zero, RatFunc.denom_zero, eval_one, eval_zero, zero_div]
   simp
 
 /-- A value from `split` is the value of an element of `localSub`. -/
-theorem K.splitValue_spec {t : ℕ} {x : K R (k + 1)} {y : K R k}
+theorem K.splitValue_spec {t : ℕ} {x : K (k + 1)} {y : K k}
     (h : K.splitValue t x = some y) :
-    ∃ hx : x ∈ localSub (genEval k) (t : K R k), localHom (genEval_injective k) ⟨x, hx⟩ = y := by
+    ∃ hx : x ∈ localSub (genEval k) (t : K k), localHom (genEval_injective k) ⟨x, hx⟩ = y := by
   rw [K.splitValue_eq] at h
   split_ifs at h with h0
   obtain rfl := Option.some.inj h
   exact ⟨⟨_, _, h0, mul_genEval_split x⟩, localHom_eq _ _ h0 (mul_genEval_split x)⟩
 
-theorem ofPoly_C_natCast (t : ℕ) : K.ofPoly (Poly.C (t : R) : Poly k R) = (t : K R k) := by
+theorem ofPoly_C_natCast (t : ℕ) : K.ofPoly (Poly.C (t : ℤ) : Poly k) = (t : K k) := by
   apply K.toModel_injective
   rw [K.toModel_ofPoly, K.toModel_natCast]
   simp [Poly.toModel, Poly.C]
 
-/-- `ofPoly` of a value over `Poly k R` is the value of the image over `K R k`. -/
-theorem ofPoly_evalImpl (P : DensePoly (Poly k R)) (t : ℕ) :
-    K.ofPoly (P.evalImpl (Poly.C (t : R))) =
-      ((Bridge.toPolynomial P).map K.ofPolyHom).eval (t : K R k) := by
+/-- `ofPoly` of a value over `Poly k` is the value of the image over `K k`. -/
+theorem ofPoly_evalImpl (P : DensePoly (Poly k)) (t : ℕ) :
+    K.ofPoly (P.evalImpl (Poly.C (t : ℤ))) =
+      ((Bridge.toPolynomial P).map K.ofPolyHom).eval (t : K k) := by
   rw [← ofPoly_C_natCast, eval_map, ← K.ofPolyHom_apply (Poly.C _), eval₂_at_apply,
     K.ofPolyHom_apply, Bridge.eval_toPolynomial, DensePoly.eval_eq_evalImpl]
 
 /-- On a representative, `Frac.valueNewest` is the value from `split`. -/
-theorem Frac.valueNewest_eq (t : ℕ) (a : Frac (k + 1) R) :
+theorem Frac.valueNewest_eq (t : ℕ) (a : Frac (k + 1)) :
     Frac.valueNewest t a = K.splitValue t (K.mk a) := by
   by_cases hden : a.den = 0
   · have hx : K.mk a = 0 := by rw [K.mk_eq_div, hden, K.ofPoly_zero, div_zero]
@@ -199,26 +198,26 @@ theorem Frac.valueNewest_eq (t : ℕ) (a : Frac (k + 1) R) :
     ring)
   have hDQ : D ∣ Q := (K.split_isCoprime (K.mk a)).symm.dvd_of_dvd_mul_right
     ⟨P, by rw [mul_comm Q N, ← hcross, mul_comm]⟩
-  have hq : K.ofPoly ((Poly.toUni a.den).evalImpl (Poly.C (t : R))) = Q.eval (t : K R k) := by
+  have hq : K.ofPoly ((Poly.toUni a.den).evalImpl (Poly.C (t : ℤ))) = Q.eval (t : K k) := by
     rw [ofPoly_evalImpl, ← K.toPolynomial_polyView]
-  have hp : K.ofPoly ((Poly.toUni a.num).evalImpl (Poly.C (t : R))) = P.eval (t : K R k) := by
+  have hp : K.ofPoly ((Poly.toUni a.num).evalImpl (Poly.C (t : ℤ))) = P.eval (t : K k) := by
     rw [ofPoly_evalImpl, ← K.toPolynomial_polyView]
-  have ht := congrArg (eval (t : K R k)) hcross
+  have ht := congrArg (eval (t : K k)) hcross
   rw [eval_mul, eval_mul] at ht
   have hsv := K.splitValue_eq t (K.mk a)
-  by_cases hq0 : (Poly.toUni a.den).evalImpl (Poly.C (t : R)) = 0
-  · have hQt : Q.eval (t : K R k) = 0 := by rw [← hq, hq0, K.ofPoly_zero]
-    by_cases hp0 : (Poly.toUni a.num).evalImpl (Poly.C (t : R)) = 0
+  by_cases hq0 : (Poly.toUni a.den).evalImpl (Poly.C (t : ℤ)) = 0
+  · have hQt : Q.eval (t : K k) = 0 := by rw [← hq, hq0, K.ofPoly_zero]
+    by_cases hp0 : (Poly.toUni a.num).evalImpl (Poly.C (t : ℤ)) = 0
     · simp [Frac.valueNewest, hden, hq0, hp0]
-    · have hPt : P.eval (t : K R k) ≠ 0 := by rw [← hp]; exact K.ofPoly_eq_zero.not.mpr hp0
-      have hDt : D.eval (t : K R k) = 0 := by
+    · have hPt : P.eval (t : K k) ≠ 0 := by rw [← hp]; exact K.ofPoly_eq_zero.not.mpr hp0
+      have hDt : D.eval (t : K k) = 0 := by
         by_contra hDt
         rw [hQt, mul_zero] at ht
         exact hPt ((mul_eq_zero.mp ht).resolve_right hDt)
       rw [hsv]
       simp [Frac.valueNewest, hden, hq0, hp0, D, hDt]
-  · have hQt : Q.eval (t : K R k) ≠ 0 := by rw [← hq]; exact K.ofPoly_eq_zero.not.mpr hq0
-    have hDt : D.eval (t : K R k) ≠ 0 := by
+  · have hQt : Q.eval (t : K k) ≠ 0 := by rw [← hq]; exact K.ofPoly_eq_zero.not.mpr hq0
+    have hDt : D.eval (t : K k) ≠ 0 := by
       obtain ⟨E, hE⟩ := hDQ
       intro h0
       exact hQt (by rw [hE, eval_mul, h0, zero_mul])
@@ -229,17 +228,17 @@ theorem Frac.valueNewest_eq (t : ℕ) (a : Frac (k + 1) R) :
     · exact absurd h0 hDt
     · rw [K.mk_eq_div]
       congr 1
-      change _ / _ = N.eval (t : K R k) / D.eval (t : K R k)
+      change _ / _ = N.eval (t : K k) / D.eval (t : K k)
       rw [hp, hq, div_eq_div_iff hQt hDt, ht]
 
 /-- `x` at `t` in the newest variable, read on a representative by `Frac.valueNewest`, which is
 the value from `split`. -/
-def K.valueNewest (t : ℕ) : K R (k + 1) → Option (K R k) :=
+def K.valueNewest (t : ℕ) : K (k + 1) → Option (K k) :=
   Quotient.lift (Frac.valueNewest t) fun a b h => by
     rw [Frac.valueNewest_eq, Frac.valueNewest_eq]
     exact congrArg _ (Quotient.sound h)
 
-theorem K.valueNewest_eq (t : ℕ) (x : K R (k + 1)) : K.valueNewest t x = K.splitValue t x := by
+theorem K.valueNewest_eq (t : ℕ) (x : K (k + 1)) : K.valueNewest t x = K.splitValue t x := by
   induction x using K.ind with
   | h a => exact Frac.valueNewest_eq t a
 

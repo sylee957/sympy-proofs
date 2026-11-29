@@ -2,7 +2,7 @@ module
 
 public import SympyProofs.Calculus.RischExpLog.Field.Proof
 
-/-! `res_θ(d, A − z B)` for polynomials `d`, `A` and `B` in `θ` over `F = K R n`, as a polynomial
+/-! `res_θ(d, A − z B)` for polynomials `d`, `A` and `B` in `θ` over `F = K n`, as a polynomial
 in `z` over `F`.
 
 * `constZ d` and `subZMul A B` are `d` and `A − z B` with coefficients in `F[z]`.
@@ -17,21 +17,20 @@ namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {n : ℕ}
+variable {n : ℕ}
 
 /-- `a − z b` as a polynomial in `θ` with coefficients in `F[z]`. -/
-def subZMul (a b : DensePoly (K R n)) : DensePoly (DensePoly (K R n)) :=
+def subZMul (a b : DensePoly (K n)) : DensePoly (DensePoly (K n)) :=
   DensePoly.ofCoeffs ((List.range (max a.size b.size)).toArray.map fun j =>
     DensePoly.C (a.coeff j) - DensePoly.monomial 1 (b.coeff j))
 
 /-- A polynomial in `θ` over `F` as one with coefficients in `F[z]` that are constant in `z`. -/
-def constZ (d : DensePoly (K R n)) : DensePoly (DensePoly (K R n)) :=
+def constZ (d : DensePoly (K n)) : DensePoly (DensePoly (K n)) :=
   DensePoly.ofCoeffs (d.toArray.map DensePoly.C)
 
 /-- `res_θ(d, A − z B)` from `res_θ(c d, e A − z e B)`, which is `cᴺ eᴹ` times it for nonzero `c`
 and `e`, with `M` and `N` the degrees in `θ` of `d` and of `A − z B`. -/
-def resScaled (c e : K R n) (d A B : DensePoly (K R n)) : DensePoly (K R n) :=
+def resScaled (c e : K n) (d A B : DensePoly (K n)) : DensePoly (K n) :=
   DensePoly.scale (c ^ (subZMul A B).natDegree * e ^ (constZ d).natDegree)⁻¹
     (DensePoly.resultant (constZ (DensePoly.scale c d))
       (subZMul (DensePoly.scale e A) (DensePoly.scale e B)))

@@ -21,12 +21,11 @@ namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n ng : ℕ}
+variable {nc n ng : ℕ}
 
 /-- `solve` at the step `F(θ)`, with the level below as oracles. -/
-def solveStep [RationalRelations (K R nc)] (B : Below R nc n) (v : Fin ng → K R n)
-    (m : Monomial (K R n)) (f : K R (n + 1)) (gs : List (K R (n + 1))) : Solution R nc (n + 1) :=
+def solveStep [RationalRelations (K nc)] (B : Below nc n) (v : Fin ng → K n)
+    (m : Monomial (K n)) (f : K (n + 1)) (gs : List (K (n + 1))) : Solution nc (n + 1) :=
   let nr := normalReduce (nc := nc) v m f gs
   let sr := specialReduce B m nr.a nr.bNum nr.bExp nr.Gs
   let N := degreeBound B m sr.A sr.B sr.Hs

@@ -13,8 +13,8 @@ has a Liouville form, `logPart` does not answer `nonconstant`.
   `a(β) / (D d)(β)` is a constant: the residue criterion of `Reduced/` at the minimal polynomial
   of `β`. In an admissible tower that constant lies in `k`.
 * The resultant `r(z) = res_θ(d, a − z D d)` that `logPart` computes is, in the algebraic closure,
-  `lc(d)ᴺ ∏_{d(β) = 0} (a(β) − z (D d)(β))`: both sides agree at every point of `K R (nc + n)`, by
-  Hex's specialization of resultants, and `K R (nc + n)` is infinite.
+  `lc(d)ᴺ ∏_{d(β) = 0} (a(β) − z (D d)(β))`: both sides agree at every point of `K (nc + n)`, by
+  Hex's specialization of resultants, and `K (nc + n)` is infinite.
 * So `r ≠ 0`, and the monic `r` is `∏_{d(β) = 0} (z − a(β) / (D d)(β))`, whose coefficients
   lie in `k`. They are constants, and the check of `logPart` passes. -/
 
@@ -61,22 +61,20 @@ end Root
 
 section Identity
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] [CharZero R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
 open Hex
 
-/-- `K R (nc + n)` read in an algebraic closure of the model. -/
-noncomputable def closureVal : K R (nc + n) →+* AlgebraicClosure (Model k n) :=
+/-- `K (nc + n)` read in an algebraic closure of the model. -/
+noncomputable def closureVal : K (nc + n) →+* AlgebraicClosure (Model k n) :=
   (algebraMap (Model k n) (AlgebraicClosure (Model k n))).comp (K.val k)
 
-omit [CharZero R] in
-theorem closureVal_injective : Function.Injective (closureVal (R := R) (nc := nc) (n := n) k) :=
+theorem closureVal_injective : Function.Injective (closureVal (nc := nc) (n := n) k) :=
   (algebraMap (Model k n) (AlgebraicClosure (Model k n))).injective.comp (K.val_injective k)
 
 /-- The resultant of `logPart` in an algebraic closure of the model:
 `r(z) = lc(d)ᴺ ∏_{d(β) = 0} (A(β) − z B(β))`, at the formal degree `N` of `A − z B`. -/
-theorem map_resultant (d A B : DensePoly (K R (nc + n))) :
+theorem map_resultant (d A B : DensePoly (K (nc + n))) :
     (Bridge.toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).map (closureVal k) =
       C (((Bridge.toPolynomial d).map (closureVal k)).leadingCoeff ^ (subZMul A B).natDegree) *
         (((Bridge.toPolynomial d).map (closureVal k)).roots.map fun β =>
@@ -84,7 +82,7 @@ theorem map_resultant (d A B : DensePoly (K R (nc + n))) :
             X * C (((Bridge.toPolynomial B).map (closureVal k)).eval β)).prod := by
   apply eq_of_infinite_eval_eq
   refine Set.Infinite.mono ?_
-    (Set.infinite_range_of_injective (closureVal_injective (R := R) (nc := nc) (n := n) k))
+    (Set.infinite_range_of_injective (closureVal_injective (nc := nc) (n := n) k))
   rintro _ ⟨a, rfl⟩
   simp only [Set.mem_ofPred_eq]
   have hbound : ((Bridge.toPolynomial A - C a * Bridge.toPolynomial B).map
@@ -104,18 +102,16 @@ end Identity
 
 section Main
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (w : Fin n → K R (nc + n))
-      (m : Monomial (K R (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (w : Fin n → K (nc + n))
+      (m : Monomial (K (nc + n)))
 
 open Hex
 
-variable [CharZero R]
 
 /-- The monic resultant of `logPart` in an algebraic closure of the model, when `d` is coprime to
 `D d`: `r ≠ 0`, every `(D d)(β)` is nonzero, and the monic `r` is
 `∏_{d(β) = 0} (z − a(β) / (D d)(β))`. -/
-theorem map_monic_resultant {a d : DensePoly (K R (nc + n))} (hd : d ≠ 0)
+theorem map_monic_resultant {a d : DensePoly (K (nc + n))} (hd : d ≠ 0)
     (hcopD : IsCoprime (Bridge.toPolynomial d) (Bridge.toPolynomial (polyD w m d))) :
     Bridge.toPolynomial (DensePoly.resultant (constZ d) (subZMul a (polyD w m d))) ≠ 0 ∧
       (∀ β ∈ ((Bridge.toPolynomial d).map (closureVal k)).roots,
@@ -129,7 +125,7 @@ theorem map_monic_resultant {a d : DensePoly (K R (nc + n))} (hd : d ≠ 0)
   have hres := map_resultant k d a (polyD w m d)
   have hdΩ0 : (Bridge.toPolynomial d).map (closureVal k) ≠ 0 :=
     Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hd)
-  have hcopΩ := (Polynomial.isCoprime_map (closureVal (R := R) (nc := nc) (n := n) k)).mpr hcopD
+  have hcopΩ := (Polynomial.isCoprime_map (closureVal (nc := nc) (n := n) k)).mpr hcopD
   generalize (Bridge.toPolynomial d).map (closureVal k) = dΩ at hres hdΩ0 hcopΩ ⊢
   generalize (Bridge.toPolynomial a).map (closureVal k) = aΩ at hres ⊢
   generalize (Bridge.toPolynomial (polyD w m d)).map (closureVal k) = bΩ at hres hcopΩ ⊢
@@ -177,7 +173,7 @@ theorem map_monic_resultant {a d : DensePoly (K R (nc + n))} (hd : d ≠ 0)
 `a(β) / (D d)(β)` lies in `k` at every root `β` of the denominator `d` of Hermite reduction. -/
 theorem residue_mem_range
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
-    {f : K R (nc + (n + 1))} {hr : HermiteResult R (nc + n)} (hh : hermiteReduce w m f = some hr)
+    {f : K (nc + (n + 1))} {hr : HermiteResult (nc + n)} (hh : hermiteReduce w m f = some hr)
     (hf : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower w i)) (K.val k f)) :
     ∀ β ∈ ((Bridge.toPolynomial hr.den).map (closureVal k)).roots,
       ((Bridge.toPolynomial hr.num).map (closureVal k)).eval β /
@@ -199,7 +195,7 @@ theorem residue_mem_range
     algebraMap (Model k n)[X] (Model k (n + 1))
         ((Bridge.toPolynomial hr.special).map (K.val k)) /
       algebraMap (Model k n)[X] (Model k (n + 1)) (X ^ hr.k) with hrLdef
-  have hmono : (Bridge.toPolynomial (DensePoly.monomial hr.k (1 : K R (nc + n)))).map (K.val k) =
+  have hmono : (Bridge.toPolynomial (DensePoly.monomial hr.k (1 : K (nc + n)))).map (K.val k) =
       X ^ hr.k := by
     rw [Bridge.toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1, one_mul,
       Polynomial.map_pow, Polynomial.map_X]
@@ -245,8 +241,8 @@ theorem residue_mem_range
     exact (integralAt_algebraMap hP.prime _).add hP.prime h1
   -- the residue at each root
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
-  have hmapι : ∀ p : DensePoly (K R (nc + n)), (Bridge.toPolynomial p).map (closureVal k) =
+    charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
+  have hmapι : ∀ p : DensePoly (K (nc + n)), (Bridge.toPolynomial p).map (closureVal k) =
       ((Bridge.toPolynomial p).map (K.val k)).map
         (algebraMap (Model k n) (AlgebraicClosure (Model k n))) := fun p => by
     rw [Polynomial.map_map]
@@ -269,7 +265,7 @@ monic resultant of the logarithmic part has constant coefficients, so `logPart` 
 `nonconstant`. -/
 theorem logPartExact_ne_nonconstant
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
-    {f : K R (nc + (n + 1))} {hr : HermiteResult R (nc + n)} (hh : hermiteReduce w m f = some hr)
+    {f : K (nc + (n + 1))} {hr : HermiteResult (nc + n)} (hh : hermiteReduce w m f = some hr)
     (hf : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower w i)) (K.val k f)) :
     logPartExact w m hr.num hr.den ≠ .nonconstant := by
   obtain ⟨-, hden0, -, hcopD, -⟩ := hermiteReduce_spec w m hh
@@ -319,7 +315,7 @@ theorem logPartExact_ne_nonconstant
 `logPartExact`. -/
 theorem logPart_ne_nonconstant
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i))) {nc' : ℕ}
-    {f : K R (nc + (n + 1))} {hr : HermiteResult R (nc + n)} (hh : hermiteReduce w m f = some hr)
+    {f : K (nc + (n + 1))} {hr : HermiteResult (nc + n)} (hh : hermiteReduce w m f = some hr)
     (hf : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower w i)) (K.val k f)) :
     logPart (nc := nc') w m hr.num hr.den ≠ .nonconstant := by
   rcases logPart_eq w m nc' hr.num hr.den with h | ⟨r, lp, -, h⟩ <;> rw [h]

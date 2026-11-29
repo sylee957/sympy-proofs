@@ -51,27 +51,26 @@ end Degree
 
 section Model
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
-      (m : Monomial (K R (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
+      (m : Monomial (K (nc + n)))
 
 /-- `q′ + b q` in the model, for `q` a polynomial in `θ` over the model. -/
-noncomputable def modelL (b : DensePoly (K R (nc + n))) (q : (Model k n)[X]) : (Model k n)[X] :=
+noncomputable def modelL (b : DensePoly (K (nc + n))) (q : (Model k n)[X]) : (Model k n)[X] :=
   polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv) q + polyVal k b * q
 
 /-- The specification of `polyRde`: in the model, with `q` in `F[θ]` of degree at most `N` and
 constants `c` in `k`, `q′ + b q = Σⱼ cⱼ Gⱼ` holds exactly for `q = Σₗ dₗ hₗ` with `(c, d)` over
 `k` satisfying the rows. -/
-def PolySolution.Exact (b : DensePoly (K R (nc + n))) (Gs : List (DensePoly (K R (nc + n)))) (N : ℕ)
-    (s : PolySolution R nc (nc + n)) : Prop :=
+def PolySolution.Exact (b : DensePoly (K (nc + n))) (Gs : List (DensePoly (K (nc + n)))) (N : ℕ)
+    (s : PolySolution nc (nc + n)) : Prop :=
   ∀ (q : (Model k n)[X]) (cs : List k), cs.length = Gs.length → q.natDegree ≤ N →
     (modelL k v m b q =
         listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (Gs.map (polyVal k)) ↔
       ∃ ds : List k, ds.length = s.basis.length ∧
         q = listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (s.basis.map (polyVal k)) ∧
-        ∀ row ∈ s.rows, listDot (row.map (algebraMap (K R nc) k)) (cs ++ ds) = 0)
+        ∀ row ∈ s.rows, listDot (row.map (algebraMap (K nc) k)) (cs ++ ds) = 0)
 
-theorem polyVal_polyL (b q : DensePoly (K R (nc + n))) :
+theorem polyVal_polyL (b q : DensePoly (K (nc + n))) :
     polyVal k (polyL v m b q) = modelL k v m b (polyVal k q) := by
   rw [polyL, polyVal_add, polyVal_mul, modelL]
   congr 1
@@ -88,21 +87,21 @@ theorem natDegree_modelL_delta (p : (Model k n)[X]) :
     rw [Monomial.deriv, polyVal_monomial, ← C_mul_X_pow_eq_monomial, pow_one]
     exact natDegree_polyDelta_hexp_le _ _ _
 
-theorem modelL_add (b : DensePoly (K R (nc + n))) (p q : (Model k n)[X]) :
+theorem modelL_add (b : DensePoly (K (nc + n))) (p q : (Model k n)[X]) :
     modelL k v m b (p + q) = modelL k v m b p + modelL k v m b q := by
   simp only [modelL, map_add]
   ring
 
-theorem modelL_sub (b : DensePoly (K R (nc + n))) (p q : (Model k n)[X]) :
+theorem modelL_sub (b : DensePoly (K (nc + n))) (p q : (Model k n)[X]) :
     modelL k v m b (p - q) = modelL k v m b p - modelL k v m b q := by
   simp only [modelL, map_sub]
   ring
 
-theorem modelL_zero (b : DensePoly (K R (nc + n))) : modelL k v m b 0 = 0 := by
+theorem modelL_zero (b : DensePoly (K (nc + n))) : modelL k v m b 0 = 0 := by
   simp [modelL]
 
 /-- `q′ + b q` is linear over the constants. -/
-theorem modelL_listDot (b : DensePoly (K R (nc + n))) (cs : List k) (ps : List (Model k n)[X]) :
+theorem modelL_listDot (b : DensePoly (K (nc + n))) (cs : List k) (ps : List (Model k n)[X]) :
     modelL k v m b (listDot (cs.map fun c => C (algebraMap k (Model k n) c)) ps) =
       listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (ps.map (modelL k v m b)) := by
   induction cs generalizing ps with
@@ -157,12 +156,11 @@ end Lists
 
 section NoCancel
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
-      (m : Monomial (K R (nc + n)))
-  {b : DensePoly (K R (nc + n))}
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
+      (m : Monomial (K (nc + n)))
+  {b : DensePoly (K (nc + n))}
 
-theorem natDegree_polyVal (p : DensePoly (K R (nc + n))) : (polyVal k p).natDegree = p.size
+theorem natDegree_polyVal (p : DensePoly (K (nc + n))) : (polyVal k p).natDegree = p.size
     - 1 := by
   rw [polyVal, natDegree_map, Bridge.natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one]
 
@@ -177,7 +175,7 @@ theorem listDot_map_add {M A : Type} [CommSemiring M] (as : List M) (bs : List A
       simp only [List.map_cons, listDot_cons, ih]
       ring
 
-omit [Algebra (K R nc) k] in
+omit [Algebra (K nc) k] in
 theorem natDegree_listDot_le (cs : List k) {ps : List (Model k n)[X]} {N : ℕ}
     (h : ∀ p ∈ ps, p.natDegree ≤ N) :
     (listDot (cs.map fun c => C (algebraMap k (Model k n) c)) ps).natDegree ≤ N := by
@@ -206,7 +204,7 @@ theorem modelL_coeff_top (hb : 2 ≤ b.size) (p : (Model k n)[X]) :
 /-- Division from the top keeps `q′ + b q + r`, keeps `deg q ≤ N`, and clears the remainder in
 the degrees it has passed. -/
 theorem noCancelLoop_spec (hb : 2 ≤ b.size) (N : ℕ) :
-    ∀ (i : ℕ) (q r : DensePoly (K R (nc + n))), i ≤ N + 1 → (polyVal k q).natDegree ≤ N →
+    ∀ (i : ℕ) (q r : DensePoly (K (nc + n))), i ≤ N + 1 → (polyVal k q).natDegree ≤ N →
       (∀ j, i + (b.size - 1) ≤ j → j ≤ N + (b.size - 1) → (polyVal k r).coeff j = 0) →
       (polyVal k (noCancelLoop v m b i q r).1).natDegree ≤ N ∧
         (∀ j, b.size - 1 ≤ j → j ≤ N + (b.size - 1) →
@@ -258,10 +256,10 @@ theorem noCancelLoop_spec (hb : 2 ≤ b.size) (N : ℕ) :
 
 /-- No cancellation is exact: for `deg b ≥ 1`, the solutions are `q = Σⱼ cⱼ Qⱼ` with
 `Σⱼ cⱼ rⱼ = 0`. -/
-theorem noCancelSolution_exact (hb : 2 ≤ b.size) (Gs : List (DensePoly (K R (nc + n)))) (N : ℕ) :
+theorem noCancelSolution_exact (hb : 2 ≤ b.size) (Gs : List (DensePoly (K (nc + n)))) (N : ℕ) :
     (noCancelSolution v m b Gs N).Exact k v m b Gs N := by
   intro q cs hcs hq
-  have hloop : ∀ G : DensePoly (K R (nc + n)),
+  have hloop : ∀ G : DensePoly (K (nc + n)),
       (polyVal k (noCancelLoop v m b (N + 1) 0 G).1).natDegree ≤ N ∧
         (∀ j, b.size - 1 ≤ j → j ≤ N + (b.size - 1) →
           (polyVal k (noCancelLoop v m b (N + 1) 0 G).2).coeff j = 0) ∧
@@ -294,7 +292,7 @@ theorem noCancelSolution_exact (hb : 2 ≤ b.size) (Gs : List (DensePoly (K R (n
   have hrem : listDot (cs.map C') ((QR.map (·.2)).map (polyVal k)) = 0 ↔
       ∀ i < maxSize (QR.map (·.2)), ∀ row ∈ constRows (nc := nc) (nc + n)
           ((QR.map (·.2)).map (·.coeff i)),
-        listDot (row.map (algebraMap (K R nc) k)) cs = 0 := by
+        listDot (row.map (algebraMap (K nc) k)) cs = 0 := by
     have hcoef : ∀ i, listDot (cs.map (algebraMap k (Model k n)))
         (((QR.map (·.2)).map (polyVal k)).map (·.coeff i)) =
         listDot (cs.map (algebraMap k (Model k n)))
@@ -425,12 +423,11 @@ theorem getD_append_right' {α : Type} (l l' : List α) (d : α) {t : ℕ} (h : 
 
 end ListLemmas
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
-theorem polyVal_subScale (h u : DensePoly (K R (nc + n))) (c : K R nc) :
+theorem polyVal_subScale (h u : DensePoly (K (nc + n))) (c : K nc) :
     polyVal k (subScale h u c) =
-      polyVal k h - C (algebraMap k (Model k n) (algebraMap (K R nc) k c)) * polyVal k u := by
+      polyVal k h - C (algebraMap k (Model k n) (algebraMap (K nc) k c)) * polyVal k u := by
   have hs : polyVal k (DensePoly.scale (K.ofBase (nc + n) c) u) =
       C (K.val k (K.ofBase (nc + n) c)) * polyVal k u := by
     rw [polyVal, Bridge.toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, polyVal]
@@ -444,10 +441,10 @@ variable {k}
 
 theorem listDot_shiftMatchRow {m' off l : ℕ} (hl : l < m') (cs ds dr : List k)
     (hcs : cs.length = m') (hds : ds.length = off) (hdr : dr.length = m') :
-    listDot ((shiftMatchRow (nc := nc) (R := R) m' off l).map (algebraMap (K R nc) k))
+    listDot ((shiftMatchRow (nc := nc) m' off l).map (algebraMap (K nc) k))
         (cs ++ ds ++ dr) =
       cs.getD l 0 - dr.getD l 0 := by
-  have hz : listDot ((List.replicate off (0 : K R nc)).map (algebraMap (K R nc) k)) ds = 0 := by
+  have hz : listDot ((List.replicate off (0 : K nc)).map (algebraMap (K nc) k)) ds = 0 := by
     rw [List.map_replicate, map_zero]
     clear hds
     induction off generalizing ds with
@@ -464,16 +461,16 @@ theorem listDot_shiftMatchRow {m' off l : ℕ} (hl : l < m') (cs ds dr : List k)
 variable (k)
 
 /-- What `addC` describes: the solutions of `s` plus `Σⱼ cⱼ uⱼ`. -/
-theorem addC_spec (s : PolySolution R nc (nc + n)) {m' : ℕ} (us : List (DensePoly (K R (nc + n))))
+theorem addC_spec (s : PolySolution nc (nc + n)) {m' : ℕ} (us : List (DensePoly (K (nc + n))))
     (hus : us.length = m') (q : (Model k n)[X]) (cs : List k) (hcs : cs.length = m') :
     (∃ ds : List k, ds.length = (s.addC m' us).basis.length ∧
         q = listDot (ds.map fun d => C (algebraMap k (Model k n) d))
           ((s.addC m' us).basis.map (polyVal k)) ∧
-        ∀ row ∈ (s.addC m' us).rows, listDot (row.map (algebraMap (K R nc) k)) (cs ++ ds) = 0) ↔
+        ∀ row ∈ (s.addC m' us).rows, listDot (row.map (algebraMap (K nc) k)) (cs ++ ds) = 0) ↔
       ∃ ds : List k, ds.length = s.basis.length ∧
         q - listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (us.map (polyVal k)) =
           listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (s.basis.map (polyVal k)) ∧
-        ∀ row ∈ s.rows, listDot (row.map (algebraMap (K R nc) k)) (cs ++ ds) = 0 := by
+        ∀ row ∈ s.rows, listDot (row.map (algebraMap (K nc) k)) (cs ++ ds) = 0 := by
   unfold PolySolution.addC
   dsimp only
   constructor
@@ -517,46 +514,46 @@ theorem addC_spec (s : PolySolution R nc (nc + n)) {m' : ℕ} (us : List (DenseP
 
 /-- The values `Σₗ dₗ hₗ + Σⱼ cⱼ uⱼ` of an elimination at the parameters `cs`, over the `ds` that
 satisfy its rows with `cs`. -/
-def PolyElim.Values (e : PolyElim R nc (nc + n)) (cs : List k) (y : (Model k n)[X]) : Prop :=
+def PolyElim.Values (e : PolyElim nc (nc + n)) (cs : List k) (y : (Model k n)[X]) : Prop :=
   ∃ ds : List k, ds.length = e.basis.length ∧
     y = listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (e.basis.map (polyVal k)) +
       listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (e.offsets.map (polyVal k)) ∧
-    ∀ row ∈ e.rows, listDot (row.map (algebraMap (K R nc) k)) (cs ++ ds) = 0
+    ∀ row ∈ e.rows, listDot (row.map (algebraMap (K nc) k)) (cs ++ ds) = 0
 
 variable {k}
 
 /-- A row after one elimination step: `τ − τₐ σ` without coordinate `a`, for `σₐ = 1`. -/
-theorem listDot_rowStep (τ σ : List (K R nc)) {L a : ℕ} (ha : a < L) (hσa : σ.getD a 0 = 1)
+theorem listDot_rowStep (τ σ : List (K nc)) {L a : ℕ} (ha : a < L) (hσa : σ.getD a 0 = 1)
     (x : List k) (hx : x.length = L) :
-    listDot ((rowStep L a σ τ).map (algebraMap (K R nc) k)) (x.eraseIdx a) =
-      listDot (τ.map (algebraMap (K R nc) k)) x -
-        algebraMap (K R nc) k (τ.getD a 0) * listDot (σ.map (algebraMap (K R nc) k)) x := by
+    listDot ((rowStep L a σ τ).map (algebraMap (K nc) k)) (x.eraseIdx a) =
+      listDot (τ.map (algebraMap (K nc) k)) x -
+        algebraMap (K nc) k (τ.getD a 0) * listDot (σ.map (algebraMap (K nc) k)) x := by
   unfold rowStep
   split
   · rename_i hτa
     have h0 : τ.getD a 0 = 0 := beq_iff_eq.mp hτa
-    have hsplit := listDot_eraseIdx (τ.map (algebraMap (K R nc) k)) x a (by omega)
+    have hsplit := listDot_eraseIdx (τ.map (algebraMap (K nc) k)) x a (by omega)
     rw [getD_map_zero, h0, map_zero, zero_mul, add_zero, List.eraseIdx_map] at hsplit
     rw [h0, map_zero, zero_mul, sub_zero, hsplit]
   set ζ := (List.range L).map fun t => τ.getD t 0 - τ.getD a 0 * σ.getD t 0 with hζ
-  have hsum : listDot (ζ.map (algebraMap (K R nc) k)) x = listDot
-      (τ.map (algebraMap (K R nc) k)) x -
-      algebraMap (K R nc) k (τ.getD a 0) * listDot (σ.map (algebraMap (K R nc) k)) x := by
+  have hsum : listDot (ζ.map (algebraMap (K nc) k)) x = listDot
+      (τ.map (algebraMap (K nc) k)) x -
+      algebraMap (K nc) k (τ.getD a 0) * listDot (σ.map (algebraMap (K nc) k)) x := by
     rw [listDot_eq_sum _ x hx, listDot_eq_sum _ x hx, listDot_eq_sum _ x hx, Finset.mul_sum,
       ← Finset.sum_sub_distrib]
     refine Finset.sum_congr rfl fun t _ => ?_
     rw [getD_map_zero, getD_map_zero, getD_map_zero, hζ, getD_map_range _ t.isLt, map_sub,
       map_mul]
     ring
-  have hsplit := listDot_eraseIdx (ζ.map (algebraMap (K R nc) k)) x a (by omega)
+  have hsplit := listDot_eraseIdx (ζ.map (algebraMap (K nc) k)) x a (by omega)
   rw [getD_map_zero, hζ, getD_map_range _ ha, hσa, mul_one, sub_self, map_zero, zero_mul,
     add_zero, List.eraseIdx_map, ← hζ] at hsplit
   rw [← hsplit, hsum]
 
 
 /-- A row whose entries are all `0` holds everywhere. -/
-theorem listDot_map_of_not_any {ρ : List (K R nc)} (hz : ¬ ρ.any (· != 0) = true) (x : List k) :
-    listDot (ρ.map (algebraMap (K R nc) k)) x = 0 := by
+theorem listDot_map_of_not_any {ρ : List (K nc)} (hz : ¬ ρ.any (· != 0) = true) (x : List k) :
+    listDot (ρ.map (algebraMap (K nc) k)) x = 0 := by
   refine listDot_of_forall_zero (fun y hy => ?_) _
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hy
   have : ¬ (t != 0) = true := fun h' => hz (List.any_eq_true.mpr ⟨t, ht, h'⟩)
@@ -565,7 +562,7 @@ theorem listDot_map_of_not_any {ρ : List (K R nc)} (hz : ¬ ρ.any (· != 0) = 
 
 /-- The value of an elimination step: `V(e, d) = V(e', d without dₗ) + σ(x) h`, at `x = (c, d)`,
 for `l = a − m`, `σ = ρ / ρₐ` with `σₐ = 1`, and `h` the basis element of `dₗ`. -/
-theorem PolyElim.step_value (m : ℕ) (e : PolyElim R nc (nc + n)) (ρ : List (K R nc)) {a : ℕ}
+theorem PolyElim.step_value (m : ℕ) (e : PolyElim nc (nc + n)) (ρ : List (K nc)) {a : ℕ}
     (hoff : e.offsets.length = m) (hma : m ≤ a) (haL : a < m + e.basis.length)
     (hσa : (ρ.map (· / ρ.getD a 0)).getD a 0 = 1) (cs ds : List k) (hcs : cs.length = m)
     (hds : ds.length = e.basis.length) :
@@ -576,7 +573,7 @@ theorem PolyElim.step_value (m : ℕ) (e : PolyElim R nc (nc + n)) (ρ : List (K
         listDot (cs.map fun c => C (algebraMap k (Model k n) c))
           ((e.step m ρ a).offsets.map (polyVal k)) +
         C (algebraMap k (Model k n)
-            (listDot ((ρ.map (· / ρ.getD a 0)).map (algebraMap (K R nc) k)) (cs ++ ds))) *
+            (listDot ((ρ.map (· / ρ.getD a 0)).map (algebraMap (K nc) k)) (cs ++ ds))) *
           polyVal k (e.basis.getD (a - m) 0) := by
   set σ := ρ.map (· / ρ.getD a 0) with hσ
   set r := e.basis.length with hr
@@ -601,7 +598,7 @@ theorem PolyElim.step_value (m : ℕ) (e : PolyElim R nc (nc + n)) (ρ : List (K
   have h2 : listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (e.basis.map (polyVal k)) =
       listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (Bt.map (polyVal k)) +
         (∑ j : Fin r, C (algebraMap k (Model k n)
-          (algebraMap (K R nc) k (σ.getD (m + j) 0) * ds.getD j 0))) * polyVal k hh := by
+          (algebraMap (K nc) k (σ.getD (m + j) 0) * ds.getD j 0))) * polyVal k hh := by
     rw [listDot_eq_sum _ _ hBlen, listDot_eq_sum _ (e.basis.map (polyVal k))
       (show (e.basis.map (polyVal k)).length = r by simp [hr]),
       Finset.sum_mul, ← Finset.sum_add_distrib]
@@ -613,7 +610,7 @@ theorem PolyElim.step_value (m : ℕ) (e : PolyElim R nc (nc + n)) (ρ : List (K
   have h3 : listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (e.offsets.map (polyVal k)) =
       listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (Ut.map (polyVal k)) +
         (∑ j : Fin m, C (algebraMap k (Model k n)
-          (algebraMap (K R nc) k (σ.getD j 0) * cs.getD j 0))) * polyVal k hh := by
+          (algebraMap (K nc) k (σ.getD j 0) * cs.getD j 0))) * polyVal k hh := by
     rw [listDot_eq_sum _ _ hUlen, listDot_eq_sum _ (e.offsets.map (polyVal k))
       (show (e.offsets.map (polyVal k)).length = m by simp [hoff]),
       Finset.sum_mul, ← Finset.sum_add_distrib]
@@ -622,9 +619,9 @@ theorem PolyElim.step_value (m : ℕ) (e : PolyElim R nc (nc + n)) (ρ : List (K
       polyVal_subScale, getD_map_of_zero e.offsets 0 (polyVal k) (polyVal_zero k),
       getD_map_of_zero cs 0 _ hι0, map_mul, map_mul]
     ring
-  have h4 : listDot (σ.map (algebraMap (K R nc) k)) (cs ++ ds) =
-      ∑ j : Fin m, algebraMap (K R nc) k (σ.getD j 0) * cs.getD j 0 +
-        ∑ j : Fin r, algebraMap (K R nc) k (σ.getD (m + j) 0) * ds.getD j 0 := by
+  have h4 : listDot (σ.map (algebraMap (K nc) k)) (cs ++ ds) =
+      ∑ j : Fin m, algebraMap (K nc) k (σ.getD j 0) * cs.getD j 0 +
+        ∑ j : Fin r, algebraMap (K nc) k (σ.getD (m + j) 0) * ds.getD j 0 := by
     rw [listDot_eq_sum _ (cs ++ ds) (by simp [hcs, hds, hr] : (cs ++ ds).length = m + r),
       Fin.sum_univ_add]
     congr 1
@@ -638,7 +635,7 @@ theorem PolyElim.step_value (m : ℕ) (e : PolyElim R nc (nc + n)) (ρ : List (K
 
 /-- A pivot that `findPivot` finds: a row of the list, with a nonzero coefficient at `a`, for
 `m ≤ a < L`. -/
-theorem findPivot_some {m L : ℕ} {rows : List (List (K R nc))} {ρ : List (K R nc)} {a : ℕ}
+theorem findPivot_some {m L : ℕ} {rows : List (List (K nc))} {ρ : List (K nc)} {a : ℕ}
     (h : findPivot m L rows = some (ρ, a)) : ρ ∈ rows ∧ m ≤ a ∧ a < L ∧ ρ.getD a 0 ≠ 0 := by
   unfold findPivot at h
   obtain ⟨l₁, ρ', l₂, hrows, hf, -⟩ := List.findSome?_eq_some_iff.mp h
@@ -652,7 +649,7 @@ theorem findPivot_some {m L : ℕ} {rows : List (List (K R nc))} {ρ : List (K R
 
 /-- One elimination step keeps the values: a solution loses its coordinate `a`, and a solution of
 the step gets it back as `−Σ_{j ≠ a} σⱼ xⱼ`. -/
-theorem PolyElim.step_values (m : ℕ) (e : PolyElim R nc (nc + n)) {ρ : List (K R nc)} {a : ℕ}
+theorem PolyElim.step_values (m : ℕ) (e : PolyElim nc (nc + n)) {ρ : List (K nc)} {a : ℕ}
     (hoff : e.offsets.length = m) (hρ : ρ ∈ e.rows) (hma : m ≤ a)
     (haL : a < m + e.basis.length) (hρa : ρ.getD a 0 ≠ 0) (cs : List k) (hcs : cs.length = m)
     (y : (Model k n)[X]) : (e.step m ρ a).Values k cs y ↔ e.Values k cs y := by
@@ -660,14 +657,14 @@ theorem PolyElim.step_values (m : ℕ) (e : PolyElim R nc (nc + n)) {ρ : List (
     rw [getD_map_of_zero ρ 0 (· / ρ.getD a 0) (zero_div _)]
     exact div_self hρa
   set σ := ρ.map (· / ρ.getD a 0) with hσ
-  have hs : ∀ x : List k, listDot (σ.map (algebraMap (K R nc) k)) x =
-      listDot (ρ.map (algebraMap (K R nc) k)) x / algebraMap (K R nc) k (ρ.getD a 0) := by
+  have hs : ∀ x : List k, listDot (σ.map (algebraMap (K nc) k)) x =
+      listDot (ρ.map (algebraMap (K nc) k)) x / algebraMap (K nc) k (ρ.getD a 0) := by
     intro x
     rw [hσ, List.map_map, listDot_comm, listDot_comm (ρ.map _)]
-    rw [show ((algebraMap (K R nc) k) ∘ fun t => t / ρ.getD a 0) =
-      fun t => algebraMap (K R nc) k t / algebraMap (K R nc) k (ρ.getD a 0) from
+    rw [show ((algebraMap (K nc) k) ∘ fun t => t / ρ.getD a 0) =
+      fun t => algebraMap (K nc) k t / algebraMap (K nc) k (ρ.getD a 0) from
         funext fun t => by simp [map_div₀]]
-    exact listDot_div' x ρ (algebraMap (K R nc) k) _
+    exact listDot_div' x ρ (algebraMap (K nc) k) _
   have hblen : (e.step m ρ a).basis.length = e.basis.length - 1 := by
     simp only [PolyElim.step, List.length_eraseIdx, List.length_map, List.length_range]
     rw [ite_eq_left (by omega)]
@@ -676,7 +673,7 @@ theorem PolyElim.step_values (m : ℕ) (e : PolyElim R nc (nc + n)) {ρ : List (
   constructor
   · rintro ⟨ds', hds', hy, hrows'⟩
     have hl' : a - m ≤ ds'.length := by rw [hds', hblen]; omega
-    set d₀ := -listDot (σ.map (algebraMap (K R nc) k)) (cs ++ ds'.insertIdx (a - m) 0) with hd₀
+    set d₀ := -listDot (σ.map (algebraMap (K nc) k)) (cs ++ ds'.insertIdx (a - m) 0) with hd₀
     have hlen : ∀ v : k, (ds'.insertIdx (a - m) v).length = e.basis.length := fun v => by
       rw [List.length_insertIdx, ite_eq_left hl', hds', hblen]
       omega
@@ -686,10 +683,10 @@ theorem PolyElim.step_values (m : ℕ) (e : PolyElim R nc (nc + n)) {ρ : List (
       rw [getD_append_right' _ _ _ (by omega), hcs, List.getD_eq_getElem?_getD,
         List.getElem?_insertIdx, ite_eq_right (by omega), ite_eq_left rfl, ite_eq_left hl']
       rfl
-    have hs0 : listDot (σ.map (algebraMap (K R nc) k)) (cs ++ ds'.insertIdx (a - m) d₀) = 0 := by
-      have e1 := listDot_eraseIdx (σ.map (algebraMap (K R nc) k))
+    have hs0 : listDot (σ.map (algebraMap (K nc) k)) (cs ++ ds'.insertIdx (a - m) d₀) = 0 := by
+      have e1 := listDot_eraseIdx (σ.map (algebraMap (K nc) k))
         (cs ++ ds'.insertIdx (a - m) d₀) a (by simp only [List.length_append, hlen]; omega)
-      have e2 := listDot_eraseIdx (σ.map (algebraMap (K R nc) k))
+      have e2 := listDot_eraseIdx (σ.map (algebraMap (K nc) k))
         (cs ++ ds'.insertIdx (a - m) 0) a (by simp only [List.length_append, hlen]; omega)
       rw [hera, hget, getD_map_zero, hσa, map_one, one_mul] at e1
       rw [hera, hget, mul_zero, add_zero] at e2
@@ -708,7 +705,7 @@ theorem PolyElim.step_values (m : ℕ) (e : PolyElim R nc (nc + n)) {ρ : List (
           exact List.mem_filter.mpr ⟨List.mem_map_of_mem hτ, hz⟩)
       · exact listDot_map_of_not_any hz _
   · rintro ⟨ds, hds, hy, hrows0⟩
-    have hs0 : listDot (σ.map (algebraMap (K R nc) k)) (cs ++ ds) = 0 := by
+    have hs0 : listDot (σ.map (algebraMap (K nc) k)) (cs ++ ds) = 0 := by
       rw [hs, hrows0 ρ hρ, zero_div]
     refine ⟨ds.eraseIdx (a - m), ?_, ?_, fun τ' hτ' => ?_⟩
     · rw [List.length_eraseIdx, ite_eq_left (by omega), hds, hblen]
@@ -721,7 +718,7 @@ theorem PolyElim.step_values (m : ℕ) (e : PolyElim R nc (nc + n)) {ρ : List (
       rw [h1, hrows0 τ hτ, hs0, mul_zero, sub_zero]
 
 /-- Elimination keeps the values and the number of offsets. -/
-theorem PolyElim.run_values (m : ℕ) : ∀ (fuel : ℕ) (e : PolyElim R nc (nc + n)),
+theorem PolyElim.run_values (m : ℕ) : ∀ (fuel : ℕ) (e : PolyElim nc (nc + n)),
     e.offsets.length = m →
     (e.run m fuel).offsets.length = m ∧
       ∀ cs : List k, cs.length = m → ∀ y, (e.run m fuel).Values k cs y ↔ e.Values k cs y
@@ -739,15 +736,15 @@ theorem PolyElim.run_values (m : ℕ) : ∀ (fuel : ℕ) (e : PolyElim R nc (nc 
 
 /-- **Reduction keeps the solutions.** For `m` parameters, the reduced solutions describe the
 same values, at every `cs`, as the original ones. -/
-theorem PolySolution.reduce_values (m : ℕ) (s : PolySolution R nc (nc + n)) (cs : List k)
+theorem PolySolution.reduce_values (m : ℕ) (s : PolySolution nc (nc + n)) (cs : List k)
     (hcs : cs.length = m) (q : (Model k n)[X]) :
     (∃ ds : List k, ds.length = (s.reduce m).basis.length ∧
         q = listDot (ds.map fun d => C (algebraMap k (Model k n) d))
           ((s.reduce m).basis.map (polyVal k)) ∧
-        ∀ row ∈ (s.reduce m).rows, listDot (row.map (algebraMap (K R nc) k)) (cs ++ ds) = 0) ↔
+        ∀ row ∈ (s.reduce m).rows, listDot (row.map (algebraMap (K nc) k)) (cs ++ ds) = 0) ↔
       ∃ ds : List k, ds.length = s.basis.length ∧
         q = listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (s.basis.map (polyVal k)) ∧
-        ∀ row ∈ s.rows, listDot (row.map (algebraMap (K R nc) k)) (cs ++ ds) = 0 := by
+        ∀ row ∈ s.rows, listDot (row.map (algebraMap (K nc) k)) (cs ++ ds) = 0 := by
   obtain ⟨hoff, hval⟩ := PolyElim.run_values (k := k) m s.basis.length
     ⟨s.basis, List.replicate m 0, s.rows⟩ (by simp)
   unfold PolySolution.reduce
@@ -757,15 +754,15 @@ theorem PolySolution.reduce_values (m : ℕ) (s : PolySolution R nc (nc + n)) (c
   rw [addC_spec k _ _ hoff q cs hcs]
   have hfilter : ∀ ds : List k,
       (∀ row ∈ e.rows.filter fun ρ => ρ.any (· != 0),
-        listDot (row.map (algebraMap (K R nc) k)) (cs ++ ds) = 0) ↔
-      ∀ row ∈ e.rows, listDot (row.map (algebraMap (K R nc) k)) (cs ++ ds) = 0 := by
+        listDot (row.map (algebraMap (K nc) k)) (cs ++ ds) = 0) ↔
+      ∀ row ∈ e.rows, listDot (row.map (algebraMap (K nc) k)) (cs ++ ds) = 0 := by
     intro ds
     refine ⟨fun h row hrow => ?_, fun h row hrow => h row (List.mem_of_mem_filter hrow)⟩
     by_cases hz : row.any (· != 0) = true
     · exact h row (List.mem_filter.mpr ⟨hrow, hz⟩)
     · exact listDot_map_of_not_any hz _
   have hzero : listDot (cs.map fun c => C (algebraMap k (Model k n) c))
-      ((List.replicate m (0 : DensePoly (K R (nc + n)))).map (polyVal k)) = 0 := by
+      ((List.replicate m (0 : DensePoly (K (nc + n)))).map (polyVal k)) = 0 := by
     rw [listDot_comm]
     refine listDot_of_forall_zero (fun x hx => ?_) _
     rw [List.map_replicate, polyVal_zero] at hx
@@ -776,7 +773,7 @@ theorem PolySolution.reduce_values (m : ℕ) (s : PolySolution R nc (nc + n)) (c
   rw [← this]
   simp only [hfilter, sub_eq_iff_eq_add]
 
-theorem coeff_subScale_eq_zero {h u : DensePoly (K R (nc + n))} (c : K R nc) {j : ℕ}
+theorem coeff_subScale_eq_zero {h u : DensePoly (K (nc + n))} (c : K nc) {j : ℕ}
     (hh : h.coeff j = 0) (hu : u.coeff j = 0) : (subScale h u c).coeff j = 0 := by
   unfold subScale
   split
@@ -786,7 +783,7 @@ theorem coeff_subScale_eq_zero {h u : DensePoly (K R (nc + n))} (c : K R nc) {j 
       Bridge.coeff_toPolynomial, hh, hu, mul_zero, sub_zero]
 
 /-- Elimination keeps the basis and the offsets vanishing below `i`. -/
-theorem PolyElim.run_vanish (m i : ℕ) : ∀ (fuel : ℕ) (e : PolyElim R nc (nc + n)),
+theorem PolyElim.run_vanish (m i : ℕ) : ∀ (fuel : ℕ) (e : PolyElim nc (nc + n)),
     (∀ h ∈ e.basis ++ e.offsets, ∀ j < i, h.coeff j = 0) →
       ∀ h ∈ (e.run m fuel).basis ++ (e.run m fuel).offsets, ∀ j < i, h.coeff j = 0
   | 0, _, he => he
@@ -796,7 +793,7 @@ theorem PolyElim.run_vanish (m i : ℕ) : ∀ (fuel : ℕ) (e : PolyElim R nc (n
     · exact he
     · rename_i ρ a _
       refine PolyElim.run_vanish m i fuel _ ?_
-      have hget : ∀ (l : List (DensePoly (K R (nc + n)))), (∀ h ∈ l, ∀ j < i, h.coeff j = 0) →
+      have hget : ∀ (l : List (DensePoly (K (nc + n)))), (∀ h ∈ l, ∀ j < i, h.coeff j = 0) →
           ∀ t, ∀ j < i, (l.getD t 0).coeff j = 0 := by
         intro l hl t j hj
         rw [List.getD_eq_getElem?_getD]
@@ -816,15 +813,14 @@ end Reduce
 
 section Cancel
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
-      (m : Monomial (K R (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
+      (m : Monomial (K (nc + n)))
 
 /-- The invariant of `cancelLoop` after the coefficients from `i` up: the basis vanishes below
 `i`, every row is over the parameters so far, and the equations in degrees `i` and up hold exactly
 when the coefficients of `q` there are a combination of the basis that satisfies the rows. -/
-def CancelInv (b : DensePoly (K R (nc + n))) (Gs : List (DensePoly (K R (nc + n)))) (N i : ℕ)
-    (acc : PolySolution R nc (nc + n)) : Prop :=
+def CancelInv (b : DensePoly (K (nc + n))) (Gs : List (DensePoly (K (nc + n)))) (N i : ℕ)
+    (acc : PolySolution nc (nc + n)) : Prop :=
   (∀ h ∈ acc.basis, ∀ j < i, h.coeff j = 0) ∧
   (∀ row ∈ acc.rows, row.length ≤ Gs.length + acc.basis.length) ∧
   ∀ (q : (Model k n)[X]) (cs : List k), cs.length = Gs.length → q.natDegree ≤ N →
@@ -833,18 +829,18 @@ def CancelInv (b : DensePoly (K R (nc + n))) (Gs : List (DensePoly (K R (nc + n)
       ∃ ds : List k, ds.length = acc.basis.length ∧
         (∀ j, i ≤ j → q.coeff j = (listDot (ds.map fun d => C (algebraMap k (Model k n) d))
           (acc.basis.map (polyVal k))).coeff j) ∧
-        ∀ row ∈ acc.rows, listDot (row.map (algebraMap (K R nc) k)) (cs ++ ds) = 0)
+        ∀ row ∈ acc.rows, listDot (row.map (algebraMap (K nc) k)) (cs ++ ds) = 0)
 
 variable {k v m}
 
-theorem coeff_listDot_basis {basis : List (DensePoly (K R (nc + n)))} {ds : List k} (j : ℕ) :
+theorem coeff_listDot_basis {basis : List (DensePoly (K (nc + n)))} {ds : List k} (j : ℕ) :
     (listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (basis.map (polyVal k))).coeff j =
       listDot (ds.map (algebraMap k (Model k n))) (basis.map fun h => K.val k (h.coeff j)) := by
   rw [coeff_listDot_C, List.map_map]
   congr 1
   exact List.map_congr_left fun h _ => coeff_polyVal k h j
 
-theorem listDot_eq_zero_of_coeff {basis : List (DensePoly (K R (nc + n)))} {ds : List k} {j : ℕ}
+theorem listDot_eq_zero_of_coeff {basis : List (DensePoly (K (nc + n)))} {ds : List k} {j : ℕ}
     (h : ∀ h ∈ basis, h.coeff j = 0) :
     listDot (ds.map (algebraMap k (Model k n))) (basis.map fun h => K.val k (h.coeff j)) = 0 := by
   have hz : (basis.map fun h => K.val k (h.coeff j)) = basis.map fun _ => 0 :=
@@ -853,12 +849,12 @@ theorem listDot_eq_zero_of_coeff {basis : List (DensePoly (K R (nc + n)))} {ds :
 
 /-- One step of the cancellation cases keeps the invariant, given the equation in degree `i` as
 the equation over `F` that `solve` answers. -/
-theorem cancelStepRaw_inv {b : DensePoly (K R (nc + n))} {Gs : List (DensePoly (K R (nc + n)))}
+theorem cancelStepRaw_inv {b : DensePoly (K (nc + n))} {Gs : List (DensePoly (K (nc + n)))}
     {N : ℕ}
-    {solve : K R (nc + n) → List (K R (nc + n)) → Solution R nc (nc + n)}
+    {solve : K (nc + n) → List (K (nc + n)) → Solution nc (nc + n)}
         (hs : ∀ f gs, (solve f gs).Exact k v f gs)
-    {beta : ℕ → K R (nc + n)} {rho : ℕ → DensePoly (K R (nc + n)) → K R (nc + n)} {i : ℕ}
-        {acc : PolySolution R nc (nc + n)}
+    {beta : ℕ → K (nc + n)} {rho : ℕ → DensePoly (K (nc + n)) → K (nc + n)} {i : ℕ}
+        {acc : PolySolution nc (nc + n)}
     (hinv : CancelInv k v m b Gs N (i + 1) acc)
     (hi : ∀ (q : (Model k n)[X]) (cs ds : List k), cs.length = Gs.length →
       ds.length = acc.basis.length →
@@ -973,9 +969,9 @@ theorem cancelStepRaw_inv {b : DensePoly (K R (nc + n))} {Gs : List (DensePoly (
     · exact hold j hlt
 
 /-- Reduction keeps the invariant of `cancelLoop`. -/
-theorem cancelInv_reduce {b : DensePoly (K R (nc + n))} {Gs : List (DensePoly (K R (nc + n)))}
+theorem cancelInv_reduce {b : DensePoly (K (nc + n))} {Gs : List (DensePoly (K (nc + n)))}
     {N i : ℕ}
-    {acc : PolySolution R nc (nc + n)} (h : CancelInv k v m b Gs N i acc) :
+    {acc : PolySolution nc (nc + n)} (h : CancelInv k v m b Gs N i acc) :
     CancelInv k v m b Gs N i (acc.reduce Gs.length) := by
   obtain ⟨hzero, hlen, heqv⟩ := h
   obtain ⟨hoff, -⟩ := PolyElim.run_values (k := k) Gs.length acc.basis.length
@@ -1010,11 +1006,11 @@ theorem cancelInv_reduce {b : DensePoly (K R (nc + n))} {Gs : List (DensePoly (K
       exact ⟨ds, hds, fun j hj => (hco j hj).trans (by rw [hq]), hrows⟩
 
 /-- One step of the cancellation cases keeps the invariant, after the reduction. -/
-theorem cancelStep_inv {b : DensePoly (K R (nc + n))} {Gs : List (DensePoly (K R (nc + n)))} {N : ℕ}
-    {solve : K R (nc + n) → List (K R (nc + n)) → Solution R nc (nc + n)}
+theorem cancelStep_inv {b : DensePoly (K (nc + n))} {Gs : List (DensePoly (K (nc + n)))} {N : ℕ}
+    {solve : K (nc + n) → List (K (nc + n)) → Solution nc (nc + n)}
         (hs : ∀ f gs, (solve f gs).Exact k v f gs)
-    {beta : ℕ → K R (nc + n)} {rho : ℕ → DensePoly (K R (nc + n)) → K R (nc + n)} {i : ℕ}
-        {acc : PolySolution R nc (nc + n)}
+    {beta : ℕ → K (nc + n)} {rho : ℕ → DensePoly (K (nc + n)) → K (nc + n)} {i : ℕ}
+        {acc : PolySolution nc (nc + n)}
     (hinv : CancelInv k v m b Gs N (i + 1) acc)
     (hi : ∀ (q : (Model k n)[X]) (cs ds : List k), cs.length = Gs.length →
       ds.length = acc.basis.length →
@@ -1032,10 +1028,9 @@ end Cancel
 
 section Exact
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
 
-theorem polyVal_of_size_le_one {b : DensePoly (K R (nc + n))} (hb : b.size ≤ 1) :
+theorem polyVal_of_size_le_one {b : DensePoly (K (nc + n))} (hb : b.size ≤ 1) :
     polyVal k b = C (K.val k (b.coeff 0)) := by
   ext j
   rw [coeff_polyVal, coeff_C]
@@ -1044,7 +1039,7 @@ theorem polyVal_of_size_le_one {b : DensePoly (K R (nc + n))} (hb : b.size ≤ 1
   · rw [DensePoly.coeff_eq_zero_of_size_le b (by omega)]
     exact map_zero _
 
-theorem natDegree_modelL_le (m : Monomial (K R (nc + n))) {b : DensePoly (K R (nc + n))}
+theorem natDegree_modelL_le (m : Monomial (K (nc + n))) {b : DensePoly (K (nc + n))}
     (hb : b.size ≤ 1)
     (q : (Model k n)[X]) : (modelL k v m b q).natDegree ≤ q.natDegree := by
   rw [modelL, polyVal_of_size_le_one k hb]
@@ -1052,8 +1047,8 @@ theorem natDegree_modelL_le (m : Monomial (K R (nc + n))) {b : DensePoly (K R (n
     (max_le (natDegree_modelL_delta k v m q) (natDegree_C_mul_le _ _))
 
 /-- The coefficients above `N`, where `q` vanishes: the start of the cancellation cases. -/
-theorem cancelInv_top (m : Monomial (K R (nc + n))) {b : DensePoly (K R (nc + n))} (hb : b.size ≤ 1)
-    (Gs : List (DensePoly (K R (nc + n)))) (N : ℕ) :
+theorem cancelInv_top (m : Monomial (K (nc + n))) {b : DensePoly (K (nc + n))} (hb : b.size ≤ 1)
+    (Gs : List (DensePoly (K (nc + n)))) (N : ℕ) :
     CancelInv k v m b Gs N (N + 1) ⟨[], topRows (nc := nc) Gs N⟩ := by
   have htop : ∀ (q : (Model k n)[X]), q.natDegree ≤ N → ∀ j, N + 1 ≤ j →
       (modelL k v m b q).coeff j = 0 := fun q hq j hj =>
@@ -1107,8 +1102,8 @@ theorem cancelInv_top (m : Monomial (K R (nc + n))) {b : DensePoly (K R (nc + n)
 variable {k v}
 
 /-- The invariant at `0` is the specification. -/
-theorem exact_of_cancelInv {m : Monomial (K R (nc + n))} {b : DensePoly (K R (nc + n))}
-    {Gs : List (DensePoly (K R (nc + n)))} {N : ℕ} {acc : PolySolution R nc (nc + n)}
+theorem exact_of_cancelInv {m : Monomial (K (nc + n))} {b : DensePoly (K (nc + n))}
+    {Gs : List (DensePoly (K (nc + n)))} {N : ℕ} {acc : PolySolution nc (nc + n)}
     (h : CancelInv k v m b Gs N 0 acc) : acc.Exact k v m b Gs N := by
   intro q cs hcs hq
   obtain ⟨-, -, heqv⟩ := h
@@ -1125,12 +1120,12 @@ theorem exact_of_cancelInv {m : Monomial (K R (nc + n))} {b : DensePoly (K R (nc
     exact h1 j (Nat.zero_le j)
 
 /-- `cancelLoop` keeps the invariant down to `0`. -/
-theorem cancelLoop_inv {m : Monomial (K R (nc + n))} {b : DensePoly (K R (nc + n))}
-    {Gs : List (DensePoly (K R (nc + n)))} {N : ℕ} {solve : K R (nc + n) → List (K R (nc + n))
-        → Solution R nc (nc + n)}
-    (hs : ∀ f gs, (solve f gs).Exact k v f gs) {beta : ℕ → K R (nc + n)}
-    {rho : ℕ → DensePoly (K R (nc + n)) → K R (nc + n)}
-    (hi : ∀ (i : ℕ) (acc : PolySolution R nc (nc + n)) (q : (Model k n)[X]) (cs ds : List k),
+theorem cancelLoop_inv {m : Monomial (K (nc + n))} {b : DensePoly (K (nc + n))}
+    {Gs : List (DensePoly (K (nc + n)))} {N : ℕ} {solve : K (nc + n) → List (K (nc + n))
+        → Solution nc (nc + n)}
+    (hs : ∀ f gs, (solve f gs).Exact k v f gs) {beta : ℕ → K (nc + n)}
+    {rho : ℕ → DensePoly (K (nc + n)) → K (nc + n)}
+    (hi : ∀ (i : ℕ) (acc : PolySolution nc (nc + n)) (q : (Model k n)[X]) (cs ds : List k),
       cs.length = Gs.length → ds.length = acc.basis.length →
       q.coeff (i + 1) = (listDot (ds.map fun d => C (algebraMap k (Model k n) d))
         (acc.basis.map (polyVal k))).coeff (i + 1) →
@@ -1139,14 +1134,14 @@ theorem cancelLoop_inv {m : Monomial (K R (nc + n))} {b : DensePoly (K R (nc + n
         modelDer (fun i => K.val k (v i)) (q.coeff i) + K.val k (beta i) * q.coeff i =
           listDot ((cs ++ ds).map (algebraMap k (Model k n)))
             ((Gs.map (·.coeff i) ++ acc.basis.map (rho i)).map (K.val k)))) :
-    ∀ (i : ℕ) (acc : PolySolution R nc (nc + n)), CancelInv k v m b Gs N i acc →
+    ∀ (i : ℕ) (acc : PolySolution nc (nc + n)), CancelInv k v m b Gs N i acc →
       CancelInv k v m b Gs N 0 (cancelLoop solve beta rho Gs i acc)
   | 0, _, h => h
   | i + 1, acc, h => cancelLoop_inv hs hi i _ (cancelStep_inv hs h (hi i acc))
 
 /-- The equation in degree `i` for a primitive `θ`: `qᵢ′ + b qᵢ = Gᵢ − (i + 1) θ′ qᵢ₊₁`. -/
-theorem cancelEq_prim {w₀ : K R (nc + n)} {b : DensePoly (K R (nc + n))} (hb : b.size ≤ 1)
-    (Gs : List (DensePoly (K R (nc + n)))) (i : ℕ) (acc : PolySolution R nc (nc + n))
+theorem cancelEq_prim {w₀ : K (nc + n)} {b : DensePoly (K (nc + n))} (hb : b.size ≤ 1)
+    (Gs : List (DensePoly (K (nc + n)))) (i : ℕ) (acc : PolySolution nc (nc + n))
         (q : (Model k n)[X])
     (cs ds : List k) (hcs : cs.length = Gs.length) (_ : ds.length = acc.basis.length)
     (hq : q.coeff (i + 1) = (listDot (ds.map fun d => C (algebraMap k (Model k n) d))
@@ -1156,8 +1151,8 @@ theorem cancelEq_prim {w₀ : K R (nc + n)} {b : DensePoly (K R (nc + n))} (hb :
       modelDer (fun i => K.val k (v i)) (q.coeff i) + K.val k (b.coeff 0) * q.coeff i =
         listDot ((cs ++ ds).map (algebraMap k (Model k n)))
           ((Gs.map (·.coeff i) ++ acc.basis.map
-            fun h => -(((i + 1 : ℕ) : K R (nc + n)) * w₀ * h.coeff (i + 1))).map (K.val k)) := by
-  have hrho : (acc.basis.map fun h => -(((i + 1 : ℕ) : K R (nc + n)) * w₀ * h.coeff (i + 1))).map
+            fun h => -(((i + 1 : ℕ) : K (nc + n)) * w₀ * h.coeff (i + 1))).map (K.val k)) := by
+  have hrho : (acc.basis.map fun h => -(((i + 1 : ℕ) : K (nc + n)) * w₀ * h.coeff (i + 1))).map
       (K.val k) = acc.basis.map fun h =>
         (-(((i + 1 : ℕ) : Model k n) * K.val k w₀)) * K.val k (h.coeff (i + 1)) := by
     rw [List.map_map]
@@ -1176,8 +1171,8 @@ theorem cancelEq_prim {w₀ : K R (nc + n)} {b : DensePoly (K R (nc + n))} (hb :
   constructor <;> intro h <;> linear_combination h
 
 /-- The equation in degree `i` for `θ′ = w θ`: `qᵢ′ + (b + i w) qᵢ = Gᵢ`. -/
-theorem cancelEq_hexp {w₀ : K R (nc + n)} {b : DensePoly (K R (nc + n))} (hb : b.size ≤ 1)
-    (Gs : List (DensePoly (K R (nc + n)))) (i : ℕ) (acc : PolySolution R nc (nc + n))
+theorem cancelEq_hexp {w₀ : K (nc + n)} {b : DensePoly (K (nc + n))} (hb : b.size ≤ 1)
+    (Gs : List (DensePoly (K (nc + n)))) (i : ℕ) (acc : PolySolution nc (nc + n))
         (q : (Model k n)[X])
     (cs ds : List k) (hcs : cs.length = Gs.length) (_ : ds.length = acc.basis.length)
     (_ : q.coeff (i + 1) = (listDot (ds.map fun d => C (algebraMap k (Model k n) d))
@@ -1185,10 +1180,10 @@ theorem cancelEq_hexp {w₀ : K R (nc + n)} {b : DensePoly (K R (nc + n))} (hb :
     (modelL k v (.hexp w₀) b q).coeff i =
         (listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (Gs.map (polyVal k))).coeff i ↔
       modelDer (fun i => K.val k (v i)) (q.coeff i) +
-          K.val k (b.coeff 0 + (i : K R (nc + n)) * w₀) * q.coeff i =
+          K.val k (b.coeff 0 + (i : K (nc + n)) * w₀) * q.coeff i =
         listDot ((cs ++ ds).map (algebraMap k (Model k n)))
-          ((Gs.map (·.coeff i) ++ acc.basis.map fun _ => (0 : K R (nc + n))).map (K.val k)) := by
-  have hrho : (acc.basis.map fun _ => (0 : K R (nc + n))).map (K.val k) = acc.basis.map fun _
+          ((Gs.map (·.coeff i) ++ acc.basis.map fun _ => (0 : K (nc + n))).map (K.val k)) := by
+  have hrho : (acc.basis.map fun _ => (0 : K (nc + n))).map (K.val k) = acc.basis.map fun _
       => 0 := by
     rw [List.map_map]
     exact List.map_congr_left fun _ _ => map_zero _
@@ -1205,10 +1200,10 @@ theorem cancelEq_hexp {w₀ : K R (nc + n)} {b : DensePoly (K R (nc + n))} (hb :
 variable (k v)
 
 /-- `polyRde` is exact for every degree bound `N`, when `solve` below is exact. -/
-theorem polyRde_exact {solve : K R (nc + n) → List (K R (nc + n)) → Solution R nc (nc + n)}
-    (hs : ∀ f gs, (solve f gs).Exact k v f gs) (m : Monomial (K R (nc + n)))
-        (b : DensePoly (K R (nc + n)))
-    (Gs : List (DensePoly (K R (nc + n)))) (N : ℕ) :
+theorem polyRde_exact {solve : K (nc + n) → List (K (nc + n)) → Solution nc (nc + n)}
+    (hs : ∀ f gs, (solve f gs).Exact k v f gs) (m : Monomial (K (nc + n)))
+        (b : DensePoly (K (nc + n)))
+    (Gs : List (DensePoly (K (nc + n)))) (N : ℕ) :
     (polyRde solve v m b Gs N).Exact k v m b Gs N := by
   unfold polyRde
   split_ifs with hb
@@ -1217,11 +1212,11 @@ theorem polyRde_exact {solve : K R (nc + n) → List (K R (nc + n)) → Solution
     cases m with
     | prim w₀ =>
       exact exact_of_cancelInv (cancelLoop_inv (beta := fun _ => b.coeff 0)
-        (rho := fun i h => -(((i + 1 : ℕ) : K R (nc + n)) * w₀ * h.coeff (i + 1))) hs
+        (rho := fun i h => -(((i + 1 : ℕ) : K (nc + n)) * w₀ * h.coeff (i + 1))) hs
         (cancelEq_prim hb1 Gs) (N + 1) _ (cancelInv_top k v _ hb1 Gs N))
     | hexp w₀ =>
       exact exact_of_cancelInv (cancelLoop_inv
-          (beta := fun i => b.coeff 0 + (i : K R (nc + n)) * w₀)
+          (beta := fun i => b.coeff 0 + (i : K (nc + n)) * w₀)
         (rho := fun _ _ => 0) hs (cancelEq_hexp hb1 Gs) (N + 1) _
         (cancelInv_top k v _ hb1 Gs N))
 
@@ -1229,36 +1224,35 @@ end Exact
 
 section SpdeParts
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
-      (m : Monomial (K R (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
+      (m : Monomial (K (nc + n)))
 
 /-- `a q′ + b q` in the model, for `q` a polynomial in `θ` over the model. -/
-noncomputable def modelLA (a b : DensePoly (K R (nc + n))) (q : (Model k n)[X]) : (Model k n)[X] :=
+noncomputable def modelLA (a b : DensePoly (K (nc + n))) (q : (Model k n)[X]) : (Model k n)[X] :=
   polyVal k a * polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv) q +
     polyVal k b * q
 
 /-- The specification of `spde`: in the model, with `q` of degree at most `N` and constants `c`
 in `k`, `a q′ + b q = Σⱼ cⱼ Gⱼ` holds exactly for the `q` and `c` that `s` describes. -/
-def PolySolution.ExactA (a b : DensePoly (K R (nc + n))) (Gs : List (DensePoly (K R (nc + n))))
+def PolySolution.ExactA (a b : DensePoly (K (nc + n))) (Gs : List (DensePoly (K (nc + n))))
     (N : ℕ)
-    (s : PolySolution R nc (nc + n)) : Prop :=
+    (s : PolySolution nc (nc + n)) : Prop :=
   ∀ (q : (Model k n)[X]) (cs : List k), cs.length = Gs.length → q.natDegree ≤ N →
     (modelLA k v m a b q =
         listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (Gs.map (polyVal k)) ↔
       ∃ ds : List k, ds.length = s.basis.length ∧
         q = listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (s.basis.map (polyVal k)) ∧
-        ∀ row ∈ s.rows, listDot (row.map (algebraMap (K R nc) k)) (cs ++ ds) = 0)
+        ∀ row ∈ s.rows, listDot (row.map (algebraMap (K nc) k)) (cs ++ ds) = 0)
 
-theorem polyVal_polyD (p : DensePoly (K R (nc + n))) :
+theorem polyVal_polyD (p : DensePoly (K (nc + n))) :
     polyVal k (polyD v m p) =
       polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv) (polyVal k p) :=
   map_val_polyD v m k p
 
-theorem modelLA_zero (a b : DensePoly (K R (nc + n))) : modelLA k v m a b 0 = 0 := by
+theorem modelLA_zero (a b : DensePoly (K (nc + n))) : modelLA k v m a b 0 = 0 := by
   simp [modelLA]
 
-theorem polyVal_scale (c : K R (nc + n)) (p : DensePoly (K R (nc + n))) :
+theorem polyVal_scale (c : K (nc + n)) (p : DensePoly (K (nc + n))) :
     polyVal k (DensePoly.scale c p) = C (K.val k c) * polyVal k p := by
   rw [polyVal, Bridge.toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, polyVal]
 
@@ -1284,10 +1278,10 @@ theorem listDot_map_mul_left {M A : Type} [CommSemiring M] (as : List M) (bs : L
     exact List.map_congr_left fun _ _ => mul_comm _ _, listDot_map_mul, mul_comm]
 
 /-- `Σⱼ cⱼ pⱼ = 0` exactly when the rows of `polyRows` hold. -/
-theorem polyRows_spec (ps : List (DensePoly (K R (nc + n)))) (cs : List k)
+theorem polyRows_spec (ps : List (DensePoly (K (nc + n)))) (cs : List k)
     (hcs : cs.length = ps.length) :
     listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (ps.map (polyVal k)) = 0 ↔
-      ∀ row ∈ polyRows (nc := nc) ps, listDot (row.map (algebraMap (K R nc) k)) cs = 0 := by
+      ∀ row ∈ polyRows (nc := nc) ps, listDot (row.map (algebraMap (K nc) k)) cs = 0 := by
   have hcoef : ∀ i, listDot (cs.map (algebraMap k (Model k n)))
       ((ps.map (polyVal k)).map (·.coeff i)) =
       listDot (cs.map (algebraMap k (Model k n))) ((ps.map (·.coeff i)).map (K.val k)) :=
@@ -1318,7 +1312,7 @@ theorem polyRows_spec (ps : List (DensePoly (K R (nc + n)))) (cs : List k)
         exact map_zero _
       rw [hz, listDot_map_zero]
 
-theorem polyRows_length (ps : List (DensePoly (K R (nc + n)))) :
+theorem polyRows_length (ps : List (DensePoly (K (nc + n)))) :
     ∀ row ∈ polyRows (nc := nc) ps, row.length = ps.length := by
   intro row hrow
   obtain ⟨i, -, hrow⟩ := List.mem_flatMap.mp hrow
@@ -1326,12 +1320,12 @@ theorem polyRows_length (ps : List (DensePoly (K R (nc + n)))) :
   simp
 
 /-- The coefficients above `N` of `Σⱼ cⱼ pⱼ` vanish exactly when the rows of `topRows` hold. -/
-theorem topRows_spec (ps : List (DensePoly (K R (nc + n)))) (N : ℕ) (cs : List k)
+theorem topRows_spec (ps : List (DensePoly (K (nc + n)))) (N : ℕ) (cs : List k)
     (hcs : cs.length = ps.length) :
     (∀ j, N < j →
         (listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (ps.map (polyVal k))).coeff j =
           0) ↔
-      ∀ row ∈ topRows (nc := nc) ps N, listDot (row.map (algebraMap (K R nc) k)) cs = 0 := by
+      ∀ row ∈ topRows (nc := nc) ps N, listDot (row.map (algebraMap (K nc) k)) cs = 0 := by
   have hcoef : ∀ i, (listDot (cs.map fun c => C (algebraMap k (Model k n) c))
       (ps.map (polyVal k))).coeff i =
       listDot (cs.map (algebraMap k (Model k n))) ((ps.map (·.coeff i)).map (K.val k)) :=
@@ -1366,7 +1360,7 @@ theorem topRows_spec (ps : List (DensePoly (K R (nc + n)))) (N : ℕ) (cs : List
         exact map_zero _
       rw [hz, listDot_map_zero]
 
-theorem topRows_length (ps : List (DensePoly (K R (nc + n)))) (N : ℕ) :
+theorem topRows_length (ps : List (DensePoly (K (nc + n)))) (N : ℕ) :
     ∀ row ∈ topRows (nc := nc) ps N, row.length = ps.length := by
   intro row hrow
   simp only [topRows, List.mem_flatMap] at hrow
@@ -1375,7 +1369,7 @@ theorem topRows_length (ps : List (DensePoly (K R (nc + n)))) (N : ℕ) :
   simp
 
 /-- What `mulBasis` describes: the solutions of `s` times `a`. -/
-theorem mulBasis_value (s : PolySolution R nc (nc + n)) (a : DensePoly (K R (nc + n)))
+theorem mulBasis_value (s : PolySolution nc (nc + n)) (a : DensePoly (K (nc + n)))
     (ds : List k) :
     listDot (ds.map fun d => C (algebraMap k (Model k n) d))
         ((s.mulBasis a).basis.map (polyVal k)) =
@@ -1390,11 +1384,10 @@ end SpdeParts
 
 section Spde
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
-      (m : Monomial (K R (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
+      (m : Monomial (K (nc + n)))
 
-omit [Algebra (K R nc) k] in
+omit [Algebra (K nc) k] in
 theorem degree_listDot_lt (cs : List k) {ps : List (Model k n)[X]} {d : WithBot ℕ} (hd : ⊥ < d)
     (h : ∀ p ∈ ps, p.degree < d) :
     (listDot (cs.map fun c => C (algebraMap k (Model k n) c)) ps).degree < d := by
@@ -1411,8 +1404,8 @@ theorem degree_listDot_lt (cs : List k) {ps : List (Model k n)[X]} {d : WithBot 
       exact lt_of_le_of_lt (degree_smul_le _ _) (h p List.mem_cons_self)
 
 /-- `deg a = 0`: the equation divided by the constant `a`. -/
-theorem exactA_of_unit {a b : DensePoly (K R (nc + n))} (ha : a.size ≤ 1) (ha0 : a.coeff 0 ≠ 0)
-    (Hs : List (DensePoly (K R (nc + n)))) (N : ℕ) {s : PolySolution R nc (nc + n)}
+theorem exactA_of_unit {a b : DensePoly (K (nc + n))} (ha : a.size ≤ 1) (ha0 : a.coeff 0 ≠ 0)
+    (Hs : List (DensePoly (K (nc + n)))) (N : ℕ) {s : PolySolution nc (nc + n)}
     (hs : s.Exact k v m (DensePoly.scale (a.coeff 0)⁻¹ b)
       (Hs.map (DensePoly.scale (a.coeff 0)⁻¹)) N) :
     s.ExactA k v m a b Hs N := by
@@ -1435,15 +1428,15 @@ theorem exactA_of_unit {a b : DensePoly (K R (nc + n))} (ha : a.size ≤ 1) (ha0
 
 /-- The gcd step: `g` divides `a q′ + b q`, so the remainders of the `Gⱼ` modulo `g` must cancel,
 and the equation is divided by `g`. -/
-theorem exactA_gcd {a b g a' b' : DensePoly (K R (nc + n))} (Gs : List (DensePoly (K R (nc + n))))
+theorem exactA_gcd {a b g a' b' : DensePoly (K (nc + n))} (Gs : List (DensePoly (K (nc + n))))
     (N : ℕ)
-    (fH fR : DensePoly (K R (nc + n)) → DensePoly (K R (nc + n))) (hg0 : polyVal k g ≠ 0)
+    (fH fR : DensePoly (K (nc + n)) → DensePoly (K (nc + n))) (hg0 : polyVal k g ≠ 0)
     (ha : polyVal k a = polyVal k g * polyVal k a')
     (hb : polyVal k b = polyVal k g * polyVal k b')
     (hG : ∀ G, polyVal k G = polyVal k g * polyVal k (fH G) + polyVal k (fR G))
     (hR : ∀ G, (polyVal k (fR G)).degree < (polyVal k g).degree)
-    {X : PolySolution R nc (nc + n)} (hX : X.ExactA k v m a' b' (Gs.map fH) N) :
-    (⟨X.basis, polyRows (nc := nc) (Gs.map fR) ++ X.rows⟩ : PolySolution R nc
+    {X : PolySolution nc (nc + n)} (hX : X.ExactA k v m a' b' (Gs.map fH) N) :
+    (⟨X.basis, polyRows (nc := nc) (Gs.map fR) ++ X.rows⟩ : PolySolution nc
         (nc + n)).ExactA k v m a b Gs N := by
   intro q cs hcs hq
   have hL : modelLA k v m a b q = polyVal k g * modelLA k v m a' b' q := by
@@ -1464,7 +1457,7 @@ theorem exactA_gcd {a b g a' b' : DensePoly (K R (nc + n))} (Gs : List (DensePol
       exact WithBot.bot_lt_coe _
     · obtain ⟨G, -, rfl⟩ := List.mem_map.mp (List.map_map ▸ hp : p ∈ Gs.map (polyVal k ∘ fR))
       exact hR G
-  have hrowlen : ∀ row ∈ polyRows (nc := nc) (Gs.map fR), (row.map (algebraMap (K R nc) k)).length ≤
+  have hrowlen : ∀ row ∈ polyRows (nc := nc) (Gs.map fR), (row.map (algebraMap (K nc) k)).length ≤
       cs.length := fun row hrow => by
     rw [List.length_map, polyRows_length _ row hrow, List.length_map, hcs]
   have hcsH : cs.length = (Gs.map fH).length := by rw [List.length_map, hcs]
@@ -1491,10 +1484,10 @@ theorem exactA_gcd {a b g a' b' : DensePoly (K R (nc + n))} (Gs : List (DensePol
       ⟨ds, hds, hqd, fun row hrow => hrows row (List.mem_append_right _ hrow)⟩
     rw [hL, hRHS, h', hR0, add_zero]
 
-omit [Algebra (K R nc) k] in
-theorem bezoutAll_some {b a : DensePoly (K R (nc + n))} :
-    ∀ {Hs : List (DensePoly (K R (nc + n)))} {ps : List
-        (DensePoly (K R (nc + n)) × DensePoly (K R (nc + n)))},
+omit [Algebra (K nc) k] in
+theorem bezoutAll_some {b a : DensePoly (K (nc + n))} :
+    ∀ {Hs : List (DensePoly (K (nc + n)))} {ps : List
+        (DensePoly (K (nc + n)) × DensePoly (K (nc + n)))},
       bezoutAll b a Hs = some ps →
         ps = Hs.map fun H => (solveBezout b a H).getD (0, 0)
   | [], ps, h => by
@@ -1511,19 +1504,19 @@ theorem bezoutAll_some {b a : DensePoly (K R (nc + n))} :
       rfl
     · exact absurd h (by simp)
 
-omit [Algebra (K R nc) k] in
-theorem bezoutAll_isSome {b a : DensePoly (K R (nc + n))}
+omit [Algebra (K nc) k] in
+theorem bezoutAll_isSome {b a : DensePoly (K (nc + n))}
     (h : ∀ H, ∃ p, solveBezout b a H = some p) :
-    ∀ Hs : List (DensePoly (K R (nc + n))), ∃ ps, bezoutAll b a Hs = some ps
+    ∀ Hs : List (DensePoly (K (nc + n))), ∃ ps, bezoutAll b a Hs = some ps
   | [] => ⟨[], rfl⟩
   | H :: Hs => by
     obtain ⟨p, hp⟩ := h H
     obtain ⟨ps, hps⟩ := bezoutAll_isSome h Hs
     exact ⟨p :: ps, by simp [bezoutAll, hp, hps]⟩
 
-omit [Algebra (K R nc) k] in
+omit [Algebra (K nc) k] in
 /-- Dividing by `gcdMonic` leaves coprime polynomials. -/
-theorem isCoprime_div_gcd {a b : DensePoly (K R (nc + n))} (ha : Bridge.toPolynomial a ≠ 0) :
+theorem isCoprime_div_gcd {a b : DensePoly (K (nc + n))} (ha : Bridge.toPolynomial a ≠ 0) :
     IsCoprime (Bridge.toPolynomial (a / gcdMonic a b))
       (Bridge.toPolynomial (b / gcdMonic a b)) := by
   have hg0 := toPolynomial_gcd_ne_zero (q := b) ha
@@ -1547,8 +1540,8 @@ theorem isCoprime_div_gcd {a b : DensePoly (K R (nc + n))} (ha : Bridge.toPolyno
   exact isUnit_of_dvd_one ((mul_dvd_mul_iff_left hg0).mp h1)
 
 /-- The right side split by Bézout: `Σⱼ cⱼ Gⱼ = (Σⱼ cⱼ rⱼ) b + (Σⱼ cⱼ sⱼ) a`. -/
-theorem listDot_bezout {a b : DensePoly (K R (nc + n))} (Hs : List (DensePoly (K R (nc + n))))
-    (fr fs : DensePoly (K R (nc + n)) → DensePoly (K R (nc + n)))
+theorem listDot_bezout {a b : DensePoly (K (nc + n))} (Hs : List (DensePoly (K (nc + n))))
+    (fr fs : DensePoly (K (nc + n)) → DensePoly (K (nc + n)))
     (hbez : ∀ H, polyVal k (fr H) * polyVal k b + polyVal k (fs H) * polyVal k a = polyVal k H)
     (cs : List k) :
     listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (Hs.map (polyVal k)) =
@@ -1568,8 +1561,8 @@ theorem listDot_bezout {a b : DensePoly (K R (nc + n))} (Hs : List (DensePoly (K
 
 /-- The Bézout substitution: for `q = a h + Σⱼ cⱼ rⱼ`, `a q′ + b q − Σⱼ cⱼ Gⱼ` is `a` times
 `a h′ + (b + a′) h − Σⱼ cⱼ (sⱼ − rⱼ′)`. -/
-theorem bezout_identity {a b : DensePoly (K R (nc + n))} (Hs : List (DensePoly (K R (nc + n))))
-    (fr fs : DensePoly (K R (nc + n)) → DensePoly (K R (nc + n)))
+theorem bezout_identity {a b : DensePoly (K (nc + n))} (Hs : List (DensePoly (K (nc + n))))
+    (fr fs : DensePoly (K (nc + n)) → DensePoly (K (nc + n)))
     (hbez : ∀ H, polyVal k (fr H) * polyVal k b + polyVal k (fs H) * polyVal k a = polyVal k H)
     (cs : List k) (h : (Model k n)[X]) :
     modelLA k v m a b (polyVal k a * h + listDot (cs.map fun c => C (algebraMap k (Model k n) c))
@@ -1600,13 +1593,13 @@ theorem bezout_identity {a b : DensePoly (K R (nc + n))} (Hs : List (DensePoly (
 
 /-- Bézout with `deg a ≤ N`: every solution is `a h + Σⱼ cⱼ rⱼ`, with `h` a solution of the next
 equation. -/
-theorem exactA_bezout {a b : DensePoly (K R (nc + n))} (Hs : List (DensePoly (K R (nc + n))))
+theorem exactA_bezout {a b : DensePoly (K (nc + n))} (Hs : List (DensePoly (K (nc + n))))
     (N : ℕ)
-    (fr fs : DensePoly (K R (nc + n)) → DensePoly (K R (nc + n))) (ha0 : polyVal k a ≠ 0)
+    (fr fs : DensePoly (K (nc + n)) → DensePoly (K (nc + n))) (ha0 : polyVal k a ≠ 0)
     (hcop : IsCoprime (polyVal k a) (polyVal k b))
     (hbez : ∀ H, polyVal k (fr H) * polyVal k b + polyVal k (fs H) * polyVal k a = polyVal k H)
     (hdeg : ∀ H, (polyVal k (fr H)).degree < (polyVal k a).degree)
-    (hN : (polyVal k a).natDegree ≤ N) {S : PolySolution R nc (nc + n)}
+    (hN : (polyVal k a).natDegree ≤ N) {S : PolySolution nc (nc + n)}
     (hS : S.ExactA k v m a (b + polyD v m a) (Hs.map fun H => fs H - polyD v m (fr H))
       (N - (polyVal k a).natDegree)) :
     ((S.mulBasis a).addC Hs.length (Hs.map fr)).ExactA k v m a b Hs N := by
@@ -1665,16 +1658,16 @@ theorem exactA_bezout {a b : DensePoly (K R (nc + n))} (Hs : List (DensePoly (K 
 
 /-- Bézout with `N < deg a`: the only solutions are `Σⱼ cⱼ rⱼ`, when the next equation holds with
 `h = 0` and their degree is at most `N`. -/
-theorem exactA_bezout_small {a b : DensePoly (K R (nc + n))} (Hs : List (DensePoly (K R (nc + n))))
+theorem exactA_bezout_small {a b : DensePoly (K (nc + n))} (Hs : List (DensePoly (K (nc + n))))
     (N : ℕ)
-    (fr fs : DensePoly (K R (nc + n)) → DensePoly (K R (nc + n))) (ha0 : polyVal k a ≠ 0)
+    (fr fs : DensePoly (K (nc + n)) → DensePoly (K (nc + n))) (ha0 : polyVal k a ≠ 0)
     (hcop : IsCoprime (polyVal k a) (polyVal k b))
     (hbez : ∀ H, polyVal k (fr H) * polyVal k b + polyVal k (fs H) * polyVal k a = polyVal k H)
     (hdeg : ∀ H, (polyVal k (fr H)).degree < (polyVal k a).degree)
     (hN : N < (polyVal k a).natDegree) :
     ((⟨[], polyRows (nc := nc) (Hs.map fun H => fs H - polyD v m (fr H)) ++ topRows (nc := nc)
         (Hs.map fr) N⟩ :
-      PolySolution R nc (nc + n)).addC Hs.length (Hs.map fr)).ExactA k v m a b Hs N := by
+      PolySolution nc (nc + n)).addC Hs.length (Hs.map fr)).ExactA k v m a b Hs N := by
   intro q cs hcs hq
   rw [addC_spec k _ (Hs.map fr) (by simp) q cs hcs]
   have hHs := bezout_identity k v m Hs fr fs hbez cs 0
@@ -1730,9 +1723,9 @@ theorem exactA_bezout_small {a b : DensePoly (K R (nc + n))} (Hs : List (DensePo
 
 /-- Rothstein's SPDE is exact for `a ≠ 0` and fuel above `N`: each step removes `deg a ≥ 1` from
 the bound, or ends. -/
-theorem spde_exact {solve : K R (nc + n) → List (K R (nc + n)) → Solution R nc (nc + n)}
+theorem spde_exact {solve : K (nc + n) → List (K (nc + n)) → Solution nc (nc + n)}
     (hs : ∀ f gs, (solve f gs).Exact k v f gs) :
-    ∀ (fuel : ℕ) (a b : DensePoly (K R (nc + n))) (Gs : List (DensePoly (K R (nc + n)))) (N : ℕ),
+    ∀ (fuel : ℕ) (a b : DensePoly (K (nc + n))) (Gs : List (DensePoly (K (nc + n)))) (N : ℕ),
       Bridge.toPolynomial a ≠ 0 → N < fuel →
         (spde solve v m fuel a b Gs N).ExactA k v m a b Gs N := by
   intro fuel
@@ -1821,10 +1814,10 @@ theorem spde_exact {solve : K R (nc + n) → List (K R (nc + n)) → Solution R 
       exact ih _ _ _ _ hTa0 (by omega)
 
 /-- The polynomial solutions of `a q′ + b q = Σⱼ cⱼ Gⱼ` with `deg q ≤ N` are exact for `a ≠ 0`. -/
-theorem polyRdeA_exact {solve : K R (nc + n) → List (K R (nc + n)) → Solution R nc (nc + n)}
-    (hs : ∀ f gs, (solve f gs).Exact k v f gs) {a : DensePoly (K R (nc + n))}
-    (ha : Bridge.toPolynomial a ≠ 0) (b : DensePoly (K R (nc + n)))
-        (Gs : List (DensePoly (K R (nc + n))))
+theorem polyRdeA_exact {solve : K (nc + n) → List (K (nc + n)) → Solution nc (nc + n)}
+    (hs : ∀ f gs, (solve f gs).Exact k v f gs) {a : DensePoly (K (nc + n))}
+    (ha : Bridge.toPolynomial a ≠ 0) (b : DensePoly (K (nc + n)))
+        (Gs : List (DensePoly (K (nc + n))))
     (N : ℕ) : (polyRdeA solve v m a b Gs N).ExactA k v m a b Gs N :=
   spde_exact k v m hs (N + 1) a b Gs N ha (Nat.lt_succ_self N)
 

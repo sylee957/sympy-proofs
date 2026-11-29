@@ -190,29 +190,13 @@ end Dense
 
 section Yun
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] [CharZero R] {n : ℕ}
-
-/-- In characteristic `0`, a positive integer is not `0` in the tower. -/
-theorem K.natCast_ne_zero {m j : ℕ} (hj : j ≠ 0) : (j : K R m) ≠ 0 := by
-  intro h
-  have h1 := congrArg K.toModel h
-  rw [K.toModel_natCast, K.toModel_zero,
-    ← map_natCast (algebraMap (MvPolynomial (Fin m) R) (Model R m))] at h1
-  have h2 : (j : MvPolynomial (Fin m) R) = 0 :=
-    (IsFractionRing.injective _ (Model R m)) (h1.trans (map_zero _).symm)
-  exact hj (by exact_mod_cast h2)
-
-instance K.instCharZero {m : ℕ} : CharZero (K R m) :=
-  charZero_of_inj_zero fun j hj => by
-    by_contra h
-    exact K.natCast_ne_zero h hj
+variable {n : ℕ}
 
 open Hex
 
 /-- The invariant of Yun's loop at stage `k`, for the multiplicities `M` of its input. -/
-theorem yunLoop_spec (M : AlgebraicClosure (K R n) → ℕ) :
-    ∀ (fuel k : ℕ) (b d : DensePoly (K R n)) (P : (K R n)[X]),
+theorem yunLoop_spec (M : AlgebraicClosure (K n) → ℕ) :
+    ∀ (fuel k : ℕ) (b d : DensePoly (K n)) (P : (K n)[X]),
       Bridge.toPolynomial b ≠ 0 → P ≠ 0 →
       (∀ t, mult t (Bridge.toPolynomial b) = if k ≤ M t then 1 else 0) →
       (∀ t, mult t P = M t - k) →
@@ -327,7 +311,7 @@ theorem yunLoop_spec (M : AlgebraicClosure (K R n) → ℕ) :
 /-- The squarefree part `f / gcd(f, f′)`. The gcd has each root of `f` with multiplicity lowered
 by one, and the squarefree part, its nonzero cofactor in `f`, has each root of `f` as a simple
 root. -/
-theorem sqfPart_spec {f : DensePoly (K R n)} (hf : Bridge.toPolynomial f ≠ 0) :
+theorem sqfPart_spec {f : DensePoly (K n)} (hf : Bridge.toPolynomial f ≠ 0) :
     (∀ t, mult t (Bridge.toPolynomial (gcdMonic f f.derivative)) =
       mult t (Bridge.toPolynomial f) - 1) ∧
       Bridge.toPolynomial f = Bridge.toPolynomial (gcdMonic f f.derivative) *
@@ -360,7 +344,7 @@ theorem sqfPart_spec {f : DensePoly (K R n)} (hf : Bridge.toPolynomial f ≠ 0) 
 /-- Yun's squarefree factorization: the `j`-th factor has as simple roots exactly the roots of
 `f` of multiplicity `j + 1`, and every root of `f` has multiplicity at most the number of
 factors. -/
-theorem yun_spec {f : DensePoly (K R n)} (hf : Bridge.toPolynomial f ≠ 0) :
+theorem yun_spec {f : DensePoly (K n)} (hf : Bridge.toPolynomial f ≠ 0) :
     (∀ j (hj : j < (yun f).length), Bridge.toPolynomial (yun f)[j] ≠ 0 ∧
       ∀ t, mult t (Bridge.toPolynomial (yun f)[j]) =
         if mult t (Bridge.toPolynomial f) = j + 1 then 1 else 0) ∧
@@ -379,7 +363,7 @@ theorem yun_spec {f : DensePoly (K R n)} (hf : Bridge.toPolynomial f ≠ 0) :
     rw [derivative_mul, hC₁] at this
     linear_combination this
   have hfuel : ∀ t, mult t (Bridge.toPolynomial f) < 1 + f.size := fun t => by
-    have h1 := mult_le_natDegree (F := K R n) (p := Bridge.toPolynomial f) t
+    have h1 := mult_le_natDegree (F := K n) (p := Bridge.toPolynomial f) t
     rw [Bridge.natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one] at h1
     omega
   obtain ⟨h1, h2⟩ := yunLoop_spec (fun t => mult t (Bridge.toPolynomial f)) f.size 1

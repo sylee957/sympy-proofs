@@ -19,21 +19,20 @@ namespace SympyProofs.Calculus.RischExpLog
 
 open Hex Polynomial
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {n : ℕ}
+variable {n : ℕ}
 
-theorem dense_C_zero : DensePoly.C (0 : K R n) = 0 := by
+theorem dense_C_zero : DensePoly.C (0 : K n) = 0 := by
   apply DensePoly.ext_coeff
   intro j
   rw [DensePoly.coeff_C, DensePoly.coeff_zero]
   split_ifs <;> rfl
 
-theorem dense_C_eq_zero {c : K R n} (h : DensePoly.C c = 0) : c = 0 := by
+theorem dense_C_eq_zero {c : K n} (h : DensePoly.C c = 0) : c = 0 := by
   have := congrArg (fun p => p.coeff 0) h
   simp only [DensePoly.coeff_C, ite_true, DensePoly.coeff_zero] at this
   exact this
 
-theorem coeff_constZ (d : DensePoly (K R n)) (j : ℕ) :
+theorem coeff_constZ (d : DensePoly (K n)) (j : ℕ) :
     (constZ d).coeff j = DensePoly.C (d.coeff j) := by
   unfold constZ
   rw [DensePoly.coeff_ofCoeffs, Array.getD_eq_getD_getElem?, Array.getElem?_map]
@@ -46,7 +45,7 @@ theorem coeff_constZ (d : DensePoly (K R n)) (j : ℕ) :
       DensePoly.coeff_eq_zero_of_size_le d (by omega)]
     exact dense_C_zero.symm
 
-theorem coeff_subZMul (A B : DensePoly (K R n)) (j : ℕ) :
+theorem coeff_subZMul (A B : DensePoly (K n)) (j : ℕ) :
     (subZMul A B).coeff j = DensePoly.C (A.coeff j) - DensePoly.monomial 1 (B.coeff j) := by
   unfold subZMul
   rw [DensePoly.coeff_ofCoeffs, Array.getD_eq_getD_getElem?, Array.getElem?_map]
@@ -62,13 +61,13 @@ theorem coeff_subZMul (A B : DensePoly (K R n)) (j : ℕ) :
     rw [Bridge.toPolynomial_zero]
     simp
 
-theorem specialize_constZ (d : DensePoly (K R n)) (a : K R n) :
+theorem specialize_constZ (d : DensePoly (K n)) (a : K n) :
     DensePoly.specialize (constZ d) a = Bridge.toPolynomial d := by
   ext j
   rw [DensePoly.coeff_specialize, Bridge.coeff_toPolynomial, coeff_constZ,
     DensePoly.eval_toPolynomial, Bridge.toPolynomial_C, eval_C]
 
-theorem specialize_subZMul (A B : DensePoly (K R n)) (a : K R n) :
+theorem specialize_subZMul (A B : DensePoly (K n)) (a : K n) :
     DensePoly.specialize (subZMul A B) a =
       Bridge.toPolynomial A - C a * Bridge.toPolynomial B := by
   ext j
@@ -77,7 +76,7 @@ theorem specialize_subZMul (A B : DensePoly (K R n)) (a : K R n) :
     eval_C, eval_monomial, pow_one, coeff_sub, coeff_C_mul, Bridge.coeff_toPolynomial,
     Bridge.coeff_toPolynomial, mul_comm]
 
-theorem size_constZ (d : DensePoly (K R n)) : (constZ d).size = d.size := by
+theorem size_constZ (d : DensePoly (K n)) : (constZ d).size = d.size := by
   apply le_antisymm
   · by_contra h
     rw [not_le] at h
@@ -91,7 +90,7 @@ theorem size_constZ (d : DensePoly (K R n)) : (constZ d).size = d.size := by
     rw [coeff_constZ] at h2
     exact h1 (dense_C_eq_zero h2)
 
-theorem natDegree_constZ (d : DensePoly (K R n)) :
+theorem natDegree_constZ (d : DensePoly (K n)) :
     (constZ d).natDegree = (Bridge.toPolynomial d).natDegree := by
   rw [Bridge.natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one,
     DensePoly.natDegree_eq_size_sub_one, size_constZ]
@@ -109,7 +108,7 @@ theorem size_eq_of_coeff_eq_zero_iff {S : Type} [Zero S] [DecidableEq S] {p q : 
     exact DensePoly.coeff_last_ne_zero_of_pos_size q (by omega)
       ((h _).mp (DensePoly.coeff_eq_zero_of_size_le p (by omega)))
 
-theorem coeff_scale_C_eq_zero_iff {u : K R n} (hu : u ≠ 0) (P : DensePoly (DensePoly (K R n)))
+theorem coeff_scale_C_eq_zero_iff {u : K n} (hu : u ≠ 0) (P : DensePoly (DensePoly (K n)))
     (j : ℕ) : (DensePoly.scale (DensePoly.C u) P).coeff j = 0 ↔ P.coeff j = 0 := by
   rw [DensePoly.coeff_scale_semiring, ← Bridge.toPolynomial_injective.eq_iff,
     ← Bridge.toPolynomial_injective.eq_iff (b := 0), Bridge.toPolynomial_mul,
@@ -117,12 +116,12 @@ theorem coeff_scale_C_eq_zero_iff {u : K R n} (hu : u ≠ 0) (P : DensePoly (Den
   simp [hu]
 
 /-- Scaling by a nonzero constant keeps the degree in `θ`. -/
-theorem natDegree_scale_C {u : K R n} (hu : u ≠ 0) (P : DensePoly (DensePoly (K R n))) :
+theorem natDegree_scale_C {u : K n} (hu : u ≠ 0) (P : DensePoly (DensePoly (K n))) :
     (DensePoly.scale (DensePoly.C u) P).natDegree = P.natDegree := by
   rw [DensePoly.natDegree_eq_size_sub_one, DensePoly.natDegree_eq_size_sub_one,
     size_eq_of_coeff_eq_zero_iff (coeff_scale_C_eq_zero_iff hu P)]
 
-theorem constZ_scale (c : K R n) (d : DensePoly (K R n)) :
+theorem constZ_scale (c : K n) (d : DensePoly (K n)) :
     constZ (DensePoly.scale c d) = DensePoly.scale (DensePoly.C c) (constZ d) := by
   apply DensePoly.ext_coeff
   intro j
@@ -132,7 +131,7 @@ theorem constZ_scale (c : K R n) (d : DensePoly (K R n)) :
   rw [Bridge.toPolynomial_C, Bridge.toPolynomial_mul, Bridge.toPolynomial_C,
     Bridge.toPolynomial_C, C_mul]
 
-theorem subZMul_scale (e : K R n) (A B : DensePoly (K R n)) :
+theorem subZMul_scale (e : K n) (A B : DensePoly (K n)) :
     subZMul (DensePoly.scale e A) (DensePoly.scale e B) =
       DensePoly.scale (DensePoly.C e) (subZMul A B) := by
   apply DensePoly.ext_coeff
@@ -145,7 +144,7 @@ theorem subZMul_scale (e : K R n) (A B : DensePoly (K R n)) :
   ring
 
 /-- `resScaled` is the resultant for nonzero `c` and `e`. -/
-theorem resScaled_eq {c e : K R n} (hc : c ≠ 0) (he : e ≠ 0) (d A B : DensePoly (K R n)) :
+theorem resScaled_eq {c e : K n} (hc : c ≠ 0) (he : e ≠ 0) (d A B : DensePoly (K n)) :
     resScaled c e d A B = DensePoly.resultant (constZ d) (subZMul A B) := by
   unfold resScaled
   rw [constZ_scale, subZMul_scale, DensePoly.resultant_scale_C _ _ _ _
@@ -154,9 +153,9 @@ theorem resScaled_eq {c e : K R n} (hc : c ≠ 0) (he : e ≠ 0) (d A B : DenseP
 
 /-- `res_θ(d, A − z B)` with its proof, from `resScaled` at multiples of the denominators of
 representatives of the coefficients of `d`, and of `A` and `B`. -/
-def resZSpec (d A B : DensePoly (K R n)) :
-    {r : DensePoly (K R n) // r = DensePoly.resultant (constZ d) (subZMul A B)} :=
-  haveI : Subsingleton {r : DensePoly (K R n) //
+def resZSpec (d A B : DensePoly (K n)) :
+    {r : DensePoly (K n) // r = DensePoly.resultant (constZ d) (subZMul A B)} :=
+  haveI : Subsingleton {r : DensePoly (K n) //
       r = DensePoly.resultant (constZ d) (subZMul A B)} :=
     ⟨fun a b => Subtype.ext (a.2.trans b.2.symm)⟩
   K.withDenMultiple d.toArray.toList (Poly.C 1) Poly.C_one_ne_zero fun c hc =>
@@ -165,9 +164,9 @@ def resZSpec (d A B : DensePoly (K R n)) :
         resScaled_eq (K.ofPoly_eq_zero.not.mpr hc) (K.ofPoly_eq_zero.not.mpr he) d A B⟩
 
 /-- `res_θ(d, A − z B)`, computed over cleared denominators. -/
-def resZ (d A B : DensePoly (K R n)) : DensePoly (K R n) := (resZSpec d A B).val
+def resZ (d A B : DensePoly (K n)) : DensePoly (K n) := (resZSpec d A B).val
 
-theorem resZ_eq (d A B : DensePoly (K R n)) :
+theorem resZ_eq (d A B : DensePoly (K n)) :
     resZ d A B = DensePoly.resultant (constZ d) (subZMul A B) := (resZSpec d A B).property
 
 end SympyProofs.Calculus.RischExpLog

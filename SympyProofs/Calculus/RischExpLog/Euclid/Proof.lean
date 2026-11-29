@@ -5,8 +5,8 @@ public import SympyProofs.Calculus.RischExpLog.Hermite.Proof
 
 /-! Euclid's algorithm over `F[z]/(P)` is correct at every root of `P` in the model.
 
-* `evZ α` evaluates a polynomial in `z` over `K R (nc + n)` at `α` in the model, and `evθ α` does so
-  coefficient by coefficient for a polynomial in `θ` over `K R (nc + n) [z]`.
+* `evZ α` evaluates a polynomial in `z` over `K (nc + n)` at `α` in the model, and `evθ α` does so
+  coefficient by coefficient for a polynomial in `θ` over `K (nc + n) [z]`.
 * At a root `α` of `P`, reducing the coefficients modulo `P` does not change `evθ α`, and the
   steps of `gcdMod` act on `evθ α` as Euclid's algorithm does over the model: scaling by a unit
   and subtracting multiples.
@@ -65,44 +65,43 @@ theorem coeff_ofCoeffs_map {A B : Type} [Zero A] [DecidableEq A] [Zero B] [Decid
 
 end Dense
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
 section Eval
 
-/-- A polynomial in `z` over `K R (nc + n)`, evaluated at `α` in the model. -/
-noncomputable def evZ (α : Model k n) (p : DensePoly (K R (nc + n))) : Model k n :=
+/-- A polynomial in `z` over `K (nc + n)`, evaluated at `α` in the model. -/
+noncomputable def evZ (α : Model k n) (p : DensePoly (K (nc + n))) : Model k n :=
   ((Bridge.toPolynomial p).map (K.val k)).eval α
 
 variable {k} {α : Model k n}
 
-theorem evZ_zero : evZ k α (0 : DensePoly (K R (nc + n))) = 0 := by
+theorem evZ_zero : evZ k α (0 : DensePoly (K (nc + n))) = 0 := by
   rw [evZ, Bridge.toPolynomial_zero, Polynomial.map_zero, eval_zero]
 
-theorem evZ_one : evZ k α (1 : DensePoly (K R (nc + n))) = 1 := by
+theorem evZ_one : evZ k α (1 : DensePoly (K (nc + n))) = 1 := by
   rw [evZ, Bridge.toPolynomial_one, Polynomial.map_one, eval_one]
 
-theorem evZ_add (p q : DensePoly (K R (nc + n))) : evZ k α (p + q) = evZ k α p + evZ k α q := by
+theorem evZ_add (p q : DensePoly (K (nc + n))) : evZ k α (p + q) = evZ k α p + evZ k α q := by
   rw [evZ, Bridge.toPolynomial_add, Polynomial.map_add, eval_add, evZ, evZ]
 
-theorem evZ_sub (p q : DensePoly (K R (nc + n))) : evZ k α (p - q) = evZ k α p - evZ k α q := by
+theorem evZ_sub (p q : DensePoly (K (nc + n))) : evZ k α (p - q) = evZ k α p - evZ k α q := by
   rw [evZ, Bridge.toPolynomial_sub, Polynomial.map_sub, eval_sub, evZ, evZ]
 
-theorem evZ_mul (p q : DensePoly (K R (nc + n))) : evZ k α (p * q) = evZ k α p * evZ k α q := by
+theorem evZ_mul (p q : DensePoly (K (nc + n))) : evZ k α (p * q) = evZ k α p * evZ k α q := by
   rw [evZ, Bridge.toPolynomial_mul, Polynomial.map_mul, eval_mul, evZ, evZ]
 
-theorem evZ_C (c : K R (nc + n)) : evZ k α (DensePoly.C c) = K.val k c := by
+theorem evZ_C (c : K (nc + n)) : evZ k α (DensePoly.C c) = K.val k c := by
   rw [evZ, Bridge.toPolynomial_C, Polynomial.map_C, eval_C]
 
-theorem evZ_scale (c : K R (nc + n)) (p : DensePoly (K R (nc + n))) :
+theorem evZ_scale (c : K (nc + n)) (p : DensePoly (K (nc + n))) :
     evZ k α (DensePoly.scale c p) = K.val k c * evZ k α p := by
   rw [evZ, Bridge.toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, eval_mul, eval_C, evZ]
 
-theorem evZ_monomial_one (b : K R (nc + n)) : evZ k α (DensePoly.monomial 1 b) = K.val k b * α := by
+theorem evZ_monomial_one (b : K (nc + n)) : evZ k α (DensePoly.monomial 1 b) = K.val k b * α := by
   rw [evZ, Bridge.toPolynomial_monomial, Polynomial.map_monomial, eval_monomial, pow_one]
 
 /-- At a root of `P`, reduction modulo `P` does not change the value. -/
-theorem evZ_mod {P : DensePoly (K R (nc + n))} (hα : evZ k α P = 0) (x : DensePoly (K R (nc + n))) :
+theorem evZ_mod {P : DensePoly (K (nc + n))} (hα : evZ k α P = 0) (x : DensePoly (K (nc + n))) :
     evZ k α (x % P) = evZ k α x := by
   have h := EuclideanDomain.mod_add_div (Bridge.toPolynomial x) (Bridge.toPolynomial P)
   rw [← Bridge.toPolynomial_mod] at h
@@ -112,12 +111,12 @@ theorem evZ_mod {P : DensePoly (K R (nc + n))} (hα : evZ k α P = 0) (x : Dense
   rw [evZ] at hα
   rw [hα, zero_mul, add_zero]
 
-/-- A polynomial in `θ` over `K R (nc + n) [z]`, with `z` evaluated at `α` in the model. -/
-noncomputable def evθ (k : Type) [Field k] [Algebra (K R nc) k] (α : Model k n)
-    (p : DensePoly (DensePoly (K R (nc + n)))) : (Model k n)[X] :=
+/-- A polynomial in `θ` over `K (nc + n) [z]`, with `z` evaluated at `α` in the model. -/
+noncomputable def evθ (k : Type) [Field k] [Algebra (K nc) k] (α : Model k n)
+    (p : DensePoly (DensePoly (K (nc + n)))) : (Model k n)[X] :=
   ∑ i ∈ Finset.range p.size, monomial i (evZ k α (p.coeff i))
 
-theorem coeff_evθ (p : DensePoly (DensePoly (K R (nc + n)))) (i : ℕ) :
+theorem coeff_evθ (p : DensePoly (DensePoly (K (nc + n)))) (i : ℕ) :
     (evθ k α p).coeff i = evZ k α (p.coeff i) := by
   unfold evθ
   rw [finsetSum_coeff]
@@ -129,11 +128,11 @@ theorem coeff_evθ (p : DensePoly (DensePoly (K R (nc + n)))) (i : ℕ) :
     · intro h
       exact absurd (Finset.mem_range.mpr hi) h
   · rw [Finset.sum_eq_zero, DensePoly.coeff_eq_zero_of_size_le p (by omega)]
-    · exact (evZ_zero (R := R)).symm
+    · exact evZ_zero.symm
     · intro j hj
       exact coeff_monomial_of_ne _ (by have := Finset.mem_range.mp hj; omega)
 
-theorem evθ_ext {p q : DensePoly (DensePoly (K R (nc + n)))}
+theorem evθ_ext {p q : DensePoly (DensePoly (K (nc + n)))}
     (h : ∀ i, evZ k α (p.coeff i) = evZ k α (q.coeff i)) : evθ k α p = evθ k α q := by
   ext i
   rw [coeff_evθ, coeff_evθ, h]
@@ -144,19 +143,19 @@ section Ops
 
 variable {k} {α : Model k n}
 
-theorem coeff_reduceMod (P : DensePoly (K R (nc + n))) (p : DensePoly (DensePoly (K R (nc + n))))
+theorem coeff_reduceMod (P : DensePoly (K (nc + n))) (p : DensePoly (DensePoly (K (nc + n))))
     (i : ℕ) :
     (reduceMod P p).coeff i = p.coeff i % P :=
   coeff_ofCoeffs_map (· % P) (dense_zero_mod P) p i
 
-theorem coeff_scaleMod (P c : DensePoly (K R (nc + n))) (p : DensePoly (DensePoly (K R (nc + n))))
+theorem coeff_scaleMod (P c : DensePoly (K (nc + n))) (p : DensePoly (DensePoly (K (nc + n))))
     (i : ℕ) :
     (scaleMod P c p).coeff i = (c * p.coeff i) % P :=
   coeff_ofCoeffs_map (fun x => (c * x) % P)
     (show (c * 0) % P = 0 by rw [dense_mul_zero, dense_zero_mod]) p i
 
-theorem coeff_subShiftMod (P c : DensePoly (K R (nc + n))) (j : ℕ)
-    (p q : DensePoly (DensePoly (K R (nc + n))))
+theorem coeff_subShiftMod (P c : DensePoly (K (nc + n))) (j : ℕ)
+    (p q : DensePoly (DensePoly (K (nc + n))))
     (i : ℕ) : (subShiftMod P c j p q).coeff i =
       (p.coeff i - if j ≤ i then c * q.coeff (i - j) else 0) % P := by
   unfold subShiftMod
@@ -166,31 +165,31 @@ theorem coeff_subShiftMod (P c : DensePoly (K R (nc + n))) (j : ℕ)
     simp
   · rw [Array.getElem?_eq_none (by simpa using hi), Option.map_none, Option.getD_none,
       DensePoly.coeff_eq_zero_of_size_le p (by omega)]
-    change (0 : DensePoly (K R (nc + n))) = (0 - _) % P
+    change (0 : DensePoly (K (nc + n))) = (0 - _) % P
     split_ifs with hj
     · rw [DensePoly.coeff_eq_zero_of_size_le q (by omega)]
-      change (0 : DensePoly (K R (nc + n))) = (0 - c * 0) % P
+      change (0 : DensePoly (K (nc + n))) = (0 - c * 0) % P
       rw [dense_mul_zero, dense_sub_zero, dense_zero_mod]
     · rw [dense_sub_zero, dense_zero_mod]
 
-theorem size_reduceMod_le (P : DensePoly (K R (nc + n))) (p : DensePoly
-    (DensePoly (K R (nc + n)))) :
+theorem size_reduceMod_le (P : DensePoly (K (nc + n))) (p : DensePoly
+    (DensePoly (K (nc + n)))) :
     (reduceMod P p).size ≤ p.size :=
   (DensePoly.size_ofCoeffs_le _).trans (by simp)
 
-theorem size_scaleMod_le (P c : DensePoly (K R (nc + n))) (p : DensePoly
-    (DensePoly (K R (nc + n)))) :
+theorem size_scaleMod_le (P c : DensePoly (K (nc + n))) (p : DensePoly
+    (DensePoly (K (nc + n)))) :
     (scaleMod P c p).size ≤ p.size :=
   (DensePoly.size_ofCoeffs_le _).trans (by simp)
 
-theorem dense_one_ne_zero : (1 : DensePoly (K R (nc + n))) ≠ 0 := fun h => by
+theorem dense_one_ne_zero : (1 : DensePoly (K (nc + n))) ≠ 0 := fun h => by
   have := congrArg Bridge.toPolynomial h
   rw [Bridge.toPolynomial_one, Bridge.toPolynomial_zero] at this
   exact one_ne_zero this
 
 /-- When `c` inverts the leading coefficient of `q` modulo `P`, `scaleMod P c q` keeps the size of
 `q` and has leading coefficient `1`. -/
-theorem scaleMod_spec {P c : DensePoly (K R (nc + n))} {q : DensePoly (DensePoly (K R (nc + n)))}
+theorem scaleMod_spec {P c : DensePoly (K (nc + n))} {q : DensePoly (DensePoly (K (nc + n)))}
     (hq : 0 < q.size) (htop : (c * q.leadingCoeff) % P = 1) :
     (scaleMod P c q).size = q.size ∧ (scaleMod P c q).leadingCoeff = 1 := by
   have hcoeff : (scaleMod P c q).coeff (q.size - 1) = 1 := by
@@ -205,8 +204,8 @@ theorem scaleMod_spec {P c : DensePoly (K R (nc + n))} {q : DensePoly (DensePoly
   rw [DensePoly.leadingCoeff_eq_coeff_last _ (by omega), hsize, hcoeff]
 
 /-- One step of the remainder cancels the leading coefficient. -/
-theorem size_subShiftMod_lt (P : DensePoly (K R (nc + n))) {p q : DensePoly
-    (DensePoly (K R (nc + n)))}
+theorem size_subShiftMod_lt (P : DensePoly (K (nc + n))) {p q : DensePoly
+    (DensePoly (K (nc + n)))}
     (hq : q.leadingCoeff = 1) (hqpos : 0 < q.size) (hpq : q.size ≤ p.size) :
     (subShiftMod P p.leadingCoeff (p.size - q.size) p q).size < p.size := by
   have hle : (subShiftMod P p.leadingCoeff (p.size - q.size) p q).size ≤ p.size - 1 := by
@@ -224,20 +223,20 @@ theorem size_subShiftMod_lt (P : DensePoly (K R (nc + n))) {p q : DensePoly
       rw [dense_mul_zero, dense_sub_zero, dense_zero_mod]
   omega
 
-theorem evθ_reduceMod {P : DensePoly (K R (nc + n))} (hα : evZ k α P = 0)
-    (p : DensePoly (DensePoly (K R (nc + n)))) : evθ k α (reduceMod P p) = evθ k α p :=
+theorem evθ_reduceMod {P : DensePoly (K (nc + n))} (hα : evZ k α P = 0)
+    (p : DensePoly (DensePoly (K (nc + n)))) : evθ k α (reduceMod P p) = evθ k α p :=
   evθ_ext fun i => by rw [coeff_reduceMod, evZ_mod hα]
 
-theorem evθ_scaleMod {P : DensePoly (K R (nc + n))} (hα : evZ k α P = 0)
-    (c : DensePoly (K R (nc + n)))
-    (p : DensePoly (DensePoly (K R (nc + n)))) :
+theorem evθ_scaleMod {P : DensePoly (K (nc + n))} (hα : evZ k α P = 0)
+    (c : DensePoly (K (nc + n)))
+    (p : DensePoly (DensePoly (K (nc + n)))) :
     evθ k α (scaleMod P c p) = C (evZ k α c) * evθ k α p := by
   ext i
   rw [coeff_evθ, coeff_scaleMod, evZ_mod hα, evZ_mul, coeff_C_mul, coeff_evθ]
 
-theorem evθ_subShiftMod {P : DensePoly (K R (nc + n))} (hα : evZ k α P = 0)
-    (c : DensePoly (K R (nc + n)))
-    (j : ℕ) (p q : DensePoly (DensePoly (K R (nc + n)))) :
+theorem evθ_subShiftMod {P : DensePoly (K (nc + n))} (hα : evZ k α P = 0)
+    (c : DensePoly (K (nc + n)))
+    (j : ℕ) (p q : DensePoly (DensePoly (K (nc + n)))) :
     evθ k α (subShiftMod P c j p q) = evθ k α p - C (evZ k α c) * X ^ j * evθ k α q := by
   ext i
   rw [coeff_evθ, coeff_subShiftMod, evZ_mod hα, evZ_sub, coeff_sub, coeff_evθ, mul_comm (C _),
@@ -248,9 +247,9 @@ theorem evθ_subShiftMod {P : DensePoly (K R (nc + n))} (hα : evZ k α P = 0)
 
 /-- The remainder by a `q` with leading coefficient `1`: smaller than `q`, and congruent to `p`
 modulo `q` at every root of `P`. -/
-theorem remMod_spec {P : DensePoly (K R (nc + n))} {q : DensePoly (DensePoly (K R (nc + n)))}
+theorem remMod_spec {P : DensePoly (K (nc + n))} {q : DensePoly (DensePoly (K (nc + n)))}
     (hq : q.leadingCoeff = 1) (hqpos : 0 < q.size) :
-    ∀ (fuel : ℕ) (p : DensePoly (DensePoly (K R (nc + n)))), p.size ≤ fuel →
+    ∀ (fuel : ℕ) (p : DensePoly (DensePoly (K (nc + n)))), p.size ≤ fuel →
       (remMod P q fuel p).size < q.size ∧ ∀ α, evZ k α P = 0 →
         ∃ Q : (Model k n)[X], evθ k α (remMod P q fuel p) = evθ k α p - Q * evθ k α q := by
   intro fuel
@@ -279,13 +278,13 @@ section Gcd
 
 variable {k}
 
-theorem evθ_zero {α : Model k n} : evθ k α (0 : DensePoly (DensePoly (K R (nc + n)))) = 0 := by
+theorem evθ_zero {α : Model k n} : evθ k α (0 : DensePoly (DensePoly (K (nc + n)))) = 0 := by
   ext i
   rw [coeff_evθ, coeff_zero]
   change evZ k α 0 = 0
   exact evZ_zero
 
-theorem evZ_eq_zero_of_dvd {a b : DensePoly (K R (nc + n))}
+theorem evZ_eq_zero_of_dvd {a b : DensePoly (K (nc + n))}
     (h : Bridge.toPolynomial a ∣ Bridge.toPolynomial b) {α : Model k n} (ha : evZ k α a = 0) :
     evZ k α b = 0 := by
   obtain ⟨c, hc⟩ := h
@@ -293,14 +292,14 @@ theorem evZ_eq_zero_of_dvd {a b : DensePoly (K R (nc + n))}
   rw [hc, Polynomial.map_mul, eval_mul, ha, zero_mul]
 
 /-- A nonzero polynomial of size at most `1` is a unit. -/
-theorem isUnit_of_size_le_one {P : DensePoly (K R (nc + n))} (hP : Bridge.toPolynomial P ≠ 0)
+theorem isUnit_of_size_le_one {P : DensePoly (K (nc + n))} (hP : Bridge.toPolynomial P ≠ 0)
     (h : P.size ≤ 1) : IsUnit (Bridge.toPolynomial P) := by
   have hdeg := size_le_one_iff.mp h
   rw [eq_C_of_natDegree_eq_zero hdeg] at hP ⊢
   exact isUnit_C.mpr (Ne.isUnit fun h0 => hP (by rw [h0, C_0]))
 
 /-- The size of a nonzero dense polynomial is its degree plus one. -/
-theorem size_eq_natDegree_add_one {P : DensePoly (K R (nc + n))} (hP : Bridge.toPolynomial P ≠ 0) :
+theorem size_eq_natDegree_add_one {P : DensePoly (K (nc + n))} (hP : Bridge.toPolynomial P ≠ 0) :
     P.size = (Bridge.toPolynomial P).natDegree + 1 := by
   have hpos : 0 < P.size := Nat.pos_of_ne_zero fun h0 =>
     hP (by rw [(DensePoly.size_eq_zero_iff P).mp h0, Bridge.toPolynomial_zero])
@@ -308,7 +307,7 @@ theorem size_eq_natDegree_add_one {P : DensePoly (K R (nc + n))} (hP : Bridge.to
   omega
 
 /-- `x % P = 1` when `P` divides `x − 1` and is not constant. -/
-theorem mod_eq_one {x P : DensePoly (K R (nc + n))} (hP : 1 < P.size)
+theorem mod_eq_one {x P : DensePoly (K (nc + n))} (hP : 1 < P.size)
     (h : Bridge.toPolynomial P ∣ Bridge.toPolynomial x - 1) : x % P = 1 := by
   have hP0 : Bridge.toPolynomial P ≠ 0 := fun h0 => by
     rw [(Bridge.toPolynomial_injective (h0.trans Bridge.toPolynomial_zero.symm) : P = 0)] at hP
@@ -331,7 +330,7 @@ theorem mod_eq_one {x P : DensePoly (K R (nc + n))} (hP : 1 < P.size)
 
 /-- For `S` coprime to a nonconstant `P`, the first Bézout coefficient of `xgcdLeftMonic S P`,
 scaled by the inverse of the gcd, inverts `S` modulo `P`. -/
-theorem xgcd_inv {S P : DensePoly (K R (nc + n))}
+theorem xgcd_inv {S P : DensePoly (K (nc + n))}
     (hcop : IsCoprime (Bridge.toPolynomial S) (Bridge.toPolynomial P)) (hP : 1 < P.size) :
     (DensePoly.xgcdLeftMonic S P).gcd.size = 1 ∧
       (S * DensePoly.scale ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0)⁻¹
@@ -344,7 +343,7 @@ theorem xgcd_inv {S P : DensePoly (K R (nc + n))}
   rw [Bridge.toPolynomial_mul, Bridge.toPolynomial_scale]
   refine ⟨-(C ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0)⁻¹ * t), ?_⟩
   have hg1 : C ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0)⁻¹ *
-      C ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0) = (1 : (K R (nc + n))[X]) := by
+      C ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0) = (1 : (K (nc + n))[X]) := by
     rw [← C_mul, inv_mul_cancel₀ hne, C_1]
   linear_combination C ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0)⁻¹ * hbez + hg1
 
@@ -352,7 +351,7 @@ theorem xgcd_inv {S P : DensePoly (K R (nc + n))}
 `P` and is not constant, the coefficients of `G` are reduced modulo `P'`, and at every root `α` of
 `P'`, `evθ α G` is nonzero and has exactly the common divisors of `evθ α p` and `evθ α q`. -/
 theorem gcdMod_spec :
-    ∀ (fuel : ℕ) (P : DensePoly (K R (nc + n))) (p q : DensePoly (DensePoly (K R (nc + n)))),
+    ∀ (fuel : ℕ) (P : DensePoly (K (nc + n))) (p q : DensePoly (DensePoly (K (nc + n)))),
       Bridge.toPolynomial P ≠ 0 → P.size + q.size ≤ fuel →
       (∀ α : Model k n, evZ k α P = 0 → evθ k α p ≠ 0) →
       Associated (Bridge.toPolynomial P)
@@ -427,7 +426,7 @@ theorem gcdMod_spec :
           (Bridge.toPolynomial P)
         have hg1 : C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ *
             C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0) =
-              (1 : (K R (nc + n))[X]) := by
+              (1 : (K (nc + n))[X]) := by
           rw [← C_mul, inv_mul_cancel₀ hne, C_1]
         refine ⟨-(C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ * t) -
           (C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ *
@@ -516,7 +515,7 @@ theorem gcdMod_spec :
       have hsg' := size_eq_natDegree_add_one hg'0
       have hsPc := size_eq_natDegree_add_one (P := P / g') (by rw [hTPc]; exact hPc0)
       rw [hTPc] at hsPc
-      have hroots : ∀ (x : DensePoly (K R (nc + n))),
+      have hroots : ∀ (x : DensePoly (K (nc + n))),
           Bridge.toPolynomial x ∣ Bridge.toPolynomial P →
           ∀ α : Model k n, evZ k α x = 0 → evθ k α p ≠ 0 :=
         fun x hx α hα => hp α (evZ_eq_zero_of_dvd hx hα)
@@ -529,7 +528,7 @@ theorem gcdMod_spec :
       refine ⟨?_, fun x hx => ?_⟩
       · rw [List.map_append, List.prod_append, hPc, ← hTPc]
         exact h1a.mul_mul h2a
-      · have hcase : ∀ D : DensePoly (K R (nc + n)), Bridge.toPolynomial D ∣ Bridge.toPolynomial P →
+      · have hcase : ∀ D : DensePoly (K (nc + n)), Bridge.toPolynomial D ∣ Bridge.toPolynomial P →
             (1 < x.1.size ∧ Bridge.toPolynomial x.1 ∣ Bridge.toPolynomial D ∧
               (∀ i, (Bridge.toPolynomial (x.2.coeff i)).degree <
                 (Bridge.toPolynomial x.1).degree) ∧

@@ -354,30 +354,29 @@ end Hexp
 
 section Spec
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
 
-omit [Algebra (K R nc) k] in
+omit [Algebra (K nc) k] in
 theorem K.ofBase_natCast (N : ℕ) :
-    ∀ n, K.ofBase (nc + n) ((N : ℕ) : K R nc) = (N : K R (nc + n))
+    ∀ n, K.ofBase (nc + n) ((N : ℕ) : K nc) = (N : K (nc + n))
   | 0 => K.ofBase_self _
   | n + 1 => by
     rw [K.ofBase_succ, K.ofBase_natCast N n]
     exact map_natCast K.liftHom N
 
-omit [Algebra (K R nc) k] in
-/-- A natural number of `K R (nc + n)` is found by `natOfConst`. -/
-theorem natOfConst_natCast [CharZero R] [RationalRelations (K R nc)]
-    [LawfulRationalRelations (K R nc)] (N : ℕ) : natOfConst (nc := nc) ((N : ℕ) : K R (nc + n))
+omit [Algebra (K nc) k] in
+/-- A natural number of `K (nc + n)` is found by `natOfConst`. -/
+theorem natOfConst_natCast [RationalRelations (K nc)]
+    [LawfulRationalRelations (K nc)] (N : ℕ) : natOfConst (nc := nc) ((N : ℕ) : K (nc + n))
         = some N := by
   rw [natOfConst, ← K.ofBase_natCast N n, constValue_ofBase, Option.bind_some, natValue_natCast]
 
-theorem leadingCoeff_polyVal (p : DensePoly (K R (nc + n))) :
+theorem leadingCoeff_polyVal (p : DensePoly (K (nc + n))) :
     (polyVal k p).leadingCoeff = K.val k p.leadingCoeff := by
   rw [polyVal, leadingCoeff_map_of_injective (K.val_injective k), Bridge.leadingCoeff_toPolynomial]
 
 /-- The coefficient below the top of `q`, read at the degree of `p`, when the sizes agree. -/
-theorem prevCoeff_val {p q : DensePoly (K R (nc + n))} (hpq : q.size = p.size) :
+theorem prevCoeff_val {p q : DensePoly (K (nc + n))} (hpq : q.size = p.size) :
     (if (polyVal k p).natDegree = 0 then 0 else (polyVal k q).coeff ((polyVal k p).natDegree - 1)) =
       K.val k (prevCoeff q) := by
   rw [natDegree_polyVal, prevCoeff]
@@ -392,9 +391,9 @@ variable {k v}
 
 /-- The integer from limited integration: if `γ = D z + N w` in the model and `w` is not a
 derivative there, limited integration below finds the constant `N`. -/
-theorem limitedDegree_eq [CharZero R] [RationalRelations (K R nc)]
-    [LawfulRationalRelations (K R nc)] {B : Below R nc (nc + n)} (hB : B.Spec k v)
-        {γ w : K R (nc + n)}
+theorem limitedDegree_eq [RationalRelations (K nc)]
+    [LawfulRationalRelations (K nc)] {B : Below nc (nc + n)} (hB : B.Spec k v)
+        {γ w : K (nc + n)}
     (hnd : ∀ y : Model k n, modelDer (fun i => K.val k (v i)) y ≠ K.val k w) {N : ℕ}
     {z : Model k n} (hz : K.val k γ = modelDer (fun i => K.val k (v i)) z + N * K.val k w) :
     limitedDegree B γ w = N := by
@@ -420,12 +419,12 @@ theorem limitedDegree_eq [CharZero R] [RationalRelations (K R nc)]
       apply hnd ((K.val k z₀ - z) / ((N : Model k n) - K.val k c₀))
       rw [der_div, hdiff, map_sub, Derivation.map_natCast, hDc, sub_zero, mul_zero, sub_zero]
       field_simp
-    have hc : c₀ = (N : K R (nc + n)) := K.val_injective k (by rw [hcN, map_natCast])
+    have hc : c₀ = (N : K (nc + n)) := K.val_injective k (by rw [hcN, map_natCast])
     simp only [hc, natOfConst_natCast, Option.getD_some]
 
 /-- The integer from `logRelations`: if `α − N w` is a logarithmic derivative in the model and at
 most one integer does this, `logRelations` below finds it. -/
-theorem logDegree_eq {B : Below R nc (nc + n)} (hB : B.Spec k v) {α w : K R (nc + n)}
+theorem logDegree_eq {B : Below nc (nc + n)} (hB : B.Spec k v) {α w : K (nc + n)}
     (hw : ∃ u, K.der v u = w)
     (huniq : ∀ μ₁ μ₂ : ℤ,
       IsLogDeriv (modelDer fun i => K.val k (v i)) (K.val k α + (μ₁ : Model k n) * K.val k w) →
@@ -434,7 +433,7 @@ theorem logDegree_eq {B : Below R nc (nc + n)} (hB : B.Spec k v) {α w : K R (nc
     {N : ℕ} (h : IsLogDeriv (modelDer fun i => K.val k (v i))
       (K.val k α + ((-(N : ℤ) : ℤ) : Model k n) * K.val k w)) :
     logDegree B α w = N := by
-  have hval : ∀ μ : ℤ, (⟨α, [w], [], [[]]⟩ : LogProblem R nc (nc + n)).value k [μ] =
+  have hval : ∀ μ : ℤ, (⟨α, [w], [], [[]]⟩ : LogProblem nc (nc + n)).value k [μ] =
       K.val k α + (μ : Model k n) * K.val k w := fun μ => by
     simp [LogProblem.value]
   have hsome : B.logRelations ⟨α, [w], [], [[]]⟩ = some [-(N : ℤ)] := by
@@ -449,18 +448,18 @@ theorem logDegree_eq {B : Below R nc (nc + n)} (hB : B.Spec k v) {α w : K R (nc
 /-- Every polynomial solution of `a q′ + b q = Σⱼ cⱼ Gⱼ` in the model has degree at most
 `degreeBound`: in an admissible tower, when the level below meets its specification, for `a ≠ 0`,
 and with `θ = exp u` in the hyperexponential case. -/
-theorem degreeBound_spec [CharZero R] [RationalRelations (K R nc)]
-    [LawfulRationalRelations (K R nc)] {B : Below R nc (nc + n)} (hB : B.Spec k v)
-        (m : Monomial (K R (nc + n)))
+theorem degreeBound_spec [RationalRelations (K nc)]
+    [LawfulRationalRelations (K nc)] {B : Below nc (nc + n)} (hB : B.Spec k v)
+        (m : Monomial (K (nc + n)))
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
     (hw : ∀ w₀, m = .hexp w₀ → ∃ u, K.der v u = w₀)
-    {a : DensePoly (K R (nc + n))} (ha : Bridge.toPolynomial a ≠ 0) (b : DensePoly (K R (nc + n)))
-    (Gs : List (DensePoly (K R (nc + n)))) {q : (Model k n)[X]} {cs : List k}
+    {a : DensePoly (K (nc + n))} (ha : Bridge.toPolynomial a ≠ 0) (b : DensePoly (K (nc + n)))
+    (Gs : List (DensePoly (K (nc + n)))) {q : (Model k n)[X]} {cs : List k}
     (h : modelLA k v m a b q =
       listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (Gs.map (polyVal k))) :
     q.natDegree ≤ degreeBound B m a b Gs := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
   have hA : polyVal k a ≠ 0 := Polynomial.map_ne_zero ha
   have hsa : a.size ≠ 0 := fun h0 =>
     ha (by rw [(DensePoly.size_eq_zero_iff a).mp h0, Bridge.toPolynomial_zero])
@@ -473,7 +472,7 @@ theorem degreeBound_spec [CharZero R] [RationalRelations (K R nc)]
     refine natDegree_listDot_le k cs fun p hp => ?_
     obtain ⟨G, hG, rfl⟩ := List.mem_map.mp hp
     rw [natDegree_polyVal]
-    have := le_foldr_max (List.mem_map_of_mem (f := fun P : DensePoly (K R (nc + n)) => P.size) hG)
+    have := le_foldr_max (List.mem_map_of_mem (f := fun P : DensePoly (K (nc + n)) => P.size) hG)
     unfold maxSize
     omega
   have hb0 : (b.size == 0) = true → polyVal k b = 0 := fun h0 => by

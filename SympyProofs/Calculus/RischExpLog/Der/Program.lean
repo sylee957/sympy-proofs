@@ -14,18 +14,17 @@ namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {n ng : ℕ}
+variable {n ng : ℕ}
 
 namespace K
 
 /-- The derivative of variable `i`: `vᵢ` for the first `ng` variables, `0` for the constants
 after them. -/
-def varDer (v : Fin ng → K R n) (i : Fin n) : K R n := (List.ofFn v).getD i 0
+def varDer (v : Fin ng → K n) (i : Fin n) : K n := (List.ofFn v).getD i 0
 
 /-- `Σᵢ ∂p/∂xᵢ · vᵢ` over the first `ng` variables: the derivation of polynomials that sends `xᵢ`
 to `vᵢ` and the later variables to `0`. -/
-def polyDer (v : Fin ng → K R n) (p : Poly n R) : K R n :=
+def polyDer (v : Fin ng → K n) (p : Poly n) : K n :=
   ∑ i : Fin n, if i.val < ng then ofPoly (MvPoly.derivative i p) * varDer v i else 0
 
 /-- The quotient rule on one fraction `p / q`. Let `g` be the repeated part of `q` and
@@ -35,12 +34,12 @@ that divide their own derivative, such as `t = eᵘ`, and those of the denominat
 Each is a factor of `q̄`, so a gcd of the numerator with `q̄` cancels them, and the numerator meets
 no other gcd. If an exact division by `g` fails its check, the quotient rule is used as it
 stands. -/
-def fracDer (v : Fin ng → K R n) (a : Frac n R) : K R n :=
+def fracDer (v : Fin ng → K n) (a : Frac n) : K n :=
   let p := a.num
   let q := a.den
   let g := Poly.repeatedPart ng q
   let qbar := Poly.exactDiv n q g
-  let dq : Fin n → Poly n R := fun i => Poly.exactDiv n (MvPoly.derivative i q) g
+  let dq : Fin n → Poly n := fun i => Poly.exactDiv n (MvPoly.derivative i q) g
   if g != 0 && qbar * g == q &&
       (List.finRange n).all fun i => decide (ng ≤ i.val) || dq i * g == MvPoly.derivative i q then
     divPoly (polyDer v p * ofPoly qbar - ofPoly p *

@@ -100,20 +100,19 @@ end Trace
 
 section Spec
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (w : Fin n → K R (nc + n))
-      (m : Monomial (K R (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (w : Fin n → K (nc + n))
+      (m : Monomial (K (nc + n)))
 
-/-- A polynomial in `z` over `K R (nc + n')`, in the model. -/
-noncomputable def zVal {n' : ℕ} (S : DensePoly (K R (nc + n'))) : (Model k n')[X] :=
+/-- A polynomial in `z` over `K (nc + n')`, in the model. -/
+noncomputable def zVal {n' : ℕ} (S : DensePoly (K (nc + n'))) : (Model k n')[X] :=
   (Bridge.toPolynomial S).map (K.val k)
 
 /-- The roots of a polynomial in `z` over `F`, in the model of height `n`. -/
-noncomputable def zRoots (P : DensePoly (K R (nc + n))) : Multiset (Model k n) :=
+noncomputable def zRoots (P : DensePoly (K (nc + n))) : Multiset (Model k n) :=
   ((Bridge.toPolynomial P).map (K.val k)).roots
 
 /-- `Σ_{P(α) = 0} α S(α)′ / S(α)` in the model of height `n + 1`. -/
-noncomputable def logSum (P : DensePoly (K R (nc + n))) (S : DensePoly (K R (nc + (n + 1)))) :
+noncomputable def logSum (P : DensePoly (K (nc + n))) (S : DensePoly (K (nc + (n + 1)))) :
     Model k (n + 1) :=
   ((zRoots k P).map fun α => liftModel α *
     modelDer (fun i => K.val k (n := n + 1) (m.tower w i)) ((zVal k S).eval (liftModel α)) /
@@ -124,7 +123,7 @@ variable [IsAlgClosed k]
 /-- A monic polynomial over `F` with constant coefficients splits in the model, with its roots
 in `k`. -/
 theorem roots_of_const (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
-    {P : DensePoly (K R (nc + n))} (hm : P.leadingCoeff = 1) (hc : ∀ j, K.der w (P.coeff j) = 0) :
+    {P : DensePoly (K (nc + n))} (hm : P.leadingCoeff = 1) (hc : ∀ j, K.der w (P.coeff j) = 0) :
     ((Bridge.toPolynomial P).map (K.val k)).Splits ∧
       ((Bridge.toPolynomial P).map (K.val k)).Monic ∧
       ∀ α ∈ zRoots k P, α ∈ Set.range (algebraMap k (Model k n)) := by
@@ -145,13 +144,13 @@ theorem roots_of_const (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
   exact ⟨a, rfl⟩
 
 omit [IsAlgClosed k] in
-theorem toPolynomial_liftZ (P : DensePoly (K R (nc + n))) :
+theorem toPolynomial_liftZ (P : DensePoly (K (nc + n))) :
     Bridge.toPolynomial (liftZ P) = (Bridge.toPolynomial P).map K.liftHom := by
   rw [← Bridge.toPolynomial_ofCoeffs_map]
   rfl
 
 omit [IsAlgClosed k] in
-theorem zVal_liftZ (P : DensePoly (K R (nc + n))) :
+theorem zVal_liftZ (P : DensePoly (K (nc + n))) :
     zVal k (n' := n + 1) (liftZ P) = ((Bridge.toPolynomial P).map (K.val k)).map liftModel := by
   rw [zVal, toPolynomial_liftZ, Polynomial.map_map, Polynomial.map_map]
   congr 1
@@ -159,7 +158,7 @@ theorem zVal_liftZ (P : DensePoly (K R (nc + n))) :
   exact K.val_lift k x
 
 omit [IsAlgClosed k] in
-theorem zVal_derCoeffs {n' : ℕ} (v : Fin n' → K R (nc + n')) (S : DensePoly (K R (nc + n'))) :
+theorem zVal_derCoeffs {n' : ℕ} (v : Fin n' → K (nc + n')) (S : DensePoly (K (nc + n'))) :
     zVal k (DensePoly.ofCoeffs (S.toArray.map (K.der v))) =
       coeffDer (modelDer fun i => K.val k (v i)) (zVal k S) := by
   ext l
@@ -167,20 +166,20 @@ theorem zVal_derCoeffs {n' : ℕ} (v : Fin n' → K R (nc + n')) (S : DensePoly 
     zVal, coeff_map, K.val_der]
 
 omit [IsAlgClosed k] in
-theorem zVal_mul {n' : ℕ} (A B : DensePoly (K R (nc + n'))) : zVal k (A * B) = zVal k A
+theorem zVal_mul {n' : ℕ} (A B : DensePoly (K (nc + n'))) : zVal k (A * B) = zVal k A
     * zVal k B := by
   rw [zVal, Bridge.toPolynomial_mul, Polynomial.map_mul, zVal, zVal]
 
 omit [IsAlgClosed k] in
-theorem zVal_mod {n' : ℕ} {A B : DensePoly (K R (nc + n'))} (hB : (Bridge.toPolynomial B).Monic) :
+theorem zVal_mod {n' : ℕ} {A B : DensePoly (K (nc + n'))} (hB : (Bridge.toPolynomial B).Monic) :
     zVal k (A % B) = zVal k A %ₘ zVal k B := by
   rw [zVal, Bridge.toPolynomial_mod, ← modByMonic_eq_mod _ hB, map_modByMonic _ hB, zVal, zVal]
 
 omit [IsAlgClosed k] in
 /-- What the checks of `logDeriv` give: an inverse of `S` modulo `P`, and the value. -/
-theorem logDeriv_eq_some {P : DensePoly (K R (nc + n))} {S : DensePoly (K R (nc + (n + 1)))}
-    {Li : K R (nc + (n + 1))} (h : logDeriv w m P S = some Li) :
-    ∃ Sinv : DensePoly (K R (nc + (n + 1))), (S * Sinv) % liftZ P = 1 ∧
+theorem logDeriv_eq_some {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n + 1)))}
+    {Li : K (nc + (n + 1))} (h : logDeriv w m P S = some Li) :
+    ∃ Sinv : DensePoly (K (nc + (n + 1))), (S * Sinv) % liftZ P = 1 ∧
       Li = ((DensePoly.monomial 1 1 * DensePoly.ofCoeffs (S.toArray.map (K.der (m.tower w))) *
         Sinv * (liftZ P).derivative) % liftZ P).coeff (P.size - 2) := by
   unfold logDeriv at h
@@ -194,12 +193,12 @@ theorem logDeriv_eq_some {P : DensePoly (K R (nc + n))} {S : DensePoly (K R (nc 
       exact ⟨_, by simpa using hinv, h.symm⟩
 
 omit [IsAlgClosed k] in
-theorem zVal_monomial_one {n' : ℕ} : zVal k (DensePoly.monomial 1 (1 : K R (nc + n'))) = X := by
+theorem zVal_monomial_one {n' : ℕ} : zVal k (DensePoly.monomial 1 (1 : K (nc + n'))) = X := by
   rw [zVal, Bridge.toPolynomial_monomial, Polynomial.map_monomial, map_one,
     Polynomial.monomial_one_one_eq_X]
 
 omit [IsAlgClosed k] in
-theorem zVal_derivative {n' : ℕ} (A : DensePoly (K R (nc + n'))) :
+theorem zVal_derivative {n' : ℕ} (A : DensePoly (K (nc + n'))) :
     zVal k A.derivative = derivative (zVal k A) := by
   rw [zVal, Bridge.toPolynomial_derivative, ← Polynomial.derivative_map, zVal]
 
@@ -217,7 +216,7 @@ theorem natDegree_toPolynomial_eq {F : Type} [Field F] [DecidableEq F] {P : Dens
 /-- The derivative of one log term: `L = Σ_{P(α) = 0} α S(α)′ / S(α)`, with each `S(α)`
 nonzero. -/
 theorem logDeriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
-    {P : DensePoly (K R (nc + n))} {S : DensePoly (K R (nc + (n + 1)))} {Li : K R (nc + (n + 1))}
+    {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n + 1)))} {Li : K (nc + (n + 1))}
     (h : logDeriv w m P S = some Li) (hm : P.leadingCoeff = 1)
     (hc : ∀ j, K.der w (P.coeff j) = 0) (hsize : 1 < P.size) :
     K.val k Li = logSum k w m P S ∧ ∀ α ∈ zRoots k P, (zVal k S).eval (liftModel α) ≠ 0 := by
@@ -296,9 +295,9 @@ theorem all_of_coeff {F : Type} [Zero F] [DecidableEq F] {P : DensePoly F} {f : 
 /-- The log terms over the squarefree factors of `r`: the sum of their derivatives, with each
 residue in `k` and each log argument nonzero there. -/
 theorem logTerms_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i))) :
-    ∀ (ps : List (DensePoly (K R (nc + n)) × DensePoly (DensePoly (K R (nc + n)))))
-      (ts : List (DensePoly (K R (nc + n)) × DensePoly (K R (nc + (n + 1)))))
-          (L : K R (nc + (n + 1))),
+    ∀ (ps : List (DensePoly (K (nc + n)) × DensePoly (DensePoly (K (nc + n)))))
+      (ts : List (DensePoly (K (nc + n)) × DensePoly (K (nc + (n + 1)))))
+          (L : K (nc + (n + 1))),
       logTerms w m ps = some (ts, L) →
         K.val k L = (ts.map fun t => logSum k w m t.1 t.2).sum ∧
         ∀ t ∈ ts, ∀ α ∈ zRoots k t.1, α ∈ Set.range (algebraMap k (Model k n)) ∧
@@ -353,7 +352,7 @@ theorem logTerms_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i))) :
 `θ`, and in the model `L = Σᵢ Σ_{Rᵢ(α) = 0} α Sᵢ(α)′ / Sᵢ(α)`, with each residue `α` in `k` and
 each `Sᵢ(α)` nonzero. -/
 theorem logPartWith_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
-    {a d r : DensePoly (K R (nc + n))} {lp : LogPart R (nc + n)}
+    {a d r : DensePoly (K (nc + n))} {lp : LogPart (nc + n)}
     (h : logPartWith w m a d r = .found lp) :
     K.join a d = K.evalGen lp.poly + lp.deriv ∧
       K.val k (n := n + 1) lp.deriv = (lp.terms.map fun t => logSum k w m t.1 t.2).sum ∧
@@ -379,7 +378,7 @@ theorem logPartWith_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
     · exact absurd h (by simp)
 
 /-- `logPartWith` finds a logarithmic part or fails. -/
-theorem logPartWith_ne_nonconstant (a d r : DensePoly (K R (nc + n))) :
+theorem logPartWith_ne_nonconstant (a d r : DensePoly (K (nc + n))) :
     logPartWith w m a d r ≠ .nonconstant := by
   unfold logPartWith
   dsimp only
@@ -390,7 +389,7 @@ theorem logPartWith_ne_nonconstant (a d r : DensePoly (K R (nc + n))) :
     · exact fun h => by cases h
 
 /-- `logPart` is `logPartExact`, or the logarithmic part from the resultant at a point. -/
-theorem logPart_eq (nc' : ℕ) (a d : DensePoly (K R (nc + n))) :
+theorem logPart_eq (nc' : ℕ) (a d : DensePoly (K (nc + n))) :
     logPart (nc := nc') w m a d = logPartExact w m a d ∨
       ∃ r lp, logPartWith w m a d r = .found lp ∧ logPart (nc := nc') w m a d = .found lp := by
   unfold logPart
@@ -405,7 +404,7 @@ theorem logPart_eq (nc' : ℕ) (a d : DensePoly (K R (nc + n))) :
       · exact Or.inl rfl
 
 /-- A logarithmic part that `logPart` finds comes from `logPartWith`, or is `0` for `a = 0`. -/
-theorem logPart_found_cases {nc' : ℕ} {a d : DensePoly (K R (nc + n))} {lp : LogPart R (nc + n)}
+theorem logPart_found_cases {nc' : ℕ} {a d : DensePoly (K (nc + n))} {lp : LogPart (nc + n)}
     (h : logPart (nc := nc') w m a d = .found lp) :
     (a = 0 ∧ lp = ⟨[], 0, 0⟩) ∨ ∃ r, logPartWith w m a d r = .found lp := by
   rcases logPart_eq w m nc' a d with he | ⟨r, lp', hlp', he⟩
@@ -429,7 +428,7 @@ theorem logPart_found_cases {nc' : ℕ} {a d : DensePoly (K R (nc + n))} {lp : L
 the model `L = Σᵢ Σ_{Rᵢ(α) = 0} α Sᵢ(α)′ / Sᵢ(α)`, with each residue `α` in `k` and each
 `Sᵢ(α)` nonzero. -/
 theorem logPart_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i))) {nc' : ℕ}
-    {a d : DensePoly (K R (nc + n))} {lp : LogPart R (nc + n)}
+    {a d : DensePoly (K (nc + n))} {lp : LogPart (nc + n)}
     (h : logPart (nc := nc') w m a d = .found lp) :
     K.join a d = K.evalGen lp.poly + lp.deriv ∧
       K.val k (n := n + 1) lp.deriv = (lp.terms.map fun t => logSum k w m t.1 t.2).sum ∧

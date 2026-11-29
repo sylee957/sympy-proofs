@@ -17,29 +17,28 @@ namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n ng : ℕ}
+variable {nc n ng : ℕ}
 
 /-- The powers `i ≠ 0` of a Laurent polynomial with their coefficients: `p` for the positive
 powers, and `s / θᵏ` for the negative ones. Zero coefficients are left out. -/
-def laurentTerms (p s : DensePoly (K R n)) (k : ℕ) : List (ℤ × K R n) :=
+def laurentTerms (p s : DensePoly (K n)) (k : ℕ) : List (ℤ × K n) :=
   ((((List.range p.size).filter (· ≠ 0)).map fun i : ℕ => ((i : ℤ), p.coeff i)) ++
     ((List.range k).map fun j : ℕ => ((j : ℤ) - k, s.coeff j))).filter (·.2 != 0)
 
 /-- `Σ yᵢ θⁱ`, with `y′ + i w₀ y = pᵢ` for each term `(i, pᵢ)` from the Risch equation below. -/
-def laurentIntegrate (B : Below R nc n) (w₀ : K R n) :
-    List (ℤ × K R n) → Option (K R (n + 1))
+def laurentIntegrate (B : Below nc n) (w₀ : K n) :
+    List (ℤ × K n) → Option (K (n + 1))
   | [] => some 0
   | (i, a) :: ts =>
-    match B.risch ((i : K R n) * w₀) a, laurentIntegrate B w₀ ts with
-    | some y, some Y => some (K.lift y * (K.gen 0 : K R (n + 1)) ^ i + Y)
+    match B.risch ((i : K n) * w₀) a, laurentIntegrate B w₀ ts with
+    | some y, some Y => some (K.lift y * (K.gen 0 : K (n + 1)) ^ i + Y)
     | _, _ => none
 
 /-- Integration at a hyperexponential step: Hermite reduction, the logarithmic part, the Laurent
 part by the Risch equation below, and the coefficient of `θ⁰` integrated below. The answer is
 checked by differentiating. -/
-def integrateHexp (B : Below R nc n) (v : Fin ng → K R n) (w₀ : K R n) (f : K R (n + 1)) :
-    Result R (n + 1) :=
+def integrateHexp (B : Below nc n) (v : Fin ng → K n) (w₀ : K n) (f : K (n + 1)) :
+    Result (n + 1) :=
   match hermiteReduce v (.hexp w₀) f with
   | none => .nonelementary
   | some hr =>
@@ -50,7 +49,7 @@ def integrateHexp (B : Below R nc n) (v : Fin ng → K R n) (w₀ : K R n) (f : 
       let p := hr.poly + lp.poly
       match laurentIntegrate B w₀ (laurentTerms p hr.special hr.k), B.integrate (p.coeff 0) with
       | some y, .elementary e₀ =>
-        let e : Elementary R (n + 1) :=
+        let e : Elementary (n + 1) :=
           ⟨hr.g + y + K.lift e₀.rational,
             lp.terms.map (fun t => (liftZ t.1, t.2)) ++ e₀.lift.logs⟩
         if e.deriv (K.der ((Monomial.hexp w₀).tower v)) == some f then .elementary e

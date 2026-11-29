@@ -31,17 +31,13 @@ This file is the design and the plan. The [status table](#plan-and-status) is ke
 
 * **Model constants `k`.** The theorems take place over `k`, any field of characteristic zero
   that contains `C`, for example `ℂ`. Completeness assumes `k` is algebraically closed.
-* **Computational constants `C`.** The program computes over `C = K R nc`, the fractions in
-  `nc` constant variables over `R`, where `R` is a computable integral domain and every division
-  happens in fractions. The constants are the last `nc` variables of every field of a tower,
-  with derivative `0`, so the field at height `d` is `K R (nc + d)`. `ℝ` and `ℂ` can be models
-  but not computational constants.
+* **Computational constants `C`.** The program computes over `C = K nc`, the fractions in `nc`
+  constant variables over `ℤ`, which make `C = ℚ(γ₁, …, γ_{nc})`. The constants are the last `nc`
+  variables of every field of a tower, with derivative `0`, so the field at height `d` is
+  `K (nc + d)`. `ℝ` and `ℂ` can be models but not computational constants.
 
-The interface consists of Mathlib's `[CommRing R] [IsDomain R] [DecidableEq R]`, with
-`[CharZero R]` in theorems only, `PolyGcd R` for the common divisors of fractions (see
-[Representation](#representation)), and one data class on the computational constants
-`C = K R nc` itself, since a program sees an element of the quotient `K R nc` only through its
-operations:
+The interface is one data class on the computational constants `C = K nc`, since a program sees
+an element of the quotient `K nc` only through its operations:
 
 ```lean
 class RationalRelations (C : Type) where
@@ -54,16 +50,16 @@ constant, and an integer vector `z` satisfies the rows exactly when `Σ zⱼ·c�
 rational vector `q` satisfies them exactly when `Σ qⱼ·cⱼ = 0` in any field of characteristic
 zero that contains `C` (`rows_iff_field`). Everything else is derived:
 
-* **Constants of `K R (nc + d)`.** A constant `c` is read in `C` from the constant system of
+* **Constants of `K (nc + d)`.** A constant `c` is read in `C` from the constant system of
   `x₀ c + x₁ = 0`, which has the solution `(1, −c)` (`constValue`). The constant systems go down
-  the tower by `split` to the height `nc` of the constants `K R nc` (`constRows`).
+  the tower by `split` to the height `nc` of the constants `K nc` (`constRows`).
 * **Natural numbers.** When `y = m`, every row `r` of `[y, 1]` satisfies `r₀ = m r₁`, and some
   row has `r₁ ≠ 0`, so `m` is read off and checked (`natValue`). Degree bounds use it.
 * **Natural-number roots of `Σ cⱼ zʲ`.** A root `m` makes `(mʲ)ⱼ` an integer relation, so it is a
   root of every row polynomial over `ℚ`, and some row is nonzero. A linear row polynomial has the
   one root `−q₀ / q₁`. Otherwise no root reaches a `B ≥ 1` at which the leading term dominates,
   `Σ_{i<d} |qᵢ| Bⁱ < |q_d| Bᵈ`, found by doubling from `1`, and every `B > Σ_{i<d} |qᵢ| / |q_d|`
-  is one; the numbers below `B` are checked (`natRoots`). Over `K R (nc + d)`, `r(m) = 0` is the
+  is one; the numbers below `B` are checked (`natRoots`). Over `K (nc + d)`, `r(m) = 0` is the
   constant system
   `Σⱼ mʲ rⱼ = 0`, and a nonzero row over `C` gives the candidates (`natRootsK`). Weak
   normalization uses them.
@@ -71,59 +67,52 @@ zero that contains `C` (`rows_iff_field`). Everything else is derived:
   of `logRelations` use them.
 * **Factorization over `C`.** It is not needed; see [`logRelations`](#logrelations).
 
-A gcd on `R` (`NormalizedGCDMonoid`) only keeps fractions small. Common divisors are checked,
-not trusted. On a field `R` it is Mathlib's gcd of a group with zero.
+A gcd over `ℤ` only keeps fractions small. Common divisors are checked, not trusted.
 
-When `R` is a field and `nc = 0`, a constant of `C = K R 0` stands for an element of `R`
-(`K.toBase`), and rows given on these elements are lawful for `C` when they are lawful for `R`
-(`K.lawful_of_toBase`).
-
-A number field is `NumField p = ℚ[t]/(p)`, for an irreducible `p` given as a `Fact`. It computes
-with Hex's `DensePoly ℚ` and takes its laws from Mathlib's `AdjoinRoot`. Hex's own
-`NumberTower.Elem` and `AlgebraicNumber` have lawful fields only in Hex's theory, which does not
-compile with Mathlib v4.36.0.
-
-| Constants | `R`, `nc` | `rows` | Stage |
+| Constants | `nc` | `rows` | Stage |
 | --- | --- | --- | --- |
-| `ℚ(γ₁, …, γₘ)`, for example `ℚ(π, e)` with `π, e` independent, and `ℚ` for `m = 0` | `ℤ`, `nc = m`, the `γᵢ` the constant variables | one row per monomial in the `γ`s, from `constRows` of `K ℤ m` over `K ℤ 0`, read in `ℚ`; for `m = 0`, the rational values | 2, 9, 12 |
-| number fields | `NumField p`, `nc = 0` | one row per coordinate in `1, t, …, t^{d−1}`, from the remainders modulo `p` | 9 |
-| algebraic numbers | `NumField p`, for `p` the minimal polynomial of a primitive element of the field they generate, `nc = 0` | as for number fields | 9 |
+| `ℚ(γ₁, …, γₘ)`, for example `ℚ(π, e)` with `π, e` independent, and `ℚ` for `m = 0` | `m`, the `γᵢ` the constant variables | one row per monomial in the `γ`s, from `constRows` of `K m` over `K 0`, read in `ℚ`; for `m = 0`, the rational values | 2, 9, 12 |
 
-With the constants as variables, `K ℤ (nc + d)` has one numerator and one denominator over `ℤ`,
+Algebraic constants, such as `i`, are planned in
+[Algebraic constants over `ℤ`](#algebraic-constants-over-ℤ).
+
+With the constants as variables, `K (nc + d)` has one numerator and one denominator over `ℤ`,
 and the tests of coprimality at a point evaluate the `γᵢ` with the generators. In the model the
-constant variables are elements of `k`: `K.val k : K R (nc + d) →+* Model k d` sends each to its
-value under `K R nc →+* k`, and the generators to the variables of `Model k d`.
+constant variables are elements of `k`: `K.val k : K (nc + d) →+* Model k d` sends each to its
+value under `K nc →+* k`, and the generators to the variables of `Model k d`.
 
 ## Representation
 
 ```lean
-K R n   -- fractions p / q of two Hex.MvPoly n R, a quotient by p * q' = p' * q
+K n   -- fractions p / q of two Hex.MvPoly n ℤ, a quotient by p * q' = p' * q
 ```
 
-* **One type former applied to a number.** `K R n` is not defined by recursion on the height.
-* **No nested fractions.** One numerator and one denominator over `R`.
+* **One type former applied to a number.** `K n` is not defined by recursion on the height.
+* **No nested fractions.** One numerator and one denominator over `ℤ`.
 * **A lawful Mathlib `Field`.** Hex's theorems on division, gcd and Bézout apply to
-  `Hex.DensePoly (K R n)`.
-* **Monomials compared in place.** `Poly n R` is Hex's `MvPoly` in the order `lexArray`, which
+  `Hex.DensePoly (K n)`.
+* **One `grind` ring on `ℤ`.** Hex's programs take Lean's `grind` ring structure. Lean's own
+  instance on `ℤ` is not definitionally equal to the one that Mathlib derives from `CommRing ℤ`,
+  which Mathlib's theorems about the programs use, so `intGrindCommRing` makes Mathlib's the
+  instance, ahead of Lean's.
+* **Monomials compared in place.** `Poly n` is Hex's `MvPoly` in the order `lexArray`, which
   reads the two exponent vectors entry by entry from variable `0`. Hex's `Mono.lex` is the same
   order but compares the lists of the vectors, which compiled code builds at every comparison in
   the tree of terms. `lexArray_eq_lex` gives Hex's instances of a monomial order to `lexArray`.
 * **Checked divisors.** Fractions are reduced by a common divisor that is checked by exact
   division, not trusted. Its leading coefficient is normalized, so a constant divisor is `1`. A
   monomial and a polynomial share the gcd of all coefficients times the smallest exponents.
-  Otherwise the data class `PolyGcd R` answers first. When it answers `none`, the divisor in one
-  variable comes from the subresultant chain over `R`. In more, two polynomials whose resultant
-  in variable `0` is nonzero at a point share only the gcd of their coefficients; otherwise the
-  divisor comes from Hex's subresultant chain, with contents removed recursively.
+  Otherwise the divisor over `ℤ` below answers, always in one variable. When it gives up in more,
+  two polynomials whose resultant in variable `0` is nonzero at a point share only the gcd of
+  their coefficients; otherwise the divisor comes from Hex's subresultant chain, with contents
+  removed recursively.
 * **Exact division on terms.** `Poly.exactDiv` divides on Hex's sparse terms in the
   lexicographic order. Each step divides the leading term of the remainder by that of the
   divisor and subtracts that term times the divisor. It stops early when a leading term does not
   divide within the degrees of a quotient or does not cancel. Every use checks the quotient by
   multiplying back.
-* **`PolyGcd R`** has one instance for each coefficient ring and none in general, so that
-  generic code always takes it as an argument and `K R n` has one `Field` instance. A number
-  field answers `none`. Over `ℤ` it answers with the gcd of the contents times one of the
-  following for the primitive parts.
+* **The divisor over `ℤ`** is the gcd of the contents times one of the following for the
+  primitive parts.
   * In one variable, Euclid's algorithm modulo a prime that divides neither leading coefficient
     gives the degree of the gcd modulo the prime. Degree `0` shows the polynomials coprime, and
     the degree of the smaller one is followed by a check that it divides the other. Otherwise
@@ -139,11 +128,10 @@ K R n   -- fractions p / q of two Hex.MvPoly n R, a quotient by p * q' = p' * q
   cancels each numerator against the other denominator. Only gcds of the inputs are
   computed.
 * **Units.** A reduced fraction is multiplied through by `normUnit` of the leading coefficient
-  of its denominator. Over a field the denominator becomes monic, so a constant has denominator
-  `1`, and the sizes stay those of the value; over `ℤ` only the sign changes. Sums, products and
+  of its denominator, so that the leading coefficient is positive. Sums, products and
   comparisons of fractions with denominator `1` take no gcd, and a comparison with `0` reads
   the term counts of the numerator and the denominator.
-* **Monic gcds.** Every gcd of `DensePoly (K R n)` but the one in the canonical form of `split`
+* **Monic gcds.** Every gcd of `DensePoly (K n)` but the one in the canonical form of `split`
   is `gcdMonic`, Euclid's algorithm with each remainder made monic before it divides. Hex's
   `DensePoly.gcd` returns the last remainder as it comes; over fractions its leading coefficient
   is a large fraction, which squarefree parts, Yun's factors, normal denominators and the
@@ -156,14 +144,14 @@ K R n   -- fractions p / q of two Hex.MvPoly n R, a quotient by p * q' = p' * q
   The scaling holds for all nonzero `c` and `e`, so the representatives are read into the
   subtype of the resultant, which has one element. Weak normalization, the Rothstein–Trager test
   and the residues on the pieces of `LogResidue/` take their resultants this way.
-* **One step's view.** `stepHom : K R (n + 1) →+* RatFunc (K R n)` is injective and sends
+* **One step's view.** `stepHom : K (n + 1) →+* RatFunc (K n)` is injective and sends
   the newest generator, variable `0`, to `X`.
-  * `split f` is the coprime numerator and monic denominator of `f`, as `DensePoly (K R n)`,
+  * `split f` is the coprime numerator and monic denominator of `f`, as `DensePoly (K n)`,
     specified as `RatFunc.num` and `RatFunc.denom` of `stepHom f`. When the parts of the
     representative are coprime, as a nonzero resultant at a point shows, only the leading
-    coefficient of the denominator is divided out; otherwise Hex's gcd over `K R n` is taken.
+    coefficient of the denominator is divided out; otherwise Hex's gcd over `K n` is taken.
   * `join N D` evaluates `N / D` at the newest generator, and `join (split f) = f`.
-  * `K.valueNewest t f` is `f` at the integer `t` in the newest generator, in `K R n`, and none
+  * `K.valueNewest t f` is `f` at the integer `t` in the newest generator, in `K n`, and none
     at a pole. On a representative `P / Q` it is `P(t) / Q(t)`, unreduced, when `Q(t) ≠ 0`, and
     none when only `Q(t)` vanishes; only when both vanish does it take `split`. It is the value
     from `split`, whose coprime denominator divides `Q`.
@@ -182,9 +170,8 @@ K R n   -- fractions p / q of two Hex.MvPoly n R, a quotient by p * q' = p' * q
    through Hex's correspondences with `Polynomial` and `MvPolynomial`. The parts of Hex's
    theory that do not compile with this project's Mathlib are vendored in `Bridge/`. Row
    reduction enters through `HexRowReduce`'s own contracts, read as finite sums.
-2. **Mathlib's classes are the interface.** `RationalRelations` and `PolyGcd` are the only
-   classes of our own, and they hold data only: the rows of the constants, and an untrusted
-   common divisor.
+2. **Mathlib's classes are the interface.** `RationalRelations` is the only class of our own,
+   and it holds data only: the rows of the constants.
 3. **Our data carries no proofs.** Hex's normalized representations carry Hex's own
    invariant.
 4. **Programs are total.** Recursion is structural or on fuel.
@@ -204,36 +191,36 @@ inductive Gen (F : Type)
   | log (a : F)   -- t′ = a′ / a
   | exp (u : F)   -- t′ = u′ · t
 
-/-- `x`, then generators, over the constants `K R nc`. A tower with `d` generators has the
-field `K R (nc + d)`, and `nc + (d + 1)` is `(nc + d) + 1`, so a step adds the variable `0`. -/
+/-- `x`, then generators, over the constants `K nc`. A tower with `d` generators has the
+field `K (nc + d)`, and `nc + (d + 1)` is `(nc + d) + 1`, so a step adds the variable `0`. -/
 inductive Tower (R : Type) (nc : ℕ) : ℕ → Type
-  | x : Tower R nc 1                                                     -- x′ = 1
-  | step {d} (t : Tower R nc (d + 1)) (g : Gen (K R (nc + (d + 1)))) : Tower R nc (d + 2)
+  | x : Tower nc 1                                                     -- x′ = 1
+  | step {d} (t : Tower nc (d + 1)) (g : Gen (K (nc + (d + 1)))) : Tower nc (d + 2)
 
 structure Level (R : Type) (nc n : ℕ) where
-  integrate : K R n → Result R n                       -- (a)
-  solve : K R n → List (K R n) → Solution R nc n       -- (b): constraints over C
+  integrate : K n → Result n                       -- (a)
+  solve : K n → List (K n) → Solution nc n       -- (b): constraints over C
   logRelations : LogProblem R nc n → Option (List ℤ)   -- log-derivative exponents
 
-def Level.below (L : Level R nc n) : Below R nc n   -- the oracles of the next step
-def Level.base : Level R nc nc                      -- the constants, D = 0
-def Level.step (B : Below R nc n) (v : Fin ng → K R n) (m : Monomial (K R n))
-    (arg : Option (K R n)) : Level R nc (n + 1)    -- one step, with B as oracles
-def Level.x : Level R nc (nc + 1)                   -- x′ = 1, with D = 0 below
-def stepLevel (t : Tower R nc (d + 1)) (g : Gen (K R (nc + (d + 1))))
-    (L : Level R nc (nc + (d + 1))) : Level R nc (nc + (d + 2))
-def Tower.level : Tower R nc d → Level R nc (nc + d)
-def Tower.admissible : Tower R nc d → Bool          -- no step adds constants
+def Level.below (L : Level nc n) : Below nc n   -- the oracles of the next step
+def Level.base : Level nc nc                      -- the constants, D = 0
+def Level.step (B : Below nc n) (v : Fin ng → K n) (m : Monomial (K n))
+    (arg : Option (K n)) : Level nc (n + 1)    -- one step, with B as oracles
+def Level.x : Level nc (nc + 1)                   -- x′ = 1, with D = 0 below
+def stepLevel (t : Tower nc (d + 1)) (g : Gen (K (nc + (d + 1))))
+    (L : Level nc (nc + (d + 1))) : Level nc (nc + (d + 2))
+def Tower.level : Tower nc d → Level nc (nc + d)
+def Tower.admissible : Tower nc d → Bool          -- no step adds constants
 ```
 
-The programs have one height `n`, that of the field `K R n`. The number `nc` of constants is a
+The programs have one height `n`, that of the field `K n`. The number `nc` of constants is a
 second index only where constants are stored: `Solution`, `LogProblem`, `Below` and `Level`
-take rows and coefficients over `K R nc`. Only a tower counts its generators, so that its
-induction lines up with the model, and its field is `K R (nc + d)`.
+take rows and coefficients over `K nc`. Only a tower counts its generators, so that its
+induction lines up with the model, and its field is `K (nc + d)`.
 
 * **Derivations.** A derivation is given by the derivatives of its `ng` generators,
-  `v : Fin ng → K R n`, and `K.der v` treats every later variable as a constant.
-* **Crossing to the constants.** `K.ofBase` lifts a constant of `K R nc` to `K R n`, and
+  `v : Fin ng → K n`, and `K.der v` treats every later variable as a constant.
+* **Crossing to the constants.** `K.ofBase` lifts a constant of `K nc` to `K n`, and
   `constRows` goes down by `split` until the height is `nc`. Both read the constants there with
   `K.recast`, the identity of a field read at an equal height, and `0` at any other.
 * **Theorems.** They are stated in the model at `n = nc + d`. `K.val k (K.der v f)` is the
@@ -246,14 +233,14 @@ induction lines up with the model, and its field is `K R (nc + d)`.
 
 The level below sees `limitedIntegrate` and `risch` through `solve` (`Below.ofSolve`).
 
-At the base, `D = 0` on the constants `K R nc`. Only `0` has an elementary integral there, and
+At the base, `D = 0` on the constants `K nc`. Only `0` has an elementary integral there, and
 `f y = Σ cⱼ gⱼ` is linear algebra. Rational integration is the step `x`, the primitive case
 with `x′ = 1`.
 
 | At height `n + 1` | Calls at height `n` | Uses of `rows` |
 | --- | --- | --- |
-| Hermite reduction | none (gcd and Bézout in `DensePoly (K R n)`) | none |
-| the logarithmic part: the Rothstein–Trager test, then Euclid's algorithm modulo the squarefree part `Q` of the resultant | none (a resultant in `t` over `K R n [z]`, gcds in `t` over `K R n [z]/(Q)`) | none |
+| Hermite reduction | none (gcd and Bézout in `DensePoly (K n)`) | none |
+| the logarithmic part: the Rothstein–Trager test, then Euclid's algorithm modulo the squarefree part `Q` of the resultant | none (a resultant in `t` over `K n [z]`, gcds in `t` over `K n [z]/(Q)`) | none |
 | logarithm or `x`: the polynomial part | `solve` with `f = 0` (limited integration); `integrate` for degree 0 | none |
 | exponential: the polynomial and `t`-adic parts | `solve` for each power of `t`; `integrate` for degree 0 | none |
 | `solve`: weak normalization, normal and special denominators, degree bounds, Rothstein's SPDE, the cancellation cases | `solve`; `logRelations` at an exponential | natural roots, rational relations |
@@ -266,10 +253,10 @@ This is the structure theorem in executable form.
 
 ```lean
 structure LogProblem (R : Type) (nc n : ℕ) where
-  b : K R n                      -- the fixed element
-  ws : List (K R n)              -- w₁, …, wₘ, one for each unknown integer λⱼ
-  logs : List (K R n)            -- logarithm arguments ℓₖ
-  coeffs : List (List (K R nc))  -- cⱼₖ, the multiple of ℓₖ′/ℓₖ in wⱼ
+  b : K n                      -- the fixed element
+  ws : List (K n)              -- w₁, …, wₘ, one for each unknown integer λⱼ
+  logs : List (K n)            -- logarithm arguments ℓₖ
+  coeffs : List (List (K nc))  -- cⱼₖ, the multiple of ℓₖ′/ℓₖ in wⱼ
 ```
 
 `logRelations p` returns the `λ ∈ ℤᵐ` that makes `x(λ) = b + Σⱼ λⱼ wⱼ` a logarithmic derivative
@@ -362,18 +349,18 @@ one below, since `D z / z` is `D l / l + e θ′/θ` plus a proper fraction for 
 
 ```lean
 structure Solution (R : Type) (nc n : ℕ) where
-  basis : List (K R n)         -- h₁, …, h_r
-  rows : List (List (K R nc))  -- equations Σⱼ aⱼ cⱼ + Σₗ bₗ dₗ = 0 over C
+  basis : List (K n)         -- h₁, …, h_r
+  rows : List (List (K nc))  -- equations Σⱼ aⱼ cⱼ + Σₗ bₗ dₗ = 0 over C
 ```
 
 The solutions are `y = Σₗ dₗ hₗ` for the constants `(c, d)` that satisfy the rows. In the model
-this holds with `y` in `Model k d` and the constants in `k`, for the field `K R (nc + d)`. Rows accumulate unreduced through the
+this holds with `y` in `Model k d` and the constants in `k`, for the field `K (nc + d)`. Rows accumulate unreduced through the
 recursion.
 
 * **Linear algebra over `C`** is Hex's row reduction (`HexRowReduce`). Its answers are
   certificates that also hold over `k`: a solution, or a combination of the rows that contradicts
   the system.
-* **Constant systems.** `Σⱼ cⱼ aⱼ = 0` with `aⱼ ∈ K R n` holds exactly when, over a common
+* **Constant systems.** `Σⱼ cⱼ aⱼ = 0` with `aⱼ ∈ K n` holds exactly when, over a common
   denominator, it holds for the coefficient of every monomial of the numerators. These are rows
   over `R ⊂ C`.
 * **Limited integration and the Risch equation** are `solve` with `c₁ = 1`.
@@ -441,9 +428,9 @@ derived from `solve` meet the specifications that the integration steps assume.
 
 * **The model.** For a field `k` that is a `C`-algebra, `Model k n` is the field of rational
   functions in `n` variables over `k`. `modelDer w` is its derivation that vanishes on `k` and
-  sends generator `i` to `w i`. `K.val k : K R (nc + n) →+* Model k n` sends the generators to
-  the variables and each constant variable to its value under `K R nc →+* k`. It is injective,
-  and `val (der v f) = modelDer (val ∘ v) (val f)` for `v : Fin n → K R (nc + n)`.
+  sends generator `i` to `w i`. `K.val k : K (nc + n) →+* Model k n` sends the generators to
+  the variables and each constant variable to its value under `K nc →+* k`. It is injective,
+  and `val (der v f) = modelDer (val ∘ v) (val f)` for `v : Fin n → K (nc + n)`.
 * **The step in the model.** `Model k (n + 1)` is the field of fractions of `(Model k n)[X]`,
   with `X` the newest generator.
   * When the lower generators keep their derivatives, the derivation is `stepDer`: the
@@ -486,11 +473,10 @@ For an admissible tower and an algebraically closed `k`:
 * `Tower.admissible_iff`: the check `t.admissible` holds exactly when `t` is admissible, and
   `x` is admissible.
 
-Over each constant field of `ConstantFields/`, the first two hold for every tower that passes its
-check `t.admissible`, and every algebraically closed `k` that contains the constants:
-`Tower.integrate_sound_gaussian` and `Tower.integrate_complete_gaussian` over `ℚ(i)`, and
-`Tower.integrate_sound_transcendental` and `Tower.integrate_complete_transcendental` over
-`ℚ(γ₁, …, γₘ)`, which is `ℚ` for `m = 0`.
+Over `ℚ(γ₁, …, γₘ)`, which is `ℚ` for `m = 0`, the first two hold for every tower that passes
+its check `t.admissible`, and every algebraically closed `k` that contains the constants:
+`Tower.integrate_sound_transcendental` and `Tower.integrate_complete_transcendental` in
+`ConstantFields/`.
 
 Liouville's theorem then rules out an antiderivative in any elementary extension. Mathlib
 supplies the algebraic step (`isLiouville_of_finiteDimensional`) and the composition of steps
@@ -512,22 +498,22 @@ Each component is a directory with two files.
 * `Program.lean` holds the computation on plain data. It contains no theorem, no proposition
   in a type and no proof argument.
 * `Proof.lean` holds the theorems and the maps into Mathlib that state them. It also holds each
-  definition that cannot be written without a proof: the quotient `K R n`, an operation lifted
+  definition that cannot be written without a proof: the quotient `K n`, an operation lifted
   to it from representatives, and an instance with laws.
 
 A program may use what an earlier `Proof.lean` defines. The quotient rule in
-`Der/Program.lean`, for example, computes in the field `K R n`.
+`Der/Program.lean`, for example, computes in the field `K n`.
 
 | Directory | `Program.lean` | `Proof.lean` |
 | --- | --- | --- |
 | `Lex/` | `lexArray`, the lexicographic order on exponent vectors, variable `0` most significant, read from the arrays in place | `lexArray` is Hex's `Mono.lex` (`lexArray_eq_lex`), so it is a monomial order with Hex's instances |
-| `Poly/` | `Poly n R`, Hex's `MvPoly` in the order `lexArray`; exact division on its terms, from the leading terms; the checked common divisor, with monomials directly and a test of coprimality at a point; `PolyGcd`, the divisor asked first, and over `ℤ` Euclid's algorithm modulo a prime and the heuristic gcd, in one variable and in several | Hex's derivative is `MvPolynomial.pderiv`; `lift` is the inclusion of the coefficients in variable `0` |
-| `Field/` | `Frac n R`, a numerator and a denominator, with Henrici's arithmetic, the unit of the denominator normalized, denominators `1` without gcds, and zero read off the term counts; `denLcm`, a common multiple of denominators | the quotient `K R n`, its `Field` instance, the equivalence with `FractionRing (MvPolynomial (Fin n) R)`, `lift : K R n →+* K R (n + 1)`; `K.recast`, a field read at an equal height; `K.withDenMultiple`, a common multiple of the denominators of representatives, for a target with one element |
-| `Der/` | the derivation of a polynomial, the quotient rule | `der` on `K R n`, as a `Derivation` |
-| `Step/` | the view of a polynomial in the newest generator over `K R n`, the canonical form, `join`; `coprimeAt`, coprimality by a resultant at a point | `stepHom`, `split`, `join (split f) = f`; a nonzero resultant at a point makes the two parts coprime over `K R n` |
+| `Poly/` | `Poly n`, Hex's `MvPoly` in the order `lexArray`; exact division on its terms, from the leading terms; the checked common divisor, with monomials directly and a test of coprimality at a point; the divisor over `ℤ`, Euclid's algorithm modulo a prime and the heuristic gcd, in one variable and in several; `intGrindCommRing`, Mathlib's `grind` ring on `ℤ` | Hex's derivative is `MvPolynomial.pderiv`; `lift` is the inclusion of the coefficients in variable `0` |
+| `Field/` | `Frac n`, a numerator and a denominator, with Henrici's arithmetic, the unit of the denominator normalized, denominators `1` without gcds, and zero read off the term counts; `denLcm`, a common multiple of denominators | the quotient `K n`, its `Field` instance, the equivalence with `FractionRing (MvPolynomial (Fin n) ℤ)`, characteristic `0`, `lift : K n →+* K (n + 1)`; `K.recast`, a field read at an equal height; `K.withDenMultiple`, a common multiple of the denominators of representatives, for a target with one element |
+| `Der/` | the derivation of a polynomial, the quotient rule | `der` on `K n`, as a `Derivation` |
+| `Step/` | the view of a polynomial in the newest generator over `K n`, the canonical form, `join`; `coprimeAt`, coprimality by a resultant at a point | `stepHom`, `split`, `join (split f) = f`; a nonzero resultant at a point makes the two parts coprime over `K n` |
 | `Eval/` | `K.splitValue`, an element at an integer in the newest generator from `split`; `Frac.valueNewest`, the same on a representative, `P(t) / Q(t)` when `Q(t) ≠ 0` and no value when only `Q(t)` vanishes | the elements `x` with `x ε(D) = ε(N)` for `D(t) ≠ 0`, for an injective `ε : F[X] →+* L`, form a subring on which `N(t) / D(t)` is a ring homomorphism; the value from `split` is that value; on a representative it is the value from `split`, so it lifts to `K.valueNewest` |
 | `Gcd/` | `toMonic`, a polynomial over a field divided by its leading coefficient; `gcdMonic`, Euclid's algorithm with monic remainders | the divisors of `gcdMonic p q` are the common divisors of `p` and `q`, since each step multiplies the divisor by a nonzero constant and reduces modulo it, and `q.size + 1` steps suffice; so it is associated with Mathlib's gcd |
-| `Constants/` | `RationalRelations`, the value of a row at a vector; `natValue`, the natural number equal to a constant of `C`, from the rows; `natRoots`, the natural roots of `Σ cⱼ zʲ` over `C`, from a nonzero row: the root of a linear one, or those below the bound at which its leading term dominates, found by doubling | `LawfulRationalRelations`, the rational value of a constant of `K ℤ 0`, the rational relations in a field of characteristic zero; `natValue` finds every natural number; `natRoots` finds exactly the natural roots, since no root reaches a bound at which the leading term dominates; over a field `R`, the element `K.toBase` of `R` that a constant stands for, an injective ring homomorphism, and lawful rows on `C` from lawful rows on `R` |
+| `Constants/` | `RationalRelations`, the value of a row at a vector; `natValue`, the natural number equal to a constant of `C`, from the rows; `natRoots`, the natural roots of `Σ cⱼ zʲ` over `C`, from a nonzero row: the root of a linear one, or those below the bound at which its leading term dominates, found by doubling | `LawfulRationalRelations`, the rational value of a constant of `K 0`, the rational relations in a field of characteristic zero; `natValue` finds every natural number; `natRoots` finds exactly the natural roots, since no root reaches a bound at which the leading term dominates; over a field `R`, the element `K.toBase` of `R` that a constant stands for, an injective ring homomorphism, and lawful rows on `C` from lawful rows on `R` |
 | `Model/` | none | `Model k n` and `modelDer`, `K.val` and `val_der`, the step in the model (`stepDer`, `stepVal`), admissibility, Liouville forms |
 | `Monomial/` | the newest generator as a primitive or hyperexponential monomial, the derivation `polyD` of `F[θ]` | `polyD` is the derivation of the tower on polynomials in `θ` |
 | `Hermite/` | the canonical representation, Yun's squarefree factorization, Hermite reduction; Bézout steps from Hex's extended Euclidean algorithm with monic remainders; every exact division and the simplicity of the result checked | `f = D g + h + r` for every result, with the special part of degree below `k`; the canonical representation has a proper normal part; when every squarefree normal polynomial is coprime to its derivative, as in an admissible tower, the checks pass and `hermiteReduce` never fails |
@@ -540,22 +526,21 @@ A program may use what an earlier `Proof.lean` defines. The quotient rule in
 | `Admissible/` | `stepAdmissible`, the check that a step adds no constants: for a primitive `θ′ = w`, the Risch equation `y′ = w` below has no solution; for `θ′ = w θ`, `logRelations` below answers `[0]` for `⟨0, [w], [], [[]]⟩` | with the constants `k` below, a primitive `θ` adds no constants exactly when `w` is not a derivative, since then a nonconstant polynomial has `D p ≠ 0`, every irreducible is normal and a constant has no pole; `θ′ = w θ` adds none exactly when only `λ = 0` makes `λ w` a logarithmic derivative, since then every `P` with `P(0) ≠ 0` is normal and a constant is a Laurent polynomial of one term; the check passes exactly then, by the specification of the level below, at `exp u` with `w = u′`; the constants of height `0` are `k` |
 | `Level/` | `Gen` and `Tower`, with the derivatives of the generators, and `Tower.derArray` computing each once; `Level`, and its oracles `Level.below` through `Below.ofSolve`; the level of the constants, one step with the level below as oracles, the level of `x`, `stepLevel` and `Tower.level`; the check `Tower.admissible`; `Tower.integrate` and `Tower.solve` | `derArray` holds the derivatives; the level of the constants meets its specification, and so does the level after one admissible step, a logarithm of a nonzero argument, so every level of an admissible tower does; an answer of integration passes the check of its derivative in every tower, so it is a Liouville form in an admissible one; `nonelementary` means no Liouville form, and `solve` is exact; the check holds exactly for admissible towers, and `x` is admissible |
 | `Liouville/` | none | `F(θ)` with `θ` transcendental and no new constants is a field of fractions of `F[X]` with the derivation `stepDer`, and a transcendental logarithm or exponential is a Liouville extension, by the coefficient problems of `Reduced/`; elementary extensions, towers of algebraic, logarithmic and exponential steps adding no constants, are Liouville, with Mathlib's algebraic step and composition; so after `nonelementary` the integrand has no antiderivative in an elementary extension of the model |
-| `NumField/` | representatives of `ℚ[t]/(p)` in Hex's `DensePoly ℚ`: the product reduced modulo `p`, the inverse from the extended gcd of the remainder with `p`, powers, and equality of remainders; `t² + 1` for `ℚ(i)` | the quotient `NumField p`, valued in Mathlib's `AdjoinRoot`; its `Field` instance for an irreducible `p`, a `Fact`, with the laws transported, as for `K R n`; the inverse, since the extended gcd of a nonzero class is a nonzero constant; `CharZero` and the equivalence with `AdjoinRoot`; the remainder `canon` has degree below `deg p`, so an integer combination vanishes exactly when its coordinates do |
-| `ConstantFields/` | the `PolyGcd` instance of a number field, which leaves its divisors to the subresultant chain; the rows of `ℚ(γ₁, …, γₘ)`, with `R = ℤ` and `C = K ℤ m`: `constRows` from `K ℤ m` to `K ℤ 0`, read in `ℚ`; the rows of a number field, one per coordinate of the remainders | the rows of `ℚ(γ₁, …, γₘ)` are lawful: by `constRows_spec` over `ℚ`, they hold at a rational vector exactly when its combination of the values in the model of `K ℤ (0 + m)` vanishes, `K.recast` reads `K ℤ m` there, and the model is injective; the rows of a number field are lawful by the coordinates; over `ℚ(i)` and `ℚ(γ₁, …, γₘ)`, a tower that passes its check integrates soundly and completely over every algebraically closed field that contains its constants |
+| `ConstantFields/` | the rows of `ℚ(γ₁, …, γₘ)`, with `C = K m`: `constRows` from `K m` to `K 0`, read in `ℚ` | the rows are lawful: by `constRows_spec` over `ℚ`, they hold at a rational vector exactly when its combination of the values in the model of `K (0 + m)` vanishes, `K.recast` reads `K m` there, and the model is injective; a tower that passes its check integrates soundly and completely over every algebraically closed field that contains its constants |
 | `Elementary/` | answers `v + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` and their derivative computed without the roots; `Below`, the level below as oracles: limited integration, the Risch equation `y′ + f y = g`, `integrate`, `solve` and `logRelations`; `Below.ofSolve`, with the first two derived from `solve` | an answer that passes the check is a Liouville form of the integrand; `Below.Spec`, the specification of the level below, which the level of the constants meets, and `Below.ofSolve` meets when `solve`, `integrate` and `logRelations` meet theirs; the answer a step assembles passes the check, the log terms of the logarithmic part with the computation of `logDeriv` and those from below once lifted |
 | `Primitive/` | the polynomial part for a primitive `θ`, by limited integration below; integration at a primitive step | its answers pass the check; when the level below meets its specification and `θ` is `x` over the constants or a logarithm, the coefficient problems of `Reduced/` are solved below and `nonelementary` means no Liouville form |
 | `Hyperexp/` | the Laurent part `Σᵢ pᵢ θⁱ` for a hyperexponential `θ` with `θ′ = w₀ θ`, each power `i ≠ 0` integrated as `yᵢ θⁱ` with `yᵢ′ + i w₀ yᵢ = pᵢ` from the Risch equation below, and `p₀` integrated below; integration at a hyperexponential step | its answers pass the check; when the level below meets its specification and `θ = exp u`, the Risch equations of `Reduced/` are solved below, `p₀` is integrated below, and `nonelementary` means no Liouville form |
-| `Solve/` | `Solution`; `solveRows`, a solution of rows over `C` with given first coordinates, by `HexRowReduce`; `K.ofBase`, a constant of `C` in `K R n`; `constRows`, constant systems through `split` down the tower to the height `nc`; `constValue`, a constant of `K R n` in `C`; `natRootsK`, the natural roots of a polynomial over `K R n`; limited integration and the Risch equation from `solve`; `solve` at the constants | `Solution.Exact`, the specification of `solve`; the answers of `solveRows` are certificates over any field that contains `C`; constant systems, `constValue` and `natRootsK` are exact; the derived oracles are sound and complete; `solve` at the constants is exact |
+| `Solve/` | `Solution`; `solveRows`, a solution of rows over `C` with given first coordinates, by `HexRowReduce`; `K.ofBase`, a constant of `C` in `K n`; `constRows`, constant systems through `split` down the tower to the height `nc`; `constValue`, a constant of `K n` in `C`; `natRootsK`, the natural roots of a polynomial over `K n`; limited integration and the Risch equation from `solve`; `solve` at the constants | `Solution.Exact`, the specification of `solve`; the answers of `solveRows` are certificates over any field that contains `C`; constant systems, `constValue` and `natRootsK` are exact; the derived oracles are sound and complete; `solve` at the constants is exact |
 | `ParamRde/` | `solveStep`, `solve` at a step: `normalReduce`, `specialReduce`, `degreeBound` and `polyRdeA`, with the basis `rₗ / (θˢ h q)` and rows for the coefficients above the bound | exact at one step in an admissible tower when the level below meets its specification: a solution gives a polynomial `θˢ h q y` within the degree bound, and each reduction is an equivalence |
 | `PolyRde/` | `q′ + b q = Σⱼ cⱼ Gⱼ` for `q ∈ F[θ]` with `deg q ≤ N`: division from the top for `deg b ≥ 1`, and for `b ∈ F` the coefficients from the top by `solve` below, each step reduced by eliminating the coefficients of the basis with the rows; `a q′ + b q = Σⱼ cⱼ Gⱼ` by Rothstein's SPDE: divide out `gcd(a, b)`, then `q = a h + Σⱼ cⱼ rⱼ` from `b rⱼ + a sⱼ = Gⱼ` | exact for every `N`: a solution minus the quotients would have its leading coefficient where the remainders vanish, and the coefficients from the top keep an invariant, which the reduction keeps since an elimination step loses a coordinate of every solution and gives it back as `−Σ_{j ≠ a} σⱼ xⱼ` (`reduce_values`); SPDE by coprimality of `a` and `b`, each step lowering the bound by `deg a ≥ 1` |
-| `Specialize/` | `valueAt`, every variable at an integer point, the newest first; `valuesAt`, the values of `d`, `A` and `B` when the degrees in `θ` are kept; `resAtPoints`, the gcd of the nonzero resultants of the values at two points, or the first alone when the values agree; `resNatRoots`, the natural roots of that gcd read in `K R nc`, or of the resultant itself; `valueAbove`, `liftAbove` and `resAbove`, the monic resultant with only the variables above the constants at a point, read in `K R n` | at `z = c` the resultant is the Sylvester determinant of `d` and `A − c B` at the degrees in `θ`; over the subring of `Eval/` it maps to the determinant of the values, by `resultant_map_map`, one variable at a time; so every natural root of `res_θ(d, A − z B) ≠ 0` is among `resNatRoots` |
+| `Specialize/` | `valueAt`, every variable at an integer point, the newest first; `valuesAt`, the values of `d`, `A` and `B` when the degrees in `θ` are kept; `resAtPoints`, the gcd of the nonzero resultants of the values at two points, or the first alone when the values agree; `resNatRoots`, the natural roots of that gcd read in `K nc`, or of the resultant itself; `valueAbove`, `liftAbove` and `resAbove`, the monic resultant with only the variables above the constants at a point, read in `K n` | at `z = c` the resultant is the Sylvester determinant of `d` and `A − c B` at the degrees in `θ`; over the subring of `Eval/` it maps to the determinant of the values, by `resultant_map_map`, one variable at a time; so every natural root of `res_θ(d, A − z B) ≠ 0` is among `resNatRoots` |
 | `Denominator/` | the weak normalizer `q = ∏ₙ gcd(A − n B, d₁)ⁿ` over the positive candidates of `resNatRoots`; the normal denominator `h = gcd(e, ∂e) / gcd(p, ∂p)`; the reduced equation `a z′ + b z = Σⱼ cⱼ Gⱼ` for `z = h q y` | at a normal irreducible `P`, orders are multiplicities of a root of `P`; `f − q′/q` has no positive integer residue at a simple pole; for a weakly normalized `f`, a pole of order `μ` of a solution forces `μ + max(1, ν_P(d)) ≤ ν_P(e)`, so `h y` has no normal pole; the reduced equation is equivalent, with `a(0) ≠ 0` for `θ = exp u`, and in an admissible tower `z` is a polynomial, divided by a power of `θ` for `θ = exp u` |
 | `Special/` | the Laurent parts and proper fractions of the right sides from the canonical representation, and their rows; `b = bₙ / θ^{k_b}` reduced; the special denominator `θˢ`, with the integer from `logRelations` below; the polynomial equation `A r′ + B r = Σⱼ cⱼ Hⱼ` for `r = θˢ z` | a combination of proper fractions with normal denominators is `0` once it is a polynomial over a power of `θ`; given the rows, the polynomial equation is equivalent; for `θ = exp u` in an admissible tower, every solution has `θˢ z` a polynomial: a pole above the bound leaves `θ` dividing the lowest term, unless `−bₙ(0) / a(0) + t u′` is a logarithmic derivative, and then `t` comes from `logRelations` |
 | `Bound/` | `degreeBound`, a bound on `deg q` for `a q′ + b q = Σⱼ cⱼ Gⱼ` from `deg a`, `deg b` and the `deg Gⱼ`, with the natural numbers from limited integration and `logRelations` below | in an admissible tower, every solution in the model is within the bound: the coefficients of degree `deg a + deg q` and `deg a + deg q − 1` vanish above the `Gⱼ` unless an equation below holds, since `θ′` is not a derivative for a primitive `θ`, `y θⁿ` is not a constant for `θ = exp u`, and the integer from `logRelations` is unique |
 | `Normal/` | none | for a step `F(θ)` with no new constants: the normal polynomials of a primitive or hyperexponential `θ`, orders at an irreducible, and the poles of derivatives; at a normal `P`, a Liouville form has no pole of its potential and a constant residue |
 | `Reduced/` | none | a polynomial, for a primitive `θ`, or a Laurent polynomial, for a hyperexponential `θ`, has a Liouville form only as `D q + g`, or `D q + g + c w`, with `q` of the same kind and `g` a Liouville form over `F`; its coefficient problems below are solvable; the residue at a normal `P` dividing a squarefree denominator is a constant |
 | `Squarefree/` | none, Yun's algorithm is in `Hermite/` | root multiplicities over an algebraic closure, through which divisibility, coprimality, squarefreeness and the gcd are read; the squarefree part `f / gcd(f, f′)` and Yun's factorization are correct in characteristic `0` |
-| `Residue/` | none | the resultant of `logPart` in an algebraic closure, `lc(d)ᴺ ∏_{d(β) = 0} (a(β) − z (D d)(β))`, from Hex's specialization of resultants at every point of `K R n`; at each root `β` the residue `a(β) / (D d)(β)` is a constant, in `k` for an admissible tower; so when the integrand has a Liouville form the monic resultant has constant coefficients and `logPart` does not answer `nonconstant` |
+| `Residue/` | none | the resultant of `logPart` in an algebraic closure, `lc(d)ᴺ ∏_{d(β) = 0} (a(β) − z (D d)(β))`, from Hex's specialization of resultants at every point of `K n`; at each root `β` the residue `a(β) / (D d)(β)` is a constant, in `k` for an admissible tower; so when the integrand has a Liouville form the monic resultant has constant coefficients and `logPart` does not answer `nonconstant` |
 | `Euclid/` | none, Euclid's algorithm over `F[z]/(Q)` is in `LogPart/` | at every root `α` of the modulus in the model, each step acts on the polynomials at `z = α` as Euclid's algorithm over the model; the factors multiply to the modulus up to a unit, and at each root `α` of its factor a remainder `G` is nonzero with exactly the common divisors of the two inputs at `α` |
 | `Simple/` | none | a simple `a / d` is a polynomial plus `Σ α D G_α / G_α` when the `α` are distinct constants of `F`, each `G_α` divides `d` and `a − α D d`, and every root of `d` is a root of some `G_α`; in an admissible tower a monic resultant with constant coefficients splits over `k`, its squarefree part has the residues as simple roots, the checks of `logTerms`, `logDeriv` and `h − L` pass, and `logPart` never fails |
 
@@ -570,7 +555,7 @@ Mathlib v4.36.0. `Bridge/Resultant.lean` adds the scaling of a resultant by cons
 | Stage | Contents | Done when | Status |
 | --- | --- | --- | --- |
 | 0 | this design | reviewed | done |
-| 1 | `Poly/`, `Field/`, `Der/`, `Step/`: `K R n` on `MvPoly`, the checked common divisor, the `Field` instance, the equivalence, `split`, `join`, `der` | laws proved; compiled timings of `+`, `×`, `⁻¹` and `D` at heights up to 3 recorded here | done; timings below |
+| 1 | `Poly/`, `Field/`, `Der/`, `Step/`: `K n` on `MvPoly`, the checked common divisor, the `Field` instance, the equivalence, `split`, `join`, `der` | laws proved; compiled timings of `+`, `×`, `⁻¹` and `D` at heights up to 3 recorded here | done; timings below |
 | 2 | `Constants/`: `RationalRelations`, its law, `ℤ` | the rows proved for `ℤ` | done |
 | 3 | `Model/`: the model, `val`, the step in the model, admissibility, Liouville forms | `val` is an injective hom commuting with `der` | done |
 | 4a | `Monomial/`, `Hermite/`: the derivation of `F[θ]`, the canonical representation, Yun's squarefree factorization, Hermite reduction with checked steps | `f = D g + h + r` whenever a result is returned, with `h` simple and `r` reduced | done |
@@ -600,21 +585,26 @@ Mathlib v4.36.0. `Bridge/Resultant.lean` adds the scaling of a resultant by cons
 | 9 | `NumField/`, `ConstantFields/`: `ℚ(γ₁, …, γₘ)`, number fields and algebraic numbers as constants; a benchmark driver with one verified integrator per constant field, in [`RischExpLogFrontend/`](../RischExpLogFrontend/README.md) | instances lawful; Hebisch cases measured at 1 s | done |
 | 10 | `PolyRde/`: the solutions of each coefficient step reduced to a basis of their solution space before the next | the basis within the parameters plus one; the Hebisch timeouts measured again | done; `solve (−1) [xᵏ log x]` over `ℚ(x, log x)` keeps a basis of one element, and the Hebisch suite verifies 9,649 of 10,335 |
 | 11 | `Poly/`, `Step/`, `Level/`, `Hermite/`: coprimality by a resultant at a point, in the checked common divisor and in `split`; common divisors with a normalized leading coefficient; the derivatives of the generators computed once per level; Hex's gcd without cofactors, and one cofactor where one is used | `split` proved as before; the Hebisch timeouts measured again | done; the Hebisch suite verifies 10,034 of 10,335 |
-| 12 | Constants as variables: `C = K R nc`, the last `nc` variables of each field, with derivative `0`. The programs at one height `n`, with `nc` an index of the structures that store constants, derivations on the generators, and `K.ofBase` and `constRows` reading the constants at the height `nc` with `K.recast`; towers by their number of generators `d`, with the field `K R (nc + d)`; `K.val k : K R (nc + d) →+* Model k d`, the constant variables in `k`. `ℚ(γ₁, …, γₘ)` over `R = ℤ`, and `ℚ` its case `m = 0`, with one rows instance on `K ℤ m`. Removed: the coefficient field `K ℤ m` and its rows through `K.toBase`, the rows of `ℤ` and `K ℤ 0`, and the frontend's separate version over `ℚ` | the theorems of towers, levels and constants stated in the model at `nc + d` and proved; the Hebisch suite measured again | done; the Hebisch suite verifies 10,142 of 10,335, with a median of 5 ms for a verified case |
+| 12 | Constants as variables: `C = K nc`, the last `nc` variables of each field, with derivative `0`. The programs at one height `n`, with `nc` an index of the structures that store constants, derivations on the generators, and `K.ofBase` and `constRows` reading the constants at the height `nc` with `K.recast`; towers by their number of generators `d`, with the field `K (nc + d)`; `K.val k : K (nc + d) →+* Model k d`, the constant variables in `k`. `ℚ(γ₁, …, γₘ)` over `R = ℤ`, and `ℚ` its case `m = 0`, with one rows instance on `K m`. Removed: the coefficient field `K m` and its rows through `K.toBase`, the rows of `ℤ` and `K 0`, and the frontend's separate version over `ℚ` | the theorems of towers, levels and constants stated in the model at `nc + d` and proved; the Hebisch suite measured again | done; the Hebisch suite verifies 10,142 of 10,335, with a median of 5 ms for a verified case |
 | 13 | `Constants/`: the natural roots of a row polynomial, the root of a linear one directly and otherwise those below the first `B` of `1, 2, 4, …` at which the leading term dominates, with the bound from the coefficients as the fallback | `natRootsQ_mem` proved as before; the Hebisch timeouts measured again | done; three timeouts in weak normalization verify, and with the frontend the suite verifies 10,235 of 10,335 |
 | 14 | `Poly/`: the common divisor in one variable from a data class with one instance for each coefficient ring and none in general; over `ℤ`, coprimality modulo a prime, then the heuristic gcd from the values at a large integer, then the subresultant chain | the proofs unchanged, since every divisor is checked by exact division; the Hebisch timeouts measured again | done; with the frontend the suite verifies 10,249 of 10,335 |
 | 15 | `Poly/`: `PolyGcd`, the class of row 14 for every number of variables, asked after the tests for zero, units and monomials, with monomials taken directly; over `ℤ`, the degree of the gcd modulo one prime in one variable, with a division check when it is the degree of the smaller polynomial, and the heuristic gcd of Char, Geddes and Gonnet in several, with one polynomial taken when it seems to divide the other | the proofs unchanged, since every divisor is checked by exact division; the Hebisch timeouts profiled and the suite measured again | done; the share of the common divisor in the remaining timeouts falls from 0.70 to 0.28, and with the frontend the suite verifies 10,262 of 10,335 |
 | 16 | `Resultant/`, `Field/`: `res_θ(d, A − z B)` over cleared denominators, with the multiples of the denominators taken from representatives read into the subtype of the resultant, in weak normalization, the Rothstein–Trager test and the residues of `LogResidue/` | the proofs take the resultant unchanged, by `resZ_eq`; the suite measured at the same time as the previous version | done; the share of fraction reduction in the time of the resultant falls from 0.40 to under 0.01, and with the frontend the suite verifies 10,265 of 10,335, against 10,262, with no case lost and the cases above 100 ms 16% faster |
-| 17 | `Eval/`, `Specialize/`, `Denominator/`: the natural roots of `res_θ(d₁, A − z B)` in weak normalization from its values at two integer points, every variable at an integer, the constants included: one variable at a time from the newest, `P(t) / Q(t)` on the representative and `split` only when both vanish; the natural roots of the gcd of the two resultants, read in `K R nc`, and the resultant itself when a point fails or there is no variable | `weakNormalizer_spec` proved as before, every natural root of the resultant being a root at both points; the timeouts and the suite measured at the same time as the previous version | done; of the 35 remaining timeouts, 26 verify within 10 s against 20, with 4197 and 8067 24 and 4 times faster, and with the frontend the suite verifies 10,265 of 10,335, against 10,262, gaining 4197, 4619 and 8193 and losing none, with the cases above 100 ms 8% faster |
+| 17 | `Eval/`, `Specialize/`, `Denominator/`: the natural roots of `res_θ(d₁, A − z B)` in weak normalization from its values at two integer points, every variable at an integer, the constants included: one variable at a time from the newest, `P(t) / Q(t)` on the representative and `split` only when both vanish; the natural roots of the gcd of the two resultants, read in `K nc`, and the resultant itself when a point fails or there is no variable | `weakNormalizer_spec` proved as before, every natural root of the resultant being a root at both points; the timeouts and the suite measured at the same time as the previous version | done; of the 35 remaining timeouts, 26 verify within 10 s against 20, with 4197 and 8067 24 and 4 times faster, and with the frontend the suite verifies 10,265 of 10,335, against 10,262, gaining 4197, 4619 and 8193 and losing none, with the cases above 100 ms 8% faster |
 | 18 | `Hermite/`: the Bézout steps of Hermite reduction and Rothstein's SPDE from Hex's extended Euclidean algorithm with monic remainders, `xgcdLeftMonic`, and without a final check, since `b p + c q = r` follows from the Bézout identity once the gcd is a constant | `solveBezout_spec`, `solveBezout_fst_degree` and `solveBezout_isSome` proved from `xgcdLeftMonic_bezout` and `xgcdLeftMonic_dvd`; the suite measured at the same time as the previous version | done; the 11 remaining timeouts led by Bézout steps are 1.14 to 1.89 times faster, and with the frontend the suite verifies 10,270 of 10,335, against 10,268, gaining 8812 and 8896 and losing none, with the cases above 100 ms 6% faster |
-| 19 | `Gcd/`: `gcdMonic`, Euclid's algorithm with monic remainders, for every gcd of `DensePoly (K R n)` but the canonical form of `split`: squarefree parts, Yun's factors, coprimality, weak normalization, normal denominators, Rothstein's SPDE, the Rothstein–Trager squarefree part and its Euclid over `F[z]/(Q)`, the pieces of `LogResidue/`, and the gcd of the two resultants of `Specialize/` | `toPolynomial_gcdMonic_associated`, and the proofs at the call sites through the same lemmas as for Hex's gcd; the suite measured at the same time as the previous version | done; of the 27 remaining timeouts, 26 verify within 10 s against 18, most within 0.1 s, and with the frontend the suite verifies 10,292 of 10,335, against 10,270, gaining 22 and losing none, with the cases above 100 ms 2.7 times faster and the total time of integration falling from 105 to 79 s |
+| 19 | `Gcd/`: `gcdMonic`, Euclid's algorithm with monic remainders, for every gcd of `DensePoly (K n)` but the canonical form of `split`: squarefree parts, Yun's factors, coprimality, weak normalization, normal denominators, Rothstein's SPDE, the Rothstein–Trager squarefree part and its Euclid over `F[z]/(Q)`, the pieces of `LogResidue/`, and the gcd of the two resultants of `Specialize/` | `toPolynomial_gcdMonic_associated`, and the proofs at the call sites through the same lemmas as for Hex's gcd; the suite measured at the same time as the previous version | done; of the 27 remaining timeouts, 26 verify within 10 s against 18, most within 0.1 s, and with the frontend the suite verifies 10,292 of 10,335, against 10,270, gaining 22 and losing none, with the cases above 100 ms 2.7 times faster and the total time of integration falling from 105 to 79 s |
 | 20 | `Specialize/`, `LogPart/`: the Rothstein–Trager resultant above the constants first at a point of the variables above them, which leaves a resultant with constant coefficients unchanged; the logarithmic part from it when it passes its checks, and otherwise from the exact resultant | `logPartWith_spec` for any `r`, and the completeness theorems for the exact resultant, since only it answers `nonconstant` or `failed`; the suite measured at the same time as the previous version | done; 3377 falls from 1.0 s to 0.21 s and 5478 from over 10 s to 4.4 s, and with the frontend the suite verifies 10,293 of 10,335, against 10,292, gaining 3377 and losing none, with the cases above 100 ms 20% faster |
 | 21 | `LogPart/`, `LogResidue/`, `Elementary/`: the inverses modulo a polynomial, in Euclid's algorithm over `F[z]/(Q)`, the derivative of the log terms, the residues on a piece and the check of an answer, from Hex's extended Euclidean algorithm with monic remainders, `xgcdLeftMonic` | `xgcd_inv` and the inverse step of `gcdMod` proved from `xgcdLeftMonic_bezout` and `xgcdLeftMonic_dvd`; the suite measured at the same time as the previous version | done; 5478 falls from 4.4 to 2.0 s and 8212 from 0.65 to 0.41 s, and with the frontend the suite verifies 10,293 of 10,335, as before, with the cases above 100 ms 6% faster |
 | 22 | `Field/`: `Frac.sameValue` decides a comparison with `0` from the term counts of the numerators and denominators before it normalizes and multiplies across | `sameValue_iff`, a fraction being `0` exactly when its numerator or its denominator has no term; the suite measured at the same time as the previous version | done; the eliminations of `PolyRde/` are 1.6 to 1.8 times faster, and with the frontend the suite verifies 10,293 of 10,335, as before, with the cases above 20 ms 1.15 times faster and the total time of integration falling from 80 to 69 s |
 | 23 | `Poly/`: exact division on Hex's terms in the lexicographic order, from the leading terms of the remainders, instead of Hex's dense division in variable `0` over the other variables, whose every zero test of a coefficient compared term lists | none needed, since no proof unfolds `exactDiv` and every use checks the quotient by multiplying back; the suite measured at the same time as the previous version | done; 8149 falls from 4.9 s to 36 ms and 8212 from 0.41 to 0.14 s, and with the frontend the suite verifies 10,295 of 10,335, against 10,293, gaining 350 and 8149 and losing none, with the cases above 20 ms 1.73 times faster and the total time of integration falling from 68 to 43 s and of building from 20 to 13 s |
-| 24 | `Lex/`, `Poly/`: `Poly n R` in the order `lexArray`, Hex's lexicographic order read from the exponent arrays in place, instead of `Mono.lex`, which compares their lists and so builds two lists at every comparison in the tree of terms | `lexArray_eq_lex`, and from it Hex's instances of a monomial order; the proofs unchanged but for the four comparators they name; the suite measured at the same time as the previous version | done; 5478 falls from 1.8 to 0.97 s, 10116 from 0.91 to 0.58 s and 9709 from 0.42 to 0.23 s, and with the frontend the suite verifies 10,296 of 10,335, against 10,295, gaining 5478 and losing none, with the cases above 20 ms 1.23 times faster and the total time of integration falling from 44 to 38 s |
+| 24 | `Lex/`, `Poly/`: `Poly n` in the order `lexArray`, Hex's lexicographic order read from the exponent arrays in place, instead of `Mono.lex`, which compares their lists and so builds two lists at every comparison in the tree of terms | `lexArray_eq_lex`, and from it Hex's instances of a monomial order; the proofs unchanged but for the four comparators they name; the suite measured at the same time as the previous version | done; 5478 falls from 1.8 to 0.97 s, 10116 from 0.91 to 0.58 s and 9709 from 0.42 to 0.23 s, and with the frontend the suite verifies 10,296 of 10,335, against 10,295, gaining 5478 and losing none, with the cases above 20 ms 1.23 times faster and the total time of integration falling from 44 to 38 s |
+| 25 | all directories: `ℤ` as the coefficient ring. `K`, `Frac` and `Poly` lose the ring `R`, and `Model` keeps one, `ℤ` for `K` and `k` for the model of a tower; `PolyGcd` goes and the divisor over `ℤ` is called directly; `intGrindCommRing` gives Hex's programs the `grind` ring on `ℤ` that Mathlib's theorems use; `K n` has characteristic `0` without an assumption; the number fields as coefficient rings, `NumField/`, their instances in `ConstantFields/` and the `ℚ(i)` version of the frontend are removed, the last until stage 29 | the build over `ℤ` alone; the suite measured at the same time as the previous version, verifying as many | done; without `Bridge/` the code falls from 25,146 to 24,264 lines, with no `PolyGcd`, `NumField`, `NormalizedGCDMonoid` or `CharZero` assumption left, and binders of a ring only in six lemmas over any ring; with the frontend the suite verifies 10,296 of 10,335, as before, with the cases above 20 ms 1.05 times faster and the total time of integration falling from 39 to 38 s |
+| 26 | `Modular/`, `Step/`: the coprimality test of `split` modulo a prime first: the values at the point reduced modulo `q = 2³¹ − 1` and the resultant taken in Hex's `ZMod64 q`; when it is `0`, the exact resultant as before | `coprimeAt_spec` from the reduction `ℤ → 𝔽_q`, `resultant_map_map` and Hex's resultant over `𝔽_q`; 3733 within the time limit | planned |
+| 27 | `Poly/`, `Field/`: the algebraic constant `α` of [Algebraic constants over `ℤ`](#algebraic-constants-over-ℤ): numerators reduced modulo `p` in `α`, denominators free of `α`, and the inverse from `res_α(n, p)` and its cofactor | the `Field` instance of `K` with `α` from its model, the field of fractions of `ℤ[x₁, …][α]/(p)`; without `α` the suite unchanged | planned |
+| 28 | `Modular/`, `Step/`, `Specialize/`, `Constants/`, `Model/`: points and constants with `α`: the coprimality test with `α` at a root of `p` modulo a prime; natural roots with only the variables above the constants at a point; the rows of `ℚ(γ₁, …, γₘ)(α)` by coordinates in `1, α, …, α^{e−1}`; `K.val` with `α` at a root of `p` in `k` | `coprimeAt_spec`, `resNatRoots_mem` and the laws of the rows with `α`, `K.val` a ring map | planned |
+| 29 | [`RischExpLogFrontend/`](../RischExpLogFrontend/README.md): `I` and the radicals of rationals as `α`, the radicals of one base as powers of one root, and the irreducibility of `p` checked; one version over `ℤ` for every constant field | its completeness theorem for `ℚ(γ₁, …, γₘ)(α)`, which gives back `gaussian_complete`; the cases that verify over `ℚ`, multiplied by `1 + i`, measured against `ℚ`; 1915, 6363, 7293, 9827 and 10002, with radicals of one rational base, verified | planned |
 
-Compiled timings in `K ℤ n` at stage 1, in microseconds per operation. The tower is
+Compiled timings in `K n` at stage 1, in microseconds per operation. The tower is
 `x, eˣ, log x`. `f` and `g` are a quadratic over a quadratic and a quartic over a cubic in
 all the generators.
 
@@ -623,6 +613,44 @@ all the generators.
 | 1 | 15 | 25 | 0.5 | 45 | 128 | 96 |
 | 2 | 66 | 90 | 0.6 | 137 | 757 | 1,149 |
 | 3 | 150 | 585 | 0.8 | 572 | 22,168 | 5,478 |
+
+### Algebraic constants over `ℤ`
+
+Stages 26 to 29 add an algebraic constant over `ℤ`, in place of the number fields as coefficient
+rings that stage 25 removed. On the 4,719 cases that verify over `ℚ`, each multiplied by
+`1 + i`, a prototype measured the two at the same time. Over `NumField (t² + 1)` they verified
+4,695, in 9.2 times the integration time of `ℚ`. Over `ℤ`, with `i` a constant variable, they
+verified 4,705, in 1.4 times. The number field spent its time in common divisors without a fast
+path and in its rational arithmetic.
+
+* **Constants.** `ℚ(γ₁, …, γₘ)(α)`: the transcendental atoms as before, and at most one
+  algebraic constant `α`, the last constant variable, with derivative `0`. It is an algebraic
+  integer that generates the algebraic numbers of the integrand, with a monic irreducible
+  minimal polynomial `p ∈ ℤ[t]` of degree `e`, part of the type of `K`. Its irreducibility is
+  a `Fact`, which the frontend proves by a checked test.
+* **Representation.** A numerator is reduced modulo `p` in `α`, to degree below `e`, which takes
+  no division since `p` is monic. A denominator is free of `α`. Cross multiplication still
+  decides equality, and a common divisor over `ℤ`, with `α` one more variable, still cancels,
+  since it divides a denominator free of `α`.
+* **Inverses.** `(n / d)⁻¹ = d s / N`, with `N = res_α(n, p)` free of `α` and `s n + t p = N`,
+  from Hex's extended subresultant chain in `α` over the other variables. For `e = 2`, `s` is
+  the conjugate of `n`. The operands grow with `N`, so inverses are the cost: measured for
+  `e = 2`, the prototype was slower than the number field in one case of 4,695, where extended
+  Euclid inverts at every step.
+* **Laws.** The model of `K` is the field of fractions of `ℤ[x₁, …][α]/(p)`, a domain for an
+  irreducible `p`. Reduction is the identity there, and `s n = N` holds there.
+* **Points.** No value at a point sets `α` to an integer, which would not respect
+  `p(α) = 0`. The coprimality test of `split` reduces modulo a prime `q < 2³¹` at which `p` has a
+  root `r`, found by Hex's factorization over `𝔽_q`, sends `α` to `r` and the other variables to
+  the point, and takes the resultant in `ZMod64 q`. The natural roots of weak normalization set
+  only the variables above the constants, as `resAbove` does.
+* **Rows.** One row per monomial in the `γ`s times `αʲ`, `j < e`: the coordinates of the reduced
+  numerator over its denominator, read in `ℚ`. Going down the constant variables, `split`
+  stops at `α`, which is read by coordinates.
+* **Model constants.** `K.val k` sends `α` to a root of `p` in `k`.
+* **Frontend.** `I` and the radicals of rationals become `α`. The radicals of one base are the
+  powers of one root, `a^{j/q} = αʲ / cʲ` with `α = c a^{1/q}` an algebraic integer for the
+  denominator `c` of `a`, and `p = t^q − c^q a`.
 
 ## Conventions
 

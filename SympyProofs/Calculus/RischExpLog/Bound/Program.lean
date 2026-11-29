@@ -14,7 +14,7 @@ of degree `A + deg q` and `A + deg q − 1`, which vanish above `c`.
 * `θ = exp u`, `B < A` or `b = 0`: `c − A`. For `B = A` also `−λ` for the integer `λ` that makes
   `α + λ u′` a logarithmic derivative, from `logRelations` below.
 
-A natural number that is a constant of `K R n` is read in `C` by `constValue` and `natValue`. -/
+A natural number that is a constant of `K n` is read in `C` by `constValue` and `natValue`. -/
 
 @[expose] public section
 
@@ -22,33 +22,32 @@ namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ}
+variable {nc n : ℕ}
 
-/-- The natural number equal to a constant of `K R n`, if there is one. -/
-def natOfConst [RationalRelations (K R nc)] (c : K R n) : Option ℕ :=
+/-- The natural number equal to a constant of `K n`, if there is one. -/
+def natOfConst [RationalRelations (K nc)] (c : K n) : Option ℕ :=
   (constValue (nc := nc) c).bind (natValue (nc := nc))
 
 /-- The natural number `m` with `γ = z′ + m w`, from limited integration below, or `0`. -/
-def limitedDegree [RationalRelations (K R nc)] (B : Below R nc n) (γ w : K R n) : ℕ :=
+def limitedDegree [RationalRelations (K nc)] (B : Below nc n) (γ w : K n) : ℕ :=
   match B.limitedIntegrate γ w with
   | some (_, c) => (natOfConst (nc := nc) c).getD 0
   | none => 0
 
 /-- `−λ` for the integer `λ` that makes `α + λ w` a logarithmic derivative, from `logRelations`
 below, or `0`. -/
-def logDegree (B : Below R nc n) (α w : K R n) : ℕ :=
+def logDegree (B : Below nc n) (α w : K n) : ℕ :=
   match B.logRelations ⟨α, [w], [], [[]]⟩ with
   | some [l] => (-l).toNat
   | _ => 0
 
 /-- The coefficient below the top, `0` for a constant. -/
-def prevCoeff (p : DensePoly (K R n)) : K R n :=
+def prevCoeff (p : DensePoly (K n)) : K n :=
   if p.size ≤ 1 then 0 else p.coeff (p.size - 2)
 
 /-- A bound on `deg q` for the polynomial solutions `q` of `a q′ + b q = Σⱼ cⱼ Gⱼ`. -/
-def degreeBound [RationalRelations (K R nc)] (B : Below R nc n) (m : Monomial (K R n))
-    (a b : DensePoly (K R n)) (Gs : List (DensePoly (K R n))) : ℕ :=
+def degreeBound [RationalRelations (K nc)] (B : Below nc n) (m : Monomial (K n))
+    (a b : DensePoly (K n)) (Gs : List (DensePoly (K n))) : ℕ :=
   let dA := a.size - 1
   let c := maxSize Gs - 1
   if b.size == 0 then

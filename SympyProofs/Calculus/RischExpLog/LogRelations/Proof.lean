@@ -429,33 +429,32 @@ end Shift
 
 section QRows
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc : ℕ} [CharZero R] [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
-  (k : Type) [Field k] [Algebra (K R nc) k]
+variable {nc : ℕ} [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+  (k : Type) [Field k] [Algebra (K nc) k]
 
 /-- At a rational vector `q`, the rows over `ℚ` of rows over `C` hold exactly when the rows over
 `C` vanish at `q` in `k`. -/
-theorem qRows_iff (rows : List (List (K R nc))) (q : List ℚ)
+theorem qRows_iff (rows : List (List (K nc))) (q : List ℚ)
     (hq : ∀ r ∈ rows, r.length = q.length) :
     (∀ ρ ∈ qRows rows, rowValue ρ q = 0) ↔
-      ∀ r ∈ rows, listDot (r.map (algebraMap (K R nc) k))
-        (q.map fun a : ℚ => algebraMap (K R nc) k (a : K R nc)) = 0 := by
+      ∀ r ∈ rows, listDot (r.map (algebraMap (K nc) k))
+        (q.map fun a : ℚ => algebraMap (K nc) k (a : K nc)) = 0 := by
   have hone : ∀ r ∈ rows, ((∀ ρ ∈ RationalRelations.rows r, rowValue ρ q = 0) ↔
-      listDot (r.map (algebraMap (K R nc) k))
-        (q.map fun a : ℚ => algebraMap (K R nc) k (a : K R nc)) = 0) := by
+      listDot (r.map (algebraMap (K nc) k))
+        (q.map fun a : ℚ => algebraMap (K nc) k (a : K nc)) = 0) := by
     intro r hr
-    rw [rows_iff_field (RingHom.id (K R nc)) Function.injective_id r q (hq r hr).symm]
-    have e : listDot (r.map (algebraMap (K R nc) k))
-        (q.map fun a : ℚ => algebraMap (K R nc) k (a : K R nc)) =
-        algebraMap (K R nc) k (List.zipWith (fun (a : ℚ) (c : K R nc) => (a : K R nc) *
-          (RingHom.id (K R nc)) c) q r).sum := by
-      have hq' : (q.map fun a : ℚ => algebraMap (K R nc) k (a : K R nc)) =
-          (q.map fun a : ℚ => (a : K R nc)).map (algebraMap (K R nc) k) := by
+    rw [rows_iff_field (RingHom.id (K nc)) Function.injective_id r q (hq r hr).symm]
+    have e : listDot (r.map (algebraMap (K nc) k))
+        (q.map fun a : ℚ => algebraMap (K nc) k (a : K nc)) =
+        algebraMap (K nc) k (List.zipWith (fun (a : ℚ) (c : K nc) => (a : K nc) *
+          (RingHom.id (K nc)) c) q r).sum := by
+      have hq' : (q.map fun a : ℚ => algebraMap (K nc) k (a : K nc)) =
+          (q.map fun a : ℚ => (a : K nc)).map (algebraMap (K nc) k) := by
         rw [List.map_map]
         rfl
       rw [listDot_comm, hq', listDot_map, listDot, List.zipWith_map_left]
       rfl
-    rw [e, map_eq_zero_iff _ (algebraMap (K R nc) k).injective]
+    rw [e, map_eq_zero_iff _ (algebraMap (K nc) k).injective]
   simp only [qRows, List.mem_flatMap, forall_exists_index, and_imp]
   constructor
   · intro h r hr
@@ -467,17 +466,16 @@ end QRows
 
 section Base
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ}
+variable {nc n : ℕ}
 
 /-- `Σⱼ zⱼ xⱼ` for integers `zⱼ`. -/
-def intDot (zs : List ℤ) (xs : List (K R n)) : K R n :=
-  (List.zipWith (fun (a : ℤ) c => (a : K R n) * c) zs xs).sum
+def intDot (zs : List ℤ) (xs : List (K n)) : K n :=
+  (List.zipWith (fun (a : ℤ) c => (a : K n) * c) zs xs).sum
 
-variable [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
+variable [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
 
 /-- The rows of `b + Σⱼ λⱼ wⱼ` hold at `(1, λ)` exactly when it vanishes. -/
-theorem rows_base (p : LogProblem R nc nc) {ms : List ℤ} (hms : ms.length = p.ws.length) :
+theorem rows_base (p : LogProblem nc nc) {ms : List ℤ} (hms : ms.length = p.ws.length) :
     (∀ r ∈ RationalRelations.rows (p.b :: p.ws), rowValue r (1 :: ms.map fun a : ℤ => (a : ℚ)) = 0)
       ↔ p.b + intDot ms p.ws = 0 := by
   have h := LawfulRationalRelations.rows_iff (p.b :: p.ws) (1 :: ms) (by simp [hms])
@@ -485,7 +483,7 @@ theorem rows_base (p : LogProblem R nc nc) {ms : List ℤ} (hms : ms.length = p.
   exact h
 
 /-- `logRelations` at the constants is the unique integer solution of `b + Σⱼ λⱼ wⱼ = 0`. -/
-theorem logRelationsBase_iff (p : LogProblem R nc nc) (ls : List ℤ) :
+theorem logRelationsBase_iff (p : LogProblem nc nc) (ls : List ℤ) :
     logRelationsBase p = some ls ↔
       ls.length = p.ws.length ∧ p.b + intDot ls p.ws = 0 ∧
         ∀ ms : List ℤ, ms.length = p.ws.length → p.b + intDot ms p.ws = 0 → ms = ls := by
@@ -532,11 +530,9 @@ end Base
 
 section Subst
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc : ℕ} [CharZero R] {n : ℕ}
+variable {nc : ℕ} {n : ℕ}
 
-omit [CharZero R] in
-theorem ratDot_intCast (zs : List ℤ) (xs : List (K R (nc + n))) :
+theorem ratDot_intCast (zs : List ℤ) (xs : List (K (nc + n))) :
     ratDot (zs.map fun a : ℤ => (a : ℚ)) xs = intDot zs xs := by
   unfold ratDot intDot
   rw [List.zipWith_map_left]
@@ -548,16 +544,16 @@ theorem getD_map_of_zero {α β : Type} [Zero β] (l : List α) (d : α) (f : α
   cases l[j]? <;> simp [hf]
 
 /-- The substituted problem at `μ` is the problem at `λ₀ + Σₗ μₗ Nₗ`. -/
-theorem subst_value {p : LogProblem R nc (nc + n)} {e : Elim} (hp : e.point.length = p.ws.length)
+theorem subst_value {p : LogProblem nc (nc + n)} {e : Elim} (hp : e.point.length = p.ws.length)
     (μ : List ℚ) :
     (p.subst e).b + ratDot μ (p.subst e).ws = p.b + ratDot (e.combo μ) p.ws := by
   simp only [LogProblem.subst]
   rw [add_assoc]
   congr 1
-  have hc : ∀ j ∈ Finset.range p.ws.length, (((e.combo μ).getD j 0 : ℚ) : K R (nc + n)) =
-      (e.point.getD j 0 : K R (nc + n)) +
+  have hc : ∀ j ∈ Finset.range p.ws.length, (((e.combo μ).getD j 0 : ℚ) : K (nc + n)) =
+      (e.point.getD j 0 : K (nc + n)) +
         ∑ l ∈ Finset.range e.basis.length,
-          (μ.getD l 0 : K R (nc + n)) * ((e.basis.getD l []).getD j 0) := by
+          (μ.getD l 0 : K (nc + n)) * ((e.basis.getD l []).getD j 0) := by
     intro j hj
     have hj' : j < (e.combo μ).length := by
       rw [combo_length, hp]; exact Finset.mem_range.mp hj
@@ -581,7 +577,7 @@ theorem subst_value {p : LogProblem R nc (nc + n)} {e : Elim} (hp : e.point.leng
 
 /-- The integer form of `subst_value`: at an integral `μ` with `back μ = λ`, the substituted
 problem is the problem at `λ`. -/
-theorem subst_back {rows : List (List ℚ)} {p : LogProblem R nc (nc + n)} {e : Elim}
+theorem subst_back {rows : List (List ℚ)} {p : LogProblem nc (nc + n)} {e : Elim}
     (he : eliminate rows p.ws.length = some e) {μ ls : List ℤ} (hb : e.back μ = some ls) :
     (p.subst e).b + intDot μ (p.subst e).ws = p.b + intDot ls p.ws := by
   rw [← ratDot_intCast, ← ratDot_intCast, subst_value (eliminate_length he).1, back_some hb]
@@ -590,11 +586,10 @@ end Subst
 
 section WellFormed
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ}
+variable {nc n : ℕ}
 
 /-- A well-formed problem: each `wⱼ` is a derivative plus `Σₖ cⱼₖ ℓₖ′/ℓₖ`, with each `ℓₖ ≠ 0`. -/
-structure LogProblem.WellFormed (v : Fin n → K R (nc + n)) (p : LogProblem R nc (nc + n))
+structure LogProblem.WellFormed (v : Fin n → K (nc + n)) (p : LogProblem nc (nc + n))
     : Prop where
   /-- One row of constants for each unknown. -/
   length_coeffs : p.coeffs.length = p.ws.length
@@ -607,9 +602,9 @@ structure LogProblem.WellFormed (v : Fin n → K R (nc + n)) (p : LogProblem R n
     p.ws.getD j 0
 
 /-- The problems of `solve`, `α + λ w` with `w` a derivative, are well formed. -/
-theorem LogProblem.wellFormed_single (v : Fin n → K R (nc + n)) (α : K R (nc + n))
-    {w : K R (nc + n)}
-    (hw : ∃ u, K.der v u = w) : (⟨α, [w], [], [[]]⟩ : LogProblem R nc (nc + n)).WellFormed v where
+theorem LogProblem.wellFormed_single (v : Fin n → K (nc + n)) (α : K (nc + n))
+    {w : K (nc + n)}
+    (hw : ∃ u, K.der v u = w) : (⟨α, [w], [], [[]]⟩ : LogProblem nc (nc + n)).WellFormed v where
   length_coeffs := rfl
   length_row c hc := by
     simp only [List.mem_singleton] at hc
@@ -622,24 +617,24 @@ theorem LogProblem.wellFormed_single (v : Fin n → K R (nc + n)) (α : K R (nc 
     exact ⟨u, by simp [logCombo, hu]⟩
 
 /-- `K.ofBase` as a ring hom. -/
-def K.ofBaseHom : (n : ℕ) → K R nc →+* K R (nc + n)
-  | 0 => RingHom.id (K R nc)
+def K.ofBaseHom : (n : ℕ) → K nc →+* K (nc + n)
+  | 0 => RingHom.id (K nc)
   | n + 1 => K.liftHom.comp (K.ofBaseHom n)
 
-theorem K.ofBaseHom_apply : ∀ (n : ℕ) (x : K R nc), K.ofBaseHom n x = K.ofBase (nc + n) x
+theorem K.ofBaseHom_apply : ∀ (n : ℕ) (x : K nc), K.ofBaseHom n x = K.ofBase (nc + n) x
   | 0, x => (K.ofBase_self x).symm
   | n + 1, x => by
     rw [K.ofBaseHom, RingHom.comp_apply, K.ofBaseHom_apply n, K.liftHom_apply, K.ofBase_succ]
 
 /-- A rational constant is constant at every height. -/
-theorem K.der_ratCast [CharZero R] (v : Fin n → K R (nc + n)) (q : ℚ) :
-    K.der v (q : K R (nc + n)) = 0 := by
-  have h := map_ratCast (K.ofBaseHom (R := R) (nc := nc) n) q
+theorem K.der_ratCast (v : Fin n → K (nc + n)) (q : ℚ) :
+    K.der v (q : K (nc + n)) = 0 := by
+  have h := map_ratCast (K.ofBaseHom (nc := nc) n) q
   rw [K.ofBaseHom_apply] at h
   rw [← h, K.der_ofBase]
 
 /-- `Σₖ cₖ ℓₖ′/ℓₖ` as a sum over the indices of the `ℓₖ`. -/
-theorem logCombo_eq_sum (v : Fin n → K R (nc + n)) (cs : List (K R nc)) (ls : List (K R (nc + n))) :
+theorem logCombo_eq_sum (v : Fin n → K (nc + n)) (cs : List (K nc)) (ls : List (K (nc + n))) :
     logCombo v cs ls = ∑ j ∈ Finset.range ls.length,
       K.ofBase (nc + n) (cs.getD j 0) * (K.der v (ls.getD j 0) / ls.getD j 0) := by
   induction cs generalizing ls with
@@ -659,8 +654,8 @@ theorem logCombo_eq_sum (v : Fin n → K R (nc + n)) (cs : List (K R nc)) (ls : 
 
 /-- Rational combinations keep a problem well formed: `Σⱼ Nⱼ wⱼ` is the derivative of `Σⱼ Nⱼ uⱼ`
 plus `Σₖ (Σⱼ Nⱼ cⱼₖ) ℓₖ′/ℓₖ`. -/
-theorem LogProblem.WellFormed.subst [CharZero R] {v : Fin n → K R (nc + n)}
-    {p : LogProblem R nc (nc + n)}
+theorem LogProblem.WellFormed.subst {v : Fin n → K (nc + n)}
+    {p : LogProblem nc (nc + n)}
     (hp : p.WellFormed v) (e : Elim) : (p.subst e).WellFormed v where
   length_coeffs := by simp [LogProblem.subst]
   length_row c hc := by
@@ -682,11 +677,11 @@ theorem LogProblem.WellFormed.subst [CharZero R] {v : Fin n → K R (nc + n)}
         Option.map_some, Option.getD_some, hNj]
     rw [hwj, hcj]
     choose! U hU using hp.derivative
-    refine ⟨∑ l ∈ Finset.range p.ws.length, (N.getD l 0 : K R (nc + n)) * U l, ?_⟩
+    refine ⟨∑ l ∈ Finset.range p.ws.length, (N.getD l 0 : K (nc + n)) * U l, ?_⟩
     have hc : ∀ k < p.logs.length, K.ofBase (nc + n)
         (((List.range p.logs.length).map fun k => ratDot N (p.coeffs.map (·.getD k 0))).getD k 0) =
         ∑ l ∈ Finset.range p.ws.length,
-          (N.getD l 0 : K R (nc + n)) * K.ofBase (nc + n) ((p.coeffs.getD l []).getD k 0) := by
+          (N.getD l 0 : K (nc + n)) * K.ofBase (nc + n) ((p.coeffs.getD l []).getD k 0) := by
       intro k hk
       rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk, Option.map_some,
         Option.getD_some, ratDot_eq_sum, List.length_map, hp.length_coeffs, ← K.ofBaseHom_apply,

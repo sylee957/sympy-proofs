@@ -21,14 +21,13 @@ open Polynomial
 
 section Parts
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
-      (m : Monomial (K R (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
+      (m : Monomial (K (nc + n)))
 
 open Hex
 
 /-- `A r′ + B r` for `r ∈ F[θ]` is `modelLA` in the model. -/
-theorem val_modelLA (A B : DensePoly (K R (nc + n))) (ρ : (Model k n)[X]) :
+theorem val_modelLA (A B : DensePoly (K (nc + n))) (ρ : (Model k n)[X]) :
     K.val k (n := n + 1) (K.evalGen A) * modelDer (fun i => K.val k (n := n + 1) (m.tower v i))
         (algebraMap (Model k n)[X] (Model k (n + 1)) ρ) +
       K.val k (n := n + 1) (K.evalGen B) * algebraMap (Model k n)[X] (Model k (n + 1)) ρ =
@@ -37,7 +36,7 @@ theorem val_modelLA (A B : DensePoly (K R (nc + n))) (ρ : (Model k n)[X]) :
     K.val_evalGen_polyVal]
 
 /-- A combination with constant coefficients of polynomials in `θ`, in the model. -/
-theorem listDot_algebraMap_polyVal (cs : List k) (Hs : List (DensePoly (K R (nc + n)))) :
+theorem listDot_algebraMap_polyVal (cs : List k) (Hs : List (DensePoly (K (nc + n)))) :
     listDot (cs.map (algebraMap k (Model k (n + 1)))) (Hs.map fun H => K.val k (n := n + 1)
         (K.evalGen H)) =
       algebraMap (Model k n)[X] (Model k (n + 1))
@@ -48,8 +47,8 @@ theorem listDot_algebraMap_polyVal (cs : List k) (Hs : List (DensePoly (K R (nc 
   · exact List.map_congr_left fun H _ => K.val_evalGen_polyVal k H
 
 /-- The basis `rₗ / den` in the model. -/
-theorem listDot_join (ds : List k) (rs : List (DensePoly (K R (nc + n))))
-    (den : DensePoly (K R (nc + n))) :
+theorem listDot_join (ds : List k) (rs : List (DensePoly (K (nc + n))))
+    (den : DensePoly (K (nc + n))) :
     listDot (ds.map (algebraMap k (Model k (n + 1)))) ((rs.map (K.join · den)).map (K.val k)) =
       algebraMap (Model k n)[X] (Model k (n + 1))
           (listDot (ds.map fun d => C (algebraMap k (Model k n) d)) (rs.map (polyVal k))) /
@@ -60,7 +59,7 @@ theorem listDot_join (ds : List k) (rs : List (DensePoly (K R (nc + n))))
     rw [Function.comp_apply, K.join, map_div₀]
 
 /-- For `z = p / θᵀ`, `(a z′ + b z) θ^{2T + k}` is a polynomial, for `b = bₙ / θᵏ`. -/
-theorem lhs_laurent (a bNum : DensePoly (K R (nc + n))) (bExp : ℕ) (p : (Model k n)[X]) (T : ℕ) :
+theorem lhs_laurent (a bNum : DensePoly (K (nc + n))) (bExp : ℕ) (p : (Model k n)[X]) (T : ℕ) :
     ∃ P : (Model k n)[X],
       (K.val k (n := n + 1) (K.evalGen a) * modelDer (fun i => K.val k (n := n + 1) (m.tower v i))
           (algebraMap (Model k n)[X] (Model k (n + 1)) p /
@@ -80,41 +79,41 @@ theorem lhs_laurent (a bNum : DensePoly (K R (nc + n))) (bExp : ℕ) (p : (Model
   field_simp
   ring
 
-omit [Field k] [Algebra (K R nc) k] in
-theorem normalReduce_bExp_prim [RationalRelations (K R nc)] {w₀ : K R (nc + n)}
-    (f : K R (nc + (n + 1)))
-    (gs : List (K R (nc + (n + 1)))) : (normalReduce (nc := nc) v (.prim w₀) f gs).bExp = 0 := rfl
+omit [Field k] [Algebra (K nc) k] in
+theorem normalReduce_bExp_prim [RationalRelations (K nc)] {w₀ : K (nc + n)}
+    (f : K (nc + (n + 1)))
+    (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v (.prim w₀) f gs).bExp = 0 := rfl
 
-omit [Field k] [Algebra (K R nc) k] in
-theorem normalReduce_a_ne_zero [RationalRelations (K R nc)] (f : K R (nc + (n + 1)))
-    (gs : List (K R (nc + (n + 1)))) : (normalReduce (nc := nc) v m f gs).a ≠ 0 := by
+omit [Field k] [Algebra (K nc) k] in
+theorem normalReduce_a_ne_zero [RationalRelations (K nc)] (f : K (nc + (n + 1)))
+    (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v m f gs).a ≠ 0 := by
   simp only [normalReduce]
   refine toPolynomial_ne_zero.mp ?_
   rw [Bridge.toPolynomial_mul]
   exact mul_ne_zero (toPolynomial_ne_zero.mpr (normalPart_ne_zero m (split_snd_ne_zero _)))
     (toPolynomial_ne_zero.mpr (normalDen_ne_zero m _ _))
 
-omit [Field k] [Algebra (K R nc) k] in
-theorem specialReduce_A_ne_zero (B : Below R nc (nc + n)) {a : DensePoly (K R (nc + n))}
+omit [Field k] [Algebra (K nc) k] in
+theorem specialReduce_A_ne_zero (B : Below nc (nc + n)) {a : DensePoly (K (nc + n))}
     (ha : a ≠ 0)
-    (bNum : DensePoly (K R (nc + n))) (bExp : ℕ) (Gs : List (K R (nc + (n + 1)))) :
+    (bNum : DensePoly (K (nc + n))) (bExp : ℕ) (Gs : List (K (nc + (n + 1)))) :
     Bridge.toPolynomial (specialReduce B m a bNum bExp Gs).A ≠ 0 := by
   simp only [specialReduce]
   rw [Bridge.toPolynomial_mul, Bridge.toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1,
     one_mul]
   exact mul_ne_zero (pow_ne_zero _ X_ne_zero) (toPolynomial_ne_zero.mpr ha)
 
-omit [Field k] [Algebra (K R nc) k] in
-theorem specialReduce_Hs_length (B : Below R nc (nc + n)) (a bNum : DensePoly (K R (nc + n)))
+omit [Field k] [Algebra (K nc) k] in
+theorem specialReduce_Hs_length (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n)))
     (bExp : ℕ)
-    (Gs : List (K R (nc + (n + 1)))) : (specialReduce B m a bNum bExp Gs).Hs.length
+    (Gs : List (K (nc + (n + 1)))) : (specialReduce B m a bNum bExp Gs).Hs.length
         = Gs.length := by
   simp [specialReduce]
 
-omit [Field k] [Algebra (K R nc) k] in
-theorem specialReduce_rows_length (B : Below R nc (nc + n)) (a bNum : DensePoly (K R (nc + n)))
+omit [Field k] [Algebra (K nc) k] in
+theorem specialReduce_rows_length (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n)))
     (bExp : ℕ)
-    (Gs : List (K R (nc + (n + 1)))) :
+    (Gs : List (K (nc + (n + 1)))) :
     ∀ row ∈ (specialReduce B m a bNum bExp Gs).rows, row.length = Gs.length := by
   rw [specialReduce_rows_eq]
   intro row hrow
@@ -126,24 +125,23 @@ end Parts
 
 section Exact
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
-      (m : Monomial (K R (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
+      (m : Monomial (K (nc + n)))
 
 open Hex
 
 /-- The rows for the proper fractions hold at every solution. -/
-theorem special_rows_of_solution [CharZero R] [RationalRelations (K R nc)]
-    [LawfulRationalRelations (K R nc)] (B : Below R nc (nc + n))
+theorem special_rows_of_solution [RationalRelations (K nc)]
+    [LawfulRationalRelations (K nc)] (B : Below nc (nc + n))
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    (f : K R (nc + (n + 1))) (gs : List (K R (nc + (n + 1)))) {y : Model k (n + 1)} {cs : List k}
+    (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1)))) {y : Model k (n + 1)} {cs : List k}
     (hcs : cs.length = gs.length)
     (hy : modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) y + K.val k f * y =
       listDot (cs.map (algebraMap k (Model k (n + 1)))) (gs.map (K.val k))) :
     ∀ row ∈ (specialReduce B m (normalReduce (nc := nc) v m f gs).a
         (normalReduce (nc := nc) v m f gs).bNum
       (normalReduce (nc := nc) v m f gs).bExp (normalReduce (nc := nc) v m f gs).Gs).rows,
-      listDot (row.map (algebraMap (K R nc) k)) cs = 0 := by
+      listDot (row.map (algebraMap (K nc) k)) cs = 0 := by
   have hz' := (normalReduce_iff k v m f gs y cs).mp hy
   have hcsG : cs.length = (normalReduce (nc := nc) v m f gs).Gs.length := by
     rw [normalReduce_Gs_length]
@@ -166,11 +164,11 @@ theorem special_rows_of_solution [CharZero R] [RationalRelations (K R nc)]
     exact specialReduce_rows k (.hexp w₀) B _ _ _ _ hcsG (Or.inr ⟨w₀, rfl⟩) hP
 
 /-- Every solution is within the denominator `θˢ h q`: `θˢ h q y` is a polynomial. -/
-theorem special_poly_of_solution [CharZero R] [RationalRelations (K R nc)]
-    [LawfulRationalRelations (K R nc)] {B : Below R nc (nc + n)} (hB : B.Spec k v)
+theorem special_poly_of_solution [RationalRelations (K nc)]
+    [LawfulRationalRelations (K nc)] {B : Below nc (nc + n)} (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
     (hw : ∀ w₀, m = .hexp w₀ → ∃ u, K.der v u = w₀)
-    (f : K R (nc + (n + 1))) (gs : List (K R (nc + (n + 1)))) {y : Model k (n + 1)} {cs : List k}
+    (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1)))) {y : Model k (n + 1)} {cs : List k}
     (hcs : cs.length = gs.length)
     (hy : modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) y + K.val k f * y =
       listDot (cs.map (algebraMap k (Model k (n + 1)))) (gs.map (K.val k))) :
@@ -190,11 +188,11 @@ theorem special_poly_of_solution [CharZero R] [RationalRelations (K R nc)]
 /-- `solve` at a step is exact: in an admissible tower, when the level below meets its
 specification and `u` is a derivative for `θ = exp u`, `solveStep` describes exactly the
 solutions of `y′ + f y = Σⱼ cⱼ gⱼ` in the model. -/
-theorem solveStep_exact [CharZero R] [RationalRelations (K R nc)]
-    [LawfulRationalRelations (K R nc)] {B : Below R nc (nc + n)} (hB : B.Spec k v)
+theorem solveStep_exact [RationalRelations (K nc)]
+    [LawfulRationalRelations (K nc)] {B : Below nc (nc + n)} (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    (hw : ∀ w₀, m = .hexp w₀ → ∃ u, K.der v u = w₀) (f : K R (nc + (n + 1)))
-    (gs : List (K R (nc + (n + 1)))) : (solveStep B v m f gs).Exact k (m.tower v) f gs := by
+    (hw : ∀ w₀, m = .hexp w₀ → ∃ u, K.der v u = w₀) (f : K (nc + (n + 1)))
+    (gs : List (K (nc + (n + 1)))) : (solveStep B v m f gs).Exact k (m.tower v) f gs := by
   intro y cs hcs
   simp only [solveStep]
   set nr := normalReduce (nc := nc) v m f gs with hnr
@@ -221,13 +219,13 @@ theorem solveStep_exact [CharZero R] [RationalRelations (K R nc)]
       θ ^ sr.s * K.val k (n := n + 1) (K.evalGen (nr.h * nr.q)) := by
     rw [K.evalGen_mul, map_mul, K.val_evalGen_polyVal k (DensePoly.monomial _ _),
       polyVal_monomial_one, map_pow]
-  have htop : ∀ (ds : List k) (row : List (K R nc)),
-      listDot ((List.replicate gs.length 0 ++ row).map (algebraMap (K R nc) k)) (cs ++ ds) =
-        listDot (row.map (algebraMap (K R nc) k)) ds := by
+  have htop : ∀ (ds : List k) (row : List (K nc)),
+      listDot ((List.replicate gs.length 0 ++ row).map (algebraMap (K nc) k)) (cs ++ ds) =
+        listDot (row.map (algebraMap (K nc) k)) ds := by
     intro ds row
     rw [List.map_append, listDot_append (by simp [hcs]), List.map_replicate, map_zero,
       listDot_of_forall_zero (fun a ha => List.eq_of_mem_replicate ha), zero_add]
-  have hrows₁_len : ∀ row ∈ sr.rows, (row.map (algebraMap (K R nc) k)).length ≤ cs.length :=
+  have hrows₁_len : ∀ row ∈ sr.rows, (row.map (algebraMap (K nc) k)).length ≤ cs.length :=
     fun row hrow => by
       rw [List.length_map, specialReduce_rows_length m B _ _ _ _ row hrow, hcsG]
   constructor
@@ -268,7 +266,7 @@ theorem solveStep_exact [CharZero R] [RationalRelations (K R nc)]
       rwa [htop] at this
     have hpoly := (hex ρ cs hcsH hdeg).mpr ⟨ds, hds, rfl, fun row hrow =>
       hrows row (List.mem_append_left _ (List.mem_append_right _ hrow))⟩
-    have hrows₁ : ∀ row ∈ sr.rows, listDot (row.map (algebraMap (K R nc) k)) cs = 0 :=
+    have hrows₁ : ∀ row ∈ sr.rows, listDot (row.map (algebraMap (K nc) k)) cs = 0 :=
       fun row hrow => by
         have := hrows row (List.mem_append_left _ (List.mem_append_left _ hrow))
         rwa [listDot_append_right (hrows₁_len row hrow)] at this

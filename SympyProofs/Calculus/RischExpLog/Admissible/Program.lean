@@ -14,12 +14,11 @@ public import SympyProofs.Calculus.RischExpLog.Elementary.Program
 
 namespace SympyProofs.Calculus.RischExpLog
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ}
+variable {nc n : ℕ}
 
 /-- The step `F(θ)` adds no constants, by the level below: for `θ′ = w`, `y′ = w` has no
 solution; for `θ′ = w θ`, the only integer `λ` with `λ w` a logarithmic derivative is `0`. -/
-def stepAdmissible (B : Below R nc n) (m : Monomial (K R n)) : Bool :=
+def stepAdmissible (B : Below nc n) (m : Monomial (K n)) : Bool :=
   match m with
   | .prim w => (B.risch 0 w).isNone
   | .hexp w => B.logRelations ⟨0, [w], [], [[]]⟩ == some [0]

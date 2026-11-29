@@ -21,26 +21,24 @@ namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
 
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n ng : ℕ}
+variable {nc n ng : ℕ}
 
 /-- The squarefree part `f / gcd(f, ∂f)`, with each root of `f` once. -/
-def sqfPart (f : DensePoly (K R n)) : DensePoly (K R n) :=
+def sqfPart (f : DensePoly (K n)) : DensePoly (K n) :=
   f / gcdMonic f f.derivative
 
 /-- The shape of `g₁, …, gₘ ∈ F(θ)`: over the common denominator `M`, `d` is the squarefree part of
 the normal part of `M`, `S = M / d`, and `gᵢ = Pᵢ / M` with `Pᵢ = S Qᵢ + Rᵢ`. -/
-structure Shape (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] [PolyGcd R] (n : ℕ) where
+structure Shape (n : ℕ) where
   /-- The squarefree part of the normal part of the common denominator. -/
-  d : DensePoly (K R n)
+  d : DensePoly (K n)
   /-- The quotients `Qᵢ`. -/
-  quots : List (DensePoly (K R n))
+  quots : List (DensePoly (K n))
   /-- The remainders `Rᵢ`. -/
-  rems : List (DensePoly (K R n))
+  rems : List (DensePoly (K n))
 
 /-- The shape of `g₁, …, gₘ`. -/
-def stepShape (m : Monomial (K R n)) (gs : List (K R (n + 1))) : Shape R n :=
+def stepShape (m : Monomial (K n)) (gs : List (K (n + 1))) : Shape n :=
   let M := commonDen gs
   let d := sqfPart (normalPart m M)
   let S := M / d
@@ -48,27 +46,27 @@ def stepShape (m : Monomial (K R n)) (gs : List (K R (n + 1))) : Shape R n :=
   ⟨d, ps.map (· / S), ps.map (· % S)⟩
 
 /-- The rows over `C` at `c`: `Σᵢ cᵢ Rᵢ = 0`, and `Σᵢ cᵢ Qᵢ` has no coefficient above `deg d`. -/
-def Shape.rows (sh : Shape R n) : List (List (K R nc)) :=
+def Shape.rows (sh : Shape n) : List (List (K nc)) :=
   polyRows sh.rems ++ topRows sh.quots (sh.d.size - 1)
 
 /-- `Σⱼ qⱼ pⱼ` for rationals `qⱼ` and polynomials `pⱼ`. -/
-def ratComb (qs : List ℚ) (ps : List (DensePoly (K R n))) : DensePoly (K R n) :=
-  (List.zipWith (fun (q : ℚ) p => DensePoly.scale (q : K R n) p) qs ps).foldr (· + ·) 0
+def ratComb (qs : List ℚ) (ps : List (DensePoly (K n))) : DensePoly (K n) :=
+  (List.zipWith (fun (q : ℚ) p => DensePoly.scale (q : K n) p) qs ps).foldr (· + ·) 0
 
 /-- The quotients `Q_b, Q₁, …` after `λ = λ₀ + Σₗ μₗ Nₗ`: `Q_b + Σⱼ λ₀ⱼ Qⱼ`, and `Σⱼ Nₗⱼ Qⱼ` for
 each `Nₗ`. -/
-def substQuots (e : Elim) : List (DensePoly (K R n)) → List (DensePoly (K R n))
+def substQuots (e : Elim) : List (DensePoly (K n)) → List (DensePoly (K n))
   | [] => []
   | qb :: qs => (qb + ratComb e.point qs) :: e.basis.map (ratComb · qs)
 
 /-- The elimination of the shape rows of a problem at a step. -/
-def shapeElim [RationalRelations (K R nc)] (m : Monomial (K R n)) (p : LogProblem R nc (n + 1)) :
+def shapeElim [RationalRelations (K nc)] (m : Monomial (K n)) (p : LogProblem nc (n + 1)) :
     Option Elim :=
   eliminate (qRows (nc := nc) (stepShape m (p.b :: p.ws)).rows) p.ws.length
 
 /-- The logarithm arguments are nonzero, and each `wⱼ − Σₖ cⱼₖ ℓₖ′/ℓₖ` has no normal pole: the
 normal part of its denominator is a constant. -/
-def logArgsOk (v : Fin ng → K R n) (m : Monomial (K R n)) (p : LogProblem R nc (n + 1)) : Bool :=
+def logArgsOk (v : Fin ng → K n) (m : Monomial (K n)) (p : LogProblem nc (n + 1)) : Bool :=
   p.logs.all (· != 0) && (List.range p.ws.length).all fun j =>
     (normalPart m (K.split (p.ws.getD j 0 -
       logCombo (m.tower v) (p.coeffs.getD j []) p.logs)).2).size == 1
