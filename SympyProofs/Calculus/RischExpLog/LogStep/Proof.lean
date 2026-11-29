@@ -461,7 +461,7 @@ theorem squarefree_stepShape_d [CharZero R] (gs : List (K R (nc + (n + 1)))) :
   have hE := normalPart_ne_zero m (commonDen_ne_zero gs)
   have h := sqfPart_spec (toPolynomial_ne_zero.mpr hE)
   change Squarefree (Bridge.toPolynomial (normalPart m (commonDen gs) /
-    DensePoly.gcd (normalPart m (commonDen gs)) (normalPart m (commonDen gs)).derivative))
+    gcdMonic (normalPart m (commonDen gs)) (normalPart m (commonDen gs)).derivative))
   rw [squarefree_iff_mult h.2.2.1]
   intro t
   rw [h.2.2.2 t]

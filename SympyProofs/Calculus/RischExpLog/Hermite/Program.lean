@@ -2,6 +2,7 @@ module
 
 public import SympyProofs.Calculus.RischExpLog.Monomial.Program
 public import SympyProofs.Calculus.RischExpLog.Step.Proof
+public import SympyProofs.Calculus.RischExpLog.Gcd.Program
 
 /-! Hermite reduction at one step. An element `f` of `F(θ)`, read through `split` as `N / D`, is
 written `f = D g + h + r`:
@@ -31,7 +32,7 @@ def polyPow (v : DensePoly (K R n)) : ℕ → DensePoly (K R n)
 
 /-- Whether `p` and `q` are coprime: their gcd is a nonzero constant. -/
 def coprime (p q : DensePoly (K R n)) : Bool :=
-  (DensePoly.gcd p q).size == 1
+  (gcdMonic p q).size == 1
 
 /-- `(b, c)` with `b p + c q = r` and `b` reduced modulo `q`, when `p` and `q` are coprime. Hex's
 extended Euclidean algorithm with monic remainders gives `u p ≡ g` modulo `q`. When the gcd `g` is
@@ -48,14 +49,14 @@ def yunLoop : ℕ → DensePoly (K R n) → DensePoly (K R n) → List (DensePol
   | 0, _, _ => []
   | fuel + 1, b, d =>
     if b.size ≤ 1 then [] else
-    let g := DensePoly.gcd b d
+    let g := gcdMonic b d
     let b' := b / g
     g :: yunLoop fuel b' (d / g - b'.derivative)
 
 /-- Yun's squarefree factorization `[d₁, d₂, …]` of `f`: `f` is `∏ dᵢ^i` up to a constant. Its
 uses check what they need. -/
 def yun (f : DensePoly (K R n)) : List (DensePoly (K R n)) :=
-  let a := DensePoly.gcd f f.derivative
+  let a := gcdMonic f f.derivative
   let b := f / a
   yunLoop f.size b (f.derivative / a - b.derivative)
 

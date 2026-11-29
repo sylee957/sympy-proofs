@@ -89,7 +89,7 @@ def gcdMod : ℕ → DensePoly (K R n) → DensePoly (DensePoly (K R n)) →
     if P.size ≤ 1 then [] else
     let q := reduceMod P q
     if q.size == 0 then [(P, reduceMod P p)] else
-    let g := DensePoly.gcd q.leadingCoeff P
+    let g := gcdMonic q.leadingCoeff P
     if g.size ≤ 1 then
       let e := DensePoly.xgcd q.leadingCoeff P
       let q' := scaleMod P (DensePoly.scale (e.gcd.coeff 0)⁻¹ e.left % P) q
@@ -148,7 +148,7 @@ def logPart (w : Fin ng → K R n) (m : Monomial (K R n)) (a d : DensePoly (K R 
   if r == 0 then .failed else
   let r := DensePoly.scale r.leadingCoeff⁻¹ r
   if !(r.toArray.all fun c => K.der w c == 0) then .nonconstant else
-  let Q := r / DensePoly.gcd r r.derivative
+  let Q := r / gcdMonic r r.derivative
   match logTerms w m (gcdMod (Q.size + gθ.size + 1) Q dθ gθ) with
   | none => .failed
   | some (ts, L) =>

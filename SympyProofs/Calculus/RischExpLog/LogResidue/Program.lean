@@ -32,14 +32,14 @@ not constant. -/
 def refineBy (a : DensePoly (K R n)) (pieces : List (DensePoly (K R n))) :
     List (DensePoly (K R n)) :=
   pieces.flatMap fun Q =>
-    let g := DensePoly.gcd Q a
+    let g := gcdMonic Q a
     [g, Q / g].filter fun P => 1 < P.size
 
 /-- `p, gcd(p, ∂p), …` while not constant: the roots of the `i`th are the roots of `p` of
 multiplicity above `i`. -/
 def multChain : ℕ → DensePoly (K R n) → List (DensePoly (K R n))
   | 0, _ => []
-  | fuel + 1, p => if p.size ≤ 1 then [] else p :: multChain fuel (DensePoly.gcd p p.derivative)
+  | fuel + 1, p => if p.size ≤ 1 then [] else p :: multChain fuel (gcdMonic p p.derivative)
 
 /-- The chains of the numerators and denominators of the `ℓₖ`. -/
 def refiners (logs : List (K R (n + 1))) : List (DensePoly (K R n)) :=

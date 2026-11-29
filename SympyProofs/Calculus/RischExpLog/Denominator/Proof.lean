@@ -424,22 +424,22 @@ theorem polyVal_polyPow (v : DensePoly (K R (nc + n))) (i : ℕ) :
   rw [polyVal, toPolynomial_polyPow, Polynomial.map_pow, polyVal]
 
 theorem polyVal_gcd_associated [DecidableEq (Model k n)] (p q : DensePoly (K R (nc + n))) :
-    Associated (polyVal k (DensePoly.gcd p q))
+    Associated (polyVal k (gcdMonic p q))
       (EuclideanDomain.gcd (polyVal k p) (polyVal k q)) := by
   rw [polyVal, polyVal, polyVal, gcd_map]
-  exact (Bridge.toPolynomial_gcd_associated p q).map (Polynomial.mapRingHom (K.val k))
+  exact (toPolynomial_gcdMonic_associated p q).map (Polynomial.mapRingHom (K.val k))
 
 omit [DecidableEq R] [PolyGcd R] in
 theorem toPolynomial_gcd_ne_zero_right [DecidableEq R] [PolyGcd R]
     {p q : DensePoly (K R (nc + n))}
     (hq : q ≠ 0) :
-    Bridge.toPolynomial (DensePoly.gcd p q) ≠ 0 := fun h0 =>
+    Bridge.toPolynomial (gcdMonic p q) ≠ 0 := fun h0 =>
   toPolynomial_ne_zero.mpr hq (zero_dvd_iff.mp (h0 ▸ toPolynomial_gcd_dvd_right p q))
 
-theorem gcd_ne_zero_right {p q : DensePoly (K R (nc + n))} (hq : q ≠ 0) : DensePoly.gcd p q ≠ 0 :=
+theorem gcd_ne_zero_right {p q : DensePoly (K R (nc + n))} (hq : q ≠ 0) : gcdMonic p q ≠ 0 :=
   toPolynomial_ne_zero.mp (toPolynomial_gcd_ne_zero_right hq)
 
-theorem gcd_ne_zero_left {p q : DensePoly (K R (nc + n))} (hp : p ≠ 0) : DensePoly.gcd p q ≠ 0 :=
+theorem gcd_ne_zero_left {p q : DensePoly (K R (nc + n))} (hp : p ≠ 0) : gcdMonic p q ≠ 0 :=
   toPolynomial_ne_zero.mp (toPolynomial_gcd_ne_zero (toPolynomial_ne_zero.mpr hp))
 
 /-- An exact quotient of a nonzero polynomial is nonzero. -/
@@ -491,7 +491,7 @@ theorem mult_polyVal_mul {p q : DensePoly (K R (nc + n))} (hp : p ≠ 0) (hq : q
 
 theorem mult_polyVal_gcd {p q : DensePoly (K R (nc + n))} (hp : p ≠ 0) (hq : q ≠ 0)
     (t : AlgebraicClosure (Model k n)) :
-    mult t (polyVal k (DensePoly.gcd p q)) =
+    mult t (polyVal k (gcdMonic p q)) =
       min (mult t (polyVal k p)) (mult t (polyVal k q)) := by
   classical
   rw [mult_eq_of_associated (polyVal_gcd_associated k p q),
@@ -508,7 +508,7 @@ variable [CharZero (Model k n)]
 /-- `gcd(p, ∂p)` lowers every multiplicity by one. -/
 theorem mult_polyVal_gcd_derivative {p : DensePoly (K R (nc + n))} (hp : p ≠ 0)
     (t : AlgebraicClosure (Model k n)) :
-    mult t (polyVal k (DensePoly.gcd p p.derivative)) = mult t (polyVal k p) - 1 := by
+    mult t (polyVal k (gcdMonic p p.derivative)) = mult t (polyVal k p) - 1 := by
   by_cases hd : p.derivative = 0
   · classical
     have ha := polyVal_gcd_associated k p p.derivative
@@ -519,10 +519,10 @@ theorem mult_polyVal_gcd_derivative {p : DensePoly (K R (nc + n))} (hp : p ≠ 0
   · rw [mult_polyVal_gcd k hp hd, polyVal_derivative, mult_derivative_min]
 
 theorem simplePart_parts {d : DensePoly (K R (nc + n))} (hd : d ≠ 0) :
-    let g := DensePoly.gcd d d.derivative
+    let g := gcdMonic d d.derivative
     g ≠ 0 ∧ Bridge.toPolynomial g ∣ Bridge.toPolynomial d ∧ d / g ≠ 0 ∧
-      DensePoly.gcd (d / g) g ≠ 0 ∧
-      Bridge.toPolynomial (DensePoly.gcd (d / g) g) ∣ Bridge.toPolynomial (d / g) :=
+      gcdMonic (d / g) g ≠ 0 ∧
+      Bridge.toPolynomial (gcdMonic (d / g) g) ∣ Bridge.toPolynomial (d / g) :=
   have hg0 := gcd_ne_zero_left (q := d.derivative) hd
   have hgd := toPolynomial_gcd_dvd_left d d.derivative
   have hs0 := div_ne_zero_of_dvd hd hg0 hgd
@@ -622,7 +622,7 @@ theorem normalizerProd_ne_zero {A B d₁ : DensePoly (K R (nc + n))} (hd₁ : d�
   | [] => dense_one_ne_zero
   | c :: ns => by
     have ih := normalizerProd_ne_zero (A := A) (B := B) hd₁ ns
-    change polyPow (DensePoly.gcd (A - DensePoly.scale (c : K R (nc + n)) B) d₁) c *
+    change polyPow (gcdMonic (A - DensePoly.scale (c : K R (nc + n)) B) d₁) c *
       normalizerProd A B d₁ ns ≠ 0
     refine toPolynomial_ne_zero.mp ?_
     rw [Bridge.toPolynomial_mul, toPolynomial_polyPow]
@@ -632,12 +632,12 @@ theorem normalizerProd_ne_zero {A B d₁ : DensePoly (K R (nc + n))} (hd₁ : d�
 /-- Each factor `gcd(A − c B, d₁)ᶜ` divides the product. -/
 theorem factor_dvd_normalizerProd (A B d₁ : DensePoly (K R (nc + n))) {c : ℕ} :
     ∀ {ns : List ℕ}, c ∈ ns →
-      polyVal k (DensePoly.gcd (A - DensePoly.scale (c : K R (nc + n)) B) d₁) ^ c ∣
+      polyVal k (gcdMonic (A - DensePoly.scale (c : K R (nc + n)) B) d₁) ^ c ∣
         polyVal k (normalizerProd A B d₁ ns)
   | [], h => absurd h List.not_mem_nil
   | c' :: ns, h => by
     change _ ∣ polyVal k (polyPow
-        (DensePoly.gcd (A - DensePoly.scale (c' : K R (nc + n)) B) d₁) c' *
+        (gcdMonic (A - DensePoly.scale (c' : K R (nc + n)) B) d₁) c' *
       normalizerProd A B d₁ ns)
     rw [polyVal_mul, polyVal_polyPow]
     rcases List.mem_cons.mp h with rfl | h
@@ -730,12 +730,12 @@ theorem commonDen_spec : ∀ gs : List (K R (nc + (n + 1))), commonDen gs ≠ 0 
     obtain ⟨e', he'⟩ := toPolynomial_gcd_dvd_left (commonDen gs) (K.split g).2
     have hT : Bridge.toPolynomial (commonDen (g :: gs)) = Bridge.toPolynomial (commonDen gs) *
         (Bridge.toPolynomial (K.split g).2 /
-          Bridge.toPolynomial (DensePoly.gcd (commonDen gs) (K.split g).2)) := by
+          Bridge.toPolynomial (gcdMonic (commonDen gs) (K.split g).2)) := by
       change Bridge.toPolynomial (commonDen gs *
-        ((K.split g).2 / DensePoly.gcd (commonDen gs) (K.split g).2)) = _
+        ((K.split g).2 / gcdMonic (commonDen gs) (K.split g).2)) = _
       rw [Bridge.toPolynomial_mul, toPolynomial_div hG0 hGd]
     have hq0 : Bridge.toPolynomial (K.split g).2 /
-        Bridge.toPolynomial (DensePoly.gcd (commonDen gs) (K.split g).2) ≠ 0 := fun h0 => by
+        Bridge.toPolynomial (gcdMonic (commonDen gs) (K.split g).2) ≠ 0 := fun h0 => by
       have := EuclideanDomain.mul_div_cancel' hG0 hGd
       rw [h0, mul_zero] at this
       exact toPolynomial_ne_zero.mpr hd this.symm
@@ -892,7 +892,7 @@ theorem weakNormalizer_spec [CharZero R] [RationalRelations (K R nc)]
     have hrc := resultant_eval_eq_zero k hd₁0 hβd hβAB
     have hmem : c ∈ (resNatRoots (nc := nc) d₁ A B).filter (0 < ·) :=
       List.mem_filter.mpr ⟨resNatRoots_mem hr0 hrc, by simpa using hc⟩
-    have hPg : P ∣ polyVal k (DensePoly.gcd (A - DensePoly.scale (c : K R (nc + n)) B) d₁) := by
+    have hPg : P ∣ polyVal k (gcdMonic (A - DensePoly.scale (c : K R (nc + n)) B) d₁) := by
       classical
       refine dvd_trans ?_ (polyVal_gcd_associated k _ _).symm.dvd
       refine EuclideanDomain.dvd_gcd ?_ hPd
@@ -903,9 +903,9 @@ theorem weakNormalizer_spec [CharZero R] [RationalRelations (K R nc)]
 /-- `gcd(p, ∂p) ∣ gcd(e, ∂e)` when `p ∣ e`. -/
 theorem gcd_derivative_dvd {p e : DensePoly (K R (nc + n))}
     (hpe : Bridge.toPolynomial p ∣ Bridge.toPolynomial e) :
-    Bridge.toPolynomial (DensePoly.gcd p p.derivative) ∣
-      Bridge.toPolynomial (DensePoly.gcd e e.derivative) := by
-  refine dvd_trans ?_ (Bridge.toPolynomial_gcd_associated e e.derivative).symm.dvd
+    Bridge.toPolynomial (gcdMonic p p.derivative) ∣
+      Bridge.toPolynomial (gcdMonic e e.derivative) := by
+  refine dvd_trans ?_ (toPolynomial_gcdMonic_associated e e.derivative).symm.dvd
   refine EuclideanDomain.dvd_gcd ((toPolynomial_gcd_dvd_left p _).trans hpe) ?_
   obtain ⟨w, hw⟩ := hpe
   have h1 := toPolynomial_gcd_dvd_right p p.derivative
@@ -916,10 +916,10 @@ theorem gcd_derivative_dvd {p e : DensePoly (K R (nc + n))}
 theorem normalDen_parts (f : K R (nc + (n + 1))) (gs : List (K R (nc + (n + 1)))) :
     let d := normalPart m (K.split f).2
     let e := normalPart m (commonDen gs)
-    d ≠ 0 ∧ e ≠ 0 ∧ DensePoly.gcd d e ≠ 0 ∧ DensePoly.gcd e e.derivative ≠ 0 ∧
-      DensePoly.gcd (DensePoly.gcd d e) (DensePoly.gcd d e).derivative ≠ 0 ∧
-      Bridge.toPolynomial (DensePoly.gcd (DensePoly.gcd d e) (DensePoly.gcd d e).derivative) ∣
-        Bridge.toPolynomial (DensePoly.gcd e e.derivative) :=
+    d ≠ 0 ∧ e ≠ 0 ∧ gcdMonic d e ≠ 0 ∧ gcdMonic e e.derivative ≠ 0 ∧
+      gcdMonic (gcdMonic d e) (gcdMonic d e).derivative ≠ 0 ∧
+      Bridge.toPolynomial (gcdMonic (gcdMonic d e) (gcdMonic d e).derivative) ∣
+        Bridge.toPolynomial (gcdMonic e e.derivative) :=
   have hd := normalPart_ne_zero m (split_snd_ne_zero f)
   have he := normalPart_ne_zero m (commonDen_ne_zero gs)
   have hp := gcd_ne_zero_left (q := normalPart m (commonDen gs)) hd

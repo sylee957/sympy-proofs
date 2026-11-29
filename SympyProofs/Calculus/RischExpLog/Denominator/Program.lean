@@ -33,14 +33,14 @@ variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [Normalize
 /-- The product of the factors of multiplicity one of `d`: with `g = gcd(d, ∂d)`, the squarefree
 part `d / g` divided by its common factors with `g`. -/
 def simplePart (d : DensePoly (K R n)) : DensePoly (K R n) :=
-  let g := DensePoly.gcd d d.derivative
+  let g := gcdMonic d d.derivative
   let s := d / g
-  s / DensePoly.gcd s g
+  s / gcdMonic s g
 
 /-- `∏ₙ gcd(A − n B, d₁)ⁿ` over the natural numbers `ns`. -/
 def normalizerProd (A B d₁ : DensePoly (K R n)) (ns : List ℕ) : DensePoly (K R n) :=
   ns.foldr (fun (c : ℕ) acc =>
-    polyPow (DensePoly.gcd (A - DensePoly.scale (c : K R n) B) d₁) c * acc) 1
+    polyPow (gcdMonic (A - DensePoly.scale (c : K R n) B) d₁) c * acc) 1
 
 /-- The weak normalizer `q` of `f`: the product of `gcd(A − c B, d₁)ᶜ` over the positive
 candidates `c` of `resNatRoots`, among which are the positive integer residues at the simple
@@ -59,7 +59,7 @@ def normalPart (m : Monomial (K R n)) (d : DensePoly (K R n)) : DensePoly (K R n
 
 /-- A common denominator of the `gⱼ`: the lcm of their denominators. -/
 def commonDen (gs : List (K R (n + 1))) : DensePoly (K R n) :=
-  gs.foldr (fun g e => e * ((K.split g).2 / DensePoly.gcd e (K.split g).2)) 1
+  gs.foldr (fun g e => e * ((K.split g).2 / gcdMonic e (K.split g).2)) 1
 
 /-- The normal denominator `h = gcd(e, ∂e) / gcd(p, ∂p)`, with `d` and `e` the normal parts of the
 denominators of `f` and of the `gⱼ`, and `p = gcd(d, e)`. -/
@@ -67,8 +67,8 @@ def normalDen (m : Monomial (K R n)) (f : K R (n + 1)) (gs : List (K R (n + 1)))
     DensePoly (K R n) :=
   let d := normalPart m (K.split f).2
   let e := normalPart m (commonDen gs)
-  let p := DensePoly.gcd d e
-  DensePoly.gcd e e.derivative / DensePoly.gcd p p.derivative
+  let p := gcdMonic d e
+  gcdMonic e e.derivative / gcdMonic p p.derivative
 
 /-- `y′ + f y = Σⱼ cⱼ gⱼ` after weak normalization and the normal denominator. Every solution is
 `y = z / (h q)`, where `z` solves `a z′ + b z = Σⱼ cⱼ Gⱼ` and has no normal pole. -/

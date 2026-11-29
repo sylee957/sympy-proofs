@@ -1522,28 +1522,28 @@ theorem bezoutAll_isSome {b a : DensePoly (K R (nc + n))}
     exact ⟨p :: ps, by simp [bezoutAll, hp, hps]⟩
 
 omit [Algebra (K R nc) k] in
-/-- Dividing by Hex's gcd leaves coprime polynomials. -/
+/-- Dividing by `gcdMonic` leaves coprime polynomials. -/
 theorem isCoprime_div_gcd {a b : DensePoly (K R (nc + n))} (ha : Bridge.toPolynomial a ≠ 0) :
-    IsCoprime (Bridge.toPolynomial (a / DensePoly.gcd a b))
-      (Bridge.toPolynomial (b / DensePoly.gcd a b)) := by
+    IsCoprime (Bridge.toPolynomial (a / gcdMonic a b))
+      (Bridge.toPolynomial (b / gcdMonic a b)) := by
   have hg0 := toPolynomial_gcd_ne_zero (q := b) ha
   obtain ⟨A, hA⟩ := toPolynomial_gcd_dvd_left a b
   obtain ⟨B, hB⟩ := toPolynomial_gcd_dvd_right a b
-  have hTA : Bridge.toPolynomial (a / DensePoly.gcd a b) = A := by
+  have hTA : Bridge.toPolynomial (a / gcdMonic a b) = A := by
     rw [toPolynomial_div hg0 ⟨A, hA⟩, hA, mul_div_cancel_left₀ _ hg0]
-  have hTB : Bridge.toPolynomial (b / DensePoly.gcd a b) = B := by
+  have hTB : Bridge.toPolynomial (b / gcdMonic a b) = B := by
     rw [toPolynomial_div hg0 ⟨B, hB⟩, hB, mul_div_cancel_left₀ _ hg0]
   rw [hTA, hTB, ← EuclideanDomain.gcd_isUnit_iff]
-  have he : Bridge.toPolynomial (DensePoly.gcd a b) * EuclideanDomain.gcd A B ∣
-      Bridge.toPolynomial (DensePoly.gcd a b) := by
-    refine dvd_trans ?_ (Bridge.toPolynomial_gcd_associated a b).symm.dvd
+  have he : Bridge.toPolynomial (gcdMonic a b) * EuclideanDomain.gcd A B ∣
+      Bridge.toPolynomial (gcdMonic a b) := by
+    refine dvd_trans ?_ (toPolynomial_gcdMonic_associated a b).symm.dvd
     refine EuclideanDomain.dvd_gcd ?_ ?_
     · rw [hA]
       exact mul_dvd_mul_left _ (EuclideanDomain.gcd_dvd_left A B)
     · rw [hB]
       exact mul_dvd_mul_left _ (EuclideanDomain.gcd_dvd_right A B)
-  have h1 : Bridge.toPolynomial (DensePoly.gcd a b) * EuclideanDomain.gcd A B ∣
-      Bridge.toPolynomial (DensePoly.gcd a b) * 1 := by rwa [mul_one]
+  have h1 : Bridge.toPolynomial (gcdMonic a b) * EuclideanDomain.gcd A B ∣
+      Bridge.toPolynomial (gcdMonic a b) * 1 := by rwa [mul_one]
   exact isUnit_of_dvd_one ((mul_dvd_mul_iff_left hg0).mp h1)
 
 /-- The right side split by Bézout: `Σⱼ cⱼ Gⱼ = (Σⱼ cⱼ rⱼ) b + (Σⱼ cⱼ sⱼ) a`. -/
@@ -1741,7 +1741,7 @@ theorem spde_exact {solve : K R (nc + n) → List (K R (nc + n)) → Solution R 
   | succ fuel ih =>
     intro a b Gs N ha hN
     simp only [spde]
-    obtain ⟨g, hg⟩ : ∃ g, DensePoly.gcd a b = g := ⟨_, rfl⟩
+    obtain ⟨g, hg⟩ : ∃ g, gcdMonic a b = g := ⟨_, rfl⟩
     have hg0 : Bridge.toPolynomial g ≠ 0 := hg ▸ toPolynomial_gcd_ne_zero ha
     obtain ⟨A, hA⟩ := hg ▸ toPolynomial_gcd_dvd_left a b
     obtain ⟨B, hB⟩ := hg ▸ toPolynomial_gcd_dvd_right a b

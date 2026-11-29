@@ -1,6 +1,7 @@
 module
 
 public import SympyProofs.Calculus.RischExpLog.Hermite.Program
+public import SympyProofs.Calculus.RischExpLog.Gcd.Proof
 public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
 public import Mathlib.FieldTheory.Perfect
 
@@ -162,27 +163,27 @@ theorem size_le_one_iff {p : DensePoly F} :
   omega
 
 theorem toPolynomial_gcd_dvd_left (p q : DensePoly F) :
-    Bridge.toPolynomial (DensePoly.gcd p q) ∣ Bridge.toPolynomial p :=
-  Bridge.toPolynomial_dvd (DensePoly.gcd_dvd_left p q)
+    Bridge.toPolynomial (gcdMonic p q) ∣ Bridge.toPolynomial p :=
+  toPolynomial_gcdMonic_dvd_left p q
 
 theorem toPolynomial_gcd_dvd_right (p q : DensePoly F) :
-    Bridge.toPolynomial (DensePoly.gcd p q) ∣ Bridge.toPolynomial q :=
-  Bridge.toPolynomial_dvd (DensePoly.gcd_dvd_right p q)
+    Bridge.toPolynomial (gcdMonic p q) ∣ Bridge.toPolynomial q :=
+  toPolynomial_gcdMonic_dvd_right p q
 
 theorem toPolynomial_gcd_ne_zero {p q : DensePoly F} (hp : Bridge.toPolynomial p ≠ 0) :
-    Bridge.toPolynomial (DensePoly.gcd p q) ≠ 0 := fun h0 =>
+    Bridge.toPolynomial (gcdMonic p q) ≠ 0 := fun h0 =>
   hp (zero_dvd_iff.mp (h0 ▸ toPolynomial_gcd_dvd_left p q))
 
 theorem mult_toPolynomial_gcd {p q : DensePoly F} (hp : Bridge.toPolynomial p ≠ 0)
     (hq : Bridge.toPolynomial q ≠ 0) (t : AlgebraicClosure F) :
-    mult t (Bridge.toPolynomial (DensePoly.gcd p q)) =
+    mult t (Bridge.toPolynomial (gcdMonic p q)) =
       min (mult t (Bridge.toPolynomial p)) (mult t (Bridge.toPolynomial q)) := by
-  rw [mult_eq_of_associated (Bridge.toPolynomial_gcd_associated p q), mult_gcd hp hq]
+  rw [mult_eq_of_associated (toPolynomial_gcdMonic_associated p q), mult_gcd hp hq]
 
 theorem mult_toPolynomial_gcd_zero {p q : DensePoly F} (hq : Bridge.toPolynomial q = 0)
     (t : AlgebraicClosure F) :
-    mult t (Bridge.toPolynomial (DensePoly.gcd p q)) = mult t (Bridge.toPolynomial p) := by
-  rw [mult_eq_of_associated (Bridge.toPolynomial_gcd_associated p q), hq,
+    mult t (Bridge.toPolynomial (gcdMonic p q)) = mult t (Bridge.toPolynomial p) := by
+  rw [mult_eq_of_associated (toPolynomial_gcdMonic_associated p q), hq,
     EuclideanDomain.gcd_zero_right]
 
 end Dense
@@ -242,9 +243,9 @@ theorem yunLoop_spec (M : AlgebraicClosure (K R n) → ℕ) :
       omega
     · rename_i hsize
       dsimp only
-      have hG0 : Bridge.toPolynomial (DensePoly.gcd b d) ≠ 0 := toPolynomial_gcd_ne_zero hb
+      have hG0 : Bridge.toPolynomial (gcdMonic b d) ≠ 0 := toPolynomial_gcd_ne_zero hb
       -- the gcd has as simple roots the roots of multiplicity `k`
-      have hGm : ∀ t, mult t (Bridge.toPolynomial (DensePoly.gcd b d)) =
+      have hGm : ∀ t, mult t (Bridge.toPolynomial (gcdMonic b d)) =
           if M t = k then 1 else 0 := by
         intro t
         by_cases hD0 : Bridge.toPolynomial d = 0
@@ -269,9 +270,9 @@ theorem yunLoop_spec (M : AlgebraicClosure (K R n) → ℕ) :
           split_ifs at * <;> omega
       obtain ⟨B₁, hB₁⟩ := toPolynomial_gcd_dvd_left b d
       obtain ⟨C₁, hC₁⟩ := toPolynomial_gcd_dvd_right b d
-      have hTb' : Bridge.toPolynomial (b / DensePoly.gcd b d) = B₁ := by
+      have hTb' : Bridge.toPolynomial (b / gcdMonic b d) = B₁ := by
         rw [toPolynomial_div hG0 ⟨B₁, hB₁⟩, hB₁, mul_div_cancel_left₀ _ hG0]
-      have hTc : Bridge.toPolynomial (d / DensePoly.gcd b d) = C₁ := by
+      have hTc : Bridge.toPolynomial (d / gcdMonic b d) = C₁ := by
         rw [toPolynomial_div hG0 ⟨C₁, hC₁⟩, hC₁, mul_div_cancel_left₀ _ hG0]
       have hB₁0 : B₁ ≠ 0 := by
         rintro rfl
@@ -293,8 +294,8 @@ theorem yunLoop_spec (M : AlgebraicClosure (K R n) → ℕ) :
         rw [← hP', hPm t, hB₁m t] at this
         split_ifs at this <;> omega
       have hid : P' * (C₁ - derivative B₁) = B₁ * derivative P' := by
-        have h1 : Bridge.toPolynomial (DensePoly.gcd b d) * (P * C₁) =
-            Bridge.toPolynomial (DensePoly.gcd b d) * (B₁ * derivative P) := by
+        have h1 : Bridge.toPolynomial (gcdMonic b d) * (P * C₁) =
+            Bridge.toPolynomial (gcdMonic b d) * (B₁ * derivative P) := by
           rw [hC₁, hB₁] at hPd
           linear_combination hPd
         have h2 := mul_left_cancel₀ hG0 h1
@@ -302,8 +303,8 @@ theorem yunLoop_spec (M : AlgebraicClosure (K R n) → ℕ) :
         have h3 : B₁ * (P' * C₁) = B₁ * (derivative B₁ * P' + B₁ * derivative P') := by
           linear_combination h2
         linear_combination mul_left_cancel₀ hB₁0 h3
-      obtain ⟨hIH1, hIH2⟩ := ih (k + 1) (b / DensePoly.gcd b d)
-        (d / DensePoly.gcd b d - (b / DensePoly.gcd b d).derivative) P'
+      obtain ⟨hIH1, hIH2⟩ := ih (k + 1) (b / gcdMonic b d)
+        (d / gcdMonic b d - (b / gcdMonic b d).derivative) P'
         (by rw [hTb']; exact hB₁0) hP'0 (fun t => by rw [hTb', hB₁m t]) hP'm
         (by rw [Bridge.toPolynomial_sub, Bridge.toPolynomial_derivative, hTc, hTb']; exact hid)
         (fun t => by have := hfuel t; omega)
@@ -327,15 +328,15 @@ theorem yunLoop_spec (M : AlgebraicClosure (K R n) → ℕ) :
 by one, and the squarefree part, its nonzero cofactor in `f`, has each root of `f` as a simple
 root. -/
 theorem sqfPart_spec {f : DensePoly (K R n)} (hf : Bridge.toPolynomial f ≠ 0) :
-    (∀ t, mult t (Bridge.toPolynomial (DensePoly.gcd f f.derivative)) =
+    (∀ t, mult t (Bridge.toPolynomial (gcdMonic f f.derivative)) =
       mult t (Bridge.toPolynomial f) - 1) ∧
-      Bridge.toPolynomial f = Bridge.toPolynomial (DensePoly.gcd f f.derivative) *
-        Bridge.toPolynomial (f / DensePoly.gcd f f.derivative) ∧
-      Bridge.toPolynomial (f / DensePoly.gcd f f.derivative) ≠ 0 ∧
-      ∀ t, mult t (Bridge.toPolynomial (f / DensePoly.gcd f f.derivative)) =
+      Bridge.toPolynomial f = Bridge.toPolynomial (gcdMonic f f.derivative) *
+        Bridge.toPolynomial (f / gcdMonic f f.derivative) ∧
+      Bridge.toPolynomial (f / gcdMonic f f.derivative) ≠ 0 ∧
+      ∀ t, mult t (Bridge.toPolynomial (f / gcdMonic f f.derivative)) =
         if 1 ≤ mult t (Bridge.toPolynomial f) then 1 else 0 := by
-  have hA0 : Bridge.toPolynomial (DensePoly.gcd f f.derivative) ≠ 0 := toPolynomial_gcd_ne_zero hf
-  have hAm : ∀ t, mult t (Bridge.toPolynomial (DensePoly.gcd f f.derivative)) =
+  have hA0 : Bridge.toPolynomial (gcdMonic f f.derivative) ≠ 0 := toPolynomial_gcd_ne_zero hf
+  have hAm : ∀ t, mult t (Bridge.toPolynomial (gcdMonic f f.derivative)) =
       mult t (Bridge.toPolynomial f) - 1 := by
     intro t
     by_cases h' : derivative (Bridge.toPolynomial f) = 0
@@ -344,7 +345,7 @@ theorem sqfPart_spec {f : DensePoly (K R n)} (hf : Bridge.toPolynomial f ≠ 0) 
     · rw [mult_toPolynomial_gcd hf (by rwa [Bridge.toPolynomial_derivative]),
         Bridge.toPolynomial_derivative, mult_derivative_min]
   obtain ⟨B₁, hB₁⟩ := toPolynomial_gcd_dvd_left f f.derivative
-  have hTb : Bridge.toPolynomial (f / DensePoly.gcd f f.derivative) = B₁ := by
+  have hTb : Bridge.toPolynomial (f / gcdMonic f f.derivative) = B₁ := by
     rw [toPolynomial_div hA0 ⟨B₁, hB₁⟩, hB₁, mul_div_cancel_left₀ _ hA0]
   have hB₁0 : B₁ ≠ 0 := by
     rintro rfl
@@ -364,16 +365,16 @@ theorem yun_spec {f : DensePoly (K R n)} (hf : Bridge.toPolynomial f ≠ 0) :
       ∀ t, mult t (Bridge.toPolynomial (yun f)[j]) =
         if mult t (Bridge.toPolynomial f) = j + 1 then 1 else 0) ∧
       ∀ t, mult t (Bridge.toPolynomial f) ≤ (yun f).length := by
-  have hA0 : Bridge.toPolynomial (DensePoly.gcd f f.derivative) ≠ 0 := toPolynomial_gcd_ne_zero hf
+  have hA0 : Bridge.toPolynomial (gcdMonic f f.derivative) ≠ 0 := toPolynomial_gcd_ne_zero hf
   obtain ⟨hAm, hB₁, hB₁0, hB₁m⟩ := sqfPart_spec hf
-  generalize hTb : Bridge.toPolynomial (f / DensePoly.gcd f f.derivative) = B₁ at hB₁ hB₁0 hB₁m
+  generalize hTb : Bridge.toPolynomial (f / gcdMonic f f.derivative) = B₁ at hB₁ hB₁0 hB₁m
   obtain ⟨C₁, hC₁⟩ := toPolynomial_gcd_dvd_right f f.derivative
   rw [Bridge.toPolynomial_derivative] at hC₁
-  have hTc : Bridge.toPolynomial (f.derivative / DensePoly.gcd f f.derivative) = C₁ := by
+  have hTc : Bridge.toPolynomial (f.derivative / gcdMonic f f.derivative) = C₁ := by
     rw [toPolynomial_div hA0 ⟨C₁, by rw [Bridge.toPolynomial_derivative, hC₁]⟩,
       Bridge.toPolynomial_derivative, hC₁, mul_div_cancel_left₀ _ hA0]
-  have hid : Bridge.toPolynomial (DensePoly.gcd f f.derivative) * (C₁ - derivative B₁) =
-      B₁ * derivative (Bridge.toPolynomial (DensePoly.gcd f f.derivative)) := by
+  have hid : Bridge.toPolynomial (gcdMonic f f.derivative) * (C₁ - derivative B₁) =
+      B₁ * derivative (Bridge.toPolynomial (gcdMonic f f.derivative)) := by
     have := congrArg derivative hB₁
     rw [derivative_mul, hC₁] at this
     linear_combination this
@@ -382,9 +383,9 @@ theorem yun_spec {f : DensePoly (K R n)} (hf : Bridge.toPolynomial f ≠ 0) :
     rw [Bridge.natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one] at h1
     omega
   obtain ⟨h1, h2⟩ := yunLoop_spec (fun t => mult t (Bridge.toPolynomial f)) f.size 1
-    (f / DensePoly.gcd f f.derivative)
-    (f.derivative / DensePoly.gcd f f.derivative - (f / DensePoly.gcd f f.derivative).derivative)
-    (Bridge.toPolynomial (DensePoly.gcd f f.derivative)) (by rw [hTb]; exact hB₁0) hA0
+    (f / gcdMonic f f.derivative)
+    (f.derivative / gcdMonic f f.derivative - (f / gcdMonic f f.derivative).derivative)
+    (Bridge.toPolynomial (gcdMonic f f.derivative)) (by rw [hTb]; exact hB₁0) hA0
     (fun t => by rw [hTb, hB₁m t]) hAm
     (by rw [Bridge.toPolynomial_sub, Bridge.toPolynomial_derivative, hTc, hTb]; exact hid) hfuel
   unfold yun

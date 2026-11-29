@@ -3,6 +3,7 @@ module
 public import SympyProofs.Calculus.RischExpLog.Eval.Proof
 public import SympyProofs.Calculus.RischExpLog.Resultant.Proof
 public import SympyProofs.Calculus.RischExpLog.Solve.Program
+public import SympyProofs.Calculus.RischExpLog.Gcd.Program
 
 /-! Every variable at a point, and the natural roots of `res_θ(d, A − z B)` from its values at
 two points.
@@ -74,7 +75,7 @@ def resAtPoints {n : ℕ} (d A B : DensePoly (K R n)) : Option (DensePoly (K R 0
       if v₁ == v₀ then some r₀ else
       match resOf v₁ with
       | none => none
-      | some r₁ => some (DensePoly.gcd r₀ r₁)
+      | some r₁ => some (gcdMonic r₀ r₁)
   | _, _ => none
 
 /-- An element of `K R 0` in `K R k`. -/

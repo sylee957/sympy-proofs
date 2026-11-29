@@ -26,7 +26,7 @@ variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [Normalize
 
 /-- The squarefree part `f / gcd(f, ∂f)`, with each root of `f` once. -/
 def sqfPart (f : DensePoly (K R n)) : DensePoly (K R n) :=
-  f / DensePoly.gcd f f.derivative
+  f / gcdMonic f f.derivative
 
 /-- The shape of `g₁, …, gₘ ∈ F(θ)`: over the common denominator `M`, `d` is the squarefree part of
 the normal part of `M`, `S = M / d`, and `gᵢ = Pᵢ / M` with `Pᵢ = S Qᵢ + Rᵢ`. -/

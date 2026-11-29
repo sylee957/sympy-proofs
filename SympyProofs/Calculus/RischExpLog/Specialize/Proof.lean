@@ -257,13 +257,13 @@ theorem resOf_spec {v : DensePoly (K R 0) × DensePoly (K R 0) × DensePoly (K R
   exact ⟨by simpa using h0, resZ_eq _ _ _⟩
 
 /-- A root of both `p` and `q` is a root of their gcd. -/
-theorem eval_gcd_eq_zero {F : Type} [Field F] [DecidableEq F] [DensePoly.GcdLaws F]
+theorem eval_gcd_eq_zero {F : Type} [Field F] [DecidableEq F]
     {p q : DensePoly F} {a : F} (hp : (Bridge.toPolynomial p).eval a = 0)
     (hq : (Bridge.toPolynomial q).eval a = 0) :
-    (Bridge.toPolynomial (DensePoly.gcd p q)).eval a = 0 := by
+    (Bridge.toPolynomial (gcdMonic p q)).eval a = 0 := by
   have h1 : X - C a ∣ EuclideanDomain.gcd (Bridge.toPolynomial p) (Bridge.toPolynomial q) :=
     EuclideanDomain.dvd_gcd (dvd_iff_isRoot.mpr hp) (dvd_iff_isRoot.mpr hq)
-  exact dvd_iff_isRoot.mp (h1.trans (Bridge.toPolynomial_gcd_associated p q).symm.dvd)
+  exact dvd_iff_isRoot.mp (h1.trans (toPolynomial_gcdMonic_associated p q).symm.dvd)
 
 /-- `resAtPoints` is nonzero, and a natural root of the resultant is a root of it. -/
 theorem resAtPoints_spec {n : ℕ} {d A B : DensePoly (K R n)} {g : DensePoly (K R 0)}

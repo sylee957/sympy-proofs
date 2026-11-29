@@ -411,7 +411,7 @@ theorem gcdMod_spec :
       have hcop : IsCoprime (Bridge.toPolynomial (reduceMod P q).leadingCoeff)
           (Bridge.toPolynomial P) := by
         rw [← EuclideanDomain.gcd_isUnit_iff]
-        exact (Bridge.toPolynomial_gcd_associated _ P).isUnit_iff.mp
+        exact (toPolynomial_gcdMonic_associated _ P).isUnit_iff.mp
           (isUnit_of_size_le_one (toPolynomial_gcd_ne_zero hTc0) hg)
       obtain ⟨hC, hne⟩ := toPolynomial_of_size_one (xgcd_size_eq_one hcop)
       have hbez := Bridge.toPolynomial_xgcd_bezout_raw (reduceMod P q).leadingCoeff P
@@ -474,11 +474,11 @@ theorem gcdMod_spec :
     · -- the leading coefficient is a zero divisor: split `P`
       rename_i hg
       rw [not_le] at hg
-      have hg0 : Bridge.toPolynomial (DensePoly.gcd (reduceMod P q).leadingCoeff P) ≠ 0 :=
+      have hg0 : Bridge.toPolynomial (gcdMonic (reduceMod P q).leadingCoeff P) ≠ 0 :=
         toPolynomial_gcd_ne_zero hTc0
       have hgc := toPolynomial_gcd_dvd_left (reduceMod P q).leadingCoeff P
       have hgP := toPolynomial_gcd_dvd_right (reduceMod P q).leadingCoeff P
-      generalize hgdef : DensePoly.gcd (reduceMod P q).leadingCoeff P = g at hg0 hgc hgP hg
+      generalize hgdef : gcdMonic (reduceMod P q).leadingCoeff P = g at hg0 hgc hgP hg
       have hlc : g.leadingCoeff ≠ 0 :=
         DensePoly.leadingCoeff_ne_zero_of_pos_size g (by omega)
       have hTg' : Bridge.toPolynomial (DensePoly.scale g.leadingCoeff⁻¹ g) =

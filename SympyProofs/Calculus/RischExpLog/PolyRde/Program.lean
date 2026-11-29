@@ -193,7 +193,7 @@ def spde (solve : K R n → List (K R n) → Solution R nc n) (v : Fin ng → K 
     ℕ → DensePoly (K R n) → DensePoly (K R n) → List (DensePoly (K R n)) → ℕ → PolySolution R nc n
   | 0, _, _, _, _ => ⟨[], []⟩
   | fuel + 1, a, b, Gs, N =>
-    let g := DensePoly.gcd a b
+    let g := gcdMonic a b
     let a := a / g
     let b := b / g
     let Hs := Gs.map fun G => (G - G % g) / g

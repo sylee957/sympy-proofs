@@ -423,18 +423,18 @@ theorem logPart_ne_failed (hk : ConstantsAre k
   -- the squarefree part `Q` of `rm`
   obtain ⟨-, hQrm, hQ0, hQm⟩ := sqfPart_spec hrm0
   have hQpow : Bridge.toPolynomial rm ∣ Bridge.toPolynomial
-      (rm / DensePoly.gcd rm rm.derivative) ^ (Bridge.toPolynomial rm).natDegree := by
+      (rm / gcdMonic rm rm.derivative) ^ (Bridge.toPolynomial rm).natDegree := by
     refine (dvd_iff_mult_le hrm0 (pow_ne_zero _ hQ0)).mpr fun t => ?_
     rw [mult_pow hQ0, hQm t]
     have := mult_le_natDegree (p := Bridge.toPolynomial rm) t
     split_ifs with h1 <;> omega
-  have hQsep : (Bridge.toPolynomial (rm / DensePoly.gcd rm rm.derivative)).Separable := by
+  have hQsep : (Bridge.toPolynomial (rm / gcdMonic rm rm.derivative)).Separable := by
     refine PerfectField.separable_iff_squarefree.mpr ((squarefree_iff_mult hQ0).mpr fun t => ?_)
     rw [hQm t]
     split_ifs <;> omega
-  have hQrmdvd : Bridge.toPolynomial (rm / DensePoly.gcd rm rm.derivative) ∣
+  have hQrmdvd : Bridge.toPolynomial (rm / gcdMonic rm rm.derivative) ∣
       Bridge.toPolynomial rm := Dvd.intro_left _ hQrm.symm
-  generalize rm / DensePoly.gcd rm rm.derivative = Q at hQ0 hQpow hQsep hQrmdvd ⊢
+  generalize rm / gcdMonic rm rm.derivative = Q at hQ0 hQpow hQsep hQrmdvd ⊢
   -- Euclid's algorithm over `F[z]/(Q)`
   have hdF0 : (Bridge.toPolynomial d).map (K.val k) ≠ 0 :=
     Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hd)

@@ -137,16 +137,10 @@ theorem solveBezout_spec {p q r b c : DensePoly (K R (nc + n))}
 theorem coprime_spec {p q : DensePoly (K R (nc + n))} (h : coprime p q = true) :
     IsCoprime (Bridge.toPolynomial p) (Bridge.toPolynomial q) := by
   unfold coprime at h
-  rw [DensePoly.gcd_eq_xgcd_gcd] at h
   obtain ⟨hC, hne⟩ := toPolynomial_of_size_one (eq_of_beq h)
-  have hb := Bridge.toPolynomial_xgcd_bezout_raw p q
-  rw [hC] at hb
-  refine ⟨Polynomial.C ((DensePoly.xgcd p q).gcd.coeff 0)⁻¹ *
-      Bridge.toPolynomial (DensePoly.xgcd p q).left,
-    Polynomial.C ((DensePoly.xgcd p q).gcd.coeff 0)⁻¹ *
-      Bridge.toPolynomial (DensePoly.xgcd p q).right, ?_⟩
-  rw [mul_assoc, mul_assoc, ← mul_add, hb, ← Polynomial.C_mul, inv_mul_cancel₀ hne,
-    Polynomial.C_1]
+  refine EuclideanDomain.gcd_isUnit_iff.mp ((toPolynomial_gcdMonic_associated p q).isUnit_iff.mp ?_)
+  rw [hC]
+  exact Polynomial.isUnit_C.mpr (IsUnit.mk0 _ hne)
 
 section Reduction
 
@@ -390,7 +384,8 @@ theorem xgcd_size_eq_one {p q : DensePoly (K R (nc + n))}
 theorem coprime_eq_true {p q : DensePoly (K R (nc + n))}
     (h : IsCoprime (Bridge.toPolynomial p) (Bridge.toPolynomial q)) : coprime p q = true := by
   unfold coprime
-  rw [DensePoly.gcd_eq_xgcd_gcd, xgcd_size_eq_one h]
+  rw [size_eq_one_of_isUnit ((toPolynomial_gcdMonic_associated p q).isUnit_iff.mpr
+    (EuclideanDomain.gcd_isUnit_iff.mpr h))]
   rfl
 
 /-- `solveBezout` succeeds for coprime `p` and `q`: the gcd divides both, so it is a unit. -/

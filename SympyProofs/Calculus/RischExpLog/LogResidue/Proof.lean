@@ -163,7 +163,7 @@ theorem refineBy_spec (a D : DensePoly (K R (nc + n))) (Ps : List (DensePoly (K 
     have hgQ := toPolynomial_gcd_dvd_left Q a
     have hq0 := div_ne_zero_of_dvd hQ0 hg0 hgQ
     rw [← polyVal_mul_div k hg0 hgQ, map_mul] at hβ
-    have hmem : ∀ P, (P = DensePoly.gcd Q a ∨ P = Q / DensePoly.gcd Q a) → P ≠ 0 →
+    have hmem : ∀ P, (P = gcdMonic Q a ∨ P = Q / gcdMonic Q a) → P ≠ 0 →
         aeval β (polyVal k P) = 0 → P ∈ refineBy a Ps := fun P hP hP0 hPβ =>
       List.mem_flatMap.mpr ⟨Q, hQ, List.mem_filter.mpr ⟨by
         rcases hP with rfl | rfl <;> simp, decide_eq_true (one_lt_size_of_aeval k hP0 hPβ)⟩⟩
@@ -1015,7 +1015,7 @@ theorem mult_pos_iff {F : Type} [Field F] {p : F[X]} (hp : p ≠ 0) (t : Algebra
   rw [rootMultiplicity_pos (Polynomial.map_ne_zero hp), IsRoot, eval_map, ← aeval_def]
 
 theorem size_gcd_derivative_lt {p : DensePoly (K R (nc + n))} (hp : p ≠ 0) (h1 : 1 < p.size) :
-    (DensePoly.gcd p p.derivative).size < p.size := by
+    (gcdMonic p p.derivative).size < p.size := by
   have hp0 := toPolynomial_ne_zero.mpr hp
   have hd0 : p.derivative ≠ 0 := by
     intro h0
@@ -1074,14 +1074,14 @@ theorem refineBy_split (a : DensePoly (K R (nc + n))) (Ps : List (DensePoly (K R
     have hga := Polynomial.map_dvd (K.val k) (toPolynomial_gcd_dvd_right Q a)
     obtain ⟨c, hc⟩ := hga
     change aeval t (polyVal k a) = 0 ↔ aeval t' (polyVal k a) = 0
-    rw [show polyVal k a = polyVal k (DensePoly.gcd Q a) * c from hc, map_mul, map_mul, ht, ht',
+    rw [show polyVal k a = polyVal k (gcdMonic Q a) * c from hc, map_mul, map_mul, ht, ht',
       zero_mul, zero_mul]
   · refine ⟨⟨Q, hQ, Polynomial.map_dvd _ (toPolynomial_div_dvd hg0 hgQ)⟩, ?_⟩
     by_cases ha : a = 0
     · intro t t' _ _
       rw [ha, polyVal_zero, map_zero, map_zero]
     · have hnot : ∀ t : AlgebraicClosure (Model k n),
-          aeval t (polyVal k (Q / DensePoly.gcd Q a)) = 0 → aeval t (polyVal k a) ≠ 0 := by
+          aeval t (polyVal k (Q / gcdMonic Q a)) = 0 → aeval t (polyVal k a) ≠ 0 := by
         intro t ht hat
         have hq0 := div_ne_zero_of_dvd hQ0 hg0 hgQ
         rw [← mult_pos_iff (polyVal_ne_zero k hq0), mult_polyVal_div k hQ0 hg0 hgQ,

@@ -9,6 +9,7 @@ public import SympyProofs.Calculus.RischExpLog.Der.Proof
 public import SympyProofs.Calculus.RischExpLog.Elementary.Proof
 public import SympyProofs.Calculus.RischExpLog.Euclid.Proof
 public import SympyProofs.Calculus.RischExpLog.Eval.Proof
+public import SympyProofs.Calculus.RischExpLog.Gcd.Proof
 public import SympyProofs.Calculus.RischExpLog.Hermite.Proof
 public import SympyProofs.Calculus.RischExpLog.Hyperexp.Proof
 public import SympyProofs.Calculus.RischExpLog.Level.Proof
