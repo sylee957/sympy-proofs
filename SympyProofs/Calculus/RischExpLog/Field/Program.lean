@@ -39,11 +39,13 @@ def norm (a : Frac n R) : Frac n R := if a.den == 0 then zero else a
 /-- Whether a denominator is `1`, so that the fraction is a polynomial and reduced. -/
 def denOne (a : Frac n R) : Bool := a.den == Poly.C 1
 
-/-- Whether two fractions have the same value: cross multiplication after `norm`, or the
-numerators when both denominators are `1`. -/
+/-- Whether two fractions have the same value. A fraction is `0` exactly when its numerator or its
+denominator has no term, which the term counts show at once; two nonzero fractions compare by
+their numerators when both denominators are `1`, and otherwise by cross multiplication. -/
 def sameValue (a b : Frac n R) : Bool :=
-  let a := a.norm
-  let b := b.norm
+  let za := a.num.termCount == 0 || a.den.termCount == 0
+  let zb := b.num.termCount == 0 || b.den.termCount == 0
+  if za || zb then za && zb else
   if a.denOne && b.denOne then a.num == b.num else a.num * b.den == b.num * a.den
 
 /-- The fraction `-a`. -/

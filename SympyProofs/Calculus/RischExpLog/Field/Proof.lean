@@ -84,6 +84,20 @@ theorem toModel_injective : Function.Injective (toModel (R := R) (n := n)) := fu
 
 theorem toModel_C_one : (C 1 : Poly n R).toModel = 1 := by simp
 
+omit [IsDomain R] in
+/-- A polynomial has no term exactly when it is `0`. -/
+theorem termCount_eq_zero_iff {p : Poly n R} : p.termCount = 0 ↔ p = 0 := by
+  constructor
+  · intro h
+    have ht : p.termsInternal = ∅ := Std.ExtTreeMap.eq_empty_iff_size_eq_zero.mpr h
+    cases p with
+    | mk pt hp =>
+      simp only at ht
+      subst ht
+      rfl
+  · rintro rfl
+    exact Std.ExtTreeMap.eq_empty_iff_size_eq_zero.mp rfl
+
 theorem C_one_ne_zero : (C 1 : Poly n R) ≠ 0 := fun h => by
   simpa using congrArg toModel h
 
@@ -133,22 +147,33 @@ theorem norm_den_ne_zero (a : Frac n R) : a.norm.den.toModel ≠ 0 := by
   · rename_i h
     simpa using h
 
+/-- A fraction is `0` exactly when its numerator or its denominator has no term. -/
+theorem toModel_eq_zero_iff (a : Frac n R) :
+    a.toModel = 0 ↔ (a.num.termCount == 0 || a.den.termCount == 0) = true := by
+  simp only [Bool.or_eq_true, beq_iff_eq, Poly.termCount_eq_zero_iff, toModel, div_eq_zero_iff,
+    Poly.toModel_eq_zero]
+
 theorem sameValue_iff (a b : Frac n R) : a.sameValue b = true ↔ a.toModel = b.toModel := by
-  rw [← toModel_norm a, ← toModel_norm b]
-  have ha := norm_den_ne_zero a
-  have hb := norm_den_ne_zero b
+  have ha := toModel_eq_zero_iff a
+  have hb := toModel_eq_zero_iff b
   unfold sameValue
-  generalize a.norm = a at ha ⊢
-  generalize b.norm = b at hb ⊢
   dsimp only
-  split
-  · rename_i h
-    simp only [Bool.and_eq_true, denOne, beq_iff_eq] at h
+  split_ifs with hz h
+  · rw [Bool.and_eq_true, ← ha, ← hb]
+    rcases Bool.or_eq_true _ _ ▸ hz with hz | hz
+    · rw [ha.mpr hz]
+      exact ⟨fun h => h.2.symm, fun h => ⟨rfl, h.symm⟩⟩
+    · rw [hb.mpr hz]
+      exact ⟨fun h => h.1, fun h => ⟨h, rfl⟩⟩
+  · simp only [Bool.and_eq_true, denOne, beq_iff_eq] at h
     rw [beq_iff_eq, toModel, toModel, h.1, h.2, Poly.toModel_C_one, div_one, div_one]
     exact Poly.toModel_injective.eq_iff.symm
-  · simp only [beq_iff_eq]
+  · simp only [Bool.or_eq_true, beq_iff_eq, Poly.termCount_eq_zero_iff, not_or] at hz
+    have had : a.den.toModel ≠ 0 := Poly.toModel_eq_zero.not.mpr hz.1.2
+    have hbd : b.den.toModel ≠ 0 := Poly.toModel_eq_zero.not.mpr hz.2.2
+    simp only [beq_iff_eq]
     rw [← Poly.toModel_injective.eq_iff, Poly.toModel_mul, Poly.toModel_mul, toModel, toModel,
-      div_eq_div_iff ha hb]
+      div_eq_div_iff had hbd]
 
 @[simp] theorem toModel_neg (a : Frac n R) : a.neg.toModel = -a.toModel := by
   simp [neg, toModel, neg_div]
