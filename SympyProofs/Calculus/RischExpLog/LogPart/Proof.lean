@@ -349,45 +349,96 @@ theorem logTerms_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i))) :
                 exact ⟨(roots_of_const k w hk hlc hc).2.2 α hα, hne α hα⟩
               · exact hts₀ t ht
 
-/-- The logarithmic part is sound. `h = (h − L) + L` with `h − L` a polynomial in `θ`, and in
-the model `L = Σᵢ Σ_{Rᵢ(α) = 0} α Sᵢ(α)′ / Sᵢ(α)`, with each residue `α` in `k` and each
-`Sᵢ(α)` nonzero. -/
-theorem logPart_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
-    {a d : DensePoly (K R (nc + n))} {lp : LogPart R (nc + n)} (h : logPart w m a d = .found lp) :
+/-- The logarithmic part from any `r` is sound: `h = (h − L) + L` with `h − L` a polynomial in
+`θ`, and in the model `L = Σᵢ Σ_{Rᵢ(α) = 0} α Sᵢ(α)′ / Sᵢ(α)`, with each residue `α` in `k` and
+each `Sᵢ(α)` nonzero. -/
+theorem logPartWith_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
+    {a d r : DensePoly (K R (nc + n))} {lp : LogPart R (nc + n)}
+    (h : logPartWith w m a d r = .found lp) :
     K.join a d = K.evalGen lp.poly + lp.deriv ∧
       K.val k (n := n + 1) lp.deriv = (lp.terms.map fun t => logSum k w m t.1 t.2).sum ∧
       ∀ t ∈ lp.terms, ∀ α ∈ zRoots k t.1, α ∈ Set.range (algebraMap k (Model k n)) ∧
         (zVal k (n' := n + 1) t.2).eval (liftModel α) ≠ 0 := by
-  unfold logPart at h
+  unfold logPartWith at h
+  dsimp only at h
   split at h
-  · rename_i ha
-    simp only [LogOutcome.found.injEq] at h
-    subst h
-    have ha : a = 0 := by simpa using ha
-    subst ha
-    refine ⟨?_, by simp, by simp⟩
-    simp [K.join, K.evalGen_zero]
-  · dsimp only at h
+  · exact absurd h (by simp)
+  · rename_i ts L hterms
     split at h
+    · rename_i hs
+      simp only [LogOutcome.found.injEq] at h
+      subst h
+      obtain ⟨hval, hroots⟩ := logTerms_spec k w m hk _ _ _ hterms
+      refine ⟨?_, hval, hroots⟩
+      have hs1 : (K.split (K.join a d - L)).2 = 1 := by simpa using hs
+      have hj := K.join_split (K.join a d - L)
+      rw [K.join, hs1, K.evalGen_one, div_one] at hj
+      dsimp only
+      rw [hj]
+      ring
     · exact absurd h (by simp)
-    · split at h
+
+/-- `logPartWith` finds a logarithmic part or fails. -/
+theorem logPartWith_ne_nonconstant (a d r : DensePoly (K R (nc + n))) :
+    logPartWith w m a d r ≠ .nonconstant := by
+  unfold logPartWith
+  dsimp only
+  split
+  · exact fun h => by cases h
+  · split_ifs
+    · exact fun h => by cases h
+    · exact fun h => by cases h
+
+/-- `logPart` is `logPartExact`, or the logarithmic part from the resultant at a point. -/
+theorem logPart_eq (nc' : ℕ) (a d : DensePoly (K R (nc + n))) :
+    logPart (nc := nc') w m a d = logPartExact w m a d ∨
+      ∃ r lp, logPartWith w m a d r = .found lp ∧ logPart (nc := nc') w m a d = .found lp := by
+  unfold logPart
+  split_ifs
+  · exact Or.inl rfl
+  · split
+    · exact Or.inl rfl
+    · rename_i r _
+      split
+      · rename_i lp hlp
+        exact Or.inr ⟨r, lp, hlp, rfl⟩
+      · exact Or.inl rfl
+
+/-- A logarithmic part that `logPart` finds comes from `logPartWith`, or is `0` for `a = 0`. -/
+theorem logPart_found_cases {nc' : ℕ} {a d : DensePoly (K R (nc + n))} {lp : LogPart R (nc + n)}
+    (h : logPart (nc := nc') w m a d = .found lp) :
+    (a = 0 ∧ lp = ⟨[], 0, 0⟩) ∨ ∃ r, logPartWith w m a d r = .found lp := by
+  rcases logPart_eq w m nc' a d with he | ⟨r, lp', hlp', he⟩
+  · rw [he] at h
+    unfold logPartExact at h
+    split at h
+    · rename_i ha
+      simp only [LogOutcome.found.injEq] at h
+      exact Or.inl ⟨by simpa using ha, h.symm⟩
+    · dsimp only at h
+      split at h
       · exact absurd h (by simp)
       · split at h
         · exact absurd h (by simp)
-        · rename_i ts L hterms
-          split at h
-          · rename_i hs
-            simp only [LogOutcome.found.injEq] at h
-            subst h
-            obtain ⟨hval, hroots⟩ := logTerms_spec k w m hk _ _ _ hterms
-            refine ⟨?_, hval, hroots⟩
-            have hs1 : (K.split (K.join a d - L)).2 = 1 := by simpa using hs
-            have hj := K.join_split (K.join a d - L)
-            rw [K.join, hs1, K.evalGen_one, div_one] at hj
-            dsimp only
-            rw [hj]
-            ring
-          · exact absurd h (by simp)
+        · exact Or.inr ⟨_, h⟩
+  · rw [he] at h
+    obtain rfl := LogOutcome.found.inj h
+    exact Or.inr ⟨r, hlp'⟩
+
+/-- The logarithmic part is sound. `h = (h − L) + L` with `h − L` a polynomial in `θ`, and in
+the model `L = Σᵢ Σ_{Rᵢ(α) = 0} α Sᵢ(α)′ / Sᵢ(α)`, with each residue `α` in `k` and each
+`Sᵢ(α)` nonzero. -/
+theorem logPart_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i))) {nc' : ℕ}
+    {a d : DensePoly (K R (nc + n))} {lp : LogPart R (nc + n)}
+    (h : logPart (nc := nc') w m a d = .found lp) :
+    K.join a d = K.evalGen lp.poly + lp.deriv ∧
+      K.val k (n := n + 1) lp.deriv = (lp.terms.map fun t => logSum k w m t.1 t.2).sum ∧
+      ∀ t ∈ lp.terms, ∀ α ∈ zRoots k t.1, α ∈ Set.range (algebraMap k (Model k n)) ∧
+        (zVal k (n' := n + 1) t.2).eval (liftModel α) ≠ 0 := by
+  rcases logPart_found_cases w m h with ⟨rfl, rfl⟩ | ⟨r, hr⟩
+  · refine ⟨?_, by simp, by simp⟩
+    simp [K.join, K.evalGen_zero]
+  · exact logPartWith_spec k w m hk hr
 
 end Spec
 

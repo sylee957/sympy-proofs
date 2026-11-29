@@ -2,6 +2,7 @@ module
 
 public import SympyProofs.Calculus.RischExpLog.Hermite.Program
 public import SympyProofs.Calculus.RischExpLog.Resultant.Proof
+public import SympyProofs.Calculus.RischExpLog.Specialize.Program
 
 /-! The logarithmic part at one step, for a simple `h = a / d`, by Rothstein–Trager.
 
@@ -14,6 +15,9 @@ public import SympyProofs.Calculus.RischExpLog.Resultant.Proof
 * Its derivative `L = Σ Σ_{P(α) = 0} α S(α)′ / S(α)` is computed without the roots, as the
   coefficient of `z^{m−1}` in `z S′ S⁻¹ P′ mod P`, and `h − L` is checked to be a polynomial in
   `θ`.
+* Above the constants, `r` is first taken at a point of the variables above them
+  (`resAbove`), which leaves a resultant with constant coefficients unchanged. When the
+  logarithmic part from it passes its checks, it is the answer; otherwise the exact `r` decides.
 
 Polynomials in `θ` with coefficients in `F[z]` are `DensePoly (DensePoly (K R n))`. The steps of
 Euclid's algorithm on them work coefficient by coefficient. A log argument `S` is kept as a
@@ -137,22 +141,41 @@ def logTerms (w : Fin ng → K R n) (m : Monomial (K R n)) :
       | none => none
       | some Li => some ((P, Sz) :: ts, L + Li)
 
-/-- The residue criterion and the logarithmic part of `h = a / d`, for `d` squarefree and
-normal. -/
-def logPart (w : Fin ng → K R n) (m : Monomial (K R n)) (a d : DensePoly (K R n)) :
+/-- The logarithmic part of `h = a / d` from a monic `r` with constant coefficients: the log terms
+over the squarefree part `Q` of `r`, by Euclid's algorithm over `F[z]/(Q)`, and the check that
+`h − L` is a polynomial. -/
+def logPartWith (w : Fin ng → K R n) (m : Monomial (K R n)) (a d r : DensePoly (K R n)) :
     LogOutcome R n :=
-  if a == 0 then .found ⟨[], 0, 0⟩ else
   let dθ := constZ d
   let gθ := subZMul a (polyD w m d)
-  let r := resZ d a (polyD w m d)
-  if r == 0 then .failed else
-  let r := DensePoly.scale r.leadingCoeff⁻¹ r
-  if !(r.toArray.all fun c => K.der w c == 0) then .nonconstant else
   let Q := r / gcdMonic r r.derivative
   match logTerms w m (gcdMod (Q.size + gθ.size + 1) Q dθ gθ) with
   | none => .failed
   | some (ts, L) =>
     let s := K.split (K.join a d - L)
     if s.2 == 1 then .found ⟨ts, L, s.1⟩ else .failed
+
+/-- The residue criterion and the logarithmic part of `h = a / d` from the exact resultant. -/
+def logPartExact (w : Fin ng → K R n) (m : Monomial (K R n)) (a d : DensePoly (K R n)) :
+    LogOutcome R n :=
+  if a == 0 then .found ⟨[], 0, 0⟩ else
+  let r := resZ d a (polyD w m d)
+  if r == 0 then .failed else
+  let r := DensePoly.scale r.leadingCoeff⁻¹ r
+  if !(r.toArray.all fun c => K.der w c == 0) then .nonconstant else
+  logPartWith w m a d r
+
+/-- The residue criterion and the logarithmic part of `h = a / d`, for `d` squarefree and normal:
+the logarithmic part from the resultant at a point of the variables above the constants when it
+passes its checks, and otherwise `logPartExact`. -/
+def logPart {nc : ℕ} (w : Fin ng → K R n) (m : Monomial (K R n)) (a d : DensePoly (K R n)) :
+    LogOutcome R n :=
+  if a == 0 || n ≤ nc then logPartExact w m a d else
+  match resAbove (nc := nc) 0 d a (polyD w m d) with
+  | none => logPartExact w m a d
+  | some r =>
+    match logPartWith w m a d r with
+    | .found p => .found p
+    | _ => logPartExact w m a d
 
 end SympyProofs.Calculus.RischExpLog

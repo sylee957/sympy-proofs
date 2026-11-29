@@ -43,7 +43,7 @@ def integrateHexp (B : Below R nc n) (v : Fin ng → K R n) (w₀ : K R n) (f : 
   match hermiteReduce v (.hexp w₀) f with
   | none => .nonelementary
   | some hr =>
-    match logPart v (.hexp w₀) hr.num hr.den with
+    match logPart (nc := nc) v (.hexp w₀) hr.num hr.den with
     | .nonconstant => .nonelementary
     | .failed => .nonelementary
     | .found lp =>

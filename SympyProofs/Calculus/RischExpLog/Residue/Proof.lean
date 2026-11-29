@@ -267,11 +267,11 @@ theorem residue_mem_range
 /-- The residue criterion: in an admissible tower, when the integrand has a Liouville form, the
 monic resultant of the logarithmic part has constant coefficients, so `logPart` does not answer
 `nonconstant`. -/
-theorem logPart_ne_nonconstant
+theorem logPartExact_ne_nonconstant
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
     {f : K R (nc + (n + 1))} {hr : HermiteResult R (nc + n)} (hh : hermiteReduce w m f = some hr)
     (hf : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower w i)) (K.val k f)) :
-    logPart w m hr.num hr.den ≠ .nonconstant := by
+    logPartExact w m hr.num hr.den ≠ .nonconstant := by
   obtain ⟨-, hden0, -, hcopD, -⟩ := hermiteReduce_spec w m hh
   obtain ⟨-, -, hmon⟩ := map_monic_resultant k w m (a := hr.num) hden0 hcopD
   have hρ := residue_mem_range k w m hk hh hf
@@ -286,7 +286,7 @@ theorem logPart_ne_nonconstant
     rw [← hc₀]
     exact (mem_lifts _).mpr ⟨X - C c₀, by rw [Polynomial.map_sub, map_X, map_C]⟩
   rw [← hmon] at hMl
-  unfold logPart
+  unfold logPartExact
   dsimp only
   rw [resZ_eq]
   generalize DensePoly.resultant (constZ hr.den) (subZMul hr.num (polyD w m hr.den)) = r
@@ -313,11 +313,18 @@ theorem logPart_ne_nonconstant
     rw [all_of_coeff fun j => by rw [hall j]; exact beq_self_eq_true 0]
     decide
   rw [ite_eq_right hcheck]
-  split
-  · exact fun h => by cases h
-  · split_ifs
-    · exact fun h => by cases h
-    · exact fun h => by cases h
+  exact logPartWith_ne_nonconstant w m _ _ _
+
+/-- The residue criterion for `logPart`, whose answer `nonconstant` is that of
+`logPartExact`. -/
+theorem logPart_ne_nonconstant
+    (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i))) {nc' : ℕ}
+    {f : K R (nc + (n + 1))} {hr : HermiteResult R (nc + n)} (hh : hermiteReduce w m f = some hr)
+    (hf : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower w i)) (K.val k f)) :
+    logPart (nc := nc') w m hr.num hr.den ≠ .nonconstant := by
+  rcases logPart_eq w m nc' hr.num hr.den with h | ⟨r, lp, -, h⟩ <;> rw [h]
+  · exact logPartExact_ne_nonconstant k w m hk hh hf
+  · exact fun h0 => by cases h0
 
 end Main
 

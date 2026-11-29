@@ -240,7 +240,7 @@ theorem integratePrim_complete (hB : B.Spec k v)
       (K.val k f)) :
     ∃ e, integratePrim B v w₀ f = .elementary e := by
   obtain ⟨hr, hh⟩ := hermiteReduce_isSome_of_admissible v (.prim w₀) k hk f
-  obtain ⟨lp, hlp⟩ := logPart_found k v (.prim w₀) hk hh hf
+  obtain ⟨lp, hlp⟩ := logPart_found k v (.prim w₀) hk (nc' := nc) hh hf
   obtain ⟨hfeq, -, -, -, -⟩ := hermiteReduce_spec v (.prim w₀) hh
   obtain ⟨hjoin, -, -⟩ :=
     logPart_spec k v (.prim w₀) (constantsAre_of_admissible v (.prim w₀) k hk) hlp

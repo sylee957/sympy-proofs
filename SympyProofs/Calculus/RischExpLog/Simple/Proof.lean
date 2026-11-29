@@ -378,20 +378,20 @@ theorem der_coeff_of_dvd (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
   apply K.val_injective k
   rw [K.val_der, map_zero, ← Bridge.coeff_toPolynomial, ← coeff_map, ← hc', modelDer_const]
 
-/-- In an admissible tower `logPart` never fails: for `d` squarefree and coprime to `D d`, it
+/-- In an admissible tower `logPartExact` never fails: for `d` squarefree and coprime to `D d`, it
 answers `found` or `nonconstant`. -/
-theorem logPart_ne_failed (hk : ConstantsAre k
+theorem logPartExact_ne_failed (hk : ConstantsAre k
     (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
     {a d : DensePoly (K R (nc + n))} (hd : d ≠ 0)
     (hsep : IsCoprime (Bridge.toPolynomial d) (Bridge.toPolynomial d).derivative)
     (hcopD : IsCoprime (Bridge.toPolynomial d) (Bridge.toPolynomial (polyD w m d))) :
-    logPart w m a d ≠ .failed := by
+    logPartExact w m a d ≠ .failed := by
   have hk0 : ConstantsAre k (modelDer fun i => K.val k (w i)) :=
     constantsAre_of_admissible w m k hk
   have : CharZero (Model k n) :=
     charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
   obtain ⟨hr0, hb0, hmon⟩ := map_monic_resultant k w m (a := a) hd hcopD
-  unfold logPart
+  unfold logPartExact
   dsimp only
   rw [resZ_eq]
   by_cases ha : (a == 0) = true
@@ -414,6 +414,8 @@ theorem logPart_ne_failed (hk : ConstantsAre k
     simpa using this
   obtain ⟨-, -, hrlc⟩ := scale_monic hrne
   generalize DensePoly.scale r.leadingCoeff⁻¹ r = rm at hall hmon hrlc ⊢
+  unfold logPartWith
+  dsimp only
   have hrm0 : Bridge.toPolynomial rm ≠ 0 := by
     intro h0
     have := congrArg Polynomial.leadingCoeff h0
@@ -588,16 +590,29 @@ theorem logPart_ne_failed (hk : ConstantsAre k
   rw [split_snd_eq_one k hval]
   simp
 
+/-- In an admissible tower `logPart` never fails, since its answer `failed` is that of
+`logPartExact`. -/
+theorem logPart_ne_failed (hk : ConstantsAre k
+    (modelDer fun i => K.val k (n := n + 1) (m.tower w i))) {nc' : ℕ}
+    {a d : DensePoly (K R (nc + n))} (hd : d ≠ 0)
+    (hsep : IsCoprime (Bridge.toPolynomial d) (Bridge.toPolynomial d).derivative)
+    (hcopD : IsCoprime (Bridge.toPolynomial d) (Bridge.toPolynomial (polyD w m d))) :
+    logPart (nc := nc') w m a d ≠ .failed := by
+  rcases logPart_eq w m nc' a d with h | ⟨r, lp, -, h⟩ <;> rw [h]
+  · exact logPartExact_ne_failed k w m hk hd hsep hcopD
+  · exact fun h0 => by cases h0
+
 /-- The logarithmic part is complete: in an admissible tower, when the integrand has a Liouville
 form, `logPart` finds the logarithmic part of the simple part of Hermite reduction. -/
 theorem logPart_found (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
-    {f : K R (nc + (n + 1))} {hr : HermiteResult R (nc + n)} (hh : hermiteReduce w m f = some hr)
+    {nc' : ℕ} {f : K R (nc + (n + 1))} {hr : HermiteResult R (nc + n)}
+    (hh : hermiteReduce w m f = some hr)
     (hf : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower w i)) (K.val k f)) :
-    ∃ lp, logPart w m hr.num hr.den = .found lp := by
+    ∃ lp, logPart (nc := nc') w m hr.num hr.den = .found lp := by
   obtain ⟨-, hden0, hsep, hcopD, -⟩ := hermiteReduce_spec w m hh
-  have h1 := logPart_ne_nonconstant k w m hk hh hf
-  have h2 := logPart_ne_failed k w m hk (a := hr.num) hden0 hsep hcopD
-  generalize logPart w m hr.num hr.den = o at h1 h2 ⊢
+  have h1 := logPart_ne_nonconstant k w m hk (nc' := nc') hh hf
+  have h2 := logPart_ne_failed k w m hk (nc' := nc') (a := hr.num) hden0 hsep hcopD
+  generalize logPart (nc := nc') w m hr.num hr.den = o at h1 h2 ⊢
   cases o with
   | nonconstant => exact absurd rfl h1
   | found lp => exact ⟨lp, rfl⟩

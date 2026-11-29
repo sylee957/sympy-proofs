@@ -19,7 +19,9 @@ two points.
   resultant itself when a point fails or there is no variable. A residue that is not a rational
   number may be a large integer at one point, but rarely the same integer at two. When the
   values at the two points are the same, as for rational coefficients, the resultant at the
-  first is taken alone. -/
+  first is taken alone.
+* **Constant resultants.** `resAbove` sets only the variables above the constants, so a resultant
+  with constant coefficients is unchanged: Rothstein–Trager takes it as a candidate. -/
 
 @[expose] public section
 
@@ -82,6 +84,37 @@ def resAtPoints {n : ℕ} (d A B : DensePoly (K R n)) : Option (DensePoly (K R 0
 def liftConst : (k : ℕ) → K R 0 → K R k
   | 0, x => x
   | k + 1, x => K.lift (liftConst k x)
+
+/-- `x` with each variable above the constants `K R nc` at its coordinate of the point `s`, the
+newest first; the constants stay. -/
+def valueAbove (s : ℕ) : (k : ℕ) → K R k → Option (K R nc)
+  | 0, x => some (K.recast x)
+  | k + 1, x =>
+    if k + 1 = nc then some (K.recast x) else
+    match K.valueNewest (pointCoord s k) x with
+    | some y => valueAbove s k y
+    | none => none
+
+/-- A constant of `K R nc` in `K R k`, for `nc ≤ k`. -/
+def liftAbove : (k : ℕ) → K R nc → K R k
+  | 0, x => K.recast x
+  | k + 1, x => if k + 1 = nc then K.recast x else K.lift (liftAbove k x)
+
+/-- The monic `res_θ(d, A − z B)` with the variables above the constants at the point `s`, read
+in `K R n`, when the values keep the degrees in `θ` and the resultant is not `0`. Its
+coefficients are constants, and when the monic resultant itself has constant coefficients they
+are the same. -/
+def resAbove (s : ℕ) {n : ℕ} (d A B : DensePoly (K R n)) : Option (DensePoly (K R n)) :=
+  match mapCoeffs? (valueAbove (nc := nc) s n) d, mapCoeffs? (valueAbove (nc := nc) s n) A,
+      mapCoeffs? (valueAbove (nc := nc) s n) B with
+  | some d', some A', some B' =>
+    if d'.size == d.size && max A'.size B'.size == max A.size B.size then
+      let r := resZ d' A' B'
+      if r == 0 then none else
+      let r := DensePoly.scale r.leadingCoeff⁻¹ r
+      some (DensePoly.ofCoeffs (r.toArray.map (liftAbove (nc := nc) n)))
+    else none
+  | _, _, _ => none
 
 /-- Natural numbers among which are the natural roots of `res_θ(d, A − z B)`: the natural roots
 of `resAtPoints`, read in `K R nc`, or of the resultant itself when a point fails or there is no

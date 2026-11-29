@@ -573,33 +573,28 @@ theorem logTerms_logsDeriv :
 
 omit [Algebra (K R nc) k] in
 /-- The log terms of the logarithmic part pass the check, with sum its derivative. -/
-theorem logPart_logsDeriv {a d : DensePoly (K R (nc + n))} {lp : LogPart R (nc + n)}
-    (h : logPart v m a d = .found lp) :
+theorem logPart_logsDeriv {nc' : ℕ} {a d : DensePoly (K R (nc + n))} {lp : LogPart R (nc + n)}
+    (h : logPart (nc := nc') v m a d = .found lp) :
     logsDeriv (K.der (m.tower v)) (lp.terms.map fun t => (liftZ t.1, t.2)) = some lp.deriv := by
-  unfold logPart at h
-  split at h
-  · simp only [LogOutcome.found.injEq] at h
-    subst h
-    rfl
-  · dsimp only at h
-    split at h
-    · exact absurd h (by simp)
-    · split at h
-      · exact absurd h (by simp)
-      · split at h
-        · exact absurd h (by simp)
-        · rename_i ts L hterms
-          split at h
-          · simp only [LogOutcome.found.injEq] at h
-            subst h
-            exact logTerms_logsDeriv v m _ _ _ hterms
-          · exact absurd h (by simp)
+  rcases logPart_found_cases v m h with ⟨-, rfl⟩ | ⟨r, hr⟩
+  · rfl
+  · unfold logPartWith at hr
+    dsimp only at hr
+    split at hr
+    · exact absurd hr (by simp)
+    · rename_i ts L hterms
+      split at hr
+      · simp only [LogOutcome.found.injEq] at hr
+        subst hr
+        exact logTerms_logsDeriv v m _ _ _ hterms
+      · exact absurd hr (by simp)
 
 /-- The answer a step assembles passes the check: `r` and the logarithmic part at the step, and
 an answer `e₀` from below that passes its own check. -/
 theorem Elementary.deriv_assemble (hk : ConstantsAre k
     (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {a d : DensePoly (K R (nc + n))} {lp : LogPart R (nc + n)} (hlp : logPart v m a d = .found lp)
+    {nc' : ℕ} {a d : DensePoly (K R (nc + n))} {lp : LogPart R (nc + n)}
+    (hlp : logPart (nc := nc') v m a d = .found lp)
     {e₀ : Elementary R (nc + n)} {g₀ : K R (nc + n)} (he₀ : e₀.deriv (K.der v) = some g₀)
         (r : K R (nc + (n + 1))) :
     (⟨r + K.lift e₀.rational, lp.terms.map (fun t => (liftZ t.1, t.2)) ++ e₀.lift.logs⟩ :
@@ -624,7 +619,8 @@ theorem Elementary.deriv_assemble (hk : ConstantsAre k
 /-- The derivative of the logarithmic part is a Liouville form. -/
 theorem logPart_hasLiouvilleForm (hk : ConstantsAre k
     (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {a d : DensePoly (K R (nc + n))} {lp : LogPart R (nc + n)} (hlp : logPart v m a d = .found lp) :
+    {nc' : ℕ} {a d : DensePoly (K R (nc + n))} {lp : LogPart R (nc + n)}
+    (hlp : logPart (nc := nc') v m a d = .found lp) :
     HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower v i)) (K.val k lp.deriv) := by
   obtain ⟨-, hv, hr⟩ := logPart_spec k v m (constantsAre_of_admissible v m k hk) hlp
   rw [hv]

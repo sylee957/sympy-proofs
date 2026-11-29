@@ -178,7 +178,7 @@ theorem integrateHexp_complete (hB : B.Spec k v)
   have : CharZero (Model k n) :=
     charZero_of_injective_ringHom (K.val_injective (R := R) (nc := nc) (n := n) k)
   obtain ⟨hr, hh⟩ := hermiteReduce_isSome_of_admissible v (.hexp w₀) k hk f
-  obtain ⟨lp, hlp⟩ := logPart_found k v (.hexp w₀) hk hh hf
+  obtain ⟨lp, hlp⟩ := logPart_found k v (.hexp w₀) hk (nc' := nc) hh hf
   obtain ⟨hfeq, -, -, -, -⟩ := hermiteReduce_spec v (.hexp w₀) hh
   obtain ⟨hjoin, -, -⟩ :=
     logPart_spec k v (.hexp w₀) (constantsAre_of_admissible v (.hexp w₀) k hk) hlp
