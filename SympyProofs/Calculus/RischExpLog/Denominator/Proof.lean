@@ -4,6 +4,7 @@ public import SympyProofs.Calculus.RischExpLog.Denominator.Program
 public import SympyProofs.Calculus.RischExpLog.Residue.Proof
 public import SympyProofs.Calculus.RischExpLog.Solve.Proof
 public import SympyProofs.Calculus.RischExpLog.PolyRde.Proof
+public import SympyProofs.Calculus.RischExpLog.Specialize.Proof
 
 /-! Weak normalization and the normal denominator are correct: every solution of
 `y′ + f y = Σⱼ cⱼ gⱼ` in the model is `z / (h q)` with `z` free of normal poles.
@@ -17,8 +18,9 @@ public import SympyProofs.Calculus.RischExpLog.PolyRde.Proof
   `(ε − 1) − (min(Δ, ε) − 1)`.
 * After weak normalization, at a normal `P` where `f − q′/q` has at most a simple pole with
   residue `μ ≥ 1`, `f` has a simple pole with residue `μ + e`, for the order `e` of `q`. Then `P`
-  divides `d₁` and `A − (μ + e) B`, so `μ + e` is a natural root of the resultant, `P^{μ+e}`
-  divides `q`, and `e` is not the order of `q`. -/
+  divides `d₁` and `A − (μ + e) B`, so `μ + e` is a natural root of the resultant, a candidate
+  of `resNatRoots` (`resNatRoots_mem`), `P^{μ+e}` divides `q`, and `e` is not the order of `q`.
+  -/
 
 @[expose] public section
 
@@ -838,13 +840,12 @@ theorem weakNormalizer_spec [CharZero R] [RationalRelations (K R nc)]
   have hD := modelDer_tower_algebraMap k v m
   unfold weakNormalizer
   dsimp only
-  rw [resZ_eq]
   set s := K.split f with hs
   set d₁ := simplePart s.2 with hd₁def
   set A := s.1 % d₁ with hAdef
   set B := s.2 / d₁ * polyD v m d₁ % d₁ with hBdef
   set r := DensePoly.resultant (constZ d₁) (subZMul A B) with hr
-  set q := normalizerProd A B d₁ ((natRootsK (nc := nc) r).filter (0 < ·)) with hq
+  set q := normalizerProd A B d₁ ((resNatRoots (nc := nc) d₁ A B).filter (0 < ·)) with hq
   have hd0 : s.2 ≠ 0 := split_snd_ne_zero f
   have hd₁0 : d₁ ≠ 0 := simplePart_ne_zero hd0
   have hd₁dvd := simplePart_dvd hd0
@@ -889,8 +890,8 @@ theorem weakNormalizer_spec [CharZero R] [RationalRelations (K R nc)]
     have hr0 : r ≠ 0 := resultant_ne_zero k hd₁0 (isCoprime_polyVal_split k f)
       (Polynomial.map_dvd _ hd₁dvd) hA
     have hrc := resultant_eval_eq_zero k hd₁0 hβd hβAB
-    have hmem : c ∈ (natRootsK (nc := nc) r).filter (0 < ·) :=
-      List.mem_filter.mpr ⟨(natRootsK_mem hr0 c).mpr hrc, by simpa using hc⟩
+    have hmem : c ∈ (resNatRoots (nc := nc) d₁ A B).filter (0 < ·) :=
+      List.mem_filter.mpr ⟨resNatRoots_mem hr0 hrc, by simpa using hc⟩
     have hPg : P ∣ polyVal k (DensePoly.gcd (A - DensePoly.scale (c : K R (nc + n)) B) d₁) := by
       classical
       refine dvd_trans ?_ (polyVal_gcd_associated k _ _).symm.dvd

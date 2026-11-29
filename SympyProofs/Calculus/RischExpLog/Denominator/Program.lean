@@ -2,6 +2,7 @@ module
 
 public import SympyProofs.Calculus.RischExpLog.LogPart.Program
 public import SympyProofs.Calculus.RischExpLog.Solve.Program
+public import SympyProofs.Calculus.RischExpLog.Specialize.Program
 
 /-! Weak normalization and the normal denominator of `y′ + f y = Σⱼ cⱼ gⱼ` at a step `F(θ)`.
 
@@ -9,7 +10,8 @@ public import SympyProofs.Calculus.RischExpLog.Solve.Program
   multiplicity one, and let `d = d₁ d₂`, `A = a mod d₁` and `B = d₂ D d₁ mod d₁`. At a factor `P`
   of `d₁`, the residue of `f` is `c` exactly when `P ∣ A − c B`. So the positive integer residues
   are the natural roots of `r(z) = res_θ(d₁, A − z B)`.
-  * The weak normalizer is `q = ∏ₙ gcd(A − n B, d₁)ⁿ` over those roots.
+  * The weak normalizer is `q = ∏ₙ gcd(A − n B, d₁)ⁿ` over the positive candidates of
+    `resNatRoots`, which include those roots. At any other `n` the gcd is a constant.
   * `f − q′/q` has no positive integer residue at a simple normal pole.
   * A solution `y` becomes `q y`, of `(q y)′ + (f − q′/q) q y = Σⱼ cⱼ q gⱼ`.
 * **Normal denominator.** Let `d` and `e` be the normal parts of the denominators of `f` and of the
@@ -40,16 +42,16 @@ def normalizerProd (A B d₁ : DensePoly (K R n)) (ns : List ℕ) : DensePoly (K
   ns.foldr (fun (c : ℕ) acc =>
     polyPow (DensePoly.gcd (A - DensePoly.scale (c : K R n) B) d₁) c * acc) 1
 
-/-- The weak normalizer `q` of `f`: the product over the positive integer residues `c` at the
-simple poles of `gcd(A − c B, d₁)ᶜ`. -/
+/-- The weak normalizer `q` of `f`: the product of `gcd(A − c B, d₁)ᶜ` over the positive
+candidates `c` of `resNatRoots`, among which are the positive integer residues at the simple
+poles. -/
 def weakNormalizer [RationalRelations (K R nc)] (v : Fin ng → K R n) (m : Monomial (K R n))
     (f : K R (n + 1)) : DensePoly (K R n) :=
   let s := K.split f
   let d₁ := simplePart s.2
   let A := s.1 % d₁
   let B := (s.2 / d₁ * polyD v m d₁) % d₁
-  let r := resZ d₁ A B
-  normalizerProd A B d₁ ((natRootsK (nc := nc) r).filter (0 < ·))
+  normalizerProd A B d₁ ((resNatRoots (nc := nc) d₁ A B).filter (0 < ·))
 
 /-- The normal part of `d`: `d` without its factor `θᵏ`, for a hyperexponential `θ`. -/
 def normalPart (m : Monomial (K R n)) (d : DensePoly (K R n)) : DensePoly (K R n) :=

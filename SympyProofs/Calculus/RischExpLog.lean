@@ -8,6 +8,7 @@ public import SympyProofs.Calculus.RischExpLog.Denominator.Proof
 public import SympyProofs.Calculus.RischExpLog.Der.Proof
 public import SympyProofs.Calculus.RischExpLog.Elementary.Proof
 public import SympyProofs.Calculus.RischExpLog.Euclid.Proof
+public import SympyProofs.Calculus.RischExpLog.Eval.Proof
 public import SympyProofs.Calculus.RischExpLog.Hermite.Proof
 public import SympyProofs.Calculus.RischExpLog.Hyperexp.Proof
 public import SympyProofs.Calculus.RischExpLog.Level.Proof
@@ -28,6 +29,7 @@ public import SympyProofs.Calculus.RischExpLog.Residue.Proof
 public import SympyProofs.Calculus.RischExpLog.Resultant.Proof
 public import SympyProofs.Calculus.RischExpLog.Simple.Proof
 public import SympyProofs.Calculus.RischExpLog.Special.Proof
+public import SympyProofs.Calculus.RischExpLog.Specialize.Proof
 public import SympyProofs.Calculus.RischExpLog.Solve.Proof
 public import SympyProofs.Calculus.RischExpLog.Squarefree.Proof
 public import SympyProofs.Calculus.RischExpLog.Step.Proof
