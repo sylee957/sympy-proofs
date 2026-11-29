@@ -329,25 +329,24 @@ theorem mod_eq_one {x P : DensePoly (K R (nc + n))} (hP : 1 < P.size)
       (max_lt (degree_mod_lt _ hP0) (by rwa [degree_one]))
   exact sub_eq_zero.mp (eq_zero_of_dvd_of_degree_lt hdvd hlt)
 
-/-- For `S` coprime to a nonconstant `P`, the first Bézout coefficient of `xgcd S P`, scaled by the
-inverse of the gcd, inverts `S` modulo `P`. -/
+/-- For `S` coprime to a nonconstant `P`, the first Bézout coefficient of `xgcdLeftMonic S P`,
+scaled by the inverse of the gcd, inverts `S` modulo `P`. -/
 theorem xgcd_inv {S P : DensePoly (K R (nc + n))}
     (hcop : IsCoprime (Bridge.toPolynomial S) (Bridge.toPolynomial P)) (hP : 1 < P.size) :
-    (DensePoly.xgcd S P).gcd.size = 1 ∧
-      (S * DensePoly.scale ((DensePoly.xgcd S P).gcd.coeff 0)⁻¹ (DensePoly.xgcd S P).left) % P =
-        1 := by
-  have hsz := xgcd_size_eq_one hcop
+    (DensePoly.xgcdLeftMonic S P).gcd.size = 1 ∧
+      (S * DensePoly.scale ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0)⁻¹
+        (DensePoly.xgcdLeftMonic S P).left) % P = 1 := by
+  have hsz := xgcdLeftMonic_size_eq_one hcop
   obtain ⟨hC, hne⟩ := toPolynomial_of_size_one hsz
-  have hbez := Bridge.toPolynomial_xgcd_bezout_raw S P
+  obtain ⟨t, hbez⟩ := toPolynomial_xgcdLeftMonic_bezout S P
   rw [hC] at hbez
   refine ⟨hsz, mod_eq_one hP ?_⟩
   rw [Bridge.toPolynomial_mul, Bridge.toPolynomial_scale]
-  refine ⟨-(C ((DensePoly.xgcd S P).gcd.coeff 0)⁻¹ *
-    Bridge.toPolynomial (DensePoly.xgcd S P).right), ?_⟩
-  have hg1 : C ((DensePoly.xgcd S P).gcd.coeff 0)⁻¹ *
-      C ((DensePoly.xgcd S P).gcd.coeff 0) = (1 : (K R (nc + n))[X]) := by
+  refine ⟨-(C ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0)⁻¹ * t), ?_⟩
+  have hg1 : C ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0)⁻¹ *
+      C ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0) = (1 : (K R (nc + n))[X]) := by
     rw [← C_mul, inv_mul_cancel₀ hne, C_1]
-  linear_combination C ((DensePoly.xgcd S P).gcd.coeff 0)⁻¹ * hbez + hg1
+  linear_combination C ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0)⁻¹ * hbez + hg1
 
 /-- Euclid's algorithm over `F[z]/(P)`. The factors `P'` multiply to `P` up to a unit, each divides
 `P` and is not constant, the coefficients of `G` are reduced modulo `P'`, and at every root `α` of
@@ -413,30 +412,29 @@ theorem gcdMod_spec :
         rw [← EuclideanDomain.gcd_isUnit_iff]
         exact (toPolynomial_gcdMonic_associated _ P).isUnit_iff.mp
           (isUnit_of_size_le_one (toPolynomial_gcd_ne_zero hTc0) hg)
-      obtain ⟨hC, hne⟩ := toPolynomial_of_size_one (xgcd_size_eq_one hcop)
-      have hbez := Bridge.toPolynomial_xgcd_bezout_raw (reduceMod P q).leadingCoeff P
+      obtain ⟨hC, hne⟩ := toPolynomial_of_size_one (xgcdLeftMonic_size_eq_one hcop)
+      obtain ⟨t, hbez⟩ := toPolynomial_xgcdLeftMonic_bezout (reduceMod P q).leadingCoeff P
       rw [hC] at hbez
       generalize hcinv : DensePoly.scale
-        ((DensePoly.xgcd (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹
-          (DensePoly.xgcd (reduceMod P q).leadingCoeff P).left % P = cinv
+        ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹
+          (DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).left % P = cinv
       have htop : (cinv * (reduceMod P q).leadingCoeff) % P = 1 := by
         refine mod_eq_one hP1 ?_
         rw [← hcinv, Bridge.toPolynomial_mul, Bridge.toPolynomial_mod, Bridge.toPolynomial_scale]
         have hm := EuclideanDomain.mod_add_div
-          (C ((DensePoly.xgcd (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ *
-            Bridge.toPolynomial (DensePoly.xgcd (reduceMod P q).leadingCoeff P).left)
+          (C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ *
+            Bridge.toPolynomial (DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).left)
           (Bridge.toPolynomial P)
-        have hg1 : C ((DensePoly.xgcd (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ *
-            C ((DensePoly.xgcd (reduceMod P q).leadingCoeff P).gcd.coeff 0) =
+        have hg1 : C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ *
+            C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0) =
               (1 : (K R (nc + n))[X]) := by
           rw [← C_mul, inv_mul_cancel₀ hne, C_1]
-        refine ⟨-(C ((DensePoly.xgcd (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ *
-            Bridge.toPolynomial (DensePoly.xgcd (reduceMod P q).leadingCoeff P).right) -
-          (C ((DensePoly.xgcd (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ *
-            Bridge.toPolynomial (DensePoly.xgcd (reduceMod P q).leadingCoeff P).left) /
+        refine ⟨-(C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ * t) -
+          (C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ *
+            Bridge.toPolynomial (DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).left) /
               Bridge.toPolynomial P * Bridge.toPolynomial (reduceMod P q).leadingCoeff, ?_⟩
         linear_combination (Bridge.toPolynomial (reduceMod P q).leadingCoeff) * hm +
-          C ((DensePoly.xgcd (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ * hbez + hg1
+          C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ * hbez + hg1
       obtain ⟨hq'size, hq'lc⟩ := scaleMod_spec (P := P) (c := cinv) hqpos htop
       have hq'pos : 0 < (scaleMod P cinv (reduceMod P q)).size := by omega
       obtain ⟨hrsize, hrcong⟩ := remMod_spec (k := k) (P := P) hq'lc hq'pos p.size (reduceMod P p)

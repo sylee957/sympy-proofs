@@ -99,7 +99,7 @@ def pieceResidues [RationalRelations (K R nc)] (v : Fin ng → K R n) (m : Monom
     (d Qb : DensePoly (K R n)) (Qs : List (DensePoly (K R n))) (Q : DensePoly (K R n)) :
     Option (K R nc × List (K R nc)) :=
   let Dd := polyD v m d
-  let e := DensePoly.xgcd Dd Q
+  let e := DensePoly.xgcdLeftMonic Dd Q
   if e.gcd.size != 1 then none else
   let inv := DensePoly.scale (e.gcd.coeff 0)⁻¹ e.left
   if (Dd * inv) % Q != 1 then none else

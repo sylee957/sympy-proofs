@@ -51,7 +51,7 @@ coefficient of `z^{m−1}` in `z S′ S⁻¹ R′ mod R`; the inverse of `S` mod
 def logDeriv (w : Fin ng → K R n) (m : Monomial (K R n)) (P : DensePoly (K R n))
     (S : DensePoly (K R (n + 1))) : Option (K R (n + 1)) :=
   let Pz := liftZ P
-  let e := DensePoly.xgcd S Pz
+  let e := DensePoly.xgcdLeftMonic S Pz
   if e.gcd.size != 1 then none else
   let Sinv := DensePoly.scale (e.gcd.coeff 0)⁻¹ e.left
   if (S * Sinv) % Pz != 1 then none else
@@ -95,7 +95,7 @@ def gcdMod : ℕ → DensePoly (K R n) → DensePoly (DensePoly (K R n)) →
     if q.size == 0 then [(P, reduceMod P p)] else
     let g := gcdMonic q.leadingCoeff P
     if g.size ≤ 1 then
-      let e := DensePoly.xgcd q.leadingCoeff P
+      let e := DensePoly.xgcdLeftMonic q.leadingCoeff P
       let q' := scaleMod P (DensePoly.scale (e.gcd.coeff 0)⁻¹ e.left % P) q
       gcdMod fuel P q' (remMod P q' p.size (reduceMod P p))
     else

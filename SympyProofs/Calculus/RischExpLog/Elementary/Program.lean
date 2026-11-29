@@ -75,7 +75,7 @@ def Below.ofSolve (solve : K R n → List (K R n) → Solution R nc n)
 `P` and the inverse of `S` modulo `P` are checked. -/
 def logDerivAt (D : K R n → K R n) (P S : DensePoly (K R n)) : Option (K R n) :=
   if P.size ≤ 1 || P.leadingCoeff != 1 || !(P.toArray.all fun c => D c == 0) then none else
-  let e := DensePoly.xgcd S P
+  let e := DensePoly.xgcdLeftMonic S P
   if e.gcd.size != 1 then none else
   let Sinv := DensePoly.scale (e.gcd.coeff 0)⁻¹ e.left
   if (S * Sinv) % P != 1 then none else

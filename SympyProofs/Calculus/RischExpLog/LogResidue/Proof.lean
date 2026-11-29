@@ -293,7 +293,8 @@ theorem pieceResidues_sound [CharZero R] [RationalRelations (K R nc)]
   split_ifs at h with h1 h2
   simp only [bne_iff_ne, ne_eq, not_not] at h2
   set Dd := polyD v m d
-  set inv := DensePoly.scale ((DensePoly.xgcd Dd Q).gcd.coeff 0)⁻¹ (DensePoly.xgcd Dd Q).left
+  set inv := DensePoly.scale ((DensePoly.xgcdLeftMonic Dd Q).gcd.coeff 0)⁻¹
+    (DensePoly.xgcdLeftMonic Dd Q).left
   have hinv : aeval β (polyVal k Dd) * aeval β (polyVal k inv) = 1 := by
     rw [← map_mul, ← polyVal_mul, ← aeval_mod k hβ, h2, polyVal_one, map_one]
   have hD0 : aeval β (polyVal k Dd) ≠ 0 := left_ne_zero_of_mul_eq_one hinv
@@ -1377,7 +1378,8 @@ theorem pieceResidues_isSome [RationalRelations (K R nc)] [LawfulRationalRelatio
     exact absurd hQ1 (by simp)
   obtain ⟨hsz, hmod⟩ := xgcd_inv hcop hQ1
   set Dd := polyD v m d
-  set inv := DensePoly.scale ((DensePoly.xgcd Dd Q).gcd.coeff 0)⁻¹ (DensePoly.xgcd Dd Q).left
+  set inv := DensePoly.scale ((DensePoly.xgcdLeftMonic Dd Q).gcd.coeff 0)⁻¹
+    (DensePoly.xgcdLeftMonic Dd Q).left
   have hinv : ∀ t : AlgebraicClosure (Model k n), aeval t (polyVal k Q) = 0 →
       aeval t (polyVal k Dd) * aeval t (polyVal k inv) = 1 := by
     intro t ht
@@ -1471,13 +1473,15 @@ theorem pieceResidues_isSome [RationalRelations (K R nc)] [LawfulRationalRelatio
   refine ⟨(ρ, γs), ?_⟩
   unfold pieceResidues
   dsimp only
-  have h1 : ((DensePoly.xgcd (polyD v m d) Q).gcd.size != 1) = false :=
+  have h1 : ((DensePoly.xgcdLeftMonic (polyD v m d) Q).gcd.size != 1) = false :=
     bne_eq_false_iff_eq.mpr hsz
-  have h2 : (polyD v m d * DensePoly.scale ((DensePoly.xgcd (polyD v m d) Q).gcd.coeff 0)⁻¹
-      (DensePoly.xgcd (polyD v m d) Q).left % Q != 1) = false := bne_eq_false_iff_eq.mpr hmod
+  have h2 : (polyD v m d *
+      DensePoly.scale ((DensePoly.xgcdLeftMonic (polyD v m d) Q).gcd.coeff 0)⁻¹
+        (DensePoly.xgcdLeftMonic (polyD v m d) Q).left % Q != 1) = false :=
+    bne_eq_false_iff_eq.mpr hmod
   have h3 : Qs.mapM (fun Qj => constOf (nc := nc) ((Qj * DensePoly.scale
-      ((DensePoly.xgcd (polyD v m d) Q).gcd.coeff 0)⁻¹
-        (DensePoly.xgcd (polyD v m d) Q).left) % Q)) = some γs := hγs
+      ((DensePoly.xgcdLeftMonic (polyD v m d) Q).gcd.coeff 0)⁻¹
+        (DensePoly.xgcdLeftMonic (polyD v m d) Q).left) % Q)) = some γs := hγs
   have h4 : ((List.range (monicRes Q Qb (polyD v m d)).size).map
       (monicRes Q Qb (polyD v m d)).coeff).mapM constValue =
       some ((List.range (monicRes Q Qb (polyD v m d)).size).map Pc.coeff) := hss

@@ -374,11 +374,22 @@ theorem size_eq_one_of_isUnit {p : DensePoly (K R (nc + n))} (h : IsUnit (Bridge
     rw [(DensePoly.size_eq_zero_iff p).mp h', Bridge.toPolynomial_zero])
   omega
 
-theorem xgcd_size_eq_one {p q : DensePoly (K R (nc + n))}
+/-- The gcd of `xgcdLeftMonic` has size `1` for coprime inputs: it divides both, so it is a
+unit. -/
+theorem xgcdLeftMonic_size_eq_one {p q : DensePoly (K R (nc + n))}
     (h : IsCoprime (Bridge.toPolynomial p) (Bridge.toPolynomial q)) :
-    (DensePoly.xgcd p q).gcd.size = 1 :=
-  size_eq_one_of_isUnit ((Bridge.toPolynomial_xgcd_gcd_associated p q).isUnit_iff.mpr
-    (EuclideanDomain.gcd_isUnit_iff.mpr h))
+    (DensePoly.xgcdLeftMonic p q).gcd.size = 1 :=
+  size_eq_one_of_isUnit
+    (h.isUnit_of_dvd' (Bridge.toPolynomial_dvd (DensePoly.xgcdLeftMonic_dvd p q).1)
+      (Bridge.toPolynomial_dvd (DensePoly.xgcdLeftMonic_dvd p q).2))
+
+/-- The Bézout identity of `xgcdLeftMonic`, with its second coefficient. -/
+theorem toPolynomial_xgcdLeftMonic_bezout (p q : DensePoly (K R (nc + n))) :
+    ∃ t, Bridge.toPolynomial (DensePoly.xgcdLeftMonic p q).left * Bridge.toPolynomial p +
+      t * Bridge.toPolynomial q = Bridge.toPolynomial (DensePoly.xgcdLeftMonic p q).gcd := by
+  obtain ⟨t, ht⟩ := DensePoly.xgcdLeftMonic_bezout p q
+  exact ⟨Bridge.toPolynomial t, by
+    rw [← Bridge.toPolynomial_mul, ← Bridge.toPolynomial_mul, ← Bridge.toPolynomial_add, ht]⟩
 
 /-- `coprime` holds for coprime polynomials. -/
 theorem coprime_eq_true {p q : DensePoly (K R (nc + n))}
