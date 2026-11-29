@@ -22,12 +22,12 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n ng : ℕ}
+  [PolyGcd R] {nc n ng : ℕ}
 
 /-- A logarithmic-derivative problem: the integers `λ` for which `b + Σⱼ λⱼ wⱼ` is a logarithmic
 derivative, with `wⱼ` a derivative plus `Σₖ cⱼₖ ℓₖ′/ℓₖ`. -/
 structure LogProblem (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] [UniGcd R] (nc n : ℕ) where
+    [NormalizedGCDMonoid R] [PolyGcd R] (nc n : ℕ) where
   /-- The fixed element. -/
   b : K R n
   /-- The elements multiplied by the unknown integers. -/

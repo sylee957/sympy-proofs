@@ -224,7 +224,7 @@ end ModelDer
 section Val
 
 variable {R : Type} [CommRing R] [IsDomain R] [DecidableEq R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc : ℕ}
+  [PolyGcd R] {nc : ℕ}
 
 /-- The coefficient ring as constants of the tower: `R` inside `K R nc`. -/
 noncomputable def K.constHom : R →+* K R nc := (K.polyEmbed (R := R) (n := nc)).comp MvPolynomial.C
@@ -459,7 +459,7 @@ end Forms
 The generators are transcendental over the field below by construction: they are independent
 variables. -/
 def Admissible {R : Type} [CommRing R] [IsDomain R] [DecidableEq R] [Div R]
-    [NormalizedGCDMonoid R] [UniGcd R] {nc : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] {n : ℕ}
+    [NormalizedGCDMonoid R] [PolyGcd R] {nc : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] {n : ℕ}
     (v : Fin n → K R (nc + n)) : Prop :=
   ConstantsAre k (modelDer fun i => K.val k (v i))
 
@@ -686,7 +686,7 @@ end StepModel
 section StepVal
 
 variable {R : Type} [CommRing R] [IsDomain R] [DecidableEq R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc : ℕ}
+  [PolyGcd R] {nc : ℕ}
 variable (k : Type) [Field k] [Algebra (K R nc) k] {n : ℕ}
 
 open Polynomial

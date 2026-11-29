@@ -26,7 +26,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n ng : ℕ}
+  [PolyGcd R] {nc n ng : ℕ}
 
 /-- The product of the factors of multiplicity one of `d`: with `g = gcd(d, ∂d)`, the squarefree
 part `d / g` divided by its common factors with `g`. -/
@@ -71,7 +71,7 @@ def normalDen (m : Monomial (K R n)) (f : K R (n + 1)) (gs : List (K R (n + 1)))
 /-- `y′ + f y = Σⱼ cⱼ gⱼ` after weak normalization and the normal denominator. Every solution is
 `y = z / (h q)`, where `z` solves `a z′ + b z = Σⱼ cⱼ Gⱼ` and has no normal pole. -/
 structure NormalReduction (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] [UniGcd R] (n : ℕ) where
+    [NormalizedGCDMonoid R] [PolyGcd R] (n : ℕ) where
   /-- The weak normalizer. -/
   q : DensePoly (K R n)
   /-- The normal denominator. -/

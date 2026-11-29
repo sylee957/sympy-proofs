@@ -18,7 +18,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n ng : ℕ}
+  [PolyGcd R] {nc n ng : ℕ}
 
 /-- The powers `i ≠ 0` of a Laurent polynomial with their coefficients: `p` for the positive
 powers, and `s / θᵏ` for the negative ones. Zero coefficients are left out. -/

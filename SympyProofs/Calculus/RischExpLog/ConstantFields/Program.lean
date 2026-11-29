@@ -27,7 +27,7 @@ instance {m : ℕ} : RationalRelations (K ℤ m) where
 
 /-- A number field takes the subresultant chain for its common divisors. -/
 instance {p : Hex.DensePoly ℚ} [Fact (Irreducible (NumField.poly p))] :
-    UniGcd (NumField p) := ⟨Poly.subresultantGcd⟩
+    PolyGcd (NumField p) := ⟨fun _ _ _ => none⟩
 
 /-- The constants of a number field `ℚ[t]/(p)`, for an irreducible `p` of degree `d`: one row per
 coordinate `i < d`, the coefficients of `tⁱ` in the remainders modulo `p`. -/

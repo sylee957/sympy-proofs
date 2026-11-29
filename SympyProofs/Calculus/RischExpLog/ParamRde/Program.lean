@@ -22,7 +22,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n ng : ℕ}
+  [PolyGcd R] {nc n ng : ℕ}
 
 /-- `solve` at the step `F(θ)`, with the level below as oracles. -/
 def solveStep [RationalRelations (K R nc)] (B : Below R nc n) (v : Fin ng → K R n)

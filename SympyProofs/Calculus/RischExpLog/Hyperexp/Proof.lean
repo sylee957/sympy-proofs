@@ -21,7 +21,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n : ℕ}
+  [PolyGcd R] {nc n : ℕ}
 
 /-- An elementary answer at a hyperexponential step has passed the check of its derivative. -/
 theorem integrateHexp_sound {B : Below R nc (nc + n)} {v : Fin n → K R (nc + n)} {w₀ : K R (nc + n)}

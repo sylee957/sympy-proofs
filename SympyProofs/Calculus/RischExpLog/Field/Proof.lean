@@ -162,9 +162,9 @@ theorem sameValue_iff (a b : Frac n R) : a.sameValue b = true ↔ a.toModel = b.
 @[simp] theorem toModel_lift (a : Frac n R) : a.lift.toModel = liftModel a.toModel := by
   simp [lift, toModel, Poly.toModel_lift, map_div₀]
 
-variable [Div R] [NormalizedGCDMonoid R] [UniGcd R]
+variable [Div R] [NormalizedGCDMonoid R] [PolyGcd R]
 
-omit [Div R] [UniGcd R] in
+omit [Div R] [PolyGcd R] in
 @[simp] theorem toModel_unitNorm (a : Frac n R) : a.unitNorm.toModel = a.toModel := by
   unfold unitNorm
   dsimp only
@@ -180,7 +180,7 @@ omit [Div R] [UniGcd R] in
     rw [toModel_mk, Poly.toModel_mul, Poly.toModel_mul, mul_div_mul_right _ _ hu]
     rfl
 
-omit [UniGcd R] in
+omit [PolyGcd R] in
 @[simp] theorem toModel_cancel (p q g : Poly n R) :
     (cancel p q g).toModel = p.toModel / q.toModel := by
   unfold cancel
@@ -415,7 +415,7 @@ def lift : K R n → K R (n + 1) := Quotient.map Frac.lift (respects₁ Frac.toM
   induction x using ind
   exact Frac.toModel_lift _
 
-variable [Div R] [NormalizedGCDMonoid R] [UniGcd R]
+variable [Div R] [NormalizedGCDMonoid R] [PolyGcd R]
 
 /-- The sum. -/
 def add : K R n → K R n → K R n := Quotient.map₂ Frac.add (respects₂ Frac.toModel_add)
@@ -617,7 +617,7 @@ theorem ofPoly_zero : ofPoly (0 : Poly n R) = 0 :=
 theorem ofPoly_C_one : ofPoly (Poly.C 1 : Poly n R) = 1 :=
   toModel_injective (by simp)
 
-omit [Div R] [NormalizedGCDMonoid R] [UniGcd R] in
+omit [Div R] [NormalizedGCDMonoid R] [PolyGcd R] in
 theorem ofPoly_injective : Function.Injective (ofPoly (R := R) (n := n)) := fun p q h =>
   Poly.toModel_injective (by simpa using congrArg toModel h)
 

@@ -107,7 +107,7 @@ end Dot
 section Rows
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc : ℕ}
+  [PolyGcd R] {nc : ℕ}
 
 /-- Row `i` of the system against `xs`, over any field `k` that contains `C`: a row of `rows`, or
 a coordinate of `xs`. -/
@@ -228,7 +228,7 @@ end Rows
 section Exact
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [PolyGcd R] {nc : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 /-- Every element of the model at height `0` is a constant. -/
 theorem model_height_zero (y : Model k 0) : ∃ c : k, y = algebraMap k (Model k 0) c := by
@@ -333,7 +333,7 @@ end Exact
 section Oracles
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] {n : ℕ}
+  [PolyGcd R] {nc : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] {n : ℕ}
   {solve : K R (nc + n) → List (K R (nc + n)) → Solution R nc (nc + n)} {v : Fin n → K R (nc + n)}
 
 /-- A solution of `solveRows` with first coordinate `1` is `1 :: x.drop 1`. -/
@@ -457,7 +457,7 @@ end Oracles
 section Base
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [PolyGcd R] {nc : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 theorem listDot_div {M : Type} [Field M] (as bs : List M) (c : M) :
     listDot as (bs.map (· / c)) = listDot as bs / c := by
@@ -536,7 +536,7 @@ section Const
 open Polynomial
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [PolyGcd R] {nc : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 theorem le_foldr_max {l : List ℕ} {a : ℕ} (h : a ∈ l) : a ≤ l.foldr max 0 := by
   induction l with
@@ -726,7 +726,7 @@ end Const
 section ConstValue
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n : ℕ}
+  [PolyGcd R] {nc n : ℕ}
 
 /-- The rows of `x₀ c + x₁ = 0`, read over `C` itself. -/
 theorem constRows_value (c : K R (nc + n)) (x : List (K R nc)) (hx : x.length = 2) :
@@ -789,7 +789,7 @@ end ConstValue
 section NatRoots
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n : ℕ}
+  [PolyGcd R] {nc n : ℕ}
 
 open Polynomial
 

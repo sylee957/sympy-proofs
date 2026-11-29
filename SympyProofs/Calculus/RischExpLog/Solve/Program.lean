@@ -25,12 +25,12 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n : ℕ}
+  [PolyGcd R] {nc n : ℕ}
 
 /-- The solutions of `y′ + f y = Σⱼ cⱼ gⱼ`: `y = Σₗ dₗ hₗ` for the constants `(c, d)` that satisfy
 the rows. -/
 structure Solution (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] [UniGcd R] (nc n : ℕ) where
+    [NormalizedGCDMonoid R] [PolyGcd R] (nc n : ℕ) where
   /-- The basis `h₁, …, h_r`. -/
   basis : List (K R n)
   /-- Linear equations over `C` in `(c₁, …, cₘ, d₁, …, d_r)`. -/

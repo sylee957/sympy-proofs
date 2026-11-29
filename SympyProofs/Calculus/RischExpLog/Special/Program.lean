@@ -25,7 +25,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n : ℕ}
+  [PolyGcd R] {nc n : ℕ}
 
 /-- The Laurent part `Q / θᵏ` of `G`, as `(Q, k)`, and its proper fraction with a normal
 denominator, from the canonical representation `G = p + s / θᵏ + c / e`. -/
@@ -51,7 +51,7 @@ def specialDegree (B : Below R nc n) (α w : K R n) : ℕ := logDegree B α (-w)
 /-- The equation after the special denominator: every solution is `z = r / θˢ`, with `r` a
 polynomial solving `A r′ + B r = Σⱼ cⱼ Hⱼ` and the `cⱼ` satisfying the rows. -/
 structure SpecialReduction (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] [UniGcd R] (nc n : ℕ) where
+    [NormalizedGCDMonoid R] [PolyGcd R] (nc n : ℕ) where
   /-- The power of `θ` in the special denominator. -/
   s : ℕ
   /-- `A = θ^{k_b} a`. -/

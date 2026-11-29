@@ -233,7 +233,7 @@ section Tower
 open Differential
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] [IsAlgClosed k] [CharZero R]
+  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] [IsAlgClosed k] [CharZero R]
   [RationalRelations (K R nc)] [LawfulRationalRelations (K R nc)]
 
 /-- **No elementary antiderivative.** In an admissible tower over an algebraically closed `k`,

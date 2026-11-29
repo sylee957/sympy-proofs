@@ -20,7 +20,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {n ng : ℕ}
+  [PolyGcd R] {n ng : ℕ}
 
 /-- `vⁱ`, by repeated multiplication. -/
 def polyPow (v : DensePoly (K R n)) : ℕ → DensePoly (K R n)
@@ -110,7 +110,7 @@ def specialOrder (m : Monomial (K R n)) (D : DensePoly (K R n)) : ℕ :=
 /-- The canonical representation `N / D = p + s / θᵏ + c / e`: `p` the polynomial part, `θᵏ`
 the special part of `D`, which is `1` for a primitive `θ`, and `e` its normal part. -/
 structure Canonical (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] [UniGcd R] (n : ℕ) where
+    [NormalizedGCDMonoid R] [PolyGcd R] (n : ℕ) where
   /-- The polynomial part. -/
   poly : DensePoly (K R n)
   /-- The numerator of the special part. -/
@@ -135,7 +135,7 @@ def canonicalRep (m : Monomial (K R n)) (N D : DensePoly (K R n)) : Option (Cano
 
 /-- The result of Hermite reduction: `f = D g + num / den + poly + special / θᵏ`. -/
 structure HermiteResult (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] [UniGcd R] (n : ℕ) where
+    [NormalizedGCDMonoid R] [PolyGcd R] (n : ℕ) where
   /-- The rational part of the integral. -/
   g : K R (n + 1)
   /-- The numerator of the simple part. -/

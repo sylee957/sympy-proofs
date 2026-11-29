@@ -27,7 +27,7 @@ open Polynomial
 section Derivatives
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n : ℕ}
+  [PolyGcd R] {nc n : ℕ}
 
 theorem getD_ofFn {α : Type} {m : ℕ} (f : Fin m → α) (i : Fin m) (d : α) :
     (Array.ofFn f).getD i d = f i := by
@@ -64,7 +64,7 @@ end Derivatives
 section Spec
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
+  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k]
 
 open Hex
 
@@ -185,7 +185,7 @@ end Spec
 section Tower
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n : ℕ}
+  [PolyGcd R] {nc n : ℕ}
 
 /-- An elementary answer in a tower has passed the check of its derivative, whatever the tower. -/
 theorem Tower.integrate_check [RationalRelations (K R nc)] :

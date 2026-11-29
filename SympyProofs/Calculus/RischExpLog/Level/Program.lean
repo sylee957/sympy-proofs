@@ -23,7 +23,7 @@ next level from the one below, used as oracles.
 namespace SympyProofs.Calculus.RischExpLog
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n ng : ℕ}
+  [PolyGcd R] {nc n ng : ℕ}
 
 /-- A generator over the field below. -/
 inductive Gen (F : Type)
@@ -46,7 +46,7 @@ def Gen.arg : Gen (K R n) → Option (K R n)
 generators has the field `K R (nc + ng)`, and `nc + (ng + 1)` is `(nc + ng) + 1`, so a step adds
 the newest variable `0`. -/
 inductive Tower (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] [UniGcd R] (nc : ℕ) : ℕ → Type
+    [NormalizedGCDMonoid R] [PolyGcd R] (nc : ℕ) : ℕ → Type
   /-- `x`, with `x′ = 1`. -/
   | x : Tower R nc 1
   /-- A generator over the field of a tower. -/
@@ -69,7 +69,7 @@ def Tower.derArray : {ng : ℕ} → Tower R nc ng → Array (K R (nc + ng))
 
 /-- A level: the solvers at one height. -/
 structure Level (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] [UniGcd R] (nc n : ℕ) where
+    [NormalizedGCDMonoid R] [PolyGcd R] (nc n : ℕ) where
   /-- Integration. -/
   integrate : K R n → Result R n
   /-- The parametric Risch equation `y′ + f y = Σⱼ cⱼ gⱼ`: a basis and constraints over `C`. -/

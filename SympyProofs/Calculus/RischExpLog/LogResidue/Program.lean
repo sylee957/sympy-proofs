@@ -25,7 +25,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n ng : ℕ}
+  [PolyGcd R] {nc n ng : ℕ}
 
 /-- Each piece `Q` split by `a` into `gcd(Q, a)` and `Q / gcd(Q, a)`, keeping the pieces that are
 not constant. -/

@@ -26,7 +26,7 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex Polynomial
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
+  [PolyGcd R] {nc n : ℕ} (k : Type) [Field k] [Algebra (K R nc) k] (v : Fin n → K R (nc + n))
 
 /-- `Σ_{P(β) = 0} β S(β)′ / S(β)` in the model of height `n`, for `P` and `S` over
 `K R (nc + n)`. -/

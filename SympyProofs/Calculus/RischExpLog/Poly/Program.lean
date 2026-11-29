@@ -10,10 +10,11 @@ public import Mathlib.Algebra.Ring.GrindInstances
 /-! Polynomials in the generators of a tower: Hex's sparse polynomials in the lexicographic
 order, with exact division and a common divisor. Variable `0` is the newest generator.
 
-The common divisor in one variable comes from `UniGcd`, a data class with one instance for each
-coefficient ring: the subresultant chain in general, and over `ℤ` a test of coprimality by
-Euclid's algorithm modulo a prime and the heuristic gcd first. It is untrusted: every use checks
-it by exact division. -/
+The common divisor takes a monomial directly and otherwise asks `PolyGcd` first, a data class
+with one instance for each coefficient ring, and takes the subresultant chain when it answers
+`none`: always for a number field. Over `ℤ` it answers with Euclid's algorithm modulo a prime
+and the heuristic gcd in one variable, and with the heuristic gcd in several. It is untrusted:
+every use checks it by exact division. -/
 
 @[expose] public section
 
@@ -24,12 +25,12 @@ open Hex
 /-- Polynomials in `n` variables over `R`, in the lexicographic order. -/
 abbrev Poly (n : ℕ) (R : Type) [CommRing R] : Type := MvPoly n R Mono.lex
 
-/-- A common divisor of two polynomials in one variable over `R`, meant to be the greatest.
-Nothing relies on it: every use checks it by exact division. Each coefficient ring has one
-instance, `Poly.subresultantGcd` in general. -/
-class UniGcd (R : Type) [Zero R] [DecidableEq R] where
-  /-- The common divisor. -/
-  uniGcd : DensePoly R → DensePoly R → DensePoly R
+/-- A common divisor of two polynomials over `R`, neither zero, a unit nor a monomial, meant to
+be the greatest, or `none` to leave them to the subresultant chain of `Poly.gcd`. Nothing relies
+on it: every use checks it by exact division. Each coefficient ring has one instance. -/
+class PolyGcd (R : Type) [CommRing R] where
+  /-- The common divisor of two polynomials in `n` variables, or `none`. -/
+  gcd? : (n : ℕ) → Poly n R → Poly n R → Option (Poly n R)
 
 namespace Poly
 
@@ -87,11 +88,24 @@ def normalizeLc {n : ℕ} (p : Poly n R) : Poly n R :=
   let u : R := (normUnit (MvPoly.leadingCoeff p) : R)
   if u == 1 then p else p * C u
 
+/-- The gcd of `g` and `a`, which stays `1` once it is `1`. -/
+def gcdStep (g a : R) : R := if g == 1 then g else GCDMonoid.gcd g a
+
+/-- The gcd of `p` and `q` when one of them is a monomial: the gcd of all coefficients times the
+smallest exponent of each variable. -/
+def monomialGcd {n : ℕ} (p q : Poly n R) : Poly n R :=
+  let c := q.foldTerms (fun g _ a => gcdStep g a) (p.foldTerms (fun g _ a => gcdStep g a) 0)
+  let low : Option (Mono n) → Mono n → R → Option (Mono n) := fun acc m _ =>
+    some ((acc.map (Mono.gcd · m)).getD m)
+  match q.foldTerms low (p.foldTerms low none) with
+  | none => 0
+  | some m => MvPoly.monomial m c
+
 /-- The gcd of two univariate polynomials over `R`: the gcd of the contents times the primitive
 part of the last subresultant of the primitive parts, computed over `R` itself. -/
 def subresultantGcd (P Q : DensePoly R) : DensePoly R :=
   if P.size == 0 then Q else if Q.size == 0 then P else
-  let content : DensePoly R → R := fun a => a.toArray.foldl GCDMonoid.gcd 0
+  let content : DensePoly R → R := fun a => a.toArray.foldl gcdStep 0
   let prim : DensePoly R → R → DensePoly R := fun a c =>
     if c == 0 || normalize c == 1 then a else DensePoly.ofCoeffs (a.toArray.map (· / c))
   let cP := content P
@@ -103,26 +117,30 @@ def subresultantGcd (P Q : DensePoly R) : DensePoly R :=
   let G := prim S (content S)
   DensePoly.scale (c * (normUnit G.leadingCoeff : R)) G
 
-variable [UniGcd R]
+variable [PolyGcd R]
 
 /-- A common divisor of `p` and `q`, meant to be the greatest, with its leading coefficient
 normalized. Nothing relies on it being greatest, or even a divisor: every use checks it by exact
-division. A unit argument gives `1` at once. In one variable it is `UniGcd.uniGcd` over `R`. In
-more,
-when one of them is constant in variable `0`, or `coprimeTest` shows that no factor of positive
-degree in variable `0` is common, it is the gcd of all coefficients in that variable; otherwise
-the contents are removed, each computed once, before Hex's subresultant chain. -/
+division. A unit argument gives `1` at once, and a monomial `monomialGcd`; otherwise it is
+`PolyGcd.gcd?` when that answers. Else, in one variable, the subresultant chain over `R`. In
+more, when one of them is constant in variable `0`, or `coprimeTest` shows that no factor of
+positive degree in variable `0` is common, it is the gcd of all coefficients in that variable;
+otherwise the contents are removed, each computed once, before Hex's subresultant chain. -/
 def gcd : (n : ℕ) → Poly n R → Poly n R → Poly n R
   | 0, p, q => C (GCDMonoid.gcd (const p) (const q))
   | 1, p, q =>
     if p.termCount == 0 then normalizeLc q else if q.termCount == 0 then normalizeLc p else
     if isUnitConst p || isUnitConst q then C 1 else
-    let G := UniGcd.uniGcd (DensePoly.ofCoeffs ((toUni p).toArray.map const))
+    if p.termCount == 1 || q.termCount == 1 then monomialGcd p q else
+    if let some g := PolyGcd.gcd? 1 p q then normalizeLc g else
+    let G := subresultantGcd (DensePoly.ofCoeffs ((toUni p).toArray.map const))
       (DensePoly.ofCoeffs ((toUni q).toArray.map const))
     ofUni (DensePoly.ofCoeffs (G.toArray.map C))
   | n + 2, p, q =>
     if p.termCount == 0 then normalizeLc q else if q.termCount == 0 then normalizeLc p else
     if isUnitConst p || isUnitConst q then C 1 else
+    if p.termCount == 1 || q.termCount == 1 then monomialGcd p q else
+    if let some g := PolyGcd.gcd? (n + 2) p q then normalizeLc g else
     let P := toUni p
     let Q := toUni q
     if P.size ≤ 1 || Q.size ≤ 1 || coprimeTest P Q then
@@ -150,9 +168,10 @@ def repeatedPart {n : ℕ} (m : ℕ) (q : Poly n R) : Poly n R :=
 
 end Poly
 
-/-! A faster common divisor over `ℤ`. Two polynomials are coprime over `ℚ` when Euclid's
-algorithm modulo a prime that divides neither leading coefficient ends in a nonzero constant,
-since a common factor of positive degree survives modulo the prime. -/
+/-! A faster common divisor over `ℤ`. In one variable, Euclid's algorithm modulo a prime that
+divides neither leading coefficient gives the degree of the gcd modulo the prime, no smaller than
+the degree over `ℚ`, since a common factor survives modulo the prime: degree `0` shows the
+polynomials coprime, and the degree of the smaller one says that it likely divides the other. -/
 
 namespace ZGcd
 
@@ -183,25 +202,25 @@ def remMod (p : ℕ) (b : Array ℕ) (binv : ℕ) : ℕ → Array ℕ → Array 
       if k ≤ i then (a.getD i 0 + p - c * b.getD (i - k) 0 % p) % p else a.getD i 0
     remMod p b binv fuel a'
 
-/-- Whether Euclid's algorithm modulo `p` on `a` and `b` ends in a nonzero constant, within
-`fuel` steps. -/
-def coprimeEuclid (p : ℕ) : ℕ → Array ℕ → Array ℕ → Bool
-  | 0, _, _ => false
+/-- The degree of the last nonzero remainder of Euclid's algorithm modulo `p` on `a ≠ 0` and `b`,
+which is the degree of their gcd modulo `p`, within `fuel` steps; `a.size + b.size` when they
+run out. -/
+def euclidDeg (p : ℕ) : ℕ → Array ℕ → Array ℕ → ℕ
+  | 0, a, b => a.size + b.size
   | fuel + 1, a, b =>
     let b := trim b
-    if b.size == 0 then (trim a).size == 1 else
+    if b.size == 0 then (trim a).size - 1 else
     let binv := powMod p 64 (b.back?.getD 0) (p - 2)
-    coprimeEuclid p fuel b (remMod p b binv (a.size + 1) a)
+    euclidDeg p fuel b (remMod p b binv (a.size + 1) a)
 
-/-- The residues modulo `p` of the coefficients of `P`. -/
-def reduce (p : ℕ) (P : DensePoly ℤ) : Array ℕ :=
-  trim (P.toArray.map fun c => (c % (p : ℤ)).toNat)
+/-- The residues modulo `p` of the coefficients of `a`. -/
+def reduce (p : ℕ) (a : Array ℤ) : Array ℕ := trim (a.map fun c => (c % (p : ℤ)).toNat)
 
-/-- Whether Euclid's algorithm modulo `p`, which divides neither leading coefficient, shows `P`
-and `Q` coprime over `ℚ`. `false` means only that it does not. -/
-def coprimeMod (p : ℕ) (P Q : DensePoly ℤ) : Bool :=
-  P.leadingCoeff % (p : ℤ) != 0 && Q.leadingCoeff % (p : ℤ) != 0 &&
-    coprimeEuclid p (P.size + Q.size + 2) (reduce p P) (reduce p Q)
+/-- The degree of the gcd of `a` and `b` modulo the first of `primes` that divides neither
+leading coefficient, or `none` when each divides one. -/
+def gcdDegMod (a b : Array ℤ) : Option ℕ :=
+  (primes.find? fun (p : ℕ) => a.back?.getD 0 % (p : ℤ) != 0 && b.back?.getD 0 % (p : ℤ) != 0).map
+    fun p => euclidDeg p (a.size + b.size + 2) (reduce p a) (reduce p b)
 
 /-- `a` over `ℤ` without its leading zeros. -/
 def trimZ (a : Array ℤ) : Array ℤ := a.popWhile (· == 0)
@@ -209,14 +228,15 @@ def trimZ (a : Array ℤ) : Array ℤ := a.popWhile (· == 0)
 /-- `a(x)`, by Horner's rule. -/
 def evalZ (a : Array ℤ) (x : ℤ) : ℤ := a.foldr (fun c acc => c + x * acc) 0
 
-/-- The balanced base-`ξ` digits of `h`, constant first, within `fuel` digits. -/
+/-- The balanced base-`ξ` digits of `h`, in `(-ξ/2, ξ/2]` and constant first, within `fuel`
+digits: one division for each. -/
 def digits (ξ : ℤ) : ℕ → ℤ → Array ℤ → Array ℤ
   | 0, _, acc => acc
   | fuel + 1, h, acc =>
     if h == 0 then acc else
-    let g := h % ξ
-    let g := if 2 * g > ξ then g - ξ else g
-    digits ξ fuel ((h - g) / ξ) (acc.push g)
+    let q := h / ξ
+    let g := h - q * ξ
+    if 2 * g > ξ then digits ξ fuel (q + 1) (acc.push (g - ξ)) else digits ξ fuel q (acc.push g)
 
 /-- Whether `b ≠ 0` divides `a` over `ℤ`, by long division within `fuel` steps. -/
 def dividesZ (b : Array ℤ) : ℕ → Array ℤ → Bool
@@ -234,18 +254,24 @@ def dividesZ (b : Array ℤ) : ℕ → Array ℤ → Bool
       if k ≤ i then a.getD i 0 - q * b.getD (i - k) 0 else a.getD i 0
     dividesZ b fuel a'
 
+/-- The gcd of the coefficients of `a`. -/
+def contentA (a : Array ℤ) : ℤ := a.foldl Poly.gcdStep 0
+
 /-- `a` divided by the gcd of its coefficients, with a positive leading coefficient. -/
 def primitiveZ (a : Array ℤ) : Array ℤ :=
   let a := trimZ a
-  let c : ℤ := (a.foldl (fun g x => Int.gcd g x) 0 : ℕ)
+  let c := contentA a
   let c := if a.back?.getD 1 < 0 then -c else c
-  if c == 0 then a else a.map (· / c)
+  if c == 0 || c == 1 then a else a.map (· / c)
 
 /-- A candidate `g`, made primitive, when it divides both `a` and `b`. -/
 def checked (a b g : Array ℤ) : Option (Array ℤ) :=
   let g := primitiveZ g
   if !g.isEmpty && dividesZ g (a.size + 1) a && dividesZ g (b.size + 1) b then some g
   else none
+
+/-- The point after `ξ`, as in SymPy. -/
+def grow (ξ : ℕ) : ℕ := 73794 * ξ * Nat.sqrt (Nat.sqrt ξ) / 27011
 
 /-- The heuristic gcd of primitive `a` and `b` of positive degree: the integer gcd `h` of their
 values at a large `ξ`, read back from its balanced base-`ξ` digits, or a gcd read back from a
@@ -254,9 +280,7 @@ coefficient norm, which reads back every gcd with coefficients no larger than th
 to six points are tried. -/
 def heuGcd (a b : Array ℤ) : Option (Array ℤ) := Id.run do
   let norm : Array ℤ → ℕ := fun v => v.foldl (fun m c => max m c.natAbs) 0
-  let ratio : Array ℤ → ℕ := fun v => norm v / (v.back?.getD 1).natAbs
-  let B := 2 * min (norm a) (norm b) + 29
-  let mut ξ : ℕ := max B (2 * min (ratio a) (ratio b) + 2)
+  let mut ξ : ℕ := 2 * min (norm a) (norm b) + 29
   let fuel := max a.size b.size + 2
   for _ in [0:6] do
     let va := evalZ a ξ
@@ -270,26 +294,120 @@ def heuGcd (a b : Array ℤ) : Option (Array ℤ) := Id.run do
           -- `w = cof · g`, so `g` comes from the exact quotient's digits at `ξ`
           if let some g := checked a b (digits ξ fuel (evalZ w ξ / evalZ cof ξ) #[]) then
             return some g
-    ξ := 73794 * ξ * Nat.sqrt (Nat.sqrt ξ) / 27011
+    ξ := grow ξ
   return none
 
-/-- The gcd over `ℤ`: the gcd of the contents when Euclid's algorithm modulo a prime shows the
-polynomials coprime; otherwise that times the heuristic gcd of the primitive parts, checked by
-division; and the subresultant chain when both fail. -/
+/-- The gcd over `ℤ`, from the degree `d` of the gcd of the primitive parts modulo a prime: the
+gcd of the contents for `d = 0`; when `d` is the degree of the smaller part and it divides the
+other, that part; otherwise the heuristic gcd of the primitive parts, checked by division, and
+the subresultant chain when it fails. Each but the last is times the gcd of the contents. -/
 def fastGcd (P Q : DensePoly ℤ) : DensePoly ℤ :=
   if P.size ≤ 1 || Q.size ≤ 1 then Poly.subresultantGcd P Q else
-  let cP := P.toArray.foldl GCDMonoid.gcd 0
-  let cQ := Q.toArray.foldl GCDMonoid.gcd 0
-  let c := GCDMonoid.gcd cP cQ
-  if primes.any (coprimeMod · P Q) then DensePoly.C c else
-  match heuGcd (P.toArray.map (· / cP)) (Q.toArray.map (· / cQ)) with
+  let cP := contentA P.toArray
+  let cQ := contentA Q.toArray
+  let c := Int.gcd cP cQ
+  let a := P.toArray.map (· / cP)
+  let b := Q.toArray.map (· / cQ)
+  let (s, l) := if a.size ≤ b.size then (a, b) else (b, a)
+  let d := gcdDegMod a b
+  if d == some 0 then DensePoly.C c else
+  if d == some (s.size - 1) && dividesZ s (l.size + 1) l then
+    DensePoly.ofCoeffs ((primitiveZ s).map (c * ·))
+  else
+  match heuGcd a b with
   | some g => DensePoly.ofCoeffs (g.map (c * ·))
   | none => Poly.subresultantGcd P Q
 
+/-! The heuristic gcd in several variables, after Char, Geddes and Gonnet: variable `0` is set to
+a large integer `ξ`, the gcd of the values is taken in the other variables, and a candidate is
+read back from its balanced base-`ξ` digits, accepted when it seems to divide both polynomials.
+-/
+
+/-- The gcd of the coefficients of `p`, `0` for `p = 0`. -/
+def contentZ {n : ℕ} (p : Poly n ℤ) : ℤ := p.foldTerms (fun g _ c => Poly.gcdStep g c) 0
+
+/-- The largest absolute value of a coefficient of `p`. -/
+def normZ {n : ℕ} (p : Poly n ℤ) : ℕ := p.foldTerms (fun b _ c => max b c.natAbs) 0
+
+/-- `p` divided by `c ≠ 0`, exact when `c` divides every coefficient. -/
+def divConst {n : ℕ} (p : Poly n ℤ) (c : ℤ) : Poly n ℤ :=
+  if c == 1 || c == 0 then p else p.mapCoeffs (· / c)
+
+/-- `p` divided by the gcd of its coefficients, with a positive leading coefficient. -/
+def primitive {n : ℕ} (p : Poly n ℤ) : Poly n ℤ :=
+  let c := contentZ p
+  divConst p (if MvPoly.leadingCoeff p < 0 then -c else c)
+
+/-- `p` with `ξ` for variable `0`. -/
+def evalFirst {n : ℕ} (ξ : ℤ) (p : Poly (n + 1) ℤ) : Poly n ℤ :=
+  let d := p.foldTerms (fun d m _ => max d (Mono.degreeOf 0 m)) 0
+  let pows : Array ℤ := (List.range d).foldl (fun a _ => a.push (a.back?.getD 1 * ξ)) #[1]
+  p.foldTerms (fun acc m c =>
+    acc.addMonomial (MvPoly.removeVar 0 m) (c * pows.getD (Mono.degreeOf 0 m) 0)) 0
+
+/-- The polynomial with a new variable `0` whose coefficients in it are the balanced base-`ξ`
+digits of the coefficients of `h`. -/
+def interpolate {n : ℕ} (ξ : ℤ) (h : Poly n ℤ) : Poly (n + 1) ℤ :=
+  h.foldTerms (fun acc m c =>
+    let ds := digits ξ (c.natAbs.log2 + 2) c #[]
+    (List.range ds.size).foldl
+      (fun acc j => acc.addMonomial (MvPoly.insertVar 0 j m) (ds.getD j 0)) acc) 0
+
+/-- Whether `g ≠ 0` seems to divide `p`. A unit constant does. Otherwise, when the value `a` of
+`g` at `Poly.testPoint` has at least 32 bits, whether `a` divides the value of `p`, which a
+non-divisor passes only by chance; for a smaller `a`, whether the exact quotient multiplies back
+to `p`. -/
+def dividesPoly {n : ℕ} (g p : Poly n ℤ) : Bool :=
+  Poly.isUnitConst g ||
+    let a := MvPoly.eval Poly.testPoint g
+    if a.natAbs ≥ 2 ^ 32 then MvPoly.eval Poly.testPoint p % a == 0
+    else Poly.exactDiv n p g * g == p
+
+/-- The heuristic gcd of primitive `f` and `g` in `n + 2` variables at up to `k` points from `ξ`,
+with `inner` the gcd in the other variables: the candidate read back from the gcd of the values
+at `ξ`, made primitive, when it seems to divide both. `none` when `inner` gives up, or when no
+point gives a divisor. -/
+def heuPoints {n : ℕ} (inner : Poly (n + 1) ℤ → Poly (n + 1) ℤ → Option (Poly (n + 1) ℤ))
+    (f g : Poly (n + 2) ℤ) : ℕ → ℕ → Option (Poly (n + 2) ℤ)
+  | 0, _ => none
+  | k + 1, ξ =>
+    let ff := evalFirst ξ f
+    let gg := evalFirst ξ g
+    if ff.termCount == 0 || gg.termCount == 0 then heuPoints inner f g k (grow ξ) else
+    match inner ff gg with
+    | none => none
+    | some h =>
+      let H := primitive (interpolate ξ h)
+      if dividesPoly H f && dividesPoly H g then some H else heuPoints inner f g k (grow ξ)
+
+/-- A common divisor over `ℤ` in `n` variables, meant to be the greatest, or `none` when the
+heuristic gives up: the gcd of the integers in no variable, `fastGcd` in one. In more, the gcd
+of the contents times a gcd of the primitive parts: `monomialGcd` for a monomial; one part when
+it seems to divide the other; otherwise their heuristic gcd by `heuPoints`, at six points from
+twice the smaller norm plus `29`, which reads back every gcd with coefficients no larger than
+the inputs'. -/
+def mvGcd : (n : ℕ) → Poly n ℤ → Poly n ℤ → Option (Poly n ℤ)
+  | 0, p, q => some (Poly.C (Int.gcd (Poly.const p) (Poly.const q) : ℤ))
+  | 1, p, q =>
+    let G := fastGcd (DensePoly.ofCoeffs ((Poly.toUni p).toArray.map Poly.const))
+      (DensePoly.ofCoeffs ((Poly.toUni q).toArray.map Poly.const))
+    some (Poly.ofUni (DensePoly.ofCoeffs (G.toArray.map Poly.C)))
+  | n + 2, f, g =>
+    if f.termCount == 0 then some g else if g.termCount == 0 then some f else
+    if f.termCount == 1 || g.termCount == 1 then some (Poly.monomialGcd f g) else
+    let cf := contentZ f
+    let cg := contentZ g
+    let f := divConst f cf
+    let g := divConst g cg
+    let c : ℤ := Int.gcd cf cg
+    let H := if dividesPoly f g then some f else if dividesPoly g f then some g else
+      heuPoints (mvGcd (n + 1)) f g 6 (2 * min (normZ f) (normZ g) + 29)
+    H.map fun H => if c == 1 then H else H.mapCoeffs (c * ·)
+
 end ZGcd
 
-/-- Over `ℤ`, coprimality modulo a prime, then the heuristic gcd, then the subresultant
-chain. -/
-instance : UniGcd ℤ := ⟨ZGcd.fastGcd⟩
+/-- Over `ℤ`: in one variable, Euclid's algorithm modulo a prime, then the heuristic gcd, then
+the subresultant chain; in more, the heuristic gcd, or `none` for the subresultant chain. -/
+instance : PolyGcd ℤ := ⟨ZGcd.mvGcd⟩
 
 end SympyProofs.Calculus.RischExpLog

@@ -15,11 +15,11 @@ namespace SympyProofs.Calculus.RischExpLog
 open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {nc n : ℕ}
+  [PolyGcd R] {nc n : ℕ}
 
 /-- An elementary integral `rational + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` over `K R n`. -/
 structure Elementary (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] [UniGcd R] (n : ℕ) where
+    [NormalizedGCDMonoid R] [PolyGcd R] (n : ℕ) where
   /-- The rational part `v`. -/
   rational : K R n
   /-- The pairs `(Rⱼ, Sⱼ)` of polynomials in `z`. -/
@@ -27,7 +27,7 @@ structure Elementary (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R
 
 /-- The answer to an integration problem. -/
 inductive Result (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] [UniGcd R] (n : ℕ)
+    [NormalizedGCDMonoid R] [PolyGcd R] (n : ℕ)
   /-- An elementary integral, checked by differentiating. -/
   | elementary (e : Elementary R n)
   /-- No elementary integral. -/
@@ -35,7 +35,7 @@ inductive Result (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
 
 /-- The level below, as a step uses it. Its answers are candidates, checked by the step. -/
 structure Below (R : Type) [CommRing R] [DecidableEq R] [IsDomain R] [Div R]
-    [NormalizedGCDMonoid R] [UniGcd R] (nc n : ℕ) where
+    [NormalizedGCDMonoid R] [PolyGcd R] (nc n : ℕ) where
   /-- Limited integration: `(b, c)` with `a = D b + c w` and `c` a constant. -/
   limitedIntegrate : K R n → K R n → Option (K R n × K R n)
   /-- The Risch equation: `y` with `D y + f y = g`. -/

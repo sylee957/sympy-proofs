@@ -21,7 +21,7 @@ open Hex
 open scoped HexMvPolyTheory
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [UniGcd R] {n : ℕ}
+  [PolyGcd R] {n : ℕ}
 
 namespace K
 
