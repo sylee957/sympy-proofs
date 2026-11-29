@@ -58,12 +58,41 @@ def lift {n : ℕ} (p : Poly n R) : Poly (n + 1) R := ofUni (DensePoly.C p)
 
 variable [Div R]
 
-/-- Division of `p` by `q`, exact when `q` divides `p`. Callers check the result. -/
+/-- `acc` plus the quotient of `r` by `q`, with `mq` and `cq` the leading term of `q` and `bound`
+the degrees of a quotient. A step divides the leading term of `r` by that of `q` and subtracts
+that term times `q` from `r`. It stops at `r = 0`, and early when the leading term does not
+divide within `bound` or does not cancel, since then `q` does not divide. -/
+def sparseDivLoop {n : ℕ} (q : Poly n R) (mq : Mono n) (cq : R) (bound : Mono n) :
+    ℕ → Poly n R → Poly n R → Poly n R
+  | 0, acc, _ => acc
+  | fuel + 1, acc, r =>
+    match r.maxTerm? with
+    | none => acc
+    | some (mr, cr) =>
+      match Mono.div mq mr with
+      | none => acc
+      | some m =>
+        if !(Mono.dvd m bound) then acc else
+        let c := cr / cq
+        let r' := q.foldTerms (fun r mt ct => r.addMonomial (Mono.mul m mt) (-(c * ct))) r
+        if (r'.coeff? mr).isSome then acc else
+        sparseDivLoop q mq cq bound fuel (acc.addMonomial m c) r'
+
+/-- Division of `p` by `q`, exact when `q` divides `p`. Callers check the result. A constant
+divides directly. In variables, `sparseDivLoop` divides on Hex's terms in the lexicographic
+order. When `q` divides `p`, the degree of the quotient in each variable is that of `p` less that
+of `q`; `bound` holds these degrees `bᵢ`. The quotient then has at most `∏ᵢ (bᵢ + 1)` terms, and
+each step finds one of them, in decreasing order, so `∏ᵢ (bᵢ + 1) + 1` steps suffice. -/
 def exactDiv : (n : ℕ) → Poly n R → Poly n R → Poly n R
   | 0, p, q => C (const p / const q)
-  | n + 1, p, q =>
-    letI : Div (Poly n R) := ⟨exactDiv n⟩
-    ofUni (DensePoly.divMod (toUni p) (toUni q)).1
+  | _ + 1, p, q =>
+    match q.maxTerm? with
+    | none => 0
+    | some (mq, cq) =>
+      match Mono.div q.degrees p.degrees with
+      | none => 0
+      | some bound =>
+        sparseDivLoop q mq cq bound (bound.toList.foldl (fun a b => a * (b + 1)) 1 + 1) 0 p
 
 variable [IsDomain R] [NormalizedGCDMonoid R]
 
