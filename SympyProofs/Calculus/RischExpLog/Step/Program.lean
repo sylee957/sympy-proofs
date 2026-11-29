@@ -1,6 +1,7 @@
 module
 
 public import SympyProofs.Calculus.RischExpLog.Field.Proof
+public import SympyProofs.Calculus.RischExpLog.Modular.Proof
 
 /-! One step of a tower on representatives. A polynomial in `n + 1` variables is a polynomial in
 the newest generator, variable `0`, over `K n`. `canonical` makes a quotient of two such
@@ -36,17 +37,27 @@ def point (i : Fin n) : ℤ := ((11 + 2 * i.val : ℕ) : ℤ)
 /-- A polynomial at `point`, as a constant. -/
 def atPoint (c : Poly n) : K 0 := ofPoly (Poly.C (MvPoly.eval point c))
 
+/-- A polynomial at `point`, modulo `modPrime`. -/
+def modAt (c : Poly n) : ZMod64 modPrime := ((MvPoly.eval point c : ℤ) : ZMod64 modPrime)
+
+/-- Whether the resultant of `P` and `Q` at `point` is not `0` modulo `modPrime`, with both
+degrees kept, which shows that the resultant at `point` is not `0`. -/
+def modCoprime (P Q : DensePoly (Poly n)) : Bool :=
+  let A := DensePoly.ofCoeffs (P.toArray.map modAt)
+  let B := DensePoly.ofCoeffs (Q.toArray.map modAt)
+  A.size == P.size && B.size == Q.size && DensePoly.resultant A B != 0
+
 /-- A check that `p` and `q`, as polynomials in variable `0` over `K n`, are coprime, with `q`
 not `0`: one of them is a nonzero constant, or at `point` neither leading coefficient vanishes and
-the resultant is not zero. That resultant is the value at `point` of the resultant over `K n`,
-which is then not zero either. -/
+the resultant is not zero, modulo `modPrime` first and exactly when that is `0`. That resultant
+is the value at `point` of the resultant over `K n`, which is then not zero either. -/
 def coprimeAt (p q : Poly (n + 1)) : Bool :=
   let P := Poly.toUni p
   let Q := Poly.toUni q
   Q.size == 1 || (P.size == 1 && Q.size != 0) ||
     MvPoly.eval point P.leadingCoeff != 0 && MvPoly.eval point Q.leadingCoeff != 0 &&
-      DensePoly.resultant (DensePoly.ofCoeffs (P.toArray.map atPoint))
-        (DensePoly.ofCoeffs (Q.toArray.map atPoint)) != 0
+      (modCoprime P Q || DensePoly.resultant (DensePoly.ofCoeffs (P.toArray.map atPoint))
+        (DensePoly.ofCoeffs (Q.toArray.map atPoint)) != 0)
 
 /-- A fraction in `n + 1` variables as the coprime numerator and monic denominator in the newest
 generator over `K n`. When `coprimeAt` shows the two parts coprime, only the leading

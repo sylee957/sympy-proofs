@@ -20,6 +20,7 @@ public import SympyProofs.Calculus.RischExpLog.LogRecursion.Proof
 public import SympyProofs.Calculus.RischExpLog.LogRelations.Proof
 public import SympyProofs.Calculus.RischExpLog.LogResidue.Proof
 public import SympyProofs.Calculus.RischExpLog.LogStep.Proof
+public import SympyProofs.Calculus.RischExpLog.Modular.Proof
 public import SympyProofs.Calculus.RischExpLog.Model.Proof
 public import SympyProofs.Calculus.RischExpLog.Normal.Proof
 public import SympyProofs.Calculus.RischExpLog.ParamRde.Proof

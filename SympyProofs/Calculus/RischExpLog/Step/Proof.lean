@@ -18,7 +18,7 @@ monic denominator, and `join` evaluates them back. Both are specified through th
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
-open scoped HexMvPolyTheory
+open scoped HexMvPolyTheory HexModArithTheory.ZMod64
 
 variable {n : ℕ}
 
@@ -205,6 +205,14 @@ theorem atPointHom_ne_zero {c : Poly n} (h : MvPoly.eval point c ≠ 0) : atPoin
   apply h
   simpa [Poly.C, MvPoly.coeff_C] using congrArg (fun p : Poly 0 => p.coeff Mono.zero) h0
 
+/-- `modAt` as a ring homomorphism. -/
+noncomputable def modAtHom : Poly n →+* ZMod64 modPrime :=
+  (Int.castRingHom (ZMod64 modPrime)).comp (HexMvPolyTheory.eval₂Hom (RingHom.id ℤ) point)
+
+theorem modAtHom_apply (c : Poly n) : modAtHom c = modAt c := by
+  simp only [modAtHom, RingHom.comp_apply, HexMvPolyTheory.eval₂Hom_apply, eq_intCast, modAt]
+  rfl
+
 /-- What `coprimeAt` shows: the two parts are coprime over `K n`, and the second is not `0`. -/
 theorem coprimeAt_spec {p q : Poly (n + 1)} (h : coprimeAt p q = true) :
     IsCoprime (Bridge.toPolynomial (polyView p)) (Bridge.toPolynomial (polyView q)) ∧
@@ -246,6 +254,12 @@ theorem coprimeAt_spec {p q : Poly (n + 1)} (h : coprimeAt p q = true) :
   have hA : (Bridge.toPolynomial (Poly.toUni p)).resultant (Bridge.toPolynomial (Poly.toUni q))
       (Bridge.toPolynomial (Poly.toUni p)).natDegree
       (Bridge.toPolynomial (Poly.toUni q)).natDegree ≠ 0 := by
+    rcases hr with hmod | hr
+    · simp only [modCoprime, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at hmod
+      obtain ⟨⟨hsP, hsQ⟩, hres⟩ := hmod
+      rw [show (modAt : Poly n → ZMod64 modPrime) = ⇑modAtHom from
+        (funext modAtHom_apply).symm] at hsP hsQ hres
+      exact resultant_ne_zero_of_mod modAtHom hsP hsQ hres
     intro h0
     apply hr
     rw [DensePoly.toPolynomial_resultant, ← Bridge.natDegree_toPolynomial,
