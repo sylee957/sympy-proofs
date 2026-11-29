@@ -13,6 +13,7 @@ public import SympyProofs.Calculus.RischExpLog.Gcd.Proof
 public import SympyProofs.Calculus.RischExpLog.Hermite.Proof
 public import SympyProofs.Calculus.RischExpLog.Hyperexp.Proof
 public import SympyProofs.Calculus.RischExpLog.Level.Proof
+public import SympyProofs.Calculus.RischExpLog.Lex.Proof
 public import SympyProofs.Calculus.RischExpLog.Liouville.Proof
 public import SympyProofs.Calculus.RischExpLog.LogPart.Proof
 public import SympyProofs.Calculus.RischExpLog.LogRecursion.Proof

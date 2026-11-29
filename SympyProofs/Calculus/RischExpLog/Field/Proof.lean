@@ -436,8 +436,8 @@ def gen (i : Fin n) : K R n := ofPoly (Poly.X i)
 theorem toModel_surjective : Function.Surjective (toModel (R := R) (n := n)) := by
   intro z
   obtain ⟨a, b, hb, rfl⟩ := IsFractionRing.div_surjective (A := MvPolynomial (Fin n) R) z
-  obtain ⟨p, rfl⟩ := HexMvPolyTheory.toMvPolynomial_surjective (cmp := Mono.lex) a
-  obtain ⟨q, rfl⟩ := HexMvPolyTheory.toMvPolynomial_surjective (cmp := Mono.lex) b
+  obtain ⟨p, rfl⟩ := HexMvPolyTheory.toMvPolynomial_surjective (cmp := lexArray) a
+  obtain ⟨q, rfl⟩ := HexMvPolyTheory.toMvPolynomial_surjective (cmp := lexArray) b
   exact ⟨mk ⟨p, q⟩, rfl⟩
 
 /-- The field `K R n` inside `K R (n + 1)`: no dependence on the newest generator. -/

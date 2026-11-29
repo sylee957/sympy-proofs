@@ -1,6 +1,7 @@
 module
 
 public import HexMvPoly
+public import SympyProofs.Calculus.RischExpLog.Lex.Proof
 public import HexPoly
 public import HexResultant
 public import Mathlib.Algebra.GCDMonoid.Basic
@@ -22,8 +23,8 @@ namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
 
-/-- Polynomials in `n` variables over `R`, in the lexicographic order. -/
-abbrev Poly (n : ℕ) (R : Type) [CommRing R] : Type := MvPoly n R Mono.lex
+/-- Polynomials in `n` variables over `R`, in the lexicographic order `lexArray`. -/
+abbrev Poly (n : ℕ) (R : Type) [CommRing R] : Type := MvPoly n R lexArray
 
 /-- A common divisor of two polynomials over `R`, neither zero, a unit nor a monomial, meant to
 be the greatest, or `none` to leave them to the subresultant chain of `Poly.gcd`. Nothing relies
@@ -47,11 +48,11 @@ def const (p : Poly 0 R) : R := p.coeff Mono.zero
 
 /-- The polynomial as one in variable `0` over polynomials in the others. -/
 def toUni {n : ℕ} (p : Poly (n + 1) R) : DensePoly (Poly n R) :=
-  MvPoly.toUnivariate 0 Mono.lex p
+  MvPoly.toUnivariate 0 lexArray p
 
 /-- Reassemble a polynomial in variable `0` over polynomials in the others. -/
 def ofUni {n : ℕ} (p : DensePoly (Poly n R)) : Poly (n + 1) R :=
-  MvPoly.ofUnivariate 0 Mono.lex p
+  MvPoly.ofUnivariate 0 lexArray p
 
 /-- The same polynomial with a new variable `0` in front. -/
 def lift {n : ℕ} (p : Poly n R) : Poly (n + 1) R := ofUni (DensePoly.C p)

@@ -69,7 +69,7 @@ theorem mvLift_injective : Function.Injective (mvLift (R := R) (n := n)) :=
 theorem toMvPolynomial_lift (p : Poly n R) :
     HexMvPolyTheory.toMvPolynomial (lift p) = mvLift (HexMvPolyTheory.toMvPolynomial p) := by
   apply (MvPolynomial.finSuccEquiv R n).injective
-  rw [← BridgeMv.recursiveMap_toUnivariate (cmp' := Mono.lex), lift, ofUni,
+  rw [← BridgeMv.recursiveMap_toUnivariate (cmp' := lexArray), lift, ofUni,
     MvPoly.toUnivariate_ofUnivariate]
   simp [mvLift, BridgeMv.recursiveMap, Bridge.toPolynomial_C]
 

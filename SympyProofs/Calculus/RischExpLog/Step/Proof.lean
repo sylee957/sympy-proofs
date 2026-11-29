@@ -70,7 +70,7 @@ theorem ratEmbed_toMvPolynomial (p : Poly (n + 1) R) :
   change algebraMap _ _ (Polynomial.map polyEmbed
     (MvPolynomial.finSuccEquiv R n (HexMvPolyTheory.toMvPolynomial p))) = _
   congr 1
-  rw [← BridgeMv.recursiveMap_toUnivariate (cmp' := Mono.lex), BridgeMv.recursiveMap,
+  rw [← BridgeMv.recursiveMap_toUnivariate (cmp' := lexArray), BridgeMv.recursiveMap,
     Polynomial.map_map, polyEmbed_comp, toPolynomial_polyView]
   rfl
 
