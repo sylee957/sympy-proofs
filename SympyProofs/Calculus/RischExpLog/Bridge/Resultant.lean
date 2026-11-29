@@ -5,7 +5,7 @@ Authors: Kim Morrison
 
 Vendored into sympy-proofs from leanprover/hex v0.10.0, HexResultantTheory/Basic.lean,
 Sylvester.lean and Specialize.lean, and adapted to Mathlib v4.36.0. Changes: the imports,
-references to the bridge, the parts kept, and proof repairs.
+references to the bridge, the parts kept, proof repairs, and `resultant_scale_C`, which is new.
 -/
 
 module
@@ -25,6 +25,8 @@ variable, is the formal-degree Mathlib resultant of the specialized inputs.
 * The executable subresultant minors are Mathlib's Sylvester determinants.
 * `eval_resultant`: evaluating `resultant f g` at `a` gives the resultant of the
   specializations, at the formal degrees of `f` and `g`.
+* `resultant_scale_C`: scaling `f` by `C c` and `g` by `C e` scales `resultant f g` by
+  `c ^ deg g · e ^ deg f`, by Mathlib's `resultant_C_mul_left` and `resultant_C_mul_right`.
 -/
 
 open scoped BigOperators
@@ -624,5 +626,24 @@ theorem natDegree_specialize_le [CommRing R] [DecidableEq R]
     rw [heval]
     exact ((Lean.Grind.Semiring.ofNat_eq_natCast (α := R) 0).trans
       Lean.Grind.Semiring.natCast_zero).symm
+
+/-- Scaling the first input by a constant `C c` and the second by `C e` scales the resultant by
+`c ^ deg g · e ^ deg f`, when the scalings keep the outer degrees. -/
+theorem resultant_scale_C [CommRing R] [DecidableEq R] [Div R] [Hex.ExactDivLaws R]
+    (f g : DensePoly (DensePoly R)) (c e : R)
+    (hf : (scale (C c) f).natDegree = f.natDegree)
+    (hg : (scale (C e) g).natDegree = g.natDegree) :
+    resultant (scale (C c) f) (scale (C e) g) =
+      scale (c ^ g.natDegree * e ^ f.natDegree) (resultant f g) := by
+  let _ : CommRing (DensePoly R) := denseCommRing
+  rw [toPolynomial_resultant (R := DensePoly R) (scale (C c) f) (scale (C e) g),
+    toPolynomial_resultant (R := DensePoly R) f g, hf, hg, Bridge.toPolynomial_scale,
+    Bridge.toPolynomial_scale, Polynomial.resultant_C_mul_left,
+    Polynomial.resultant_C_mul_right]
+  apply (Bridge.equiv (R := R)).injective
+  rw [← mul_assoc, map_mul, map_mul, map_pow, map_pow]
+  simp only [Bridge.equiv_apply]
+  rw [Bridge.toPolynomial_scale, Bridge.toPolynomial_C, Bridge.toPolynomial_C, ← Polynomial.C_pow,
+    ← Polynomial.C_pow, ← Polynomial.C_mul]
 
 end Hex.DensePoly

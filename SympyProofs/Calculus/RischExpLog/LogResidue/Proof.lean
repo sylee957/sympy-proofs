@@ -333,7 +333,7 @@ theorem pieceResidues_sound [CharZero R] [RationalRelations (K R nc)]
         have h5 : ((listPoly ss).map (cVal k n)).eval
             (aeval β (polyVal k Qb) / aeval β (polyVal k Dd)) = 0 := by
           rw [hS]
-          simp only [S, monicRes]
+          simp only [S, monicRes, resZ_eq]
           rw [Bridge.toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, eval_mul, eval_C,
             eval_resultant_root k hQ hβ hz, mul_zero]
         obtain ⟨z, hz'⟩ := rhoRep_sound (cVal k n) hρ' h5
@@ -1301,7 +1301,7 @@ theorem map_monicRes {Q A B : DensePoly (K R (nc + n))} (hQ : Q ≠ 0)
   have hres := map_resultant k Q A B
   have hQΩ0 : (Bridge.toPolynomial Q).map (closureVal k) ≠ 0 :=
     Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hQ)
-  simp only [monicRes]
+  simp only [monicRes, resZ_eq]
   generalize (Bridge.toPolynomial Q).map (closureVal k) = dΩ at hres hQΩ0 hb0 ⊢
   generalize (Bridge.toPolynomial A).map (closureVal k) = aΩ at hres ⊢
   generalize (Bridge.toPolynomial B).map (closureVal k) = bΩ at hres hb0 ⊢

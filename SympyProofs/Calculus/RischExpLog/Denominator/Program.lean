@@ -48,7 +48,7 @@ def weakNormalizer [RationalRelations (K R nc)] (v : Fin ng → K R n) (m : Mono
   let d₁ := simplePart s.2
   let A := s.1 % d₁
   let B := (s.2 / d₁ * polyD v m d₁) % d₁
-  let r := DensePoly.resultant (constZ d₁) (subZMul A B)
+  let r := resZ d₁ A B
   normalizerProd A B d₁ ((natRootsK (nc := nc) r).filter (0 < ·))
 
 /-- The normal part of `d`: `d` without its factor `θᵏ`, for a hyperexponential `θ`. -/

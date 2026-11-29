@@ -57,7 +57,7 @@ def constOf (p : DensePoly (K R n)) : Option (K R nc) :=
 /-- The monic `res_θ(Q, Q_b − z D d)`, whose roots are the `Q_b(β) / (D d)(β)` at the roots `β` of
 `Q`. -/
 def monicRes (Q Qb Dd : DensePoly (K R n)) : DensePoly (K R n) :=
-  let r := DensePoly.resultant (constZ Q) (subZMul Qb Dd)
+  let r := resZ Q Qb Dd
   DensePoly.scale r.leadingCoeff⁻¹ r
 
 /-- `z − c` over `C`. -/

@@ -838,6 +838,7 @@ theorem weakNormalizer_spec [CharZero R] [RationalRelations (K R nc)]
   have hD := modelDer_tower_algebraMap k v m
   unfold weakNormalizer
   dsimp only
+  rw [resZ_eq]
   set s := K.split f with hs
   set d₁ := simplePart s.2 with hd₁def
   set A := s.1 % d₁ with hAdef

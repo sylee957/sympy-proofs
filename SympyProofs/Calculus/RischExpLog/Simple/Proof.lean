@@ -393,6 +393,7 @@ theorem logPart_ne_failed (hk : ConstantsAre k
   obtain ⟨hr0, hb0, hmon⟩ := map_monic_resultant k w m (a := a) hd hcopD
   unfold logPart
   dsimp only
+  rw [resZ_eq]
   by_cases ha : (a == 0) = true
   · rw [ite_eq_left ha]
     exact fun h => by cases h

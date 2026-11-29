@@ -84,6 +84,14 @@ def cancel (p q g : Poly n R) : Frac n R :=
 def reduce (p q : Poly n R) : Frac n R :=
   if q == 0 || p == 0 then zero else if q == Poly.C 1 then ⟨p, q⟩ else cancel p q (Poly.gcd n p q)
 
+/-- A common multiple of `c` and the denominator of `a`: `c` times the denominator divided by
+their common divisor when that checks by exact division. -/
+def denLcm (c : Poly n R) (a : Frac n R) : Poly n R :=
+  if a.den == 0 || a.den == Poly.C 1 then c else
+  let g := Poly.gcd n c a.den
+  let q := Poly.exactDiv n a.den g
+  if q * g == a.den then c * q else c * a.den
+
 /-- `a / d` for a polynomial `d`, cancelled by the common divisor of the numerator and `s` when it
 checks by exact division. Nothing else is cancelled. -/
 def divPoly (a : Frac n R) (d s : Poly n R) : Frac n R :=

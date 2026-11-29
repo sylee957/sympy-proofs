@@ -1,6 +1,7 @@
 module
 
 public import SympyProofs.Calculus.RischExpLog.Hermite.Program
+public import SympyProofs.Calculus.RischExpLog.Resultant.Proof
 
 /-! The logarithmic part at one step, for a simple `h = a / d`, by Rothstein–Trager.
 
@@ -26,15 +27,6 @@ open Hex
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
   [PolyGcd R] {n ng : ℕ}
-
-/-- `a − z b` as a polynomial in `θ` with coefficients in `F[z]`. -/
-def subZMul (a b : DensePoly (K R n)) : DensePoly (DensePoly (K R n)) :=
-  DensePoly.ofCoeffs ((List.range (max a.size b.size)).toArray.map fun j =>
-    DensePoly.C (a.coeff j) - DensePoly.monomial 1 (b.coeff j))
-
-/-- A polynomial in `θ` over `F` as one with coefficients in `F[z]` that are constant in `z`. -/
-def constZ (d : DensePoly (K R n)) : DensePoly (DensePoly (K R n)) :=
-  DensePoly.ofCoeffs (d.toArray.map DensePoly.C)
 
 /-- The coefficient of `zˡ` in a polynomial in `θ` over `F[z]`, as an element of `F(θ)`. -/
 def coeffZ (S : DensePoly (DensePoly (K R n))) (l : ℕ) : K R (n + 1) :=
@@ -152,7 +144,7 @@ def logPart (w : Fin ng → K R n) (m : Monomial (K R n)) (a d : DensePoly (K R 
   if a == 0 then .found ⟨[], 0, 0⟩ else
   let dθ := constZ d
   let gθ := subZMul a (polyD w m d)
-  let r := DensePoly.resultant dθ gθ
+  let r := resZ d a (polyD w m d)
   if r == 0 then .failed else
   let r := DensePoly.scale r.leadingCoeff⁻¹ r
   if !(r.toArray.all fun c => K.der w c == 0) then .nonconstant else

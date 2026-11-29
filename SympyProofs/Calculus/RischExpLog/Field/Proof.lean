@@ -84,6 +84,14 @@ theorem toModel_injective : Function.Injective (toModel (R := R) (n := n)) := fu
 
 theorem toModel_C_one : (C 1 : Poly n R).toModel = 1 := by simp
 
+theorem C_one_ne_zero : (C 1 : Poly n R) ≠ 0 := fun h => by
+  simpa using congrArg toModel h
+
+theorem mul_ne_zero {p q : Poly n R} (hp : p ≠ 0) (hq : q ≠ 0) : p * q ≠ 0 := fun h => by
+  have h' := congrArg toModel h
+  rw [toModel_mul, toModel_zero, _root_.mul_eq_zero, toModel_eq_zero, toModel_eq_zero] at h'
+  exact h'.elim hp hq
+
 end Poly
 
 /-- The model of `K R n` inside the model of `K R (n + 1)`, through `Poly.mvLift`. -/
@@ -674,6 +682,26 @@ def recast {a b : ℕ} (x : K R a) : K R b := if h : a = b then h ▸ x else 0
 @[simp] theorem recast_self (x : K R n) : recast (b := n) x = x := by simp [recast]
 
 @[simp] theorem recast_eq_id : (recast : K R n → K R n) = id := funext recast_self
+
+theorem denLcm_ne_zero {c : Poly n R} (hc : c ≠ 0) (a : Frac n R) : a.denLcm c ≠ 0 := by
+  unfold Frac.denLcm
+  dsimp only
+  split_ifs with h hq
+  · exact hc
+  · simp only [Bool.or_eq_true, beq_iff_eq, not_or] at h
+    refine Poly.mul_ne_zero hc fun h0 => h.1 ?_
+    rw [← beq_iff_eq.mp hq, h0, zero_mul]
+  · simp only [Bool.or_eq_true, beq_iff_eq, not_or] at h
+    exact Poly.mul_ne_zero hc h.1
+
+/-- `k c` for a nonzero multiple `c` of `c₀` and of the denominators of representatives of the
+elements of `xs`. The target has at most one element, so the result does not depend on the
+representatives. -/
+def withDenMultiple {T : Sort*} [Subsingleton T] :
+    List (K R n) → (c₀ : Poly n R) → c₀ ≠ 0 → ((c : Poly n R) → c ≠ 0 → T) → T
+  | [], c₀, h₀, k => k c₀ h₀
+  | x :: xs, c₀, h₀, k => Quotient.recOnSubsingleton (motive := fun _ => T) x fun a =>
+    withDenMultiple xs (a.denLcm c₀) (denLcm_ne_zero h₀ a) k
 
 end K
 

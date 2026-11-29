@@ -25,6 +25,7 @@ public import SympyProofs.Calculus.RischExpLog.PolyRde.Proof
 public import SympyProofs.Calculus.RischExpLog.Primitive.Proof
 public import SympyProofs.Calculus.RischExpLog.Reduced.Proof
 public import SympyProofs.Calculus.RischExpLog.Residue.Proof
+public import SympyProofs.Calculus.RischExpLog.Resultant.Proof
 public import SympyProofs.Calculus.RischExpLog.Simple.Proof
 public import SympyProofs.Calculus.RischExpLog.Special.Proof
 public import SympyProofs.Calculus.RischExpLog.Solve.Proof

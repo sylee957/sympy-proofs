@@ -59,89 +59,6 @@ theorem residue_at_root (hc : NoNewConstants F (stepDer D (algebraMap F[X] L t))
 
 end Root
 
-section Specialize
-
-variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
-  [PolyGcd R] {nc n : ℕ}
-
-open Hex
-
-theorem dense_C_zero : DensePoly.C (0 : K R (nc + n)) = 0 := by
-  apply DensePoly.ext_coeff
-  intro j
-  rw [DensePoly.coeff_C, DensePoly.coeff_zero]
-  split_ifs <;> rfl
-
-theorem dense_C_eq_zero {c : K R (nc + n)} (h : DensePoly.C c = 0) : c = 0 := by
-  have := congrArg (fun p => p.coeff 0) h
-  simp only [DensePoly.coeff_C, ite_true, DensePoly.coeff_zero] at this
-  exact this
-
-theorem coeff_constZ (d : DensePoly (K R (nc + n))) (j : ℕ) :
-    (constZ d).coeff j = DensePoly.C (d.coeff j) := by
-  unfold constZ
-  rw [DensePoly.coeff_ofCoeffs, Array.getD_eq_getD_getElem?, Array.getElem?_map]
-  by_cases hj : j < d.size
-  · rw [Array.getElem?_eq_getElem (by simpa using hj)]
-    simp only [Option.map_some, Option.getD_some]
-    rw [← DensePoly.toArray_getD, Array.getD_eq_getD_getElem?,
-      Array.getElem?_eq_getElem (by simpa using hj), Option.getD_some]
-  · rw [Array.getElem?_eq_none (by simpa using hj), Option.map_none, Option.getD_none,
-      DensePoly.coeff_eq_zero_of_size_le d (by omega)]
-    exact dense_C_zero.symm
-
-theorem coeff_subZMul (A B : DensePoly (K R (nc + n))) (j : ℕ) :
-    (subZMul A B).coeff j = DensePoly.C (A.coeff j) - DensePoly.monomial 1 (B.coeff j) := by
-  unfold subZMul
-  rw [DensePoly.coeff_ofCoeffs, Array.getD_eq_getD_getElem?, Array.getElem?_map]
-  by_cases hj : j < max A.size B.size
-  · rw [Array.getElem?_eq_getElem (by simpa using hj)]
-    simp
-  · rw [Array.getElem?_eq_none (by simpa using hj), Option.map_none, Option.getD_none,
-      DensePoly.coeff_eq_zero_of_size_le A (by omega),
-      DensePoly.coeff_eq_zero_of_size_le B (by omega)]
-    apply Bridge.toPolynomial_injective
-    rw [Bridge.toPolynomial_sub, Bridge.toPolynomial_C, Bridge.toPolynomial_monomial]
-    change Bridge.toPolynomial 0 = C 0 - monomial 1 0
-    rw [Bridge.toPolynomial_zero]
-    simp
-
-theorem specialize_constZ (d : DensePoly (K R (nc + n))) (a : K R (nc + n)) :
-    DensePoly.specialize (constZ d) a = Bridge.toPolynomial d := by
-  ext j
-  rw [DensePoly.coeff_specialize, Bridge.coeff_toPolynomial, coeff_constZ,
-    DensePoly.eval_toPolynomial, Bridge.toPolynomial_C, eval_C]
-
-theorem specialize_subZMul (A B : DensePoly (K R (nc + n))) (a : K R (nc + n)) :
-    DensePoly.specialize (subZMul A B) a =
-      Bridge.toPolynomial A - C a * Bridge.toPolynomial B := by
-  ext j
-  rw [DensePoly.coeff_specialize, coeff_subZMul, DensePoly.eval_toPolynomial,
-    Bridge.toPolynomial_sub, Bridge.toPolynomial_C, Bridge.toPolynomial_monomial, eval_sub,
-    eval_C, eval_monomial, pow_one, coeff_sub, coeff_C_mul, Bridge.coeff_toPolynomial,
-    Bridge.coeff_toPolynomial, mul_comm]
-
-theorem size_constZ (d : DensePoly (K R (nc + n))) : (constZ d).size = d.size := by
-  apply le_antisymm
-  · by_contra h
-    rw [not_le] at h
-    have h1 := DensePoly.coeff_last_ne_zero_of_pos_size (constZ d) (by omega)
-    rw [coeff_constZ, DensePoly.coeff_eq_zero_of_size_le d (by omega)] at h1
-    exact h1 dense_C_zero
-  · by_contra h
-    rw [not_le] at h
-    have h1 := DensePoly.coeff_last_ne_zero_of_pos_size d (by omega)
-    have h2 := DensePoly.coeff_eq_zero_of_size_le (constZ d) (i := d.size - 1) (by omega)
-    rw [coeff_constZ] at h2
-    exact h1 (dense_C_eq_zero h2)
-
-theorem natDegree_constZ (d : DensePoly (K R (nc + n))) :
-    (constZ d).natDegree = (Bridge.toPolynomial d).natDegree := by
-  rw [Bridge.natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one,
-    DensePoly.natDegree_eq_size_sub_one, size_constZ]
-
-end Specialize
-
 section Identity
 
 variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Div R] [NormalizedGCDMonoid R]
@@ -371,6 +288,7 @@ theorem logPart_ne_nonconstant
   rw [← hmon] at hMl
   unfold logPart
   dsimp only
+  rw [resZ_eq]
   generalize DensePoly.resultant (constZ hr.den) (subZMul hr.num (polyD w m hr.den)) = r
     at hMl ⊢
   have hall : ∀ j, K.der w ((DensePoly.scale r.leadingCoeff⁻¹ r).coeff j) = 0 := by
