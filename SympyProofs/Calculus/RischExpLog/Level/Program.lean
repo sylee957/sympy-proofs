@@ -24,48 +24,38 @@ namespace SympyProofs.Calculus.RischExpLog
 
 variable {nc n ng : ℕ}
 
-/-- A generator over the field below. -/
-inductive Gen (F : Type)
-  /-- `θ = log a`, with `θ′ = a′ / a`. -/
-  | log (a : F)
-  /-- `θ = exp u`, with `θ′ = u′ θ`. -/
-  | exp (u : F)
-
-/-- A generator as a monomial over the field below, for the derivation of `v`. -/
-def Gen.monomial (v : Fin ng → K n) : Gen (K n) → Monomial (K n)
-  | .log a => .prim (K.der v a / a)
-  | .exp u => .hexp (K.der v u)
-
-/-- The logarithm argument of a generator, which `logRelations` adds below. -/
-def Gen.arg : Gen (K n) → Option (K n)
-  | .log a => some a
-  | .exp _ => none
-
-/-- `x`, then generators over the fields below, over the constants `K nc`. A tower with `ng`
-generators has the field `K (nc + ng)`, and `nc + (ng + 1)` is `(nc + ng) + 1`, so a step adds
-the newest variable `0`. -/
+/-- `x`, then logarithms and exponentials over the fields below, over the constants `K nc`. A
+tower with `ng` generators has the field `K (nc + ng)`, and `nc + (ng + 1)` is `(nc + ng) + 1`,
+so each generator is the newest variable `0`. -/
 inductive Tower (nc : ℕ) : ℕ → Type
   /-- `x`, with `x′ = 1`. -/
   | x : Tower nc 1
-  /-- A generator over the field of a tower. -/
-  | step {ng : ℕ} (t : Tower nc (ng + 1)) (g : Gen (K (nc + (ng + 1)))) : Tower nc (ng + 2)
+  /-- `θ = log a` over the field of `t`, with `θ′ = a′ / a`. -/
+  | log {ng : ℕ} (t : Tower nc (ng + 1)) (a : K (nc + (ng + 1))) : Tower nc (ng + 2)
+  /-- `θ = exp u` over the field of `t`, with `θ′ = u′ θ`. -/
+  | exp {ng : ℕ} (t : Tower nc (ng + 1)) (u : K (nc + (ng + 1))) : Tower nc (ng + 2)
 
 /-- The derivatives of the generators: `x′ = 1`, then `θ′` for each generator. Its body is
 visible only to the proofs of `Level/`; other components use its interface in `Level/Der.lean`. -/
 @[no_expose]
 def Tower.der : {ng : ℕ} → Tower nc ng → Fin ng → K (nc + ng)
   | _, .x => (Monomial.prim (1 : K nc)).tower Fin.elim0
-  | _, .step t g => (g.monomial t.der).tower t.der
+  | _, .log t a => (Monomial.prim (K.der t.der a / a)).tower t.der
+  | _, .exp t u => (Monomial.hexp (K.der t.der u)).tower t.der
 
 /-- The derivatives of the generators as an array, each computed once from the array below.
 `der` is a function, and each use of it computes the derivatives again, so the programs read
 this array. -/
 def Tower.derArray : {ng : ℕ} → Tower nc ng → Array (K (nc + ng))
   | _, .x => Array.ofFn ((Monomial.prim (1 : K nc)).tower Fin.elim0)
-  | _, .step (ng := ng) t g =>
-    let a := t.derArray
-    let v : Fin (ng + 1) → K (nc + (ng + 1)) := fun i => a.getD i 0
-    Array.ofFn ((g.monomial v).tower v)
+  | _, .log (ng := ng) t a =>
+    let d := t.derArray
+    let v : Fin (ng + 1) → K (nc + (ng + 1)) := fun i => d.getD i 0
+    Array.ofFn ((Monomial.prim (K.der v a / a)).tower v)
+  | _, .exp (ng := ng) t u =>
+    let d := t.derArray
+    let v : Fin (ng + 1) → K (nc + (ng + 1)) := fun i => d.getD i 0
+    Array.ofFn ((Monomial.hexp (K.der v u)).tower v)
 
 /-- A level: the solvers at one height. -/
 structure Level (nc n : ℕ) where
@@ -100,26 +90,31 @@ def Level.step (B : Below nc n) (v : Fin ng → K n)
 def Level.x : Level nc (nc + 1) :=
   Level.step (Level.base : Level nc nc).below Fin.elim0 (.prim 1) none
 
-/-- The level after the generator `g` over the tower `t`, from the level `L` of `t`. -/
-def stepLevel (t : Tower nc (ng + 1))
-    (g : Gen (K (nc + (ng + 1)))) (L : Level nc (nc + (ng + 1))) :
-    Level nc (nc + (ng + 2)) :=
-  let a := t.derArray
-  let v : Fin (ng + 1) → K (nc + (ng + 1)) := fun i => a.getD i 0
-  Level.step L.below v (g.monomial v) g.arg
-
-/-- The level of a tower. -/
+/-- The level of a tower, each step from the level below as oracles: at `log a` the primitive
+step with `θ′ = a′ / a` and the argument `a`, which `logRelations` adds below; at `exp u` the
+hyperexponential step with `θ′ = u′ θ`. -/
 def Tower.level : {ng : ℕ} → Tower nc ng → Level nc (nc + ng)
   | _, .x => Level.x
-  | _, .step t g => stepLevel t g t.level
+  | _, .log (ng := ng) t a =>
+    let d := t.derArray
+    let v : Fin (ng + 1) → K (nc + (ng + 1)) := fun i => d.getD i 0
+    Level.step t.level.below v (.prim (K.der v a / a)) (some a)
+  | _, .exp (ng := ng) t u =>
+    let d := t.derArray
+    let v : Fin (ng + 1) → K (nc + (ng + 1)) := fun i => d.getD i 0
+    Level.step t.level.below v (.hexp (K.der v u)) none
 
 /-- The check that no step of a tower adds constants, each from the level below. -/
 def Tower.admissible : {ng : ℕ} → Tower nc ng → Bool
   | _, .x => stepAdmissible (Level.base : Level nc nc).below (.prim 1)
-  | _, .step (ng := ng) t g =>
-    let a := t.derArray
-    let v : Fin (ng + 1) → K (nc + (ng + 1)) := fun i => a.getD i 0
-    t.admissible && stepAdmissible t.level.below (g.monomial v)
+  | _, .log (ng := ng) t a =>
+    let d := t.derArray
+    let v : Fin (ng + 1) → K (nc + (ng + 1)) := fun i => d.getD i 0
+    t.admissible && stepAdmissible t.level.below (.prim (K.der v a / a))
+  | _, .exp (ng := ng) t u =>
+    let d := t.derArray
+    let v : Fin (ng + 1) → K (nc + (ng + 1)) := fun i => d.getD i 0
+    t.admissible && stepAdmissible t.level.below (.hexp (K.der v u))
 
 /-- Integration in the field of a tower: an elementary integral, checked by differentiating, or
 `nonelementary`. -/

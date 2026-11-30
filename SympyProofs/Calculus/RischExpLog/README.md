@@ -189,16 +189,13 @@ A level holds the solvers at one height. The step builds the next level from the
 so each algorithm is written and proved once, for an arbitrary field below.
 
 ```lean
-/-- A generator over the field below. -/
-inductive Gen (F : Type)
-  | log (a : F)   -- t′ = a′ / a
-  | exp (u : F)   -- t′ = u′ · t
-
-/-- `x`, then generators, over the constants `K nc`. A tower with `d` generators has the
-field `K (nc + d)`, and `nc + (d + 1)` is `(nc + d) + 1`, so a step adds the variable `0`. -/
-inductive Tower (R : Type) (nc : ℕ) : ℕ → Type
+/-- `x`, then logarithms and exponentials, over the constants `K nc`. A tower with `d`
+generators has the field `K (nc + d)`, and `nc + (d + 1)` is `(nc + d) + 1`, so each generator
+is the variable `0`. -/
+inductive Tower (nc : ℕ) : ℕ → Type
   | x : Tower nc 1                                                     -- x′ = 1
-  | step {d} (t : Tower nc (d + 1)) (g : Gen (K (nc + (d + 1)))) : Tower nc (d + 2)
+  | log {d} (t : Tower nc (d + 1)) (a : K (nc + (d + 1))) : Tower nc (d + 2)   -- θ′ = a′ / a
+  | exp {d} (t : Tower nc (d + 1)) (u : K (nc + (d + 1))) : Tower nc (d + 2)   -- θ′ = u′ θ
 
 structure Level (R : Type) (nc n : ℕ) where
   integrate : K n → Result n                       -- (a)
@@ -210,9 +207,7 @@ def Level.base : Level nc nc                      -- the constants, D = 0
 def Level.step (B : Below nc n) (v : Fin ng → K n) (m : Monomial (K n))
     (arg : Option (K n)) : Level nc (n + 1)    -- one step, with B as oracles
 def Level.x : Level nc (nc + 1)                   -- x′ = 1, with D = 0 below
-def stepLevel (t : Tower nc (d + 1)) (g : Gen (K (nc + (d + 1))))
-    (L : Level nc (nc + (d + 1))) : Level nc (nc + (d + 2))
-def Tower.level : Tower nc d → Level nc (nc + d)
+def Tower.level : Tower nc d → Level nc (nc + d)  -- each step with the level below as oracles
 def Tower.admissible : Tower nc d → Bool          -- no step adds constants
 ```
 
@@ -470,9 +465,9 @@ For an admissible tower and an algebraically closed `k`:
   Liouville form in `Model k n`.
 * `Tower.solve_spec`: `t.solve` returns exactly the solutions `(y, c)` of
   `y′ + f y = Σ cⱼ gⱼ`.
-* `stepLevel_spec`: if a level meets its specification, so does the level after one
-  admissible step. By induction every level of an admissible tower meets its specification
-  (`Tower.level_spec`).
+* `Tower.level_spec`: every level of an admissible tower meets its specification, by
+  induction: if a level meets its specification, so does the level after one admissible step,
+  `log a` or `exp u`.
 * `Tower.admissible_iff`: the check `t.admissible` holds exactly when `t` is admissible, and
   `x` is admissible.
 
@@ -536,7 +531,7 @@ A program may use what an earlier `Proof.lean` defines. The quotient rule in
 | `LogResidue/` | the pieces of `d`, by `gcd`s with the chains of the numerators and denominators of the `ℓₖ`; on each piece `Q`, `D d` inverted modulo `Q`, the residues `γⱼ(Q) = Qⱼ / D d mod Q` checked to be constants, `S = res_θ(Q, Q_b − z D d)` made monic and checked to have constant coefficients, and the representative `ρ_Q` from the integer roots of `N^N S(ρ̄ + z / N)`; the rows `ρ_Q − e_Q + Σⱼ λⱼ γⱼ(Q) = 0` at `(1, e, λ)` | the pieces divide `d`, cover its roots and fix the order of every `ℓₖ`; every root of `S` is `ρ_Q` plus an integer, and the check passes when the roots are constants differing by integers; where the rows hold at integers every residue is an integer, and `x − κ + E w` is a logarithmic derivative; in an admissible tower, when no `wⱼ − Σₖ cⱼₖ ℓₖ′/ℓₖ` has a normal pole, as the check of the logarithm arguments gives, every piece passes its checks and every solution meets the rows |
 | `LogRecursion/` | the residue unknowns placed first with `w = 0` and the residue rows eliminated; the polynomial parts `Q_{deg d} / lc d` with the leading coefficients of the `ℓₖ` as the problem below; at `exp u` a new unknown with `u′`, at `log a` the argument `a` with the multiples of `a′/a` from limited integration below, checked to be constants; the back substitution through both eliminations; `logRelationsStep` | where the residue rows hold at integers, `x(λ)` is a logarithmic derivative when its polynomial part plus an integer multiple of `θ′/θ` is one below, so every answer is a solution; an element of `F` that is a logarithmic derivative in `F(θ)` is one in `F` up to such a multiple, so every solution goes down to one below; in an admissible tower the problem below of a well-formed problem is well formed at `log a` and `exp u`, and at `x` the constants decide every problem; a unique solution stays unique below; so the answer to a well-formed problem is its only solution, and a unique solution is found |
 | `Admissible/` | `stepAdmissible`, the check that a step adds no constants: for a primitive `θ′ = w`, the Risch equation `y′ = w` below has no solution; for `θ′ = w θ`, `logRelations` below answers `[0]` for `⟨0, [w], [], [[]]⟩` | with the constants `k` below, a primitive `θ` adds no constants exactly when `w` is not a derivative, since then a nonconstant polynomial has `D p ≠ 0`, every irreducible is normal and a constant has no pole; `θ′ = w θ` adds none exactly when only `λ = 0` makes `λ w` a logarithmic derivative, since then every `P` with `P(0) ≠ 0` is normal and a constant is a Laurent polynomial of one term; the check passes exactly then, by the specification of the level below, at `exp u` with `w = u′`; the constants of height `0` are `k` |
-| `Level/` | `Gen` and `Tower`, with the derivatives of the generators, and `Tower.derArray` computing each once; `Level`, and its oracles `Level.below` through `Below.ofSolve`; the level of the constants, one step with the level below as oracles, the level of `x`, `stepLevel` and `Tower.level`; the check `Tower.admissible`; `Tower.integrate` and `Tower.solve` | `derArray` holds the derivatives; the level of the constants meets its specification, and so does the level after one admissible step, a logarithm of a nonzero argument, so every level of an admissible tower does; an answer of integration passes the check of its derivative in every tower, so it is a Liouville form in an admissible one; `nonelementary` means no Liouville form, and `solve` is exact; the check holds exactly for admissible towers, and `x` is admissible; in `Der.lean`, the interface of `Tower.der`, whose body is `@[no_expose]`: its equations (`Tower.der_x`, `Tower.der_step`), and its property, generator by generator: `x′ = 1`, `(log a)′ = a′ / a` and `(exp u)′ = u′ exp u` with `a′` and `u′` in the field below, and the generators below keep their derivatives (`Tower.DerSpec`); it is the only one (`Tower.der_unique`), and the derivation of each level extends the one below (`Tower.der_extends`) |
+| `Level/` | `Tower`: `x`, then logarithms `log a` and exponentials `exp u`, with the derivatives of the generators, and `Tower.derArray` computing each once; `Level`, and its oracles `Level.below` through `Below.ofSolve`; the level of the constants, one step with the level below as oracles, the level of `x` and `Tower.level`; the check `Tower.admissible`; `Tower.integrate` and `Tower.solve` | `derArray` holds the derivatives; the level of the constants meets its specification, and so does the level after one admissible step, a logarithm of a nonzero argument, so every level of an admissible tower does; an answer of integration passes the check of its derivative in every tower, so it is a Liouville form in an admissible one; `nonelementary` means no Liouville form, and `solve` is exact; the check holds exactly for admissible towers, and `x` is admissible; in `Der.lean`, the interface of `Tower.der`, whose body is `@[no_expose]`: its equations (`Tower.der_x`, `Tower.der_log`, `Tower.der_exp`), and its property, generator by generator: `x′ = 1`, `(log a)′ = a′ / a` and `(exp u)′ = u′ exp u` with `a′` and `u′` in the field below, and the generators below keep their derivatives (`Tower.DerSpec`); it is the only one (`Tower.der_unique`), and the derivation of each level extends the one below (`Tower.der_log_lift`, `Tower.der_exp_lift`) |
 | `Liouville/` | none | `F(θ)` with `θ` transcendental and no new constants is a field of fractions of `F[X]` with the derivation `stepDer`, and a transcendental logarithm or exponential is a Liouville extension, by the coefficient problems of `Reduced/`; elementary extensions, towers of algebraic, logarithmic and exponential steps adding no constants, are Liouville, with Mathlib's algebraic step and composition; so after `nonelementary` the integrand has no antiderivative in an elementary extension of the model |
 | `ConstantFields/` | none | over `ℚ(γ₁, …, γₘ)`, a tower that passes its check integrates soundly and completely over every algebraically closed field that contains its constants |
 | `Elementary/` | answers `v + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` and their derivative computed without the roots; `Below`, the level below as oracles: limited integration, the Risch equation `y′ + f y = g`, `integrate`, `solve` and `logRelations`; `Below.ofSolve`, with the first two derived from `solve` | an answer that passes the check is a Liouville form of the integrand; `Below.Spec`, the specification of the level below, which the level of the constants meets, and `Below.ofSolve` meets when `solve`, `integrate` and `logRelations` meet theirs; the answer a step assembles passes the check, the log terms of the logarithmic part with the computation of `logDeriv` and those from below once lifted |
@@ -592,7 +587,7 @@ Mathlib v4.36.0. `Bridge/Resultant.lean` adds the scaling of a resultant by cons
 | 6c | `LogResidue/`: the pieces, the residues on each piece, integer residues as rows | a logarithmic derivative meets the rows, and with them the normal part is a logarithmic derivative | done |
 | 6d | `LogRecursion/`: the recursion at `x`, `log a` and `exp u`; `logRelations` at a step | the specification met at one admissible step | done |
 | 6e | `Admissible/`: the check of a step | equivalent to no new constants | done |
-| 7 | `Level/`: `Level`, `stepLevel`, the induction | `stepLevel_spec`, `integrate_sound`, `integrate_complete`, `solve_spec` | done |
+| 7 | `Level/`: `Level`, `Tower.level`, the induction | `Tower.level_spec`, `integrate_sound`, `integrate_complete`, `solve_spec` | done |
 | 8 | `Liouville/`: Liouville's theorem for the logarithm and exponential steps | no elementary antiderivative after `nonelementary` | done |
 | 9 | `NumField/`, `ConstantFields/`: `ℚ(γ₁, …, γₘ)`, number fields and algebraic numbers as constants; a benchmark driver with one verified integrator per constant field, in [`RischExpLogFrontend/`](../RischExpLogFrontend/README.md) | instances lawful; Hebisch cases measured at 1 s | done |
 | 10 | `PolyRde/`: the solutions of each coefficient step reduced to a basis of their solution space before the next | the basis within the parameters plus one; the Hebisch timeouts measured again | done; `solve (−1) [xᵏ log x]` over `ℚ(x, log x)` keeps a basis of one element, and the Hebisch suite verifies 9,649 of 10,335 |
