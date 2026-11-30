@@ -71,8 +71,8 @@ def Elim.back (e : Elim) (μ : List ℤ) : Option (List ℤ) :=
   if q.all (·.den == 1) then some (q.map (·.num)) else none
 
 /-- The rows over `ℚ` of linear conditions over `C`. -/
-def qRows [RationalRelations (K nc)] (rows : List (List (K nc))) : List (List ℚ) :=
-  rows.flatMap RationalRelations.rows
+def qRows (rows : List (List (K nc))) : List (List ℚ) :=
+  rows.flatMap ratRows
 
 /-- The problem in the coordinates `μ` of `λ = λ₀ + Σₗ μₗ Nₗ`: `b + Σⱼ λ₀ⱼ wⱼ`, and for each `Nₗ`
 the element `Σⱼ Nₗⱼ wⱼ` with the constants `Σⱼ Nₗⱼ cⱼₖ`. -/
@@ -87,8 +87,8 @@ def logCombo (v : Fin ng → K n) (cs : List (K nc)) (ls : List (K n)) : K n :=
 
 /-- `logRelations` at the constants, where only `0` is a logarithmic derivative: the unique
 integral solution of `b + Σⱼ λⱼ wⱼ = 0`, from its rows over `ℚ`. -/
-def logRelationsBase [RationalRelations (K nc)] (p : LogProblem nc nc) : Option (List ℤ) :=
-  match eliminate (RationalRelations.rows (p.b :: p.ws)) p.ws.length with
+def logRelationsBase (p : LogProblem nc nc) : Option (List ℤ) :=
+  match eliminate (ratRows (p.b :: p.ws)) p.ws.length with
   | some e => if e.basis.isEmpty then e.back [] else none
   | none => none
 

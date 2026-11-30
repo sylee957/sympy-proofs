@@ -56,7 +56,7 @@ structure LogDown (nc n : ℕ) where
 /-- The reduction of a problem at a step to the level below: the shape rows are eliminated, the
 logarithm arguments checked, the residue rows eliminated with their unknowns placed first, and
 the polynomial parts taken. -/
-def logDown [RationalRelations (K nc)] (v : Fin ng → K n) (m : Monomial (K n))
+def logDown (v : Fin ng → K n) (m : Monomial (K n))
     (p : LogProblem nc (n + 1)) : Option (LogDown nc n) :=
   match shapeElim m p with
   | none => none
@@ -106,7 +106,7 @@ def withGen (B : Below nc n) (v : Fin ng → K n) (m : Monomial (K n)) (arg : Op
 
 /-- `logRelations` at the step `F(θ)`, with the level below as oracles: the problem reduced to the
 level below, solved there, and the answer substituted back. -/
-def logRelationsStep [RationalRelations (K nc)] (B : Below nc n) (v : Fin ng → K n)
+def logRelationsStep (B : Below nc n) (v : Fin ng → K n)
     (m : Monomial (K n)) (arg : Option (K n)) (p : LogProblem nc (n + 1)) :
     Option (List ℤ) :=
   match logDown v m p with

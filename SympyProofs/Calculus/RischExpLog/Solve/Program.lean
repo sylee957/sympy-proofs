@@ -1,7 +1,7 @@
 module
 
 public import SympyProofs.Calculus.RischExpLog.Step.Proof
-public import SympyProofs.Calculus.RischExpLog.Constants.Program
+public import SympyProofs.Calculus.RischExpLog.Constants.Proof
 public import HexRowReduce
 
 /-! The solutions of `y′ + f y = Σⱼ cⱼ gⱼ` and linear algebra over the constants `C = K nc`.
@@ -16,7 +16,10 @@ public import HexRowReduce
   common denominator in the newest generator, the same equation for every coefficient of the
   numerators, one height down, until the height `nc` of the constants. `constValue` reads a
   constant of `K n` in `C` this way, and `natRootsK` finds the natural roots of a polynomial
-  over `K n`. -/
+  over `K n`.
+* `ratRows` writes the rational relations among constants of `C = ℚ(γ₁, …, γₘ)` as rows over
+  `ℚ`: `constRows` of `K m` down to `K 0`, read in `ℚ`. `natValue` reads a natural number from
+  them, and `natRoots` the natural roots of a polynomial over `C`. -/
 
 @[expose] public section
 
@@ -105,10 +108,34 @@ def constValue (c : K n) : Option (K nc) :=
   | some x => some (-(x.getD 1 0))
   | none => none
 
+/-- The rational relations among the constants `cs` of `C = ℚ(γ₁, …, γₘ)`: rows over `ℚ` whose
+solutions are exactly the `q` with `Σⱼ qⱼ cⱼ = 0`, one for each monomial in the `γ`s, from
+`constRows` of `K m` down to `K 0`, read in `ℚ`. -/
+def ratRows {m : ℕ} (cs : List (K m)) : List (List ℚ) :=
+  (constRows (nc := 0) m cs).map (·.map K.toRat)
+
+/-- The natural number equal to the constant `y`, if there is one. When `y = m` the rows of
+`[y, 1]` hold at `(1, −m)`, so a row `r` with `r₁ ≠ 0` gives `m = r₀ / r₁`, which is checked. -/
+def natValue (y : K nc) : Option ℕ :=
+  match (ratRows [y, 1]).find? fun r => r.getD 1 0 != 0 with
+  | none => none
+  | some r =>
+    let m := (r.getD 0 0 / r.getD 1 0).num.toNat
+    if y == (m : K nc) then some m else none
+
+/-- The natural roots of `Σⱼ cⱼ zʲ` over `C`, for `c ≠ 0`. A root `m` makes `(mʲ)ⱼ` an integer
+relation among the `cⱼ`, so it is a root of every row. A nonzero row bounds the candidates,
+which are checked. -/
+def natRoots (cs : List (K nc)) : List ℕ :=
+  match (ratRows cs).find? fun q => q.any (· != 0) with
+  | none => []
+  | some q =>
+    (natRootsQ (Hex.DensePoly.ofCoeffs q.toArray)).filter fun m => evalList cs (m : K nc) == 0
+
 /-- The natural roots of a nonzero `r` over `K n`. `r(m) = 0` is the constant system
 `Σⱼ mʲ rⱼ = 0` at the constants `mʲ`, so every root is a root of each row over `C`. A nonzero row
 gives the candidates, which are checked. -/
-def natRootsK [RationalRelations (K nc)] (r : DensePoly (K n)) : List ℕ :=
+def natRootsK (r : DensePoly (K n)) : List ℕ :=
   match (constRows (nc := nc) n ((List.range r.size).map r.coeff)).find?
       fun row => row.any (· != 0) with
   | none => []

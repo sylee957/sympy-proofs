@@ -79,11 +79,11 @@ theorem lhs_laurent (a bNum : DensePoly (K (nc + n))) (bExp : ℕ) (p : (Model k
   field_simp
   ring
 
-theorem normalReduce_bExp_prim [RationalRelations (K nc)] {w₀ : K (nc + n)}
+theorem normalReduce_bExp_prim {w₀ : K (nc + n)}
     (f : K (nc + (n + 1)))
     (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v (.prim w₀) f gs).bExp = 0 := rfl
 
-theorem normalReduce_a_ne_zero [RationalRelations (K nc)] (f : K (nc + (n + 1)))
+theorem normalReduce_a_ne_zero (f : K (nc + (n + 1)))
     (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v m f gs).a ≠ 0 := by
   simp only [normalReduce]
   refine toPolynomial_ne_zero.mp ?_
@@ -126,8 +126,7 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (
 open Hex
 
 /-- The rows for the proper fractions hold at every solution. -/
-theorem special_rows_of_solution [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] (B : Below nc (nc + n))
+theorem special_rows_of_solution (B : Below nc (nc + n))
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
     (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1)))) {y : Model k (n + 1)} {cs : List k}
     (hcs : cs.length = gs.length)
@@ -159,8 +158,7 @@ theorem special_rows_of_solution [RationalRelations (K nc)]
     exact specialReduce_rows k (.hexp w₀) B _ _ _ _ hcsG (Or.inr ⟨w₀, rfl⟩) hP
 
 /-- Every solution is within the denominator `θˢ h q`: `θˢ h q y` is a polynomial. -/
-theorem special_poly_of_solution [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] {B : Below nc (nc + n)} (hB : B.Spec k v)
+theorem special_poly_of_solution {B : Below nc (nc + n)} (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
     (hw : ∀ w₀, m = .hexp w₀ → ∃ u, K.der v u = w₀)
     (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1)))) {y : Model k (n + 1)} {cs : List k}
@@ -183,8 +181,7 @@ theorem special_poly_of_solution [RationalRelations (K nc)]
 /-- `solve` at a step is exact: in an admissible tower, when the level below meets its
 specification and `u` is a derivative for `θ = exp u`, `solveStep` describes exactly the
 solutions of `y′ + f y = Σⱼ cⱼ gⱼ` in the model. -/
-theorem solveStep_exact [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] {B : Below nc (nc + n)} (hB : B.Spec k v)
+theorem solveStep_exact {B : Below nc (nc + n)} (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
     (hw : ∀ w₀, m = .hexp w₀ → ∃ u, K.der v u = w₀) (f : K (nc + (n + 1)))
     (gs : List (K (nc + (n + 1)))) : (solveStep B v m f gs).Exact k (m.tower v) f gs := by

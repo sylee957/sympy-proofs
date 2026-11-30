@@ -712,6 +712,175 @@ theorem constRows_spec : ∀ (n : ℕ) (as : List (K (nc + n))) (cs : List k),
 
 end Const
 
+section RatRows
+
+variable {nc : ℕ}
+
+open Polynomial
+
+/-- The constant system at a height equal to `a` is the one at `a`. -/
+theorem constRows_recast {a b : ℕ} (h : a = b) (as : List (K a)) :
+    constRows (nc := nc) b (as.map K.recast) = constRows (nc := nc) a as := by
+  subst h
+  simp
+
+/-- An integer combination vanishes at a height equal to `a` exactly when it vanishes at `a`. -/
+theorem zipWith_recast_eq_zero {a b : ℕ} (h : a = b) (z : List ℤ) (as : List (K a)) :
+    (List.zipWith (fun (x : ℤ) c => (x : K b) * c) z (as.map K.recast)).sum = 0 ↔
+      (List.zipWith (fun (x : ℤ) c => (x : K a) * c) z as).sum = 0 := by
+  subst h
+  simp
+
+/-- Each row of `ratRows` has one entry per constant. -/
+theorem ratRows_length {m : ℕ} (cs : List (K m)) : ∀ r ∈ ratRows cs, r.length = cs.length := by
+  intro r hr
+  obtain ⟨row, hrow, rfl⟩ := List.mem_map.mp hr
+  rw [← constRows_recast (Nat.zero_add m).symm cs] at hrow
+  simpa using constRows_length m (cs.map K.recast) row hrow
+
+/-- **The rational relations of the constants.** An integer vector satisfies the rows of `ratRows`
+exactly when its combination of the constants is `0`. -/
+theorem ratRows_iff {m : ℕ} (cs : List (K m)) (z : List ℤ) (hz : z.length = cs.length) :
+    (∀ r ∈ ratRows cs, rowValue r (z.map fun a : ℤ => (a : ℚ)) = 0) ↔
+      (List.zipWith (fun (a : ℤ) (c : K m) => (a : K m) * c) z cs).sum = 0 := by
+  let _ : Algebra (K 0) ℚ := K.toRatHom.toAlgebra
+  have h := constRows_spec ℚ m (cs.map (K.recast (b := 0 + m))) (z.map fun a : ℤ => (a : ℚ))
+    (by simpa using hz)
+  have e : (K.toRat : K 0 → ℚ) = algebraMap (K 0) ℚ := funext K.toRat_eq_hom
+  have hl : ∀ row : List (K 0), rowValue (row.map K.toRat) (z.map fun a : ℤ => (a : ℚ)) =
+      listDot (row.map (algebraMap (K 0) ℚ)) (z.map fun a : ℤ => (a : ℚ)) := fun row => by
+    rw [e]
+    rfl
+  change (∀ r ∈ (constRows (nc := 0) m cs).map (·.map K.toRat), _) ↔ _
+  rw [← constRows_recast (Nat.zero_add m).symm cs, List.forall_mem_map]
+  simp only [hl]
+  rw [← h, ← zipWith_recast_eq_zero (Nat.zero_add m).symm z cs,
+    ← map_eq_zero_iff (K.val ℚ) (K.val_injective ℚ), map_list_sum, List.map_zipWith]
+  simp only [listDot, List.map_map, Function.comp_def, map_intCast, map_mul,
+    List.zipWith_map_left, List.zipWith_map_right]
+
+/-- The rows describe the rational relations among the constants in any field of characteristic
+zero that contains them. -/
+theorem ratRows_iff_field {m : ℕ} {k : Type} [Field k] [CharZero k] (f : K m →+* k)
+    (hf : Function.Injective f) (cs : List (K m)) (q : List ℚ) (hq : q.length = cs.length) :
+    (∀ r ∈ ratRows cs, rowValue r q = 0) ↔
+      (List.zipWith (fun (a : ℚ) (c : K m) => (a : k) * f c) q cs).sum = 0 := by
+  obtain ⟨D, z, hD, hz, hzq⟩ := exists_intVector q
+  have hDq : (D : ℚ) ≠ 0 := by exact_mod_cast hD
+  have hDk : (D : k) ≠ 0 := by exact_mod_cast hD
+  have h1 : ∀ r, rowValue r q = 0 ↔ rowValue r (z.map fun a : ℤ => (a : ℚ)) = 0 := fun r => by
+    rw [hzq, rowValue_map_mul, mul_eq_zero, or_iff_left hDq]
+  have h2 : (List.zipWith (fun (a : ℤ) (c : K m) => (a : K m) * c) z cs).sum = 0 ↔
+      (List.zipWith (fun (a : ℚ) (c : K m) => (a : k) * f c) q cs).sum = 0 := by
+    rw [← map_eq_zero_iff f hf, map_list_sum, List.map_zipWith]
+    simp only [map_mul, map_intCast]
+    have e : ∀ a : ℤ, (a : k) = ((a : ℚ) : k) := fun a => (Rat.cast_intCast a).symm
+    simp only [e]
+    rw [← List.zipWith_map_left (f := fun a : ℤ => (a : ℚ))
+      (g := fun (b : ℚ) (c : K m) => (b : k) * f c), hzq, List.zipWith_map_left]
+    simp only [Rat.cast_mul, Rat.cast_natCast, mul_right_comm _ (D : k)]
+    rw [← List.map_zipWith (f := (· * (D : k))) (g := fun (a : ℚ) (c : K m) => (a : k) * f c),
+      List.sum_map_mul_right]
+    simp [hDk]
+  simp_rw [h1]
+  rw [ratRows_iff cs z (hz.trans hq), h2]
+
+/-- An answer of `natValue` is the constant. -/
+theorem natValue_some {y : K nc} {m : ℕ}
+    (h : natValue y = some m) : y = m := by
+  unfold natValue at h
+  split at h
+  · exact absurd h (by simp)
+  · dsimp only at h
+    split_ifs at h with hy
+    simp only [Option.some.injEq] at h
+    subst h
+    exact beq_iff_eq.mp hy
+
+/-- `natValue` finds every natural number. -/
+theorem natValue_natCast (m : ℕ) : natValue (m : K nc) = some m := by
+  have hrel : ∀ q0 q1 : ℚ, (∀ r ∈ ratRows [(m : K nc), 1],
+      rowValue r [q0, q1] = 0) ↔ (q0 : K nc) * m + (q1 : K nc) = 0 := fun q0 q1 => by
+    rw [ratRows_iff_field (RingHom.id (K nc)) Function.injective_id [(m : K nc), 1] [q0, q1] rfl]
+    simp
+  have h1 := (hrel 1 (-m)).mpr (by push_cast; ring)
+  have h0 : ¬ ∀ r ∈ ratRows [(m : K nc), 1], rowValue r [0, 1] = 0 := by
+    rw [hrel]
+    simp
+  have hlen : ∀ r ∈ ratRows [(m : K nc), 1], r.length = 2 := fun r hr =>
+    ratRows_length _ r hr
+  have hval : ∀ r ∈ ratRows [(m : K nc), 1], ∀ q0 q1 : ℚ,
+      rowValue r [q0, q1] = r.getD 0 0 * q0 + r.getD 1 0 * q1 := fun r hr q0 q1 => by
+    obtain ⟨r0, r1, rfl⟩ := List.length_eq_two.mp (hlen r hr)
+    simp [rowValue]
+  unfold natValue
+  split
+  · rename_i hnone
+    refine absurd (fun r hr => ?_) h0
+    have hr1 : r.getD 1 0 = 0 := by
+      have := List.find?_eq_none.mp hnone r hr
+      simpa using this
+    rw [hval r hr, hr1]
+    simp
+  · rename_i r hfind
+    have hr := List.mem_of_find?_eq_some hfind
+    have hr1 : r.getD 1 0 ≠ 0 := by simpa using List.find?_some hfind
+    have hm := h1 r hr
+    rw [hval r hr] at hm
+    have hq : r.getD 0 0 / r.getD 1 0 = m := by
+      field_simp
+      linear_combination hm
+    dsimp only
+    rw [hq, Rat.num_natCast, Int.toNat_natCast]
+    simp
+
+/-- A natural number `x` is a root of `Σⱼ cⱼ zʲ` exactly when `(xʲ)ⱼ` satisfies the rows. -/
+theorem rows_powers_iff (cs : List (K nc)) (x : ℕ) :
+    (∀ r ∈ ratRows cs, rowValue r (powers (x : ℚ) cs.length) = 0) ↔
+      evalList cs (x : K nc) = 0 := by
+  have h := ratRows_iff cs (powers (x : ℤ) cs.length) (length_powers _ _)
+  have e1 : (powers (x : ℤ) cs.length).map (fun a : ℤ => (a : ℚ)) =
+      powers (x : ℚ) cs.length := by
+    simpa using map_powers (Int.castRingHom ℚ) (x : ℤ) cs.length
+  have e2 : (powers (x : ℤ) cs.length).map (fun a : ℤ => (a : K nc)) =
+      powers (x : K nc) cs.length := by
+    simpa using map_powers (Int.castRingHom (K nc)) (x : ℤ) cs.length
+  rw [e1] at h
+  have e3 : (List.zipWith (fun (a : ℤ) (c : K nc) => (a : K nc) * c)
+      (powers (x : ℤ) cs.length) cs).sum =
+      (List.zipWith (· * ·) cs ((powers (x : ℤ) cs.length).map fun a : ℤ => (a : K nc))).sum := by
+    rw [List.zipWith_map_right, List.zipWith_comm]
+    simp [mul_comm]
+  rw [h, e3, e2, sum_zipWith_powers]
+
+/-- `natRoots` finds exactly the natural roots of a nonzero `Σⱼ cⱼ zʲ` over `C`. -/
+theorem natRoots_mem {cs : List (K nc)} (hcs : listPoly cs ≠ 0) (m : ℕ) :
+    m ∈ natRoots cs ↔ evalList cs (m : K nc) = 0 := by
+  unfold natRoots
+  split
+  · rename_i hnone
+    exfalso
+    refine hcs (eq_zero_of_infinite_isRoot _ ?_)
+    refine Set.infinite_of_injective_forall_mem (f := fun x : ℕ => (x : K nc))
+      Nat.cast_injective fun x => ?_
+    simp only [Set.mem_ofPred_eq, IsRoot, eval_listPoly]
+    refine (rows_powers_iff cs x).mp fun r hr => rowValue_of_forall_zero ?_ _
+    simpa using List.find?_eq_none.mp hnone r hr
+  · rename_i q hfind
+    rw [List.mem_filter, beq_iff_eq]
+    refine ⟨fun h => h.2, fun h => ⟨?_, h⟩⟩
+    have hq := List.mem_of_find?_eq_some hfind
+    have hq1 := List.find?_some hfind
+    have hq0 : listPoly q ≠ 0 := listPoly_ne_zero_of_any hq1
+    have hqd : Hex.DensePoly.ofCoeffs q.toArray ≠ 0 := fun h0 => hq0 (by
+      rw [← toPolynomial_ofCoeffs_toArray, h0]
+      exact Bridge.toPolynomial_zero)
+    rw [natRootsQ_mem hqd, toPolynomial_ofCoeffs_toArray, eval_listPoly,
+      ← sum_zipWith_powers, ratRows_length cs q hq]
+    exact (rows_powers_iff cs m).mpr h q hq
+
+end RatRows
+
 section ConstValue
 
 variable {nc n : ℕ}
@@ -818,8 +987,7 @@ theorem constRows_powers_iff (r : DensePoly (K (nc + n))) (x : ℕ) :
     map_eq_zero_iff _ (K.val_injective _), ← eval_listPoly, hrs, listPoly_coeffs]
 
 /-- `natRootsK` finds exactly the natural roots of a nonzero `r` over `K (nc + n)`. -/
-theorem natRootsK_mem [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] {r : DensePoly (K (nc + n))} (hr : r ≠ 0) (m : ℕ) :
+theorem natRootsK_mem {r : DensePoly (K (nc + n))} (hr : r ≠ 0) (m : ℕ) :
     m ∈ natRootsK (nc := nc) r ↔ (Bridge.toPolynomial r).eval (m : K (nc + n)) = 0 := by
   unfold natRootsK
   split

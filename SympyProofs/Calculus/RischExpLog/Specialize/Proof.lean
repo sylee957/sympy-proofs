@@ -304,8 +304,7 @@ theorem liftConst_eq : ∀ (k : ℕ) (x : K 0), liftConst k x = liftConstHom k x
     rw [liftConst, liftConstHom, RingHom.comp_apply, K.liftHom_apply, liftConst_eq k x]
 
 /-- Every natural root of `res_θ(d, A − z B) ≠ 0` is among `resNatRoots d A B`. -/
-theorem resNatRoots_mem [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] {n : ℕ} {d A B : DensePoly (K (nc + n))}
+theorem resNatRoots_mem {n : ℕ} {d A B : DensePoly (K (nc + n))}
     (hr : DensePoly.resultant (constZ d) (subZMul A B) ≠ 0) {c : ℕ}
     (hc : (Bridge.toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval
       (c : K (nc + n)) = 0) :

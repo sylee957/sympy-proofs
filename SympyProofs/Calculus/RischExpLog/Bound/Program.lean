@@ -25,11 +25,11 @@ open Hex
 variable {nc n : ℕ}
 
 /-- The natural number equal to a constant of `K n`, if there is one. -/
-def natOfConst [RationalRelations (K nc)] (c : K n) : Option ℕ :=
+def natOfConst (c : K n) : Option ℕ :=
   (constValue (nc := nc) c).bind (natValue (nc := nc))
 
 /-- The natural number `m` with `γ = z′ + m w`, from limited integration below, or `0`. -/
-def limitedDegree [RationalRelations (K nc)] (B : Below nc n) (γ w : K n) : ℕ :=
+def limitedDegree (B : Below nc n) (γ w : K n) : ℕ :=
   match B.limitedIntegrate γ w with
   | some (_, c) => (natOfConst (nc := nc) c).getD 0
   | none => 0
@@ -46,7 +46,7 @@ def prevCoeff (p : DensePoly (K n)) : K n :=
   if p.size ≤ 1 then 0 else p.coeff (p.size - 2)
 
 /-- A bound on `deg q` for the polynomial solutions `q` of `a q′ + b q = Σⱼ cⱼ Gⱼ`. -/
-def degreeBound [RationalRelations (K nc)] (B : Below nc n) (m : Monomial (K n))
+def degreeBound (B : Below nc n) (m : Monomial (K n))
     (a b : DensePoly (K n)) (Gs : List (DensePoly (K n))) : ℕ :=
   let dA := a.size - 1
   let c := maxSize Gs - 1

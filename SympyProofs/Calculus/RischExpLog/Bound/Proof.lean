@@ -356,8 +356,7 @@ theorem K.ofBase_natCast (N : ℕ) :
     exact map_natCast K.liftHom N
 
 /-- A natural number of `K (nc + n)` is found by `natOfConst`. -/
-theorem natOfConst_natCast [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] (N : ℕ) : natOfConst (nc := nc) ((N : ℕ) : K (nc + n))
+theorem natOfConst_natCast (N : ℕ) : natOfConst (nc := nc) ((N : ℕ) : K (nc + n))
         = some N := by
   rw [natOfConst, ← K.ofBase_natCast N n, constValue_ofBase, Option.bind_some, natValue_natCast]
 
@@ -381,8 +380,7 @@ variable {k v}
 
 /-- The integer from limited integration: if `γ = D z + N w` in the model and `w` is not a
 derivative there, limited integration below finds the constant `N`. -/
-theorem limitedDegree_eq [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] {B : Below nc (nc + n)} (hB : B.Spec k v)
+theorem limitedDegree_eq {B : Below nc (nc + n)} (hB : B.Spec k v)
         {γ w : K (nc + n)}
     (hnd : ∀ y : Model k n, modelDer (fun i => K.val k (v i)) y ≠ K.val k w) {N : ℕ}
     {z : Model k n} (hz : K.val k γ = modelDer (fun i => K.val k (v i)) z + N * K.val k w) :
@@ -438,8 +436,7 @@ theorem logDegree_eq {B : Below nc (nc + n)} (hB : B.Spec k v) {α w : K (nc + n
 /-- Every polynomial solution of `a q′ + b q = Σⱼ cⱼ Gⱼ` in the model has degree at most
 `degreeBound`: in an admissible tower, when the level below meets its specification, for `a ≠ 0`,
 and with `θ = exp u` in the hyperexponential case. -/
-theorem degreeBound_spec [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] {B : Below nc (nc + n)} (hB : B.Spec k v)
+theorem degreeBound_spec {B : Below nc (nc + n)} (hB : B.Spec k v)
         (m : Monomial (K (nc + n)))
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
     (hw : ∀ w₀, m = .hexp w₀ → ∃ u, K.der v u = w₀)

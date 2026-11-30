@@ -13,7 +13,7 @@ unique integral solution.
 * A nonzero basis vector times a common denominator moves an integer solution to another one, so
   a unique integer solution leaves no basis.
 * At the constants, `logRelationsBase` is the unique integer solution of `b + Σⱼ λⱼ wⱼ = 0`, by
-  the law of `RationalRelations`. -/
+  the law of `ratRows`, `ratRows_iff`. -/
 
 @[expose] public section
 
@@ -429,7 +429,7 @@ end Shift
 
 section QRows
 
-variable {nc : ℕ} [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+variable {nc : ℕ}
   (k : Type) [Field k] [Algebra (K nc) k]
 
 /-- At a rational vector `q`, the rows over `ℚ` of rows over `C` hold exactly when the rows over
@@ -439,11 +439,11 @@ theorem qRows_iff (rows : List (List (K nc))) (q : List ℚ)
     (∀ ρ ∈ qRows rows, rowValue ρ q = 0) ↔
       ∀ r ∈ rows, listDot (r.map (algebraMap (K nc) k))
         (q.map fun a : ℚ => algebraMap (K nc) k (a : K nc)) = 0 := by
-  have hone : ∀ r ∈ rows, ((∀ ρ ∈ RationalRelations.rows r, rowValue ρ q = 0) ↔
+  have hone : ∀ r ∈ rows, ((∀ ρ ∈ ratRows r, rowValue ρ q = 0) ↔
       listDot (r.map (algebraMap (K nc) k))
         (q.map fun a : ℚ => algebraMap (K nc) k (a : K nc)) = 0) := by
     intro r hr
-    rw [rows_iff_field (RingHom.id (K nc)) Function.injective_id r q (hq r hr).symm]
+    rw [ratRows_iff_field (RingHom.id (K nc)) Function.injective_id r q (hq r hr).symm]
     have e : listDot (r.map (algebraMap (K nc) k))
         (q.map fun a : ℚ => algebraMap (K nc) k (a : K nc)) =
         algebraMap (K nc) k (List.zipWith (fun (a : ℚ) (c : K nc) => (a : K nc) *
@@ -472,13 +472,11 @@ variable {nc n : ℕ}
 def intDot (zs : List ℤ) (xs : List (K n)) : K n :=
   (List.zipWith (fun (a : ℤ) c => (a : K n) * c) zs xs).sum
 
-variable [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
-
 /-- The rows of `b + Σⱼ λⱼ wⱼ` hold at `(1, λ)` exactly when it vanishes. -/
 theorem rows_base (p : LogProblem nc nc) {ms : List ℤ} (hms : ms.length = p.ws.length) :
-    (∀ r ∈ RationalRelations.rows (p.b :: p.ws), rowValue r (1 :: ms.map fun a : ℤ => (a : ℚ)) = 0)
+    (∀ r ∈ ratRows (p.b :: p.ws), rowValue r (1 :: ms.map fun a : ℤ => (a : ℚ)) = 0)
       ↔ p.b + intDot ms p.ws = 0 := by
-  have h := LawfulRationalRelations.rows_iff (p.b :: p.ws) (1 :: ms) (by simp [hms])
+  have h := ratRows_iff (p.b :: p.ws) (1 :: ms) (by simp [hms])
   simp only [List.map_cons, Int.cast_one, List.zipWith_cons_cons, List.sum_cons, one_mul] at h
   exact h
 

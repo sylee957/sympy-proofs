@@ -522,8 +522,7 @@ theorem polyVal_ratComb (qs : List ℚ) (ps : List (DensePoly (K (nc + n)))) :
 
 /-- At a rational vector `q` that satisfies the shape rows over `ℚ`, `Σᵢ qᵢ gᵢ = (Σᵢ qᵢ Qᵢ) / d`
 with `deg Σᵢ qᵢ Qᵢ ≤ deg d`. -/
-theorem stepShape_at_rat [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
-    (gs : List (K (nc + (n + 1)))) (q : List ℚ) (hq : q.length = gs.length)
+theorem stepShape_at_rat (gs : List (K (nc + (n + 1)))) (q : List ℚ) (hq : q.length = gs.length)
     (hrows : ∀ ρ ∈ qRows (stepShape m gs).rows (nc := nc), rowValue ρ q = 0) :
     listDot (q.map fun a : ℚ => (a : Model k (n + 1))) (gs.map (K.val k)) *
         algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k (stepShape m gs).d) =
@@ -549,7 +548,7 @@ theorem stepShape_at_rat [RationalRelations (K nc)] [LawfulRationalRelations (K 
   exact h
 
 /-- Every solution meets the shape rows over `ℚ` at `(1, λ)`. -/
-theorem shapeRows_of_isLogDeriv [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+theorem shapeRows_of_isLogDeriv
     (p : LogProblem nc (nc + (n + 1))) {ls : List ℤ} (hls : ls.length = p.ws.length)
     (h : IsLogDeriv (modelDer fun i => K.val k (n := n + 1) (m.tower v i)) (p.value k ls)) :
     ∀ ρ ∈ qRows (stepShape m (p.b :: p.ws)).rows (nc := nc),
@@ -576,7 +575,7 @@ theorem stepShape_quots_cons (p : LogProblem nc (nc + (n + 1))) :
 
 /-- After the elimination of the shape rows, `b` and every `w` of the new problem are `Q / d` with
 `deg Q ≤ deg d`, for the quotients of `substQuots`. -/
-theorem shapeElim_simple [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+theorem shapeElim_simple
     (p : LogProblem nc (nc + (n + 1))) {e : Elim} (he : shapeElim m p = some e) :
     ∀ gQ ∈ ((p.subst e).b :: (p.subst e).ws).zip
         (substQuots e (stepShape m (p.b :: p.ws)).quots),

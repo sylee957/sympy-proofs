@@ -70,7 +70,7 @@ def shiftRoots (ss : List (K nc)) : DensePoly (K nc) :=
     acc * linFactor (ss.getD (N - 1) 0) + DensePoly.C (ic.2 * (N : K nc) ^ (N - ic.1))) 0
 
 /-- The integer roots of a nonzero `Σᵢ cᵢ zⁱ` over `C`: the natural roots at `z` and at `−z`. -/
-def intRoots [RationalRelations (K nc)] (cs : List (K nc)) : List ℤ :=
+def intRoots (cs : List (K nc)) : List ℤ :=
   (natRoots cs).map (fun m : ℕ => (m : ℤ)) ++
     (natRoots ((List.range cs.length).map fun i => (-1) ^ i * cs.getD i 0)).map
       fun m : ℕ => -(m : ℤ)
@@ -79,7 +79,7 @@ def intRoots [RationalRelations (K nc)] (cs : List (K nc)) : List ℤ :=
 `ℤ`: the roots `t` of `T = N^N S((z − s_{N−1}) / N)` are integers congruent modulo `N`, and
 `ρ_Q = (t₀ − s_{N−1}) / N` for the first. `T ∣ ∏ (z − t)^N` is checked, over the integer roots `t`
 congruent to `t₀`. -/
-def rhoRep [RationalRelations (K nc)] (ss : List (K nc)) : Option (K nc) :=
+def rhoRep (ss : List (K nc)) : Option (K nc) :=
   let N := ss.length - 1
   if N == 0 || ss.getLast? != some 1 then none else
   let T := shiftRoots ss
@@ -94,7 +94,7 @@ def rhoRep [RationalRelations (K nc)] (ss : List (K nc)) : Option (K nc) :=
 /-- The residues at the roots of a piece `Q` of `d`, for `x(λ) = (Q_b + Σⱼ λⱼ Qⱼ) / d`: `ρ_Q`, with
 every residue of `b` on `Q` equal to `ρ_Q` plus an integer, and the residues `γⱼ(Q)` of the `wⱼ`,
 constants of `C`. -/
-def pieceResidues [RationalRelations (K nc)] (v : Fin ng → K n) (m : Monomial (K n))
+def pieceResidues (v : Fin ng → K n) (m : Monomial (K n))
     (d Qb : DensePoly (K n)) (Qs : List (DensePoly (K n))) (Q : DensePoly (K n)) :
     Option (K nc × List (K nc)) :=
   let Dd := polyD v m d
@@ -112,7 +112,7 @@ def pieceResidues [RationalRelations (K nc)] (v : Fin ng → K n) (m : Monomial 
 
 /-- The rows of integer residues at `(1, e, λ)`: for the `i`th piece, `ρ_Q − e_i + Σⱼ λⱼ γⱼ(Q) = 0`,
 with the residues of `quots = Q_b :: Q₁ :: …`. -/
-def residueRows [RationalRelations (K nc)] (v : Fin ng → K n) (m : Monomial (K n))
+def residueRows (v : Fin ng → K n) (m : Monomial (K n))
     (d : DensePoly (K n)) (quots : List (DensePoly (K n))) (logs : List (K (n + 1))) :
     Option (List (List (K nc))) :=
   let Ps := pieces d logs

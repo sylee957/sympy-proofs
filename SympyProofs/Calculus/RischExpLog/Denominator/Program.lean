@@ -44,7 +44,7 @@ def normalizerProd (A B d₁ : DensePoly (K n)) (ns : List ℕ) : DensePoly (K n
 /-- The weak normalizer `q` of `f`: the product of `gcd(A − c B, d₁)ᶜ` over the positive
 candidates `c` of `resNatRoots`, among which are the positive integer residues at the simple
 poles. -/
-def weakNormalizer [RationalRelations (K nc)] (v : Fin ng → K n) (m : Monomial (K n))
+def weakNormalizer (v : Fin ng → K n) (m : Monomial (K n))
     (f : K (n + 1)) : DensePoly (K n) :=
   let s := K.split f
   let d₁ := simplePart s.2
@@ -86,7 +86,7 @@ structure NormalReduction (n : ℕ) where
   Gs : List (K (n + 1))
 
 /-- Weak normalization, then the normal denominator. -/
-def normalReduce [RationalRelations (K nc)] (v : Fin ng → K n) (m : Monomial (K n))
+def normalReduce (v : Fin ng → K n) (m : Monomial (K n))
     (f : K (n + 1)) (gs : List (K (n + 1))) : NormalReduction n :=
   let q := weakNormalizer (nc := nc) v m f
   let Q := K.evalGen q

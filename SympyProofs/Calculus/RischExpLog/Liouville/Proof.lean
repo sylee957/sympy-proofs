@@ -233,7 +233,6 @@ section Tower
 open Differential
 
 variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [IsAlgClosed k]
-  [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
 
 /-- **No elementary antiderivative.** In an admissible tower over an algebraically closed `k`,
 after `nonelementary` the integrand has no antiderivative in any elementary extension of the

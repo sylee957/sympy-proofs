@@ -60,7 +60,7 @@ def substQuots (e : Elim) : List (DensePoly (K n)) → List (DensePoly (K n))
   | qb :: qs => (qb + ratComb e.point qs) :: e.basis.map (ratComb · qs)
 
 /-- The elimination of the shape rows of a problem at a step. -/
-def shapeElim [RationalRelations (K nc)] (m : Monomial (K n)) (p : LogProblem nc (n + 1)) :
+def shapeElim (m : Monomial (K n)) (p : LogProblem nc (n + 1)) :
     Option Elim :=
   eliminate (qRows (nc := nc) (stepShape m (p.b :: p.ws)).rows) p.ws.length
 

@@ -430,7 +430,7 @@ variable {nc n : ℕ} (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 
-theorem pieceResidues_length [RationalRelations (K nc)] {d Qb : DensePoly (K (nc + n))}
+theorem pieceResidues_length {d Qb : DensePoly (K (nc + n))}
     {Qs : List (DensePoly (K (nc + n)))} {P : DensePoly (K (nc + n))}
         {r : K nc × List (K nc)}
     (h : pieceResidues (nc := nc) v m d Qb Qs P = some r) : r.2.length = Qs.length := by
@@ -451,7 +451,7 @@ end Pieces
 section Unpack
 
 variable
-  {nc n : ℕ} [RationalRelations (K nc)] (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+  {nc n : ℕ} (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -560,8 +560,6 @@ theorem shape_quots_tail_length (p : LogProblem nc (nc + (n + 1))) (e : Elim) :
   rw [hq]
   simp [substQuots, LogProblem.subst]
 
-variable [RationalRelations (K nc)]
-
 /-- Back substitution through the residue elimination keeps the element. -/
 theorem residue_back_value {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)}
     {rows : List (List (K nc))} (hs : dn.Spec v m p rows) {μ eμ : List ℤ}
@@ -590,8 +588,6 @@ theorem below_ws_length {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc 
     dn.below.ws.length = dn.residue.basis.length := by
   rw [hs.below]
   simp [substQuots, extendQuots]
-
-variable [LawfulRationalRelations (K nc)]
 
 /-- After the shape rows, the elements are their quotients over `d`. -/
 theorem forall₂_shape {p : LogProblem nc (nc + (n + 1))} {e : Elim}
@@ -731,7 +727,7 @@ theorem val_eq_comboPoly {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0)
 /-- **Up.** Where the residue rows hold at integers `(1, e, λ)`, `x(λ)` is a logarithmic
 derivative when its polynomial part plus an integer multiple of `θ′/θ` is one below: `x(λ)`
 minus its polynomial part is one up to such a multiple. -/
-theorem isLogDeriv_up [RationalRelations (K nc)] {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0)
+theorem isLogDeriv_up {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0)
     (hd : Squarefree (polyVal k d)) {p : LogProblem nc (nc + (n + 1))}
         {qs : List (DensePoly (K (nc + n)))}
     (hq : List.Forall₂ (QuotRel k (polyVal k d)) (p.b :: p.ws) qs)
@@ -770,7 +766,7 @@ theorem isLogDeriv_up [RationalRelations (K nc)] {d : DensePoly (K (nc + n))} (h
 
 /-- **Down.** Where the residue rows hold at integers `(1, e, λ)` and `x(λ)` is a logarithmic
 derivative, so is its polynomial part plus an integer multiple of `θ′/θ` below. -/
-theorem isLogDeriv_down [RationalRelations (K nc)] {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0)
+theorem isLogDeriv_down {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0)
     (hd : Squarefree (polyVal k d)) {p : LogProblem nc (nc + (n + 1))}
         {qs : List (DensePoly (K (nc + n)))}
     (hq : List.Forall₂ (QuotRel k (polyVal k d)) (p.b :: p.ws) qs)
@@ -895,7 +891,7 @@ section Sound
 
 variable
   {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n))) [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+  (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -1039,7 +1035,7 @@ section Down
 
 variable
   {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n))) [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+  (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -1192,7 +1188,7 @@ section BelowDer
 
 variable
   {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n))) [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+  (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -1310,8 +1306,7 @@ def Below.LogExact (B : Below nc (nc + n)) : Prop :=
         IsLogDeriv (modelDer fun i => K.val k (v i)) (p.value k ms) → ms = ls
 
 /-- The constants decide every problem. -/
-theorem Below.base_logExact [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
-    (w : Fin 0 → K nc) : (Below.base : Below nc nc).LogExact k w := by
+theorem Below.base_logExact (w : Fin 0 → K nc) : (Below.base : Below nc nc).LogExact k w := by
   intro p ls
   change logRelationsBase p = some ls ↔ _
   rw [logRelationsBase_iff]
@@ -1339,7 +1334,7 @@ section Decide
 
 variable
   {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n))) [RationalRelations (K nc)]
+  (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -1420,8 +1415,6 @@ theorem withGen_wellFormed_log {B : Below nc (nc + n)} (hB : B.Spec k v)
         hc0, hda, mul_div_cancel_right₀ _ ha0]
       linear_combination -hli1
     · exact absurd hlm (by simp)
-
-variable [LawfulRationalRelations (K nc)]
 
 /-- At `exp u` the problem below is well formed: each `κⱼ − Σₖ cⱼₖ (lc ℓₖ)′/lc ℓₖ = D y + c u′` is a
 derivative, which the Risch equation below finds, and `u′ = D u`. -/
@@ -1659,8 +1652,6 @@ theorem intDot_aff {μ μ' : List ℤ} (hμ : μ.length = μ'.length) (c : ℤ) 
   push_cast
   ring
 
-variable [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
-
 /-- The residue rows fix the residue unknowns from the others: two rational solutions that
 agree after the first `E` coordinates agree. -/
 theorem residue_eq_of_drop {d : DensePoly (K (nc + n))}
@@ -1850,7 +1841,7 @@ section Complete
 
 variable
   {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n))) [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+  (m : Monomial (K (nc + n)))
 
 open Hex
 

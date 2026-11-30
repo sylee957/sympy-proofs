@@ -47,7 +47,7 @@ structure Below (nc n : ℕ) where
 /-- The level of the constants, where `D = 0`: `a = D b + c w` has the solution `c = a / w`, or
 `c = 0` when `a = w = 0`; `f y = g` has the solution `y = g / f`; only `0` has an elementary
 integral; and only `0` is a logarithmic derivative, so `logRelations` solves a linear system. -/
-def Below.base [RationalRelations (K nc)] : Below nc nc where
+def Below.base : Below nc nc where
   limitedIntegrate a w :=
     if w == 0 then (if a == 0 then some (0, 0) else none) else some (0, a / w)
   risch f g := if f == 0 then (if g == 0 then some 0 else none) else some (g / f)

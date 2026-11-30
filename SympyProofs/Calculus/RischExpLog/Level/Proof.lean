@@ -47,13 +47,13 @@ theorem Tower.derArray_getD : ∀ {n : ℕ} (t : Tower nc n) (i : Fin n),
 theorem Tower.derArray_fn (t : Tower nc n) : (fun i : Fin n => t.derArray.getD i 0) = t.der :=
   funext (Tower.derArray_getD t)
 
-theorem stepLevel_eq [RationalRelations (K nc)] (t : Tower nc (n + 1))
+theorem stepLevel_eq (t : Tower nc (n + 1))
     (g : Gen (K (nc + (n + 1))))
     (L : Level nc (nc + (n + 1))) :
     stepLevel t g L = Level.step L.below t.der (g.monomial t.der) g.arg := by
   simp only [stepLevel, Tower.derArray_fn]
 
-theorem Tower.admissible_step [RationalRelations (K nc)] (t : Tower nc (n + 1))
+theorem Tower.admissible_step (t : Tower nc (n + 1))
     (g : Gen (K (nc + (n + 1)))) : (Tower.step t g).admissible =
       (t.admissible && stepAdmissible t.level.below (g.monomial t.der)) := by
   simp only [Tower.admissible, Tower.derArray_fn]
@@ -71,8 +71,7 @@ meet the specification of the level below. -/
 def Level.Spec (v : Fin n → K (nc + n)) (L : Level nc (nc + n)) : Prop := L.below.Spec k v
 
 /-- The level of the constants meets its specification. -/
-theorem Level.base_spec [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
-    (w : Fin 0 → K nc) : (Level.base : Level nc nc).Spec k w :=
+theorem Level.base_spec (w : Fin 0 → K nc) : (Level.base : Level nc nc).Spec k w :=
   Below.ofSolve_spec k w (constantsAre_height_zero k _) (fun f gs => solveBase_exact k w f gs)
     (fun h => (Below.base_spec k w).integrate_sound h)
     (fun h => (Below.base_spec k w).integrate_complete h)
@@ -80,19 +79,19 @@ theorem Level.base_spec [RationalRelations (K nc)] [LawfulRationalRelations (K n
     (fun hp h => (Below.base_spec k w).logRelations_unique hp h)
     (fun hp hls h hu => (Below.base_spec k w).logRelations_complete hp hls h hu)
 
-theorem Level.step_solve [RationalRelations (K nc)] (B : Below nc (nc + n))
+theorem Level.step_solve (B : Below nc (nc + n))
     (v : Fin n → K (nc + n))
     (m : Monomial (K (nc + n))) (arg : Option (K (nc + n))) :
     (Level.step B v m arg).solve = solveStep B v m := rfl
 
-theorem Level.step_logRelations [RationalRelations (K nc)] (B : Below nc (nc + n))
+theorem Level.step_logRelations (B : Below nc (nc + n))
     (v : Fin n → K (nc + n))
     (m : Monomial (K (nc + n))) (arg : Option (K (nc + n))) :
     (Level.step B v m arg).logRelations = logRelationsStep B v m arg := by
   simp only [Level.step]
 
 /-- An elementary answer at a step has passed the check of its derivative. -/
-theorem Level.step_integrate_sound [RationalRelations (K nc)] {B : Below nc (nc + n)}
+theorem Level.step_integrate_sound {B : Below nc (nc + n)}
     {v : Fin n → K (nc + n)} {m : Monomial (K (nc + n))} {arg : Option (K (nc + n))}
         {f : K (nc + (n + 1))}
     {e : Elementary (nc + (n + 1))} (h : (Level.step B v m arg).integrate f = .elementary e) :
@@ -104,8 +103,8 @@ theorem Level.step_integrate_sound [RationalRelations (K nc)] {B : Below nc (nc 
 /-- **One step.** When the level below meets its specification and the step is admissible, the
 level after the step meets its specification: for `θ` primitive over the constants or a
 logarithm, and for `θ = exp u`. -/
-theorem Level.step_spec [IsAlgClosed k] [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] {B : Below nc (nc + n)} {v : Fin n → K (nc + n)}
+theorem Level.step_spec [IsAlgClosed k]
+    {B : Below nc (nc + n)} {v : Fin n → K (nc + n)}
         (hB : B.Spec k v)
     {m : Monomial (K (nc + n))} {arg : Option (K (nc + n))}
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
@@ -146,8 +145,7 @@ theorem Gen.hexp_of_monomial (v : Fin n → K (nc + n)) (g : Gen (K (nc + n))) :
     simp only [Gen.monomial, Monomial.hexp.injEq] at h
     exact ⟨u, h⟩
 
-variable [IsAlgClosed k] [RationalRelations (K nc)]
-  [LawfulRationalRelations (K nc)]
+variable [IsAlgClosed k]
 
 /-- **`stepLevel_spec`.** If a level meets its specification, so does the level after one
 admissible step. -/
@@ -183,7 +181,7 @@ section Tower
 variable {nc n : ℕ}
 
 /-- An elementary answer in a tower has passed the check of its derivative, whatever the tower. -/
-theorem Tower.integrate_check [RationalRelations (K nc)] :
+theorem Tower.integrate_check :
     ∀ {n : ℕ} (t : Tower nc n) {f : K (nc + n)} {e : Elementary (nc + n)},
       t.integrate f = .elementary e → e.deriv (K.der t.der) = some f
   | _, .x, _, _, h => Level.step_integrate_sound h
@@ -191,7 +189,7 @@ theorem Tower.integrate_check [RationalRelations (K nc)] :
     simp only [Tower.integrate, Tower.level, stepLevel_eq] at h
     exact Level.step_integrate_sound h
 
-variable (k : Type) [Field k] [Algebra (K nc) k] [IsAlgClosed k] [RationalRelations (K nc)]
+variable (k : Type) [Field k] [Algebra (K nc) k] [IsAlgClosed k]
 
 /-- **`integrate_sound`.** In an admissible tower over an algebraically closed `k`, an elementary
 answer `v + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` is an antiderivative: with `α` over the roots of each
@@ -211,8 +209,6 @@ theorem Tower.integrate_hasLiouvilleForm (t : Tower nc n) (hk : Admissible k t.d
     {e : Elementary (nc + n)} (h : t.integrate f = .elementary e) :
     HasLiouvilleForm (modelDer fun i => K.val k (t.der i)) (K.val k f) :=
   Elementary.hasLiouvilleForm k t.der hk (Tower.integrate_check t h)
-
-variable [LawfulRationalRelations (K nc)]
 
 /-- **`integrate_complete`.** In an admissible tower over an algebraically closed `k`,
 `nonelementary` means that the integrand has no Liouville form in the model. -/

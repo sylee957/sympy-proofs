@@ -81,12 +81,12 @@ def Level.below (L : Level nc n) : Below nc n :=
   Below.ofSolve L.solve L.integrate L.logRelations
 
 /-- The level of the constants, where `D = 0`. -/
-def Level.base [RationalRelations (K nc)] : Level nc nc :=
+def Level.base : Level nc nc :=
   ⟨Below.base.integrate, solveBase, logRelationsBase⟩
 
 /-- The level after a step `F(θ)`, with `θ` the monomial `m`, the level below as oracles, and the
 logarithm argument `arg` at `log a`. -/
-def Level.step [RationalRelations (K nc)] (B : Below nc n) (v : Fin ng → K n)
+def Level.step (B : Below nc n) (v : Fin ng → K n)
     (m : Monomial (K n)) (arg : Option (K n)) : Level nc (n + 1) where
   integrate := match m with
     | .prim w₀ => integratePrim B v w₀
@@ -95,11 +95,11 @@ def Level.step [RationalRelations (K nc)] (B : Below nc n) (v : Fin ng → K n)
   logRelations := logRelationsStep B v m arg
 
 /-- The level of `x`: the primitive step with `x′ = 1` over the constants. -/
-def Level.x [RationalRelations (K nc)] : Level nc (nc + 1) :=
+def Level.x : Level nc (nc + 1) :=
   Level.step (Level.base : Level nc nc).below Fin.elim0 (.prim 1) none
 
 /-- The level after the generator `g` over the tower `t`, from the level `L` of `t`. -/
-def stepLevel [RationalRelations (K nc)] (t : Tower nc (ng + 1))
+def stepLevel (t : Tower nc (ng + 1))
     (g : Gen (K (nc + (ng + 1)))) (L : Level nc (nc + (ng + 1))) :
     Level nc (nc + (ng + 2)) :=
   let a := t.derArray
@@ -107,12 +107,12 @@ def stepLevel [RationalRelations (K nc)] (t : Tower nc (ng + 1))
   Level.step L.below v (g.monomial v) g.arg
 
 /-- The level of a tower. -/
-def Tower.level [RationalRelations (K nc)] : {ng : ℕ} → Tower nc ng → Level nc (nc + ng)
+def Tower.level : {ng : ℕ} → Tower nc ng → Level nc (nc + ng)
   | _, .x => Level.x
   | _, .step t g => stepLevel t g t.level
 
 /-- The check that no step of a tower adds constants, each from the level below. -/
-def Tower.admissible [RationalRelations (K nc)] : {ng : ℕ} → Tower nc ng → Bool
+def Tower.admissible : {ng : ℕ} → Tower nc ng → Bool
   | _, .x => stepAdmissible (Level.base : Level nc nc).below (.prim 1)
   | _, .step (ng := ng) t g =>
     let a := t.derArray
@@ -121,12 +121,12 @@ def Tower.admissible [RationalRelations (K nc)] : {ng : ℕ} → Tower nc ng →
 
 /-- Integration in the field of a tower: an elementary integral, checked by differentiating, or
 `nonelementary`. -/
-def Tower.integrate [RationalRelations (K nc)] (t : Tower nc ng) (f : K (nc + ng)) :
+def Tower.integrate (t : Tower nc ng) (f : K (nc + ng)) :
     Result (nc + ng) :=
   t.level.integrate f
 
 /-- The parametric Risch equation `y′ + f y = Σⱼ cⱼ gⱼ` in the field of a tower. -/
-def Tower.solve [RationalRelations (K nc)] (t : Tower nc ng) (f : K (nc + ng))
+def Tower.solve (t : Tower nc ng) (f : K (nc + ng))
     (gs : List (K (nc + ng))) : Solution nc (nc + ng) :=
   t.level.solve f gs
 

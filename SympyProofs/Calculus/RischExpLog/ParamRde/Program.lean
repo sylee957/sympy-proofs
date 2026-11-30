@@ -24,7 +24,7 @@ open Hex
 variable {nc n ng : ℕ}
 
 /-- `solve` at the step `F(θ)`, with the level below as oracles. -/
-def solveStep [RationalRelations (K nc)] (B : Below nc n) (v : Fin ng → K n)
+def solveStep (B : Below nc n) (v : Fin ng → K n)
     (m : Monomial (K n)) (f : K (n + 1)) (gs : List (K (n + 1))) : Solution nc (n + 1) :=
   let nr := normalReduce (nc := nc) v m f gs
   let sr := specialReduce B m nr.a nr.bNum nr.bExp nr.Gs

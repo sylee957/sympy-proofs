@@ -11,28 +11,15 @@ public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Polynomial.Roots
 public import Mathlib.Data.Rat.Floor
 
-/-! The law of `RationalRelations`, and the rational value of a constant of `K ℤ 0`. The law is
-stated for integer vectors. It gives the rational relations among the constants in any field of
-characteristic zero that contains them, so `natValue` finds every natural number.
-
-The natural roots of `Σⱼ cⱼ zʲ` over `C` are found from a nonzero row: a root `m` makes `(mʲ)ⱼ`
-an integer relation, so it is a root of the row polynomial over `ℚ`. A natural root `m ≥ 1` of a
-nonzero `p` over `ℚ` has `m |lc p| ≤ Σ_{i < deg p} |pᵢ|`, and no root reaches a `B > 0` at which
-the leading term dominates, `Σ_{i < d} |pᵢ| Bⁱ < |lc p| Bᵈ`. -/
+/-! The arithmetic over `ℚ` behind the rational relations of the constants, and the rational value
+of a constant of `K 0`. A common denominator turns a rational vector into an integer one. A
+natural root `m ≥ 1` of a nonzero `p` over `ℚ` has `m |lc p| ≤ Σ_{i < deg p} |pᵢ|`, and no root
+reaches a `B > 0` at which the leading term dominates, `Σ_{i < d} |pᵢ| Bⁱ < |lc p| Bᵈ`. The laws
+of `ratRows`, and of `natValue` and `natRoots` that read them, are in `Solve/`. -/
 
 @[expose] public section
 
 namespace SympyProofs.Calculus.RischExpLog
-
-/-- The law of `RationalRelations`. -/
-class LawfulRationalRelations (C : Type) [CommRing C] [RationalRelations C] : Prop where
-  /-- Each row has one entry per constant. -/
-  length_rows (cs : List C) : ∀ r ∈ RationalRelations.rows cs, r.length = cs.length
-  /-- An integer vector satisfies the rows exactly when its combination of the constants is
-  `0`. -/
-  rows_iff (cs : List C) (z : List ℤ) (hz : z.length = cs.length) :
-    (∀ r ∈ RationalRelations.rows cs, rowValue r (z.map fun a : ℤ => (a : ℚ)) = 0) ↔
-      (List.zipWith (fun (a : ℤ) (c : C) => (a : C) * c) z cs).sum = 0
 
 theorem rowValue_map_mul (r q : List ℚ) (d : ℚ) :
     rowValue r (q.map (· * d)) = rowValue r q * d := by
@@ -67,33 +54,6 @@ theorem exists_intVector (q : List ℚ) : ∃ (D : ℕ) (z : List ℤ), D ≠ 0 
         simp
       · funext x
         simp [mul_assoc]
-
-/-- The rows describe the rational relations among the constants in any field of characteristic
-zero that contains them. -/
-theorem rows_iff_field {C : Type} [CommRing C] [RationalRelations C] [LawfulRationalRelations C]
-    {k : Type} [Field k] [CharZero k] (f : C →+* k) (hf : Function.Injective f)
-    (cs : List C) (q : List ℚ) (hq : q.length = cs.length) :
-    (∀ r ∈ RationalRelations.rows cs, rowValue r q = 0) ↔
-      (List.zipWith (fun (a : ℚ) (c : C) => (a : k) * f c) q cs).sum = 0 := by
-  obtain ⟨D, z, hD, hz, hzq⟩ := exists_intVector q
-  have hDq : (D : ℚ) ≠ 0 := by exact_mod_cast hD
-  have hDk : (D : k) ≠ 0 := by exact_mod_cast hD
-  have h1 : ∀ r, rowValue r q = 0 ↔ rowValue r (z.map fun a : ℤ => (a : ℚ)) = 0 := fun r => by
-    rw [hzq, rowValue_map_mul, mul_eq_zero, or_iff_left hDq]
-  have h2 : (List.zipWith (fun (a : ℤ) (c : C) => (a : C) * c) z cs).sum = 0 ↔
-      (List.zipWith (fun (a : ℚ) (c : C) => (a : k) * f c) q cs).sum = 0 := by
-    rw [← map_eq_zero_iff f hf, map_list_sum, List.map_zipWith]
-    simp only [map_mul, map_intCast]
-    have e : ∀ a : ℤ, (a : k) = ((a : ℚ) : k) := fun a => (Rat.cast_intCast a).symm
-    simp only [e]
-    rw [← List.zipWith_map_left (f := fun a : ℤ => (a : ℚ))
-      (g := fun (b : ℚ) (c : C) => (b : k) * f c), hzq, List.zipWith_map_left]
-    simp only [Rat.cast_mul, Rat.cast_natCast, mul_right_comm _ (D : k)]
-    rw [← List.map_zipWith (f := (· * (D : k))) (g := fun (a : ℚ) (c : C) => (a : k) * f c),
-      List.sum_map_mul_right]
-    simp [hDk]
-  simp_rw [h1]
-  rw [LawfulRationalRelations.rows_iff cs z (hz.trans hq), h2]
 
 section Rat
 
@@ -146,62 +106,6 @@ theorem K.toRatHom_injective : Function.Injective K.toRatHom :=
   modelToRat.injective.comp K.toModel_injective
 
 end Rat
-
-section Value
-
-variable {nc : ℕ}
-
-/-- An answer of `natValue` is the constant. -/
-theorem natValue_some [RationalRelations (K nc)] {y : K nc} {m : ℕ}
-    (h : natValue y = some m) : y = m := by
-  unfold natValue at h
-  split at h
-  · exact absurd h (by simp)
-  · dsimp only at h
-    split_ifs at h with hy
-    simp only [Option.some.injEq] at h
-    subst h
-    exact beq_iff_eq.mp hy
-
-/-- `natValue` finds every natural number. -/
-theorem natValue_natCast [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
-    (m : ℕ) : natValue (m : K nc) = some m := by
-  have hrel : ∀ q0 q1 : ℚ, (∀ r ∈ RationalRelations.rows [(m : K nc), 1],
-      rowValue r [q0, q1] = 0) ↔ (q0 : K nc) * m + (q1 : K nc) = 0 := fun q0 q1 => by
-    rw [rows_iff_field (RingHom.id (K nc)) Function.injective_id [(m : K nc), 1] [q0, q1] rfl]
-    simp
-  have h1 := (hrel 1 (-m)).mpr (by push_cast; ring)
-  have h0 : ¬ ∀ r ∈ RationalRelations.rows [(m : K nc), 1], rowValue r [0, 1] = 0 := by
-    rw [hrel]
-    simp
-  have hlen : ∀ r ∈ RationalRelations.rows [(m : K nc), 1], r.length = 2 := fun r hr =>
-    LawfulRationalRelations.length_rows _ r hr
-  have hval : ∀ r ∈ RationalRelations.rows [(m : K nc), 1], ∀ q0 q1 : ℚ,
-      rowValue r [q0, q1] = r.getD 0 0 * q0 + r.getD 1 0 * q1 := fun r hr q0 q1 => by
-    obtain ⟨r0, r1, rfl⟩ := List.length_eq_two.mp (hlen r hr)
-    simp [rowValue]
-  unfold natValue
-  split
-  · rename_i hnone
-    refine absurd (fun r hr => ?_) h0
-    have hr1 : r.getD 1 0 = 0 := by
-      have := List.find?_eq_none.mp hnone r hr
-      simpa using this
-    rw [hval r hr, hr1]
-    simp
-  · rename_i r hfind
-    have hr := List.mem_of_find?_eq_some hfind
-    have hr1 : r.getD 1 0 ≠ 0 := by simpa using List.find?_some hfind
-    have hm := h1 r hr
-    rw [hval r hr] at hm
-    have hq : r.getD 0 0 / r.getD 1 0 = m := by
-      field_simp
-      linear_combination hm
-    dsimp only
-    rw [hq, Rat.num_natCast, Int.toNat_natCast]
-    simp
-
-end Value
 
 section Roots
 
@@ -500,8 +404,6 @@ theorem natRootsQ_mem {p : Hex.DensePoly ℚ} (hp : p ≠ 0) (m : ℕ) :
       ← Bridge.eval_toPolynomial]
     exact ⟨fun h => h.2, fun h => ⟨lt_doublingBound hp h _ 1 le_rfl, h⟩⟩
 
-variable {nc : ℕ}
-
 /-- The row polynomial over `ℚ` is `listPoly` of the row. -/
 theorem toPolynomial_ofCoeffs_toArray (q : List ℚ) :
     Bridge.toPolynomial (Hex.DensePoly.ofCoeffs q.toArray) = listPoly q := by
@@ -509,26 +411,6 @@ theorem toPolynomial_ofCoeffs_toArray (q : List ℚ) :
   rw [Bridge.coeff_toPolynomial, Hex.DensePoly.coeff_ofCoeffs, coeff_listPoly]
   simp
   rfl
-
-/-- A natural number `x` is a root of `Σⱼ cⱼ zʲ` exactly when `(xʲ)ⱼ` satisfies the rows. -/
-theorem rows_powers_iff [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
-    (cs : List (K nc)) (x : ℕ) :
-    (∀ r ∈ RationalRelations.rows cs, rowValue r (powers (x : ℚ) cs.length) = 0) ↔
-      evalList cs (x : K nc) = 0 := by
-  have h := LawfulRationalRelations.rows_iff cs (powers (x : ℤ) cs.length) (length_powers _ _)
-  have e1 : (powers (x : ℤ) cs.length).map (fun a : ℤ => (a : ℚ)) =
-      powers (x : ℚ) cs.length := by
-    simpa using map_powers (Int.castRingHom ℚ) (x : ℤ) cs.length
-  have e2 : (powers (x : ℤ) cs.length).map (fun a : ℤ => (a : K nc)) =
-      powers (x : K nc) cs.length := by
-    simpa using map_powers (Int.castRingHom (K nc)) (x : ℤ) cs.length
-  rw [e1] at h
-  have e3 : (List.zipWith (fun (a : ℤ) (c : K nc) => (a : K nc) * c)
-      (powers (x : ℤ) cs.length) cs).sum =
-      (List.zipWith (· * ·) cs ((powers (x : ℤ) cs.length).map fun a : ℤ => (a : K nc))).sum := by
-    rw [List.zipWith_map_right, List.zipWith_comm]
-    simp [mul_comm]
-  rw [h, e3, e2, sum_zipWith_powers]
 
 theorem rowValue_of_forall_zero {r : List ℚ} (h : ∀ a ∈ r, a = 0) (q : List ℚ) :
     rowValue r q = 0 := by
@@ -541,33 +423,6 @@ theorem rowValue_of_forall_zero {r : List ℚ} (h : ∀ a ∈ r, a = 0) (q : Lis
       have := ih (fun x hx => h x (List.mem_cons_of_mem a hx)) q
       simp only [rowValue, List.zipWith_cons_cons, List.sum_cons] at this ⊢
       rw [this, h a List.mem_cons_self, zero_mul, add_zero]
-
-/-- `natRoots` finds exactly the natural roots of a nonzero `Σⱼ cⱼ zʲ` over `C`. -/
-theorem natRoots_mem [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] {cs : List (K nc)} (hcs : listPoly cs ≠ 0) (m : ℕ) :
-    m ∈ natRoots cs ↔ evalList cs (m : K nc) = 0 := by
-  unfold natRoots
-  split
-  · rename_i hnone
-    exfalso
-    refine hcs (eq_zero_of_infinite_isRoot _ ?_)
-    refine Set.infinite_of_injective_forall_mem (f := fun x : ℕ => (x : K nc))
-      Nat.cast_injective fun x => ?_
-    simp only [Set.mem_ofPred_eq, IsRoot, eval_listPoly]
-    refine (rows_powers_iff cs x).mp fun r hr => rowValue_of_forall_zero ?_ _
-    simpa using List.find?_eq_none.mp hnone r hr
-  · rename_i q hfind
-    rw [List.mem_filter, beq_iff_eq]
-    refine ⟨fun h => h.2, fun h => ⟨?_, h⟩⟩
-    have hq := List.mem_of_find?_eq_some hfind
-    have hq1 := List.find?_some hfind
-    have hq0 : listPoly q ≠ 0 := listPoly_ne_zero_of_any hq1
-    have hqd : Hex.DensePoly.ofCoeffs q.toArray ≠ 0 := fun h0 => hq0 (by
-      rw [← toPolynomial_ofCoeffs_toArray, h0]
-      exact Bridge.toPolynomial_zero)
-    rw [natRootsQ_mem hqd, toPolynomial_ofCoeffs_toArray, eval_listPoly,
-      ← sum_zipWith_powers, LawfulRationalRelations.length_rows cs q hq]
-    exact (rows_powers_iff cs m).mpr h q hq
 
 end Roots
 

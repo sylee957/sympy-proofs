@@ -256,8 +256,7 @@ theorem isLogDeriv_value_height_zero (v : Fin 0 → K nc) (p : LogProblem nc nc)
   rw [isLogDeriv_height_zero, LogProblem.value_eq, map_eq_zero_iff _ (K.val_injective k)]
 
 /-- The level of the constants meets its specification. -/
-theorem Below.base_spec [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
-    (v : Fin 0 → K nc) : (Below.base : Below nc nc).Spec k v where
+theorem Below.base_spec (v : Fin 0 → K nc) : (Below.base : Below nc nc).Spec k v where
   limitedIntegrate_sound {a w b c} h := by
     simp only [Below.base] at h
     split_ifs at h with hw ha

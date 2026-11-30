@@ -79,7 +79,7 @@ theorem toPolynomial_foldr_mul (l : List (DensePoly (K nc))) :
   | cons a l ih => rw [List.foldr_cons, Bridge.toPolynomial_mul, ih, List.map_cons, List.prod_cons]
 
 /-- Every root of `S` is `ρ_Q` plus an integer, for `ρ_Q` from `rhoRep`. -/
-theorem rhoRep_sound [RationalRelations (K nc)] [CharZero Ω] {ss : List (K nc)} {ρ : K nc}
+theorem rhoRep_sound [CharZero Ω] {ss : List (K nc)} {ρ : K nc}
     (h : rhoRep ss = some ρ) {σ : Ω} (hσ : ((listPoly ss).map ι).eval σ = 0) :
     ∃ z : ℤ, σ = ι ρ + z := by
   unfold rhoRep at h
@@ -271,7 +271,7 @@ theorem eval_resultant_root {Q A B : DensePoly (K (nc + n))} (hQ : Q ≠ 0)
 
 /-- What the checks of a piece give at a root `β` of `Q`: `(D d)(β) ≠ 0`,
 `Qⱼ(β) = γⱼ (D d)(β)`, and `Q_b(β) = (ρ + z) (D d)(β)` for an integer `z`. -/
-theorem pieceResidues_sound [RationalRelations (K nc)]
+theorem pieceResidues_sound
     {d Qb Q : DensePoly (K (nc + n))} {Qs : List (DensePoly (K (nc + n)))} {ρ : K nc}
         {γs : List (K nc)}
     (h : pieceResidues (nc := nc) v m d Qb Qs Q = some (ρ, γs)) (hQ : Q ≠ 0)
@@ -608,7 +608,7 @@ theorem natDegree_comboPoly_le {quots : List (DensePoly (K (nc + n)))} (ls : Lis
     listDot_map_zero]
 
 /-- Where the residue rows hold at integers, every residue at a root `β` of `d` is an integer. -/
-theorem residueRows_residues [RationalRelations (K nc)] {d : DensePoly (K (nc + n))}
+theorem residueRows_residues {d : DensePoly (K (nc + n))}
     (hd0 : d ≠ 0)
     {quots : List (DensePoly (K (nc + n)))} {logs : List (K (nc + (n + 1)))}
         {rows : List (List (K nc))}
@@ -667,7 +667,7 @@ theorem residueRows_residues [RationalRelations (K nc)] {d : DensePoly (K (nc + 
 `x = (Q_b + Σⱼ λⱼ Qⱼ) / d` is `x₀` plus a logarithmic derivative, up to an integer multiple of
 `θ′/θ`: its residues are integers, so `x − Σ_r r G_r′/G_r` is a polynomial for `G_r = gcd(d,
 Q_x − r D d)` made monic, and comparing polynomial parts gives `x₀ − E θ′/θ`. -/
-theorem residueRows_sound [RationalRelations (K nc)] {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0)
+theorem residueRows_sound {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0)
     (hd : Squarefree (polyVal k d)) {quots : List (DensePoly (K (nc + n)))}
         {logs : List (K (nc + (n + 1)))}
     {rows : List (List (K nc))} (hr : residueRows (nc := nc) v m d quots logs = some rows)
@@ -816,7 +816,7 @@ end IntRoots
 
 section IntRootsK
 
-variable {nc : ℕ} [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+variable {nc : ℕ}
 
 /-- `intRoots` finds exactly the integer roots of a nonzero `Σᵢ cᵢ zⁱ`. -/
 theorem mem_intRoots {cs : List (K nc)} (hcs : listPoly cs ≠ 0) (t : ℤ) :
@@ -1336,7 +1336,7 @@ theorem mod_eq_of_dvd_sub {F : Type} [Field F] {a b q : F[X]} (hq : q ≠ 0) (h 
 /-- **Completeness of a piece.** When `D d` is coprime to the squarefree piece `Q`, each `Qⱼ` is a
 constant `γ` of `C` times `D d` at the roots of `Q`, and `Q_b` is `ρ(t) D d` with `ρ(t)` in `C`
 differing by integers, the checks of the piece pass. -/
-theorem pieceResidues_isSome [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+theorem pieceResidues_isSome
     {d Qb Q : DensePoly (K (nc + n))} {Qs : List (DensePoly (K (nc + n)))} (hQ1 : 1 < Q.size)
     (hQsq : Squarefree (polyVal k Q))
     (hcop : IsCoprime (Bridge.toPolynomial (polyD v m d)) (Bridge.toPolynomial Q))
@@ -1658,7 +1658,7 @@ theorem integralAt_of_logArgsOk (p : LogProblem nc (nc + (n + 1))) (h : logArgsO
 normal pole. When `b + Σⱼ λⱼ wⱼ` is a logarithmic derivative, the residue rows are computed and hold
 at `(1, e, λ)` for integers `e`: its residues are integers, and on each piece the residue of `wⱼ`
 is the constant `Σₖ cⱼₖ νₖ`. -/
-theorem residueRows_complete [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+theorem residueRows_complete
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
     {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0) (hdsq : Squarefree (Bridge.toPolynomial d))
     (hdn : NormalFor m d) (p : LogProblem nc (nc + (n + 1)))

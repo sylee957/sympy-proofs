@@ -816,8 +816,7 @@ theorem val_evalGen_polyD (h : DensePoly (K (nc + n))) :
   rw [K.val_evalGen_polyVal, K.val_evalGen_polyVal, modelDer_tower_algebraMap, polyVal_polyD]
 
 /-- Weak normalization: `f − q′/q` is weakly normalized at every normal irreducible. -/
-theorem weakNormalizer_spec [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] (f : K (nc + (n + 1))) {P : (Model k n)[X]}
+theorem weakNormalizer_spec (f : K (nc + (n + 1))) {P : (Model k n)[X]}
         (hP : Irreducible P)
     (hn : ¬ P ∣ polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv) P) :
     WeaklyNormalizedAt (polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv)) P
@@ -988,13 +987,13 @@ theorem rde_normal {L : Type} [Field L] (D : Derivation ℤ L L) {Q : L} (hQ : Q
   field_simp
   ring
 
-theorem weakNormalizer_ne_zero [RationalRelations (K nc)] (f : K (nc + (n + 1))) :
+theorem weakNormalizer_ne_zero (f : K (nc + (n + 1))) :
     weakNormalizer (nc := nc) v m f ≠ 0 :=
   normalizerProd_ne_zero (simplePart_ne_zero (split_snd_ne_zero f)) _
 
 /-- The reduction is exact: for `z = h q y`, `y′ + f y = Σⱼ cⱼ gⱼ` holds exactly when
 `a z′ + b z = Σⱼ cⱼ Gⱼ`. -/
-theorem normalReduce_iff [RationalRelations (K nc)] (f : K (nc + (n + 1)))
+theorem normalReduce_iff (f : K (nc + (n + 1)))
     (gs : List (K (nc + (n + 1)))) (y : Model k (n + 1)) (cs : List k) :
     modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) y + K.val k f * y =
         listDot (cs.map (algebraMap k (Model k (n + 1)))) (gs.map (K.val k)) ↔
@@ -1073,7 +1072,7 @@ theorem normalReduce_iff [RationalRelations (K nc)] (f : K (nc + (n + 1)))
       K.val k (n := n + 1) (K.evalGen q) ≠ 0 := mul_ne_zero (mul_ne_zero (mul_ne_zero hE hH) hH) hQ
   exact ⟨fun e => by rw [e], fun e => mul_left_cancel₀ hc e⟩
 
-theorem normalReduce_Gs_length [RationalRelations (K nc)] (f : K (nc + (n + 1)))
+theorem normalReduce_Gs_length (f : K (nc + (n + 1)))
     (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v m f gs).Gs.length
         = gs.length := by
   simp [normalReduce]
@@ -1095,7 +1094,7 @@ theorem normalDen_coeff_zero {w₀ : K (nc + n)} (f : K (nc + (n + 1)))
   exact (X_dvd_iff.mpr (by rw [Bridge.coeff_toPolynomial]; exact h0)).trans hdvd'
 
 /-- For `θ = exp u`, `a = d h` has a nonzero constant coefficient. -/
-theorem normalReduce_a_coeff_zero [RationalRelations (K nc)] {w₀ : K (nc + n)}
+theorem normalReduce_a_coeff_zero {w₀ : K (nc + n)}
     (f : K (nc + (n + 1)))
     (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v (.hexp w₀) f gs).a.coeff 0
         ≠ 0 := by
@@ -1107,8 +1106,7 @@ theorem normalReduce_a_coeff_zero [RationalRelations (K nc)] {w₀ : K (nc + n)}
 
 /-- Every solution is within the normal denominator: `h q y` has no pole at a normal
 irreducible. -/
-theorem normalReduce_integralAt [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1))))
+theorem normalReduce_integralAt (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1))))
     {y : Model k (n + 1)} {cs : List k}
     (hy : modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) y + K.val k f * y =
       listDot (cs.map (algebraMap k (Model k (n + 1)))) (gs.map (K.val k)))
@@ -1135,8 +1133,7 @@ theorem normalReduce_integralAt [RationalRelations (K nc)]
   ring
 
 /-- For a primitive `θ` in an admissible tower, `h q y` is a polynomial for every solution. -/
-theorem normalReduce_prim [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] {w₀ : K (nc + n)}
+theorem normalReduce_prim {w₀ : K (nc + n)}
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i)))
     (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1)))) {y : Model k (n + 1)} {cs : List k}
     (hy : modelDer (fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i)) y
@@ -1156,8 +1153,7 @@ theorem normalReduce_prim [RationalRelations (K nc)]
 
 /-- For `θ = exp u` in an admissible tower, `h q y` is a polynomial over a power of `θ` for every
 solution. -/
-theorem normalReduce_hexp [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] {w₀ : K (nc + n)}
+theorem normalReduce_hexp {w₀ : K (nc + n)}
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i)))
     (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1)))) {y : Model k (n + 1)} {cs : List k}
     (hy : modelDer (fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i)) y

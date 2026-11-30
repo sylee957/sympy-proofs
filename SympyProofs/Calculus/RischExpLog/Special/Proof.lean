@@ -799,8 +799,7 @@ theorem specialReduce_hexp {B : Below nc (nc + n)} (hB : B.Spec k v)
 an admissible tower when the level below meets its specification: `θˢ h q y` is a polynomial,
 for `h q` from weak normalization and the normal denominator and `θˢ` the special
 denominator. -/
-theorem solution_special_hexp [RationalRelations (K nc)]
-    [LawfulRationalRelations (K nc)] {B : Below nc (nc + n)} (hB : B.Spec k v)
+theorem solution_special_hexp {B : Below nc (nc + n)} (hB : B.Spec k v)
         {w₀ : K (nc + n)}
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i)))
     (hu : ∃ u, K.der v u = w₀) (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1))))

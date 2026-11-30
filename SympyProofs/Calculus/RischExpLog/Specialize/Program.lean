@@ -118,7 +118,7 @@ def resAbove (s : ℕ) {n : ℕ} (d A B : DensePoly (K n)) : Option (DensePoly (
 /-- Natural numbers among which are the natural roots of `res_θ(d, A − z B)`: the natural roots
 of `resAtPoints`, read in `K nc`, or of the resultant itself when a point fails or there is no
 variable. -/
-def resNatRoots [RationalRelations (K nc)] {n : ℕ} (d A B : DensePoly (K n)) : List ℕ :=
+def resNatRoots {n : ℕ} (d A B : DensePoly (K n)) : List ℕ :=
   if n = 0 then natRootsK (nc := nc) (resZ d A B) else
   match resAtPoints d A B with
   | some g => natRootsK (nc := nc) (DensePoly.ofCoeffs (g.toArray.map (liftConst nc)))
