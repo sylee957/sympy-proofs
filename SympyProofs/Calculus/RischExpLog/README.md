@@ -500,10 +500,10 @@ Each component is a directory with two files.
   to it from representatives, and an instance with laws.
 
 A component may split its proofs by topic into further files beside `Proof.lean`, such as
-`Field/Lift.lean`, `Step/EvalGen.lean` and `Monomial/Tower.lean`.
+`Field/Lift.lean`, `Der/Spec.lean`, `Step/EvalGen.lean` and `Monomial/Tower.lean`.
 
-A program whose code is a choice of implementation is `@[no_expose]`, such as `K.lift`, `evalGen`,
-`Monomial.tower` and `Tower.der`. Other
+A program whose code is a choice of implementation is `@[no_expose]`, such as `K.lift`, `K.der`,
+`evalGen`, `Monomial.tower` and `Tower.der`. Other
 components see its type and its characterization, and only the proofs of its component see its
 body, through `import all`.
 
@@ -515,7 +515,7 @@ A program may use what an earlier `Proof.lean` defines. The quotient rule in
 | `Lex/` | `lexArray`, the lexicographic order on exponent vectors, variable `0` most significant, read from the arrays in place | `lexArray` is Hex's `Mono.lex` (`lexArray_eq_lex`), so it is a monomial order with Hex's instances |
 | `Poly/` | `Poly n`, Hex's `MvPoly` in the order `lexArray`; exact division on its terms, from the leading terms; the checked common divisor, with monomials directly and a test of coprimality at a point; the divisor over `ℤ`, Euclid's algorithm modulo a prime and the heuristic gcd, in one variable and in several; `intGrindCommRing`, Mathlib's `grind` ring on `ℤ` | Hex's derivative is `MvPolynomial.pderiv`; `lift` is the inclusion of the coefficients in variable `0` |
 | `Field/` | `Frac n`, a numerator and a denominator, with Henrici's arithmetic, the unit of the denominator normalized, denominators `1` without gcds, and zero read off the term counts; `denLcm`, a common multiple of denominators | the quotient `K n`, its `Field` instance, the equivalence with `FractionRing (MvPolynomial (Fin n) ℤ)`, characteristic `0`, `lift : K n →+* K (n + 1)`; `K.recast`, a field read at an equal height; `K.withDenMultiple`, a common multiple of the denominators of representatives, for a target with one element; `lift` is `@[no_expose]`, with `lift_mk` and `toModel_lift`; in `Lift.lean`, `lift` is the field `K n` inside `K (n + 1)`: it adds and multiplies, keeps `1` and moves each generator `gen i` up to `gen i.succ` (`LiftSpec`), and it is the only such map (`lift_unique`), since a ring homomorphism out of `K n` is determined at the generators (`K.ringHom_ext`) |
-| `Der/` | the derivation of a polynomial, the quotient rule | `der` on `K n`, as a `Derivation` |
+| `Der/` | the derivation of a polynomial, the quotient rule | `der` on `K n`, as a `Derivation`, `@[no_expose]` with `der_mk`; in `Spec.lean`, `der v` by its property: it adds, satisfies Leibniz's rule, and gives each generator `i < ng` the derivative `vᵢ` and each later variable `0` (`K.DerSpec`), and it is the only such map (`K.der_unique`), since a derivation of `K n` is determined at the variables (`K.derivation_ext`) |
 | `Modular/` | `modPrime`, the prime `2³¹ − 1` | `ZMod64 modPrime` a field, `modPrime` being prime by Hex's trial division; a resultant is not `0` when its image under a ring map to `ZMod64 modPrime` that keeps the degrees is not (`resultant_ne_zero_of_mod`) |
 | `Step/` | the view of a polynomial in the newest generator over `K n`, the canonical form, `join`; `coprimeAt`, coprimality by a resultant at a point, modulo `modPrime` first (`modCoprime`) | `stepHom`, `split`, `join (split f) = f`; a nonzero resultant at a point, or modulo `modPrime`, makes the two parts coprime over `K n`; in `EvalGen.lean`, the interface of `evalGen`, whose body is `@[no_expose]`: it is evaluation at the newest generator `θ`, which adds and multiplies and takes a coefficient `a` to `lift a` and `θ` to `gen 0` (`EvalGenSpec`), it is the only such map (`evalGen_unique`), through the bridge it is Mathlib's `eval₂ liftHom (gen 0)` (`evalGen_eq_eval₂`), so `Σᵢ lift (P.coeff i) θⁱ` (`evalGen_eq_sum`), and it is injective (`evalGen_eq_zero`) |
 | `Eval/` | `K.splitValue`, an element at an integer in the newest generator from `split`; `Frac.valueNewest`, the same on a representative, `P(t) / Q(t)` when `Q(t) ≠ 0` and no value when only `Q(t)` vanishes | the elements `x` with `x ε(D) = ε(N)` for `D(t) ≠ 0`, for an injective `ε : F[X] →+* L`, form a subring on which `N(t) / D(t)` is a ring homomorphism; the value from `split` is that value; on a representative it is the value from `split`, so it lifts to `K.valueNewest` |

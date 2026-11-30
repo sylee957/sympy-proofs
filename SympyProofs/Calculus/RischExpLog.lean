@@ -6,6 +6,7 @@ public import SympyProofs.Calculus.RischExpLog.ConstantFields.Proof
 public import SympyProofs.Calculus.RischExpLog.Constants.Proof
 public import SympyProofs.Calculus.RischExpLog.Denominator.Proof
 public import SympyProofs.Calculus.RischExpLog.Der.Proof
+public import SympyProofs.Calculus.RischExpLog.Der.Spec
 public import SympyProofs.Calculus.RischExpLog.Elementary.Proof
 public import SympyProofs.Calculus.RischExpLog.Euclid.Proof
 public import SympyProofs.Calculus.RischExpLog.Eval.Proof

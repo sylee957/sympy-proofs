@@ -124,11 +124,17 @@ theorem fracDer_eq (v : Fin ng → K n) {a b : Frac n} (h : a.toModel = b.toMode
   linear_combination (ofPoly a.den * ofPoly b.den) * e2 -
     (polyDer v a.den * ofPoly b.den + polyDer v b.den * ofPoly a.den) * e1
 
-/-- The derivation of the tower whose generator `i` has derivative `vᵢ`. -/
+/-- The derivation of the tower whose generator `i` has derivative `vᵢ`. Its body is visible only
+to the proofs of `Der/`; other components use `der_mk` and the laws below, and its
+characterization in `Der/Spec.lean`. -/
+@[no_expose]
 def der (v : Fin ng → K n) : K n → K n :=
   Quotient.lift (fracDer v) fun _ _ h => fracDer_eq v ((Frac.sameValue_iff _ _).mp h)
 
-@[simp] theorem der_mk (v : Fin ng → K n) (a : Frac n) : der v (mk a) = fracDer v a := rfl
+/-- `der` acts on a representative. -/
+@[simp] theorem der_mk (v : Fin ng → K n) (a : Frac n) : der v (mk a) = fracDer v a := by
+  unfold der
+  rfl
 
 /-- `der` on any fraction `p / q` of polynomials is the quotient rule. -/
 theorem der_div_ofPoly (v : Fin ng → K n) (p q : Poly n) :
