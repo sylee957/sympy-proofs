@@ -80,7 +80,7 @@ theorem coeff_polyD_prim (v : Fin n → K (nc + n)) (w₀ : K (nc + n))
 /-- A polynomial of size at most `1` is a constant. -/
 theorem evalGen_of_size_le_one {p : DensePoly (K (nc + n))} (h : p.size ≤ 1) :
     K.evalGen p = K.lift (p.coeff 0) := by
-  unfold K.evalGen
+  rw [K.evalGen_eq_sum]
   rcases Nat.lt_or_ge p.size 1 with h0 | h1
   · have hs : p.size = 0 := by omega
     rw [hs, Finset.sum_range_zero, DensePoly.coeff_eq_zero_of_size_le p (by omega)]
@@ -115,7 +115,7 @@ theorem primPoly_spec (hB : B.Spec k v)
     intro p h
     rwa [modelDer_tower, ht, K.val_evalGen] at h
   have hθ : K.der ((Monomial.prim w₀).tower v) (K.gen 0) = K.lift w₀ := by
-    rw [K.der_gen_zero, Monomial.tower, Fin.cons_zero, Monomial.deriv, K.evalGen_C]
+    rw [K.der_gen_zero, Monomial.tower_zero, Monomial.deriv, K.evalGen_C]
   have hdeg : ∀ (p : DensePoly (K (nc + n))) (j : ℕ), p.size ≤ j + 1 →
       ((Bridge.toPolynomial p).map (K.val k)).natDegree ≤ j := fun p j hp => by
     rw [natDegree_map, Bridge.natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one]

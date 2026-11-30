@@ -70,8 +70,9 @@ def fracSplit (a : Frac (n + 1)) : DensePoly (K n) × DensePoly (K n) :=
     (DensePoly.scale c P, DensePoly.scale c Q)
   else canonical P Q
 
-/-- `P` evaluated at the newest generator. -/
-@[elab_without_expected_type]
+/-- `P` evaluated at the newest generator. Its body is visible only to the proofs of `Step/`;
+other components use its characterization in `Step/EvalGen.lean`. -/
+@[elab_without_expected_type, no_expose]
 def evalGen (P : DensePoly (K n)) : K (n + 1) :=
   ∑ i ∈ Finset.range P.size, lift (P.coeff i) * gen 0 ^ i
 

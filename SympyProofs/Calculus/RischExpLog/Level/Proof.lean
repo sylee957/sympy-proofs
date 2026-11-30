@@ -6,6 +6,7 @@ public import SympyProofs.Calculus.RischExpLog.Admissible.Proof
 public import SympyProofs.Calculus.RischExpLog.ParamRde.Proof
 public import SympyProofs.Calculus.RischExpLog.Primitive.Proof
 public import SympyProofs.Calculus.RischExpLog.Hyperexp.Proof
+import all SympyProofs.Calculus.RischExpLog.Level.Program
 
 /-! The induction on the height: every level of an admissible tower meets its specification.
 

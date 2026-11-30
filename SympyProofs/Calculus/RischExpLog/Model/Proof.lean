@@ -529,15 +529,6 @@ section StepModel
 
 open Polynomial
 
-theorem Poly.mvLift_C {R : Type} [CommRing R] {n : ℕ} (c : R) :
-    Poly.mvLift (MvPolynomial.C c : MvPolynomial (Fin n) R) = MvPolynomial.C c :=
-  RingHom.congr_fun (MvPolynomial.finSuccEquiv_comp_C_eq_C n) c
-
-theorem Poly.mvLift_X {R : Type} [CommRing R] {n : ℕ} (i : Fin n) :
-    Poly.mvLift (MvPolynomial.X i : MvPolynomial (Fin n) R) = MvPolynomial.X i.succ := by
-  change (MvPolynomial.finSuccEquiv R n).symm (Polynomial.C (MvPolynomial.X i)) = _
-  rw [AlgEquiv.symm_apply_eq, MvPolynomial.finSuccEquiv_X_succ]
-
 theorem Poly.mvLift_map {R S : Type} [CommRing R] [CommRing S] {n : ℕ} (φ : R →+* S)
     (q : MvPolynomial (Fin n) R) :
     MvPolynomial.map φ (Poly.mvLift q) = Poly.mvLift (MvPolynomial.map φ q) := by

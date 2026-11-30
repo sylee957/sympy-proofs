@@ -65,6 +65,15 @@ noncomputable def mvLift {R : Type} [CommRing R] :
 theorem mvLift_injective {R : Type} [CommRing R] : Function.Injective (mvLift (R := R) (n := n)) :=
   (MvPolynomial.finSuccEquiv R n).symm.injective.comp Polynomial.C_injective
 
+theorem mvLift_C {R : Type} [CommRing R] (c : R) :
+    mvLift (MvPolynomial.C c : MvPolynomial (Fin n) R) = MvPolynomial.C c :=
+  RingHom.congr_fun (MvPolynomial.finSuccEquiv_comp_C_eq_C n) c
+
+theorem mvLift_X {R : Type} [CommRing R] (i : Fin n) :
+    mvLift (MvPolynomial.X i : MvPolynomial (Fin n) R) = MvPolynomial.X i.succ := by
+  change (MvPolynomial.finSuccEquiv R n).symm (Polynomial.C (MvPolynomial.X i)) = _
+  rw [AlgEquiv.symm_apply_eq, MvPolynomial.finSuccEquiv_X_succ]
+
 /-- `lift` is `mvLift` in Mathlib's polynomials. -/
 theorem toMvPolynomial_lift (p : Poly n) :
     HexMvPolyTheory.toMvPolynomial (lift p) = mvLift (HexMvPolyTheory.toMvPolynomial p) := by

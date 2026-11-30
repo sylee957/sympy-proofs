@@ -436,9 +436,16 @@ theorem toModel_surjective : Function.Surjective (toModel (n := n)) := by
   obtain ⟨q, rfl⟩ := HexMvPolyTheory.toMvPolynomial_surjective (cmp := lexArray) b
   exact ⟨mk ⟨p, q⟩, rfl⟩
 
-/-- The field `K n` inside `K (n + 1)`: no dependence on the newest generator. -/
-@[elab_without_expected_type]
+/-- The field `K n` inside `K (n + 1)`: no dependence on the newest generator. Its body is
+visible only to the proofs of `Field/`; other components use `lift_mk`, `toModel_lift` and its
+characterization in `Field/Lift.lean`. -/
+@[elab_without_expected_type, no_expose]
 def lift : K n → K (n + 1) := Quotient.map Frac.lift (respects₁ Frac.toModel_lift)
+
+/-- `lift` acts on a representative. -/
+theorem lift_mk (a : Frac n) : lift (mk a) = mk a.lift := by
+  unfold lift
+  rfl
 
 @[simp] theorem toModel_lift (x : K n) : (lift x).toModel = liftModel x.toModel := by
   induction x using ind

@@ -70,7 +70,7 @@ theorem der_hexp_zpow (v : Fin n → K (nc + n)) (w₀ : K (nc + n)) (i : ℤ) :
     K.der ((Monomial.hexp w₀).tower v) (K.gen 0 ^ i) =
       (i : K (nc + (n + 1))) * K.lift w₀ * K.gen 0 ^ i := by
   have hθ : K.der ((Monomial.hexp w₀).tower v) (K.gen 0) = K.lift w₀ * K.gen 0 := by
-    rw [K.der_gen_zero, Monomial.tower, Fin.cons_zero, Monomial.deriv, K.evalGen_monomial, pow_one]
+    rw [K.der_gen_zero, Monomial.tower_zero, Monomial.deriv, K.evalGen_monomial, pow_one]
   rw [← K.derivation_apply, Derivation.leibniz_zpow, K.derivation_apply, hθ, zsmul_eq_mul,
     smul_eq_mul, zpow_sub_one₀ (K.gen_ne_zero 0)]
   field_simp [K.gen_ne_zero (N := nc + (n + 1)) 0]
@@ -104,7 +104,7 @@ theorem laurentTerms_sum (p s : DensePoly (K (nc + n))) (e : ℕ) (hs : s.size �
   rw [hfilter, List.map_append, List.sum_append, List.map_map, List.map_map]
   congr 1
   · -- the positive powers
-    unfold K.evalGen
+    rw [K.evalGen_eq_sum]
     rcases Nat.eq_zero_or_pos p.size with hp | hp
     · rw [hp, DensePoly.coeff_eq_zero_of_size_le p (by omega)]
       change _ = _ - K.lift 0
@@ -125,7 +125,7 @@ theorem laurentTerms_sum (p s : DensePoly (K (nc + n))) (e : ℕ) (hs : s.size �
       ← K.liftHom_apply, map_one, one_mul, ← mul_div_assoc]
     rw [← Finset.sum_div]
     congr 1
-    unfold K.evalGen
+    rw [K.evalGen_eq_sum]
     refine (Finset.sum_subset (Finset.range_subset_range.mpr hs) fun j _ hj => ?_).symm
     rw [Finset.mem_range, not_lt] at hj
     rw [DensePoly.coeff_eq_zero_of_size_le s hj]

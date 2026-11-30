@@ -2,10 +2,13 @@ module
 
 public import SympyProofs.Calculus.RischExpLog.Monomial.Program
 public import SympyProofs.Calculus.RischExpLog.Model.Proof
+public import SympyProofs.Calculus.RischExpLog.Step.EvalGen
+import all SympyProofs.Calculus.RischExpLog.Monomial.Program
 
 /-! The derivation of `F[θ]` is the derivation of the tower on polynomials in the newest
 generator: `der (tower v m) (evalGen p) = evalGen (polyD v m p)`. `evalGen` is a ring
-homomorphism, and the proof goes through the model over the constants `K nc`. -/
+homomorphism (`Step/EvalGen.lean`), and the proof goes through the model over the constants
+`K nc`. -/
 
 @[expose] public section
 
@@ -16,30 +19,6 @@ open Hex Polynomial
 variable {nc n : ℕ}
 
 namespace K
-
-theorem evalGen_add (p q : DensePoly (K (nc + n))) : evalGen (p + q) = evalGen p + evalGen q :=
-  stepHom_injective (by
-    rw [map_add, stepHom_evalGen, stepHom_evalGen, stepHom_evalGen, Bridge.toPolynomial_add,
-      map_add])
-
-theorem evalGen_sub (p q : DensePoly (K (nc + n))) : evalGen (p - q) = evalGen p - evalGen q :=
-  stepHom_injective (by
-    rw [map_sub, stepHom_evalGen, stepHom_evalGen, stepHom_evalGen, Bridge.toPolynomial_sub,
-      map_sub])
-
-theorem evalGen_mul (p q : DensePoly (K (nc + n))) : evalGen (p * q) = evalGen p * evalGen q :=
-  stepHom_injective (by
-    rw [map_mul, stepHom_evalGen, stepHom_evalGen, stepHom_evalGen, Bridge.toPolynomial_mul,
-      map_mul])
-
-theorem evalGen_zero : evalGen (0 : DensePoly (K (nc + n))) = 0 :=
-  stepHom_injective (by rw [map_zero, stepHom_evalGen, Bridge.toPolynomial_zero, map_zero])
-
-theorem evalGen_one : evalGen (1 : DensePoly (K (nc + n))) = 1 :=
-  stepHom_injective (by rw [map_one, stepHom_evalGen, Bridge.toPolynomial_one, map_one])
-
-theorem evalGen_C (a : K (nc + n)) : evalGen (DensePoly.C a) = lift a :=
-  stepHom_injective (by rw [stepHom_evalGen, Bridge.toPolynomial_C, stepHom_lift]; rfl)
 
 /-- The value of a polynomial in the newest generator, in the model. -/
 theorem val_evalGen (k : Type) [Field k] [Algebra (K nc) k] (p : DensePoly (K (nc + n))) :

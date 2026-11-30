@@ -28,8 +28,9 @@ def deriv : Monomial (K n) → DensePoly (K n)
   | hexp w => DensePoly.monomial 1 w
 
 /-- The derivatives of the generators of height `n + 1`: `θ′` for the newest one, and `v` for
-those below. -/
-@[elab_without_expected_type]
+those below. Its body is visible only to the proofs of `Monomial/`; other components use its
+interface in `Monomial/Tower.lean`. -/
+@[elab_without_expected_type, no_expose]
 def tower (v : Fin ng → K n) (m : Monomial (K n)) : Fin (ng + 1) → K (n + 1) :=
   Fin.cons (K.evalGen m.deriv) fun i => K.lift (v i)
 

@@ -1,7 +1,7 @@
 module
 
 public import SympyProofs.Calculus.RischExpLog.Hermite.Program
-public import SympyProofs.Calculus.RischExpLog.Monomial.Proof
+public import SympyProofs.Calculus.RischExpLog.Monomial.Tower
 public import SympyProofs.Calculus.RischExpLog.Normal.Proof
 public import SympyProofs.Calculus.RischExpLog.Squarefree.Proof
 
@@ -25,41 +25,11 @@ variable {nc n : ℕ}
 
 namespace K
 
-theorem evalGen_neg (p : DensePoly (K (nc + n))) : evalGen (-p) = -evalGen p :=
-  stepHom_injective (by
-    rw [map_neg, stepHom_evalGen, stepHom_evalGen, Bridge.toPolynomial_neg, map_neg])
-
-theorem evalGen_scale (c : K (nc + n)) (p : DensePoly (K (nc + n))) :
-    evalGen (DensePoly.scale c p) = lift c * evalGen p := by
-  rw [← evalGen_C, ← evalGen_mul]
-  exact stepHom_injective (by
-    rw [stepHom_evalGen, stepHom_evalGen, Bridge.toPolynomial_scale, Bridge.toPolynomial_mul,
-      Bridge.toPolynomial_C])
-
-theorem evalGen_monomial (k : ℕ) (c : K (nc + n)) :
-    evalGen (DensePoly.monomial k c) = lift c * (gen 0 : K (nc + (n + 1))) ^ k :=
-  stepHom_injective (by
-    rw [stepHom_evalGen, Bridge.toPolynomial_monomial, map_mul, map_pow, stepHom_lift,
-      stepHom_gen_zero, ← Polynomial.C_mul_X_pow_eq_monomial, map_mul, map_pow]
-    rfl)
-
 theorem evalGen_polyPow (v : DensePoly (K (nc + n))) (i : ℕ) :
     evalGen (polyPow v i) = evalGen v ^ i := by
   induction i with
   | zero => rw [polyPow, pow_zero, evalGen_one]
   | succ i ih => rw [polyPow, evalGen_mul, ih, pow_succ]
-
-theorem evalGen_eq_zero {p : DensePoly (K (nc + n))} : evalGen p = 0 ↔ p = 0 := by
-  constructor
-  · intro h
-    have h1 := congrArg stepHom h
-    rw [stepHom_evalGen, map_zero] at h1
-    have h2 : Bridge.toPolynomial p = 0 :=
-      (IsFractionRing.injective (K (nc + n))[X] (RatFunc (K (nc + n))))
-          (h1.trans (map_zero _).symm)
-    exact Bridge.toPolynomial_injective (h2.trans Bridge.toPolynomial_zero.symm)
-  · rintro rfl
-    exact evalGen_zero
 
 theorem lift_natCast (j : ℕ) : lift (j : K (nc + n)) = (j : K (nc + (n + 1)))
     := map_natCast liftHom j
@@ -711,14 +681,6 @@ theorem map_val_polyD (k : Type) [Field k] [Algebra (K nc) k] (p : DensePoly (K 
   ext i
   rw [coeff_coeffDer, Polynomial.coeff_map, Polynomial.coeff_map,
     Bridge.coeff_toPolynomial_ofCoeffs_map _ (K.der_zero w), K.val_der]
-
-/-- The derivation of the tower in the model is the step derivation with `θ′ = m.deriv`. -/
-theorem modelDer_tower (k : Type) [Field k] [Algebra (K nc) k] :
-    modelDer (fun i => K.val k (n := n + 1) (m.tower w i)) =
-      stepDer (modelDer fun i => K.val k (w i))
-        (algebraMap (Model k n)[X] (Model k (n + 1))
-          ((Bridge.toPolynomial m.deriv).map (K.val k))) := by
-  rw [Monomial.tower, modelDer_val_step, K.val_evalGen]
 
 /-- In an admissible tower the step adds no constants. -/
 theorem noNewConstants_of_admissible (k : Type) [Field k] [Algebra (K nc) k]

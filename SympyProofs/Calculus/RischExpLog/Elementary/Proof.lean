@@ -357,17 +357,6 @@ section Lift
 
 variable (m : Monomial (K (nc + n)))
 
-/-- The derivation of the tower restricts to the one of the field below. -/
-theorem modelDer_tower_liftModel (z : Model k n) :
-    modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) (liftModel z) =
-      liftModel (modelDer (fun i => K.val k (v i)) z) := by
-  rw [modelDer_tower, ← stepEmbed_C, ← algebraMap_step, stepDer_C, algebraMap_step, stepEmbed_C]
-
-theorem K.der_tower_lift (x : K (nc + n)) :
-    K.der (m.tower v) (K.lift x) = K.lift (K.der v x) := by
-  apply K.val_injective (K nc) (n := n + 1)
-  rw [K.val_der, K.val_lift, modelDer_tower_liftModel, K.val_lift, K.val_der]
-
 theorem coeff_liftZ (P : DensePoly (K (nc + n))) (j : ℕ) : (liftZ P).coeff j = K.lift
     (P.coeff j) :=
   coeff_ofCoeffs_map K.lift (map_zero K.liftHom) P j

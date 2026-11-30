@@ -50,7 +50,9 @@ inductive Tower (nc : ℕ) : ℕ → Type
   /-- A generator over the field of a tower. -/
   | step {ng : ℕ} (t : Tower nc (ng + 1)) (g : Gen (K (nc + (ng + 1)))) : Tower nc (ng + 2)
 
-/-- The derivatives of the generators: `x′ = 1`, then `θ′` for each generator. -/
+/-- The derivatives of the generators: `x′ = 1`, then `θ′` for each generator. Its body is
+visible only to the proofs of `Level/`; other components use its interface in `Level/Der.lean`. -/
+@[no_expose]
 def Tower.der : {ng : ℕ} → Tower nc ng → Fin ng → K (nc + ng)
   | _, .x => (Monomial.prim (1 : K nc)).tower Fin.elim0
   | _, .step t g => (g.monomial t.der).tower t.der

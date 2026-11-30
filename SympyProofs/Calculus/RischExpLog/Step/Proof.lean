@@ -7,6 +7,7 @@ public import Mathlib.FieldTheory.RatFunc.Basic
 public import Mathlib.Algebra.MvPolynomial.Equiv
 public import HexMvPolyTheory.Aeval
 public import Mathlib.Tactic.Ring
+import all SympyProofs.Calculus.RischExpLog.Step.Program
 
 /-! One step of a tower. An element of `K (n + 1)` is a quotient of two polynomials in the
 newest generator, variable `0`, over `K n`. `split` computes the coprime numerator and the
@@ -109,7 +110,7 @@ theorem stepHom_mk_lift (a : Frac n) :
 
 theorem stepHom_lift (x : K n) : stepHom (lift x) = cst x := by
   induction x using ind with
-  | h a => exact stepHom_mk_lift a
+  | h a => rw [lift_mk]; exact stepHom_mk_lift a
 
 theorem stepHom_evalGen (P : DensePoly (K n)) :
     stepHom (evalGen P) = algebraMap _ _ (Bridge.toPolynomial P) := by
