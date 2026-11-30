@@ -127,9 +127,6 @@ theorem stepDer_div_X_pow (p : F[X]) (t : ℕ) :
     field_simp
     ring
 
-variable [CharZero F]
-
-omit [CharZero F] in
 /-- For `θ = exp u` with no new constants, `D y − t w y ≠ 0` for `y ≠ 0` and `t ≥ 1`: `y θ⁻ᵗ` is
 not a constant. -/
 theorem hexp_der_sub_ne [CharZero F]
@@ -142,6 +139,8 @@ theorem hexp_der_sub_ne [CharZero F]
   rw [hinv]
   field_simp
   linear_combination -h
+
+variable [CharZero F]
 
 /-- The special bound at `θ = exp u`. Let `z = p / θᵗ` with `t ≥ 1` and `p(0) ≠ 0` solve
 `a z′ + (bₙ / θ^{k_b}) z = G / θᴷ`, multiplied by `θ^{t + k_b + K}`, with `a(0) ≠ 0`, `k_b = 0`
@@ -268,7 +267,6 @@ theorem laurentPart_spec (m : Monomial (K (nc + n))) (G : K (nc + (n + 1))) :
   · rw [hcden]
     exact (normalPart_spec m (split_snd_ne_zero G)).2
 
-omit [Field k] [Algebra (K nc) k] in
 theorem laurentPart_k_prim {w₀ : K (nc + n)} (G : K (nc + (n + 1))) :
     (laurentPart (.prim w₀) G).2.1 = 0 := by
   obtain ⟨c, hc, -⟩ := canonicalRep_isSome (.prim w₀) (K.split G).1 (split_snd_ne_zero G)
@@ -276,7 +274,6 @@ theorem laurentPart_k_prim {w₀ : K (nc + n)} (G : K (nc + (n + 1))) :
   rw [hc]
   exact canonicalRep_k_prim hc
 
-omit [Field k] [Algebra (K nc) k] in
 /-- For a primitive `θ` the right sides have no special part. -/
 theorem maxPole_prim {w₀ : K (nc + n)} :
     ∀ Gs : List (K (nc + (n + 1))), maxPole (Gs.map (laurentPart (.prim w₀))) = 0
@@ -401,7 +398,6 @@ theorem val_H {Q : DensePoly (K (nc + n))} {j s kb : ℕ} (hs : poleOrder Q j �
   field_simp
   exact e
 
-omit [Field k] [Algebra (K nc) k] in
 theorem specialReduce_rows_eq (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n)))
     (bExp : ℕ)
     (Gs : List (K (nc + (n + 1)))) :
@@ -410,14 +406,12 @@ theorem specialReduce_rows_eq (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc
   simp only [specialReduce]
   rfl
 
-omit [Field k] [Algebra (K nc) k] in
 theorem specialReduce_s_eq (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n))) (bExp : ℕ)
     (Gs : List (K (nc + (n + 1)))) :
     (specialReduce B m a bNum bExp Gs).s = specialExp B m a (reduceLaurent bNum bExp).1
       (reduceLaurent bNum bExp).2 (maxPole (Gs.map (laurentPart m))) := by
   simp only [specialReduce]
 
-omit [Field k] [Algebra (K nc) k] in
 /-- For a primitive `θ` there is no special denominator. -/
 theorem specialReduce_s_prim (B : Below nc (nc + n)) {w₀ : K (nc + n)}
     (a bNum : DensePoly (K (nc + n)))
@@ -514,7 +508,6 @@ theorem specialReduce_iff (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n
   rw [key]
   exact ⟨fun e => by rw [e], fun e => mul_left_cancel₀ hθk e⟩
 
-omit [Field k] [Algebra (K nc) k] in
 theorem foldr_max_eq_zero {l : List ℕ} (h : ∀ a ∈ l, a = 0) : l.foldr max 0 = 0 := by
   induction l with
   | nil => rfl

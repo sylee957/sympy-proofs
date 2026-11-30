@@ -64,7 +64,6 @@ variable (k : Type) [Field k] [Algebra (K nc) k] {B : Below nc (nc + n)}
     {v : Fin n → K (nc + n)}
   {w₀ : K (nc + n)}
 
-omit [Algebra (K nc) k] in
 /-- The coefficients of `polyD` for a primitive `θ`. -/
 theorem coeff_polyD_prim (v : Fin n → K (nc + n)) (w₀ : K (nc + n))
     (q : DensePoly (K (nc + n))) (i : ℕ) :
@@ -78,7 +77,6 @@ theorem coeff_polyD_prim (v : Fin n → K (nc + n)) (w₀ : K (nc + n))
   push_cast
   ring
 
-omit [Algebra (K nc) k] in
 /-- A polynomial of size at most `1` is a constant. -/
 theorem evalGen_of_size_le_one {p : DensePoly (K (nc + n))} (h : p.size ≤ 1) :
     K.evalGen p = K.lift (p.coeff 0) := by
@@ -90,9 +88,6 @@ theorem evalGen_of_size_le_one {p : DensePoly (K (nc + n))} (h : p.size ≤ 1) :
   · have hs : p.size = 1 := by omega
     rw [hs, Finset.sum_range_one, pow_zero, mul_one]
 
-variable [IsAlgClosed k]
-
-omit [IsAlgClosed k] in
 /-- The polynomial part for a primitive `θ` is integrated when it has a Liouville form: with `q'`
 integrated in `θ` and `g₀` integrated below by `e₀`, `p + D q = D q' + g₀`. -/
 theorem primPoly_spec (hB : B.Spec k v)
@@ -228,6 +223,8 @@ theorem primPoly_spec (hB : B.Spec k v)
           rw [K.evalGen_add, K.der_add]
         rw [e1, e2] at hid
         linear_combination hid
+
+variable [IsAlgClosed k]
 
 /-- Integration at a primitive step is complete: in an admissible tower over an algebraically
 closed `k`, with the level below meeting its specification and `θ` either `x` over the constants

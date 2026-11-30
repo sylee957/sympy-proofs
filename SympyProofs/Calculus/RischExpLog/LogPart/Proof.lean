@@ -118,6 +118,68 @@ noncomputable def logSum (P : DensePoly (K (nc + n))) (S : DensePoly (K (nc + (n
     modelDer (fun i => K.val k (n := n + 1) (m.tower w i)) ((zVal k S).eval (liftModel α)) /
       (zVal k S).eval (liftModel α)).sum
 
+theorem toPolynomial_liftZ (P : DensePoly (K (nc + n))) :
+    Bridge.toPolynomial (liftZ P) = (Bridge.toPolynomial P).map K.liftHom := by
+  rw [← Bridge.toPolynomial_ofCoeffs_map]
+  rfl
+
+theorem zVal_liftZ (P : DensePoly (K (nc + n))) :
+    zVal k (n' := n + 1) (liftZ P) = ((Bridge.toPolynomial P).map (K.val k)).map liftModel := by
+  rw [zVal, toPolynomial_liftZ, Polynomial.map_map, Polynomial.map_map]
+  congr 1
+  ext x
+  exact K.val_lift k x
+
+theorem zVal_derCoeffs {n' : ℕ} (v : Fin n' → K (nc + n')) (S : DensePoly (K (nc + n'))) :
+    zVal k (DensePoly.ofCoeffs (S.toArray.map (K.der v))) =
+      coeffDer (modelDer fun i => K.val k (v i)) (zVal k S) := by
+  ext l
+  rw [zVal, coeff_map, Bridge.coeff_toPolynomial_ofCoeffs_map _ (K.der_zero _), coeff_coeffDer,
+    zVal, coeff_map, K.val_der]
+
+theorem zVal_mul {n' : ℕ} (A B : DensePoly (K (nc + n'))) : zVal k (A * B) = zVal k A
+    * zVal k B := by
+  rw [zVal, Bridge.toPolynomial_mul, Polynomial.map_mul, zVal, zVal]
+
+theorem zVal_mod {n' : ℕ} {A B : DensePoly (K (nc + n'))} (hB : (Bridge.toPolynomial B).Monic) :
+    zVal k (A % B) = zVal k A %ₘ zVal k B := by
+  rw [zVal, Bridge.toPolynomial_mod, ← modByMonic_eq_mod _ hB, map_modByMonic _ hB, zVal, zVal]
+
+/-- What the checks of `logDeriv` give: an inverse of `S` modulo `P`, and the value. -/
+theorem logDeriv_eq_some {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n + 1)))}
+    {Li : K (nc + (n + 1))} (h : logDeriv w m P S = some Li) :
+    ∃ Sinv : DensePoly (K (nc + (n + 1))), (S * Sinv) % liftZ P = 1 ∧
+      Li = ((DensePoly.monomial 1 1 * DensePoly.ofCoeffs (S.toArray.map (K.der (m.tower w))) *
+        Sinv * (liftZ P).derivative) % liftZ P).coeff (P.size - 2) := by
+  unfold logDeriv at h
+  dsimp only at h
+  split at h
+  · exact absurd h (by simp)
+  · split at h
+    · exact absurd h (by simp)
+    · rename_i hinv
+      simp only [Option.some.injEq] at h
+      exact ⟨_, by simpa using hinv, h.symm⟩
+
+theorem zVal_monomial_one {n' : ℕ} : zVal k (DensePoly.monomial 1 (1 : K (nc + n'))) = X := by
+  rw [zVal, Bridge.toPolynomial_monomial, Polynomial.map_monomial, map_one,
+    Polynomial.monomial_one_one_eq_X]
+
+theorem zVal_derivative {n' : ℕ} (A : DensePoly (K (nc + n'))) :
+    zVal k A.derivative = derivative (zVal k A) := by
+  rw [zVal, Bridge.toPolynomial_derivative, ← Polynomial.derivative_map, zVal]
+
+/-- The degree of a nonzero dense polynomial is its size minus one. -/
+theorem natDegree_toPolynomial_eq {F : Type} [Field F] [DecidableEq F] {P : DensePoly F}
+    (h : 0 < P.size) : (Bridge.toPolynomial P).natDegree = P.size - 1 := by
+  apply natDegree_eq_of_le_of_coeff_ne_zero
+  · rw [natDegree_le_iff_coeff_eq_zero]
+    intro j hj
+    rw [Bridge.coeff_toPolynomial]
+    exact DensePoly.coeff_eq_zero_of_size_le P (by exact_mod_cast (by omega : P.size ≤ j))
+  · rw [Bridge.coeff_toPolynomial]
+    exact DensePoly.coeff_last_ne_zero_of_pos_size P h
+
 variable [IsAlgClosed k]
 
 /-- A monic polynomial over `F` with constant coefficients splits in the model, with its roots
@@ -142,76 +204,6 @@ theorem roots_of_const (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
   rw [zRoots, ← hq, hqs.roots_map_of_injective (algebraMap k (Model k n)).injective] at hα
   obtain ⟨a, -, rfl⟩ := Multiset.mem_map.mp hα
   exact ⟨a, rfl⟩
-
-omit [IsAlgClosed k] in
-theorem toPolynomial_liftZ (P : DensePoly (K (nc + n))) :
-    Bridge.toPolynomial (liftZ P) = (Bridge.toPolynomial P).map K.liftHom := by
-  rw [← Bridge.toPolynomial_ofCoeffs_map]
-  rfl
-
-omit [IsAlgClosed k] in
-theorem zVal_liftZ (P : DensePoly (K (nc + n))) :
-    zVal k (n' := n + 1) (liftZ P) = ((Bridge.toPolynomial P).map (K.val k)).map liftModel := by
-  rw [zVal, toPolynomial_liftZ, Polynomial.map_map, Polynomial.map_map]
-  congr 1
-  ext x
-  exact K.val_lift k x
-
-omit [IsAlgClosed k] in
-theorem zVal_derCoeffs {n' : ℕ} (v : Fin n' → K (nc + n')) (S : DensePoly (K (nc + n'))) :
-    zVal k (DensePoly.ofCoeffs (S.toArray.map (K.der v))) =
-      coeffDer (modelDer fun i => K.val k (v i)) (zVal k S) := by
-  ext l
-  rw [zVal, coeff_map, Bridge.coeff_toPolynomial_ofCoeffs_map _ (K.der_zero _), coeff_coeffDer,
-    zVal, coeff_map, K.val_der]
-
-omit [IsAlgClosed k] in
-theorem zVal_mul {n' : ℕ} (A B : DensePoly (K (nc + n'))) : zVal k (A * B) = zVal k A
-    * zVal k B := by
-  rw [zVal, Bridge.toPolynomial_mul, Polynomial.map_mul, zVal, zVal]
-
-omit [IsAlgClosed k] in
-theorem zVal_mod {n' : ℕ} {A B : DensePoly (K (nc + n'))} (hB : (Bridge.toPolynomial B).Monic) :
-    zVal k (A % B) = zVal k A %ₘ zVal k B := by
-  rw [zVal, Bridge.toPolynomial_mod, ← modByMonic_eq_mod _ hB, map_modByMonic _ hB, zVal, zVal]
-
-omit [IsAlgClosed k] in
-/-- What the checks of `logDeriv` give: an inverse of `S` modulo `P`, and the value. -/
-theorem logDeriv_eq_some {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n + 1)))}
-    {Li : K (nc + (n + 1))} (h : logDeriv w m P S = some Li) :
-    ∃ Sinv : DensePoly (K (nc + (n + 1))), (S * Sinv) % liftZ P = 1 ∧
-      Li = ((DensePoly.monomial 1 1 * DensePoly.ofCoeffs (S.toArray.map (K.der (m.tower w))) *
-        Sinv * (liftZ P).derivative) % liftZ P).coeff (P.size - 2) := by
-  unfold logDeriv at h
-  dsimp only at h
-  split at h
-  · exact absurd h (by simp)
-  · split at h
-    · exact absurd h (by simp)
-    · rename_i hinv
-      simp only [Option.some.injEq] at h
-      exact ⟨_, by simpa using hinv, h.symm⟩
-
-omit [IsAlgClosed k] in
-theorem zVal_monomial_one {n' : ℕ} : zVal k (DensePoly.monomial 1 (1 : K (nc + n'))) = X := by
-  rw [zVal, Bridge.toPolynomial_monomial, Polynomial.map_monomial, map_one,
-    Polynomial.monomial_one_one_eq_X]
-
-omit [IsAlgClosed k] in
-theorem zVal_derivative {n' : ℕ} (A : DensePoly (K (nc + n'))) :
-    zVal k A.derivative = derivative (zVal k A) := by
-  rw [zVal, Bridge.toPolynomial_derivative, ← Polynomial.derivative_map, zVal]
-
-/-- The degree of a nonzero dense polynomial is its size minus one. -/
-theorem natDegree_toPolynomial_eq {F : Type} [Field F] [DecidableEq F] {P : DensePoly F}
-    (h : 0 < P.size) : (Bridge.toPolynomial P).natDegree = P.size - 1 := by
-  apply natDegree_eq_of_le_of_coeff_ne_zero
-  · rw [natDegree_le_iff_coeff_eq_zero]
-    intro j hj
-    rw [Bridge.coeff_toPolynomial]
-    exact DensePoly.coeff_eq_zero_of_size_le P (by exact_mod_cast (by omega : P.size ≤ j))
-  · rw [Bridge.coeff_toPolynomial]
-    exact DensePoly.coeff_last_ne_zero_of_pos_size P h
 
 /-- The derivative of one log term: `L = Σ_{P(α) = 0} α S(α)′ / S(α)`, with each `S(α)`
 nonzero. -/
@@ -268,7 +260,6 @@ theorem logDeriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
   rw [← der_eval_of_der_eq_zero _ _ hconst, eq_inv_of_mul_eq_one_right hS]
   ring
 
-omit [IsAlgClosed k] in
 /-- A test on all stored coefficients, true at `0`, holds for every coefficient. -/
 theorem coeff_of_all {F : Type} [Zero F] [DecidableEq F] {P : DensePoly F} {f : F → Bool}
     (h : P.toArray.all f = true) (hf : f 0 = true) (j : ℕ) : f (P.coeff j) = true := by
@@ -282,7 +273,6 @@ theorem coeff_of_all {F : Type} [Zero F] [DecidableEq F] {P : DensePoly F} {f : 
   · rw [Array.getElem?_eq_none (by omega), Option.getD_none]
     exact hf
 
-omit [IsAlgClosed k] in
 /-- A check that every coefficient passes is passed by the coefficient array. -/
 theorem all_of_coeff {F : Type} [Zero F] [DecidableEq F] {P : DensePoly F} {f : F → Bool}
     (h : ∀ j, f (P.coeff j) = true) : P.toArray.all f = true := by

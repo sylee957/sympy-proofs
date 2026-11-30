@@ -80,13 +80,11 @@ theorem Level.base_spec [RationalRelations (K nc)] [LawfulRationalRelations (K n
     (fun hp h => (Below.base_spec k w).logRelations_unique hp h)
     (fun hp hls h hu => (Below.base_spec k w).logRelations_complete hp hls h hu)
 
-omit [Field k] [Algebra (K nc) k] in
 theorem Level.step_solve [RationalRelations (K nc)] (B : Below nc (nc + n))
     (v : Fin n → K (nc + n))
     (m : Monomial (K (nc + n))) (arg : Option (K (nc + n))) :
     (Level.step B v m arg).solve = solveStep B v m := rfl
 
-omit [Field k] [Algebra (K nc) k] in
 theorem Level.step_logRelations [RationalRelations (K nc)] (B : Below nc (nc + n))
     (v : Fin n → K (nc + n))
     (m : Monomial (K (nc + n))) (arg : Option (K (nc + n))) :
@@ -193,10 +191,8 @@ theorem Tower.integrate_check [RationalRelations (K nc)] :
     simp only [Tower.integrate, Tower.level, stepLevel_eq] at h
     exact Level.step_integrate_sound h
 
-variable (k : Type) [Field k] [Algebra (K nc) k] [IsAlgClosed k]
-  [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+variable (k : Type) [Field k] [Algebra (K nc) k] [IsAlgClosed k] [RationalRelations (K nc)]
 
-omit [LawfulRationalRelations (K nc)] in
 /-- **`integrate_sound`.** In an admissible tower over an algebraically closed `k`, an elementary
 answer `v + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` is an antiderivative: with `α` over the roots of each
 `Rⱼ`, all in `k`, its derivative is the integrand, and no `Sⱼ(α)` vanishes. -/
@@ -208,7 +204,6 @@ theorem Tower.integrate_sound (t : Tower nc n) (hk : Admissible k t.der)
         β ∈ Set.range (algebraMap k (Model k n)) ∧ (zVal k l.2).eval β ≠ 0 :=
   Elementary.deriv_spec k t.der hk (Tower.integrate_check t h)
 
-omit [LawfulRationalRelations (K nc)] in
 /-- In an admissible tower over an algebraically closed `k`, an elementary answer is a Liouville
 form of the integrand. -/
 theorem Tower.integrate_hasLiouvilleForm (t : Tower nc n) (hk : Admissible k t.der)
@@ -216,6 +211,8 @@ theorem Tower.integrate_hasLiouvilleForm (t : Tower nc n) (hk : Admissible k t.d
     {e : Elementary (nc + n)} (h : t.integrate f = .elementary e) :
     HasLiouvilleForm (modelDer fun i => K.val k (t.der i)) (K.val k f) :=
   Elementary.hasLiouvilleForm k t.der hk (Tower.integrate_check t h)
+
+variable [LawfulRationalRelations (K nc)]
 
 /-- **`integrate_complete`.** In an admissible tower over an algebraically closed `k`,
 `nonelementary` means that the integrand has no Liouville form in the model. -/

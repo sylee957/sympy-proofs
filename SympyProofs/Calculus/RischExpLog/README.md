@@ -661,6 +661,8 @@ path and in its rational arithmetic.
 * Lean 4 with the module system: `module`, `public import`, `@[expose] public section`.
 * No `sorry`, `axiom`, `native_decide` or `set_option`, and no warnings.
 * Lines of at most 100 characters. Every definition and main theorem has a docstring.
+* Sections declare only the variables that their theorems use, each instance from the first
+  theorem that needs it on, so no theorem needs `omit`.
 * Tests are small and fast: one case per run with a hard time limit. A small case that takes
   more than a second is profiled, not waited for.
 * A module is built by name. Benchmark answers are checked exactly by differentiating.

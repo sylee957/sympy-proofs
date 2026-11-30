@@ -96,7 +96,7 @@ end Valuation
 
 section Pole
 
-variable {F L : Type} [Field F] [Field L] [Algebra F[X] L] [IsFractionRing F[X] L]
+variable {F L : Type} [Field F] [Field L] [Algebra F[X] L]
   {D : Derivation ℤ L L} {δ : Derivation ℤ F[X] F[X]} {P : F[X]}
 
 /-- `f` is weakly normalized at `P`: where `f` has at most a simple pole at `P`, its residue is
@@ -105,16 +105,16 @@ def WeaklyNormalizedAt (δ : Derivation ℤ F[X] F[X]) (P : F[X]) (f : L) : Prop
   IntegralAt P (algebraMap F[X] L P * f) → ∀ μ : ℕ, 0 < μ →
     ¬ VanishesAt P (algebraMap F[X] L P * f - μ * algebraMap F[X] L (δ P))
 
-omit [IsFractionRing F[X] L] in
 theorem unitAt_of_not_vanishesAt {x : L} (hi : IntegralAt P x) (hv : ¬ VanishesAt P x) :
     UnitAt P x := by
   obtain ⟨a, b, hb, rfl⟩ := hi
   exact ⟨a, b, fun ha => hv ⟨a, b, ha, hb, rfl⟩, hb, rfl⟩
 
-omit [IsFractionRing F[X] L] in
 theorem integralAt_natCast (hP : Prime P) (c : ℕ) : IntegralAt P (c : L) := by
   rw [← Int.cast_natCast]
   exact integralAt_intCast hP c
+
+variable [IsFractionRing F[X] L]
 
 /-- `a / b` with `P ∤ b` vanishes at `P` only when `P ∣ a`. -/
 theorem dvd_of_vanishesAt_div (hP : Prime P) {a b : F[X]} (hb : ¬ P ∣ b)
@@ -211,10 +211,9 @@ end Pole
 
 section Abstract
 
-variable {F L : Type} [Field F] [CharZero F] [Field L] [Algebra F[X] L] [IsFractionRing F[X] L]
+variable {F L : Type} [Field F] [CharZero F] [Field L] [Algebra F[X] L]
   {D : Derivation ℤ L L} {δ : Derivation ℤ F[X] F[X]} {P : F[X]}
 
-omit [IsFractionRing F[X] L] in
 /-- At a normal `P`, `c P′` does not vanish for a positive integer `c`. -/
 theorem not_vanishesAt_natCast_mul [IsFractionRing F[X] L] (hP : Irreducible P)
     (hn : ¬ P ∣ δ P) {c : ℕ} (hc : 0 < c) :
@@ -226,7 +225,7 @@ theorem not_vanishesAt_natCast_mul [IsFractionRing F[X] L] (hP : Irreducible P)
     exact isUnit_C.mpr (IsUnit.mk0 _ (Nat.cast_ne_zero.mpr hc.ne'))
   exact hn (hu.dvd_mul_left.mp h)
 
-variable (hD : ∀ p, D (algebraMap F[X] L p) = algebraMap F[X] L (δ p))
+variable [IsFractionRing F[X] L] (hD : ∀ p, D (algebraMap F[X] L p) = algebraMap F[X] L (δ p))
 include hD
 
 /-- Weak normalization at a normal `P`, for `f = a₀ / d₀` with `d₀ = d₁ d₂`, `A ≡ a₀` and
@@ -524,12 +523,10 @@ theorem simplePart_parts {d : DensePoly (K (nc + n))} (hd : d ≠ 0) :
   have hs0 := div_ne_zero_of_dvd hd hg0 hgd
   ⟨hg0, hgd, hs0, gcd_ne_zero_left hs0, toPolynomial_gcd_dvd_left _ _⟩
 
-omit [CharZero (Model k n)] in
 theorem simplePart_ne_zero {d : DensePoly (K (nc + n))} (hd : d ≠ 0) : simplePart d ≠ 0 := by
   obtain ⟨-, -, hs0, hG0, hGs⟩ := simplePart_parts hd
   exact div_ne_zero_of_dvd hs0 hG0 hGs
 
-omit [CharZero (Model k n)] in
 theorem simplePart_dvd {d : DensePoly (K (nc + n))} (hd : d ≠ 0) :
     Bridge.toPolynomial (simplePart d) ∣ Bridge.toPolynomial d := by
   obtain ⟨hg0, hgd, -, hG0, hGs⟩ := simplePart_parts hd
@@ -1076,13 +1073,11 @@ theorem normalReduce_iff [RationalRelations (K nc)] (f : K (nc + (n + 1)))
       K.val k (n := n + 1) (K.evalGen q) ≠ 0 := mul_ne_zero (mul_ne_zero (mul_ne_zero hE hH) hH) hQ
   exact ⟨fun e => by rw [e], fun e => mul_left_cancel₀ hc e⟩
 
-omit [Field k] [Algebra (K nc) k] in
 theorem normalReduce_Gs_length [RationalRelations (K nc)] (f : K (nc + (n + 1)))
     (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v m f gs).Gs.length
         = gs.length := by
   simp [normalReduce]
 
-omit [Field k] [Algebra (K nc) k] in
 /-- The normal denominator has a nonzero constant coefficient for `θ = exp u`: it divides the
 normal part of the common denominator. -/
 theorem normalDen_coeff_zero {w₀ : K (nc + n)} (f : K (nc + (n + 1)))
@@ -1099,7 +1094,6 @@ theorem normalDen_coeff_zero {w₀ : K (nc + n)} (f : K (nc + (n + 1)))
   rw [← Bridge.coeff_toPolynomial, ← X_dvd_iff]
   exact (X_dvd_iff.mpr (by rw [Bridge.coeff_toPolynomial]; exact h0)).trans hdvd'
 
-omit [Field k] [Algebra (K nc) k] in
 /-- For `θ = exp u`, `a = d h` has a nonzero constant coefficient. -/
 theorem normalReduce_a_coeff_zero [RationalRelations (K nc)] {w₀ : K (nc + n)}
     (f : K (nc + (n + 1)))

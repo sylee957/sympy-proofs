@@ -175,7 +175,6 @@ theorem listDot_map_add {M A : Type} [CommSemiring M] (as : List M) (bs : List A
       simp only [List.map_cons, listDot_cons, ih]
       ring
 
-omit [Algebra (K nc) k] in
 theorem natDegree_listDot_le (cs : List k) {ps : List (Model k n)[X]} {N : ℕ}
     (h : ∀ p ∈ ps, p.natDegree ≤ N) :
     (listDot (cs.map fun c => C (algebraMap k (Model k n) c)) ps).natDegree ≤ N := by
@@ -1387,7 +1386,6 @@ section Spde
 variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
       (m : Monomial (K (nc + n)))
 
-omit [Algebra (K nc) k] in
 theorem degree_listDot_lt (cs : List k) {ps : List (Model k n)[X]} {d : WithBot ℕ} (hd : ⊥ < d)
     (h : ∀ p ∈ ps, p.degree < d) :
     (listDot (cs.map fun c => C (algebraMap k (Model k n) c)) ps).degree < d := by
@@ -1484,7 +1482,6 @@ theorem exactA_gcd {a b g a' b' : DensePoly (K (nc + n))} (Gs : List (DensePoly 
       ⟨ds, hds, hqd, fun row hrow => hrows row (List.mem_append_right _ hrow)⟩
     rw [hL, hRHS, h', hR0, add_zero]
 
-omit [Algebra (K nc) k] in
 theorem bezoutAll_some {b a : DensePoly (K (nc + n))} :
     ∀ {Hs : List (DensePoly (K (nc + n)))} {ps : List
         (DensePoly (K (nc + n)) × DensePoly (K (nc + n)))},
@@ -1504,7 +1501,6 @@ theorem bezoutAll_some {b a : DensePoly (K (nc + n))} :
       rfl
     · exact absurd h (by simp)
 
-omit [Algebra (K nc) k] in
 theorem bezoutAll_isSome {b a : DensePoly (K (nc + n))}
     (h : ∀ H, ∃ p, solveBezout b a H = some p) :
     ∀ Hs : List (DensePoly (K (nc + n))), ∃ ps, bezoutAll b a Hs = some ps
@@ -1514,7 +1510,6 @@ theorem bezoutAll_isSome {b a : DensePoly (K (nc + n))}
     obtain ⟨ps, hps⟩ := bezoutAll_isSome h Hs
     exact ⟨p :: ps, by simp [bezoutAll, hp, hps]⟩
 
-omit [Algebra (K nc) k] in
 /-- Dividing by `gcdMonic` leaves coprime polynomials. -/
 theorem isCoprime_div_gcd {a b : DensePoly (K (nc + n))} (ha : Bridge.toPolynomial a ≠ 0) :
     IsCoprime (Bridge.toPolynomial (a / gcdMonic a b))

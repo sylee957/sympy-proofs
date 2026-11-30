@@ -79,12 +79,10 @@ theorem lhs_laurent (a bNum : DensePoly (K (nc + n))) (bExp : ℕ) (p : (Model k
   field_simp
   ring
 
-omit [Field k] [Algebra (K nc) k] in
 theorem normalReduce_bExp_prim [RationalRelations (K nc)] {w₀ : K (nc + n)}
     (f : K (nc + (n + 1)))
     (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v (.prim w₀) f gs).bExp = 0 := rfl
 
-omit [Field k] [Algebra (K nc) k] in
 theorem normalReduce_a_ne_zero [RationalRelations (K nc)] (f : K (nc + (n + 1)))
     (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v m f gs).a ≠ 0 := by
   simp only [normalReduce]
@@ -93,7 +91,6 @@ theorem normalReduce_a_ne_zero [RationalRelations (K nc)] (f : K (nc + (n + 1)))
   exact mul_ne_zero (toPolynomial_ne_zero.mpr (normalPart_ne_zero m (split_snd_ne_zero _)))
     (toPolynomial_ne_zero.mpr (normalDen_ne_zero m _ _))
 
-omit [Field k] [Algebra (K nc) k] in
 theorem specialReduce_A_ne_zero (B : Below nc (nc + n)) {a : DensePoly (K (nc + n))}
     (ha : a ≠ 0)
     (bNum : DensePoly (K (nc + n))) (bExp : ℕ) (Gs : List (K (nc + (n + 1)))) :
@@ -103,14 +100,12 @@ theorem specialReduce_A_ne_zero (B : Below nc (nc + n)) {a : DensePoly (K (nc + 
     one_mul]
   exact mul_ne_zero (pow_ne_zero _ X_ne_zero) (toPolynomial_ne_zero.mpr ha)
 
-omit [Field k] [Algebra (K nc) k] in
 theorem specialReduce_Hs_length (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n)))
     (bExp : ℕ)
     (Gs : List (K (nc + (n + 1)))) : (specialReduce B m a bNum bExp Gs).Hs.length
         = Gs.length := by
   simp [specialReduce]
 
-omit [Field k] [Algebra (K nc) k] in
 theorem specialReduce_rows_length (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n)))
     (bExp : ℕ)
     (Gs : List (K (nc + (n + 1)))) :

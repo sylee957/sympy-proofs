@@ -86,7 +86,14 @@ end Affine
 
 section PolyPartMore
 
-variable {F L : Type} [Field F] [Field L] [Algebra F[X] L] [IsFractionRing F[X] L]
+variable {F L : Type} [Field F] [Field L] [Algebra F[X] L]
+
+theorem PolyPart.intCast_mul {x : L} {κ : F} (h : PolyPart x κ) (j : ℤ) :
+    PolyPart ((j : L) * x) ((j : F) * κ) := by
+  have h' := h.mul_C (j : F)
+  rwa [C_eq_intCast, map_intCast] at h'
+
+variable [IsFractionRing F[X] L]
 
 /-- The polynomial part is unique. -/
 theorem PolyPart.unique {x : L} {κ₁ κ₂ : F} (h₁ : PolyPart x κ₁) (h₂ : PolyPart x κ₂) :
@@ -94,12 +101,6 @@ theorem PolyPart.unique {x : L} {κ₁ κ₂ : F} (h₁ : PolyPart x κ₁) (h�
   have h := h₁.sub h₂
   rw [sub_self, ← map_zero (algebraMap F[X] L)] at h
   exact sub_eq_zero.mp (C_eq_zero.mp (PolyPart.eq_C h).symm)
-
-omit [IsFractionRing F[X] L] in
-theorem PolyPart.intCast_mul {x : L} {κ : F} (h : PolyPart x κ) (j : ℤ) :
-    PolyPart ((j : L) * x) ((j : F) * κ) := by
-  have h' := h.mul_C (j : F)
-  rwa [C_eq_intCast, map_intCast] at h'
 
 /-- `D a / a` for a nonzero `a` is `D (lc a) / lc a + (deg a) t₁` plus a proper fraction, for
 `θ′ = t` of degree at most `1`. -/
@@ -423,6 +424,30 @@ theorem extend_value (p : LogProblem nc (nc + n)) (E : ℕ) (es : List ℤ) :
 
 end Lists
 
+section Pieces
+
+variable {nc n : ℕ} (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+
+open Hex
+
+theorem pieceResidues_length [RationalRelations (K nc)] {d Qb : DensePoly (K (nc + n))}
+    {Qs : List (DensePoly (K (nc + n)))} {P : DensePoly (K (nc + n))}
+        {r : K nc × List (K nc)}
+    (h : pieceResidues (nc := nc) v m d Qb Qs P = some r) : r.2.length = Qs.length := by
+  unfold pieceResidues at h
+  dsimp only at h
+  split_ifs at h
+  split at h
+  · exact absurd h (by simp)
+  · rename_i γs hγs
+    split at h
+    · exact absurd h (by simp)
+    · rename_i ss hss
+      obtain ⟨ρ, -, rfl⟩ := Option.map_eq_some_iff.mp h
+      exact (mapM_option_forall₂ hγs).length_eq.symm
+
+end Pieces
+
 section Unpack
 
 variable
@@ -488,23 +513,6 @@ theorem logDown_isSome {p : LogProblem nc (nc + (n + 1))} {e₁ e₂ : Elim}
   simp only [h₁, hc, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hr, h₂]
   exact ⟨_, rfl⟩
 
-omit [RationalRelations (K nc)] in
-theorem pieceResidues_length [RationalRelations (K nc)] {d Qb : DensePoly (K (nc + n))}
-    {Qs : List (DensePoly (K (nc + n)))} {P : DensePoly (K (nc + n))}
-        {r : K nc × List (K nc)}
-    (h : pieceResidues (nc := nc) v m d Qb Qs P = some r) : r.2.length = Qs.length := by
-  unfold pieceResidues at h
-  dsimp only at h
-  split_ifs at h
-  split at h
-  · exact absurd h (by simp)
-  · rename_i γs hγs
-    split at h
-    · exact absurd h (by simp)
-    · rename_i ss hss
-      obtain ⟨ρ, -, rfl⟩ := Option.map_eq_some_iff.mp h
-      exact (mapM_option_forall₂ hγs).length_eq.symm
-
 /-- Each residue row is at `(1, e, λ)`. -/
 theorem residueRows_length {d : DensePoly (K (nc + n))} {quots : List (DensePoly (K (nc + n)))}
     {logs : List (K (nc + (n + 1)))} {rows : List (List (K nc))}
@@ -534,9 +542,56 @@ section Facts
 
 variable
   {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n))) [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+  (m : Monomial (K (nc + n)))
 
 open Hex
+
+theorem map_cast_k (xs : List ℤ) :
+    (1 :: xs.map fun a : ℤ => (a : ℚ)).map (fun a : ℚ => algebraMap (K nc) k (a : K nc)) =
+      (1 :: xs).map fun a : ℤ => (a : k) := by
+  simp only [List.map_cons, List.map_map, Rat.cast_one, map_one, Int.cast_one]
+  congr 1
+  exact List.map_congr_left fun a _ => by simp
+
+/-- The quotients after the shape rows are one for `b` and one for each `w`. -/
+theorem shape_quots_tail_length (p : LogProblem nc (nc + (n + 1))) (e : Elim) :
+    (substQuots e (stepShape m (p.b :: p.ws)).quots).tail.length = (p.subst e).ws.length := by
+  obtain ⟨qb, qs, hq, -⟩ := stepShape_quots_cons m p
+  rw [hq]
+  simp [substQuots, LogProblem.subst]
+
+variable [RationalRelations (K nc)]
+
+/-- Back substitution through the residue elimination keeps the element. -/
+theorem residue_back_value {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)}
+    {rows : List (List (K nc))} (hs : dn.Spec v m p rows) {μ eμ : List ℤ}
+    (hb : dn.residue.back μ = some eμ) :
+    (((p.subst dn.shape).extend rows.length).subst dn.residue).b +
+        intDot μ (((p.subst dn.shape).extend rows.length).subst dn.residue).ws =
+      (p.subst dn.shape).b + intDot (eμ.drop rows.length) (p.subst dn.shape).ws := by
+  have hlen : ((p.subst dn.shape).extend rows.length).ws.length =
+      rows.length + (p.subst dn.shape).ws.length := by
+    simp [LogProblem.extend]
+  have he : eliminate (qRows rows) ((p.subst dn.shape).extend rows.length).ws.length =
+      some dn.residue := by
+    rw [hlen]
+    exact hs.elim
+  rw [subst_back he hb, extend_value]
+
+/-- Back substitution through the shape elimination keeps the element. -/
+theorem shape_back_value {p : LogProblem nc (nc + (n + 1))} {e : Elim}
+    (he : shapeElim m p = some e)
+    {μ ls : List ℤ} (hb : e.back μ = some ls) :
+    (p.subst e).b + intDot μ (p.subst e).ws = p.b + intDot ls p.ws :=
+  subst_back (rows := qRows (stepShape m (p.b :: p.ws)).rows) he hb
+
+theorem below_ws_length {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)}
+    {rows : List (List (K nc))} (hs : dn.Spec v m p rows) :
+    dn.below.ws.length = dn.residue.basis.length := by
+  rw [hs.below]
+  simp [substQuots, extendQuots]
+
+variable [LawfulRationalRelations (K nc)]
 
 /-- After the shape rows, the elements are their quotients over `d`. -/
 theorem forall₂_shape {p : LogProblem nc (nc + (n + 1))} {e : Elim}
@@ -567,39 +622,6 @@ theorem polyPart_below {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc +
   rw [hs.below]
   exact polyPart_value (stepShape_parts k m (p.b :: p.ws)).2.1 (forall₂_residue k v m hs) μ
 
-omit [LawfulRationalRelations (K nc)] in
-/-- Back substitution through the residue elimination keeps the element. -/
-theorem residue_back_value {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)}
-    {rows : List (List (K nc))} (hs : dn.Spec v m p rows) {μ eμ : List ℤ}
-    (hb : dn.residue.back μ = some eμ) :
-    (((p.subst dn.shape).extend rows.length).subst dn.residue).b +
-        intDot μ (((p.subst dn.shape).extend rows.length).subst dn.residue).ws =
-      (p.subst dn.shape).b + intDot (eμ.drop rows.length) (p.subst dn.shape).ws := by
-  have hlen : ((p.subst dn.shape).extend rows.length).ws.length =
-      rows.length + (p.subst dn.shape).ws.length := by
-    simp [LogProblem.extend]
-  have he : eliminate (qRows rows) ((p.subst dn.shape).extend rows.length).ws.length =
-      some dn.residue := by
-    rw [hlen]
-    exact hs.elim
-  rw [subst_back he hb, extend_value]
-
-omit [LawfulRationalRelations (K nc)] in
-/-- Back substitution through the shape elimination keeps the element. -/
-theorem shape_back_value {p : LogProblem nc (nc + (n + 1))} {e : Elim}
-    (he : shapeElim m p = some e)
-    {μ ls : List ℤ} (hb : e.back μ = some ls) :
-    (p.subst e).b + intDot μ (p.subst e).ws = p.b + intDot ls p.ws :=
-  subst_back (rows := qRows (stepShape m (p.b :: p.ws)).rows) he hb
-
-omit [RationalRelations (K nc)] [LawfulRationalRelations (K nc)] in
-theorem map_cast_k (xs : List ℤ) :
-    (1 :: xs.map fun a : ℤ => (a : ℚ)).map (fun a : ℚ => algebraMap (K nc) k (a : K nc)) =
-      (1 :: xs).map fun a : ℤ => (a : k) := by
-  simp only [List.map_cons, List.map_map, Rat.cast_one, map_one, Int.cast_one]
-  congr 1
-  exact List.map_congr_left fun a _ => by simp
-
 /-- The rows over `C` at an integer point from the rows over `ℚ`. -/
 theorem rows_of_qRows {rows : List (List (K nc))} {xs : List ℤ}
     (hlen : ∀ r ∈ rows, r.length = 1 + xs.length)
@@ -623,14 +645,6 @@ theorem qRows_of_rows {rows : List (List (K nc))} {xs : List ℤ}
       rw [map_cast_k k]
       exact h r hr
 
-omit [RationalRelations (K nc)] [LawfulRationalRelations (K nc)] in
-/-- The quotients after the shape rows are one for `b` and one for each `w`. -/
-theorem shape_quots_tail_length (p : LogProblem nc (nc + (n + 1))) (e : Elim) :
-    (substQuots e (stepShape m (p.b :: p.ws)).quots).tail.length = (p.subst e).ws.length := by
-  obtain ⟨qb, qs, hq, -⟩ := stepShape_quots_cons m p
-  rw [hq]
-  simp [substQuots, LogProblem.subst]
-
 /-- The residue rows hold at a back substitution. -/
 theorem residue_rows_back {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)}
     {rows : List (List (K nc))} (hs : dn.Spec v m p rows) {μ eμ : List ℤ}
@@ -647,13 +661,6 @@ theorem residue_rows_back {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (n
   · rw [residueRows_length v m hs.residue r hr, shape_quots_tail_length m p dn.shape, hlen]
   · rw [hc]
     exact eliminate_sound hs.elim (by simpa using hμ)
-
-omit [LawfulRationalRelations (K nc)] in
-theorem below_ws_length {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)}
-    {rows : List (List (K nc))} (hs : dn.Spec v m p rows) :
-    dn.below.ws.length = dn.residue.basis.length := by
-  rw [hs.below]
-  simp [substQuots, extendQuots]
 
 end Facts
 
@@ -1332,7 +1339,7 @@ section Decide
 
 variable
   {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n))) [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+  (m : Monomial (K (nc + n))) [RationalRelations (K nc)]
 
 open Hex
 
@@ -1348,7 +1355,6 @@ theorem getD_mem {α : Type} {l : List α} {d : α} {j : ℕ} (h : j < l.length)
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h, Option.getD_some]
   exact List.getElem_mem h
 
-omit [LawfulRationalRelations (K nc)] in
 /-- The problem below has one row of constants for each unknown, one constant for each argument,
 and nonzero arguments. -/
 theorem below_parts {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)}
@@ -1368,48 +1374,6 @@ theorem below_parts {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)
   · obtain ⟨ℓ₀, hℓ₀, rfl⟩ := List.mem_map.mp hℓ
     exact leadCoeffK_ne_zero (hp.logs_ne_zero ℓ₀ hℓ₀)
 
-/-- At `exp u` the problem below is well formed: each `κⱼ − Σₖ cⱼₖ (lc ℓₖ)′/lc ℓₖ = D y + c u′` is a
-derivative, which the Risch equation below finds, and `u′ = D u`. -/
-theorem withGen_wellFormed_hexp {B : Below nc (nc + n)} (hB : B.Spec k v)
-    (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)} {rows : List (List (K nc))}
-    (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) {w₀ : K (nc + n)}
-        (hm : m = .hexp w₀)
-    (hu : ∃ u, K.der v u = w₀) {arg : Option (K (nc + n))} {q : LogProblem nc (nc + n)}
-    (hq : withGen B v m arg dn.below = some q) : q.WellFormed v := by
-  obtain ⟨hcl, hrl, hln⟩ := below_parts v m hs hp
-  have hder := fun {j : ℕ} (hj : j < dn.below.ws.length) =>
-    below_derivative k v m hk hs hp (Or.inr hm) hj
-  subst hm
-  obtain ⟨u, hu⟩ := hu
-  simp only [withGen, Option.some.injEq] at hq
-  subst hq
-  refine ⟨by simp [hcl], fun c hc => ?_, hln, fun j hj => ?_⟩
-  · simp only [List.mem_append, List.mem_singleton] at hc
-    rcases hc with hc | rfl
-    · exact hrl c hc
-    · simp
-  · simp only [List.length_append, List.length_singleton] at hj
-    rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
-    · obtain ⟨y, c, hc0, hyc⟩ := hder hj
-      have hmod : modelDer (fun i => K.val k (v i)) (y + c * K.val k u) +
-          K.val k (0 : K (nc + n)) * (y + c * K.val k u) =
-          K.val k (dn.below.ws.getD j 0 -
-            logCombo v (dn.below.coeffs.getD j []) dn.below.logs) := by
-        rw [map_zero, zero_mul, add_zero, hyc, map_add, Derivation.leibniz, smul_eq_mul,
-          smul_eq_mul, hc0, mul_zero, add_zero, ← K.val_der, hu]
-      cases hr : B.risch 0
-          (dn.below.ws.getD j 0 - logCombo v (dn.below.coeffs.getD j []) dn.below.logs) with
-      | none => exact absurd hmod (hB.risch_complete hr _)
-      | some U =>
-        have hU := hB.risch_sound hr
-        rw [zero_mul, add_zero] at hU
-        refine ⟨U, ?_⟩
-        rw [getD_append_of_lt hj, getD_append_of_lt (by rw [hcl]; exact hj), hU, sub_add_cancel]
-    · refine ⟨u, ?_⟩
-      rw [getD_append_length, ← hcl, getD_append_length, logCombo_replicate_zero, add_zero, hu]
-
-omit [LawfulRationalRelations (K nc)] in
 /-- At `log a` the problem below is well formed: the multiple of `a′/a` from limited integration
 makes each `κⱼ − Σₖ cⱼₖ (lc ℓₖ)′/lc ℓₖ` a derivative. -/
 theorem withGen_wellFormed_log {B : Below nc (nc + n)} (hB : B.Spec k v)
@@ -1456,6 +1420,49 @@ theorem withGen_wellFormed_log {B : Below nc (nc + n)} (hB : B.Spec k v)
         hc0, hda, mul_div_cancel_right₀ _ ha0]
       linear_combination -hli1
     · exact absurd hlm (by simp)
+
+variable [LawfulRationalRelations (K nc)]
+
+/-- At `exp u` the problem below is well formed: each `κⱼ − Σₖ cⱼₖ (lc ℓₖ)′/lc ℓₖ = D y + c u′` is a
+derivative, which the Risch equation below finds, and `u′ = D u`. -/
+theorem withGen_wellFormed_hexp {B : Below nc (nc + n)} (hB : B.Spec k v)
+    (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
+    {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)} {rows : List (List (K nc))}
+    (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) {w₀ : K (nc + n)}
+        (hm : m = .hexp w₀)
+    (hu : ∃ u, K.der v u = w₀) {arg : Option (K (nc + n))} {q : LogProblem nc (nc + n)}
+    (hq : withGen B v m arg dn.below = some q) : q.WellFormed v := by
+  obtain ⟨hcl, hrl, hln⟩ := below_parts v m hs hp
+  have hder := fun {j : ℕ} (hj : j < dn.below.ws.length) =>
+    below_derivative k v m hk hs hp (Or.inr hm) hj
+  subst hm
+  obtain ⟨u, hu⟩ := hu
+  simp only [withGen, Option.some.injEq] at hq
+  subst hq
+  refine ⟨by simp [hcl], fun c hc => ?_, hln, fun j hj => ?_⟩
+  · simp only [List.mem_append, List.mem_singleton] at hc
+    rcases hc with hc | rfl
+    · exact hrl c hc
+    · simp
+  · simp only [List.length_append, List.length_singleton] at hj
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
+    · obtain ⟨y, c, hc0, hyc⟩ := hder hj
+      have hmod : modelDer (fun i => K.val k (v i)) (y + c * K.val k u) +
+          K.val k (0 : K (nc + n)) * (y + c * K.val k u) =
+          K.val k (dn.below.ws.getD j 0 -
+            logCombo v (dn.below.coeffs.getD j []) dn.below.logs) := by
+        rw [map_zero, zero_mul, add_zero, hyc, map_add, Derivation.leibniz, smul_eq_mul,
+          smul_eq_mul, hc0, mul_zero, add_zero, ← K.val_der, hu]
+      cases hr : B.risch 0
+          (dn.below.ws.getD j 0 - logCombo v (dn.below.coeffs.getD j []) dn.below.logs) with
+      | none => exact absurd hmod (hB.risch_complete hr _)
+      | some U =>
+        have hU := hB.risch_sound hr
+        rw [zero_mul, add_zero] at hU
+        refine ⟨U, ?_⟩
+        rw [getD_append_of_lt hj, getD_append_of_lt (by rw [hcl]; exact hj), hU, sub_add_cancel]
+    · refine ⟨u, ?_⟩
+      rw [getD_append_length, ← hcl, getD_append_length, logCombo_replicate_zero, add_zero, hu]
 
 /-- At `log a` the problem below is formed: limited integration below finds the multiples of
 `a′/a`, which are constants of `C`. -/
@@ -1558,7 +1565,7 @@ section Direction
 
 variable
   {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n))) [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
+  (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -1618,7 +1625,6 @@ theorem eq_of_aff_eq {x x' : List ℚ} (hx : x.length = x'.length) {c : ℚ} (hc
   rwa [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1,
     List.getElem?_eq_getElem h2, Option.getD_some, Option.getD_some] at h4
 
-omit [RationalRelations (K nc)] [LawfulRationalRelations (K nc)] in
 /-- A residue row at `(1, Y)`: `ρ − Yᵢ + Σⱼ γⱼ Y_{L+j}`. -/
 theorem listDot_residueRow_gen {L i : ℕ} (hi : i < L) (ρ : K nc) (γs : List (K nc))
     (Y : List k) (hY : L ≤ Y.length) :
@@ -1631,8 +1637,6 @@ theorem listDot_residueRow_gen {L i : ℕ} (hi : i < L) (ρ : K nc) (γs : List 
     List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hi]
   ring
 
-omit [RationalRelations (K nc)]
-  [LawfulRationalRelations (K nc)] in
 theorem eq_take_append_genTail {μ : List ℤ} {L : ℕ} (hμ : μ.length = L + (genTail m 0).length) :
     μ = μ.take L ++ genTail m (μ.getD L 0) := by
   cases m with
@@ -1647,7 +1651,6 @@ theorem eq_take_append_genTail {μ : List ℤ} {L : ℕ} (hμ : μ.length = L + 
     rw [← headD_drop, ha]
     rfl
 
-omit [RationalRelations (K nc)] [LawfulRationalRelations (K nc)] in
 theorem intDot_aff {μ μ' : List ℤ} (hμ : μ.length = μ'.length) (c : ℤ) (ws : List (K (nc + n))) :
     intDot (List.zipWith (fun a b => a + c * (b - a)) μ μ') ws =
       intDot μ ws + (c : K (nc + n)) * (intDot μ' ws - intDot μ ws) := by
@@ -1655,6 +1658,8 @@ theorem intDot_aff {μ μ' : List ℤ} (hμ : μ.length = μ'.length) (c : ℤ) 
     ratDot_aff (by simpa using hμ)]
   push_cast
   ring
+
+variable [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
 
 /-- The residue rows fix the residue unknowns from the others: two rational solutions that
 agree after the first `E` coordinates agree. -/

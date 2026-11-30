@@ -237,14 +237,12 @@ theorem model_height_zero (y : Model k 0) : ∃ c : k, y = algebraMap k (Model k
     ← IsScalarTower.algebraMap_apply]
   simp
 
-omit [Algebra (K nc) k] in
 /-- A constant at the height of the constants is itself. -/
 theorem K.ofBase_self (x : K nc) : K.ofBase nc x = x := by
   cases nc with
   | zero => simp [K.ofBase]
   | succ c => simp [K.ofBase]
 
-omit [Algebra (K nc) k] in
 /-- A constant one generator up is the lift of the constant below. -/
 theorem K.ofBase_succ (x : K nc) (n : ℕ) :
     K.ofBase (nc + (n + 1)) x = K.lift (n := nc + n) (K.ofBase (nc + n) x) := by
@@ -557,7 +555,6 @@ theorem listDot_div' {M A : Type} [Field M] (as : List M) (bs : List A) (f : A �
     rfl
   rw [h, listDot_div]
 
-omit [Algebra (K nc) k] in
 theorem coeff_listDot_C {n : ℕ} (cs : List k) (ps : List (Model k n)[X]) (i : ℕ) :
     (listDot (cs.map fun c => C (algebraMap k (Model k n) c)) ps).coeff i =
       listDot (cs.map (algebraMap k (Model k n))) (ps.map (·.coeff i)) := by
@@ -568,14 +565,12 @@ theorem coeff_listDot_C {n : ℕ} (cs : List k) (ps : List (Model k n)[X]) (i : 
     | nil => simp
     | cons p ps => simp [ih, coeff_C_mul]
 
-omit [Algebra (K nc) k] in
 /-- At the height of the constants the constant system is its one row. -/
 theorem constRows_self (as : List (K nc)) : constRows (nc := nc) nc as = [as] := by
   cases nc with
   | zero => simp [constRows]
   | succ c => simp [constRows]
 
-omit [Algebra (K nc) k] in
 /-- One generator up, the constant system is the systems of the coefficients of the numerators
 over a common denominator. -/
 theorem constRows_succ (n : ℕ) (as : List (K (nc + (n + 1)))) :
@@ -588,7 +583,6 @@ theorem constRows_succ (n : ℕ) (as : List (K (nc + (n + 1)))) :
   change constRows (nc := nc) (nc + n + 1) as = _
   simp only [constRows.eq_2, show ¬ (nc + n + 1 = nc) by omega, ↓reduceIte]
 
-omit [Algebra (K nc) k] in
 theorem constRows_length : ∀ (n : ℕ) (as : List (K (nc + n))),
     ∀ row ∈ constRows (nc := nc) (nc + n) as, row.length = as.length
   | 0, as, row, h => by

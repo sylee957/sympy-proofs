@@ -31,7 +31,6 @@ section Abstract
 variable {F L : Type} [Field F] [CharZero F] [Field L] [Algebra F[X] L] [IsFractionRing F[X] L]
   {D : Derivation ℤ F F} {w : F}
 
-omit [Field L] [Algebra F[X] L] [IsFractionRing F[X] L] in
 /-- For a primitive `θ′ = w` with `w` not a derivative, a polynomial with `D p = 0` is constant:
 its top coefficient is a constant `c`, and the next one gives `D p_{N−1} + N c w = 0`. -/
 theorem prim_natDegree_eq_zero (hw : ∀ y : F, D y ≠ w) {p : F[X]}
@@ -57,7 +56,6 @@ theorem prim_natDegree_eq_zero (hw : ∀ y : F, D y ≠ w) {p : F[X]}
   field_simp
   linear_combination -cN1
 
-omit [IsFractionRing F[X] L] in
 /-- For a primitive `θ′ = w` with `w` not a derivative, every nonconstant polynomial is normal. -/
 theorem prim_normal_of_not_der (hw : ∀ y : F, D y ≠ w) {P : F[X]} (hP : 0 < P.natDegree) :
     ¬ P ∣ polyDelta D (C w) P := by
@@ -81,7 +79,6 @@ theorem noNewConstants_prim (hw : ∀ y : F, D y ≠ w) :
     (IsFractionRing.injective F[X] L (hx.trans (map_zero _).symm))
   exact ⟨p.coeff 0, by rw [← eq_C_of_natDegree_eq_zero hp]⟩
 
-omit [IsFractionRing F[X] L] in
 /-- For `θ′ = w θ` with only `λ = 0` making `λ w` a logarithmic derivative, every nonconstant `P`
 with `P(0) ≠ 0` is normal. -/
 theorem hexp_normal_of_unique (hu : ∀ j : ℤ, IsLogDeriv D ((j : F) * w) → j = 0) {P : F[X]}

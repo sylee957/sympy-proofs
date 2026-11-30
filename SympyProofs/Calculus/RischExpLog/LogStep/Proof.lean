@@ -342,7 +342,6 @@ theorem dvd_stepShape_d (gs : List (K (nc + (n + 1)))) {P : (Model k n)[X]}
   change P ∣ polyVal k (sqfPart (normalPart m (commonDen gs)))
   simpa using (pow_dvd_iff_le_mult hP hβ (polyVal_ne_zero k hd) 1).mpr h2.ge
 
-omit [Algebra (K nc) k] in
 /-- A combination with constant coefficients of polynomials of degree below `deg S`. -/
 theorem degree_listDot_C_lt (cs : List k) (ps : List (Model k n)[X]) {S : (Model k n)[X]}
     (hS : S ≠ 0) (h : ∀ p ∈ ps, p.degree < S.degree) :
@@ -466,7 +465,6 @@ theorem squarefree_stepShape_d (gs : List (K (nc + (n + 1)))) :
   rw [h.2.2.2 t]
   split_ifs <;> omega
 
-omit [Field k] [Algebra (K nc) k] in
 /-- The squarefree part `d` is normal: prime to `θ` for `θ = exp u`. -/
 theorem normalFor_stepShape_d (gs : List (K (nc + (n + 1)))) : NormalFor m
     (stepShape m gs).d := by
@@ -627,7 +625,6 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (
 
 open Hex
 
-omit [Field k] [Algebra (K nc) k] in
 theorem specialOrder_eq_zero_or (m : Monomial (K (nc + n))) (D : DensePoly (K (nc + n))) :
     specialOrder m D = 0 ∨ ∃ w₀, m = .hexp w₀ := by
   cases m with

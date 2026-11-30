@@ -33,7 +33,6 @@ noncomputable def logSumAt (P S : DensePoly (K (nc + n))) : Model k n :=
   ((zVal k P).roots.map fun β =>
     β * modelDer (fun i => K.val k (v i)) ((zVal k S).eval β) / (zVal k S).eval β).sum
 
-omit [Algebra (K nc) k] in
 /-- What the checks of `logDerivAt` give. -/
 theorem logDerivAt_eq_some {P S : DensePoly (K (nc + n))} {x : K (nc + n)}
     (h : logDerivAt (K.der v) P S = some x) :
@@ -58,6 +57,8 @@ theorem logDerivAt_eq_some {P S : DensePoly (K (nc + n))} {x : K (nc + n)}
       · rename_i hinv
         simp only [Option.some.injEq] at h
         exact ⟨hsize, hlc, hc, _, by simpa using hinv, h.symm⟩
+
+section Deriv
 
 variable [IsAlgClosed k]
 
@@ -166,13 +167,14 @@ theorem Elementary.hasLiouvilleForm (hk : ConstantsAre k (modelDer fun i => K.va
   rw [mul_div_assoc]
   exact HasLiouvilleForm.log (modelDer_const _ a)
 
+end Deriv
+
 section Spec
 
 /-- `x` is a logarithmic derivative for `D`: `D z = x z` with `z ≠ 0`. -/
 def IsLogDeriv {F : Type} [Field F] (D : Derivation ℤ F F) (x : F) : Prop :=
   ∃ z : F, z ≠ 0 ∧ D z = x * z
 
-omit [Algebra (K nc) k] in
 theorem isLogDeriv_zero {F : Type} [Field F] (D : Derivation ℤ F F) : IsLogDeriv D (0 : F) :=
   ⟨1, one_ne_zero, by rw [Derivation.map_one_eq_zero, zero_mul]⟩
 
@@ -180,7 +182,6 @@ theorem isLogDeriv_zero {F : Type} [Field F] (D : Derivation ℤ F F) : IsLogDer
 noncomputable def LogProblem.value (p : LogProblem nc (nc + n)) (ls : List ℤ) : Model k n :=
   K.val k p.b + listDot (ls.map fun l : ℤ => (l : Model k n)) (p.ws.map (K.val k))
 
-omit [IsAlgClosed k] in
 /-- The value in the model is the value of `b + Σⱼ λⱼ wⱼ`. -/
 theorem LogProblem.value_eq (p : LogProblem nc (nc + n)) (ls : List ℤ) :
     p.value k ls = K.val k (p.b + intDot ls p.ws) := by
@@ -239,7 +240,6 @@ theorem Elementary.deriv_zero (v : Fin n → K (nc + n)) :
     (⟨0, []⟩ : Elementary (nc + n)).deriv (K.der v) = some 0 := by
   simp [Elementary.deriv, logsDeriv, K.der_zero]
 
-omit [IsAlgClosed k] in
 /-- At the constants only `0` is a logarithmic derivative. -/
 theorem isLogDeriv_height_zero (w : Fin 0 → Model k 0) (x : Model k 0) :
     IsLogDeriv (modelDer w) x ↔ x = 0 := by
@@ -250,13 +250,11 @@ theorem isLogDeriv_height_zero (w : Fin 0 → Model k 0) (x : Model k 0) :
   · rintro rfl
     exact isLogDeriv_zero _
 
-omit [IsAlgClosed k] in
 /-- At the constants, `b + Σⱼ λⱼ wⱼ` is a logarithmic derivative exactly when it vanishes. -/
 theorem isLogDeriv_value_height_zero (v : Fin 0 → K nc) (p : LogProblem nc nc) (ls : List ℤ) :
     IsLogDeriv (modelDer fun i => K.val k (v i)) (p.value k ls) ↔ p.b + intDot ls p.ws = 0 := by
   rw [isLogDeriv_height_zero, LogProblem.value_eq, map_eq_zero_iff _ (K.val_injective k)]
 
-omit [IsAlgClosed k] in
 /-- The level of the constants meets its specification. -/
 theorem Below.base_spec [RationalRelations (K nc)] [LawfulRationalRelations (K nc)]
     (v : Fin 0 → K nc) : (Below.base : Below nc nc).Spec k v where
@@ -319,7 +317,6 @@ theorem Below.base_spec [RationalRelations (K nc)] [LawfulRationalRelations (K n
     (logRelationsBase_iff p ls).mpr ⟨hls, (isLogDeriv_value_height_zero k v p ls).mp h,
       fun ms hms hsol => huniq ms hms ((isLogDeriv_value_height_zero k v p ms).mpr hsol)⟩
 
-omit [IsAlgClosed k] in
 /-- The level below built from `solve` and `integrate` meets its specification when they meet
 theirs and the constants of the model are `k`: limited integration and the Risch equation follow
 from `solve`. -/
@@ -361,25 +358,21 @@ section Lift
 
 variable (m : Monomial (K (nc + n)))
 
-omit [IsAlgClosed k] in
 /-- The derivation of the tower restricts to the one of the field below. -/
 theorem modelDer_tower_liftModel (z : Model k n) :
     modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) (liftModel z) =
       liftModel (modelDer (fun i => K.val k (v i)) z) := by
   rw [modelDer_tower, ← stepEmbed_C, ← algebraMap_step, stepDer_C, algebraMap_step, stepEmbed_C]
 
-omit [Algebra (K nc) k] in
 theorem K.der_tower_lift (x : K (nc + n)) :
     K.der (m.tower v) (K.lift x) = K.lift (K.der v x) := by
   apply K.val_injective (K nc) (n := n + 1)
   rw [K.val_der, K.val_lift, modelDer_tower_liftModel, K.val_lift, K.val_der]
 
-omit [Algebra (K nc) k] in
 theorem coeff_liftZ (P : DensePoly (K (nc + n))) (j : ℕ) : (liftZ P).coeff j = K.lift
     (P.coeff j) :=
   coeff_ofCoeffs_map K.lift (map_zero K.liftHom) P j
 
-omit [Algebra (K nc) k] in
 theorem size_liftZ (P : DensePoly (K (nc + n))) : (liftZ P).size = P.size := by
   by_cases hP : Bridge.toPolynomial P = 0
   · have h0 : Bridge.toPolynomial (liftZ P) = 0 := by
@@ -392,13 +385,11 @@ theorem size_liftZ (P : DensePoly (K (nc + n))) : (liftZ P).size = P.size := by
     rw [size_eq_natDegree_add_one hPz, size_eq_natDegree_add_one hP, toPolynomial_liftZ,
       natDegree_map]
 
-omit [Algebra (K nc) k] in
 theorem leadingCoeff_liftZ (P : DensePoly (K (nc + n))) :
     (liftZ P).leadingCoeff = K.lift P.leadingCoeff := by
   rw [← Bridge.leadingCoeff_toPolynomial, toPolynomial_liftZ, leadingCoeff_map,
     Bridge.leadingCoeff_toPolynomial, K.liftHom_apply]
 
-omit [Algebra (K nc) k] in
 /-- The sum of the derivatives of two lists of log terms. -/
 theorem logsDeriv_append (D : K (nc + n) → K (nc + n)) {l₁ l₂ : List
     (DensePoly (K (nc + n)) × DensePoly (K (nc + n)))}
@@ -419,7 +410,6 @@ theorem logsDeriv_append (D : K (nc + n) → K (nc + n)) {l₁ l₂ : List
       simp only [List.cons_append, logsDeriv, hx₁, ih hy₁, add_assoc]
     · exact absurd h₁ (by simp)
 
-omit [Algebra (K nc) k] in
 /-- `S` is coprime to `P` when it is invertible modulo `P`. -/
 theorem isCoprime_of_mod_eq_one {S Sinv P : DensePoly (K (nc + n))} (h : (S * Sinv) % P = 1) :
     IsCoprime (Bridge.toPolynomial S) (Bridge.toPolynomial P) := by
@@ -428,7 +418,6 @@ theorem isCoprime_of_mod_eq_one {S Sinv P : DensePoly (K (nc + n))} (h : (S * Si
   rw [← Bridge.toPolynomial_mod, h, Bridge.toPolynomial_one, Bridge.toPolynomial_mul] at hm
   exact ⟨Bridge.toPolynomial Sinv, -t, by linear_combination -hm⟩
 
-omit [Algebra (K nc) k] in
 /-- `logDerivAt` succeeds for a monic `P` with constant coefficients and an `S` coprime to it. -/
 theorem logDerivAt_isSome (D : K (nc + n) → K (nc + n)) {P S : DensePoly (K (nc + n))}
     (hsize : 1 < P.size)
@@ -442,6 +431,8 @@ theorem logDerivAt_isSome (D : K (nc + n) → K (nc + n)) {P S : DensePoly (K (n
   simp only [not_le.mpr hsize, hlc, hall, hsz, hinv, bne_self_eq_false, Bool.not_true,
     Bool.or_false, decide_false, Bool.false_eq_true, ↓reduceIte]
   exact ⟨_, rfl⟩
+
+variable [IsAlgClosed k]
 
 /-- The sum over the roots of lifted log terms is the lifted sum. -/
 theorem logSumAt_lift (hk0 : ConstantsAre k (modelDer fun i => K.val k (v i)))
@@ -508,7 +499,6 @@ section Assemble
 
 variable (m : Monomial (K (nc + n)))
 
-omit [Algebra (K nc) k] in
 /-- A log term of the logarithmic part passes the check with the computation of `logDeriv`. -/
 theorem logDerivAt_liftZ {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n + 1)))}
     (hsize : 1 < P.size) (hlc : P.leadingCoeff = 1) (hc : ∀ j, K.der v (P.coeff j) = 0) :
@@ -523,7 +513,6 @@ theorem logDerivAt_liftZ {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n
   simp only [size_liftZ, not_le.mpr hsize, hlc', hall, bne_self_eq_false, Bool.not_true,
     Bool.or_false, decide_false, Bool.false_eq_true, ↓reduceIte]
 
-omit [Algebra (K nc) k] in
 /-- The log terms of `logTerms` pass the check, with sum `L`. -/
 theorem logTerms_logsDeriv :
     ∀ (ps : List (DensePoly (K (nc + n)) × DensePoly (DensePoly (K (nc + n)))))
@@ -570,7 +559,6 @@ theorem logTerms_logsDeriv :
             simp only [List.map_cons, logsDeriv,
               logDerivAt_liftZ v m (by omega) hlc hc, hLi, hL₀, add_comm]
 
-omit [Algebra (K nc) k] in
 /-- The log terms of the logarithmic part pass the check, with sum its derivative. -/
 theorem logPart_logsDeriv {nc' : ℕ} {a d : DensePoly (K (nc + n))} {lp : LogPart (nc + n)}
     (h : logPart (nc := nc') v m a d = .found lp) :
@@ -587,6 +575,8 @@ theorem logPart_logsDeriv {nc' : ℕ} {a d : DensePoly (K (nc + n))} {lp : LogPa
         subst hr
         exact logTerms_logsDeriv v m _ _ _ hterms
       · exact absurd hr (by simp)
+
+variable [IsAlgClosed k]
 
 /-- The answer a step assembles passes the check: `r` and the logarithmic part at the step, and
 an answer `e₀` from below that passes its own check. -/

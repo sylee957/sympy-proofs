@@ -117,8 +117,7 @@ end Proper
 
 section LogDer
 
-variable {F L : Type} [Field F] [Field L] [Algebra F[X] L] [IsFractionRing F[X] L]
-  {D : Derivation ℤ F F} {w : F}
+variable {F L : Type} [Field F] [Field L] [Algebra F[X] L] {D : Derivation ℤ F F} {w : F}
 
 theorem polyDelta_X (D : Derivation ℤ F F) (t : F[X]) : polyDelta D t X = t := by
   rw [polyDelta_apply, coeffDer_X, derivative_X, one_mul, zero_add]
@@ -131,10 +130,11 @@ theorem polyDelta_hexp_X_pow (D : Derivation ℤ F F) (w : F) (m : ℕ) :
   · rw [Nat.add_sub_cancel, pow_succ]
     ring
 
-omit [IsFractionRing F[X] L] in
 theorem algebraMap_C_div (a b : F) :
     algebraMap F[X] L (C (a / b)) = algebraMap F[X] L (C a) / algebraMap F[X] L (C b) :=
   map_div₀ ((algebraMap F[X] L).comp C) a b
+
+variable [IsFractionRing F[X] L]
 
 /-- For a primitive `θ`, `D` lowers the degree of a monic polynomial. -/
 theorem degree_polyDelta_prim_lt (D : Derivation ℤ F F) (w : F) {A : F[X]} (hA : A.Monic) :
@@ -295,10 +295,9 @@ end LogDer
 
 section Structure
 
-variable {F L : Type} [Field F] [CharZero F] [Field L] [Algebra F[X] L] [IsFractionRing F[X] L]
+variable {F L : Type} [Field F] [Field L] [Algebra F[X] L] [IsFractionRing F[X] L]
   {D : Derivation ℤ F F} {w : F}
 
-omit [CharZero F] in
 /-- The constants of `L` in a Liouville form come from constants of `F`. -/
 theorem exists_const {t : F[X]} (hc : NoNewConstants F (stepDer D (algebraMap F[X] L t)))
     {ι : Type} (c : ι → L) (hcD : ∀ j, stepDer D (algebraMap F[X] L t) (c j) = 0) :
@@ -308,6 +307,18 @@ theorem exists_const {t : F[X]} (hc : NoNewConstants F (stepDer D (algebraMap F[
   have h0 := hcD j
   rw [ha j, stepDer_C] at h0
   exact C_eq_zero.mp (IsFractionRing.injective F[X] L (h0.trans (map_zero _).symm))
+
+/-- For a primitive `θ` with no new constants, `w` is not a derivative in `F`. -/
+theorem prim_not_der (hc : NoNewConstants F (stepDer D (algebraMap F[X] L (C w)))) (y : F) :
+    D y ≠ w := by
+  intro hy
+  obtain ⟨a, ha⟩ := hc (algebraMap F[X] L (X - C y)) (by
+    rw [stepDer_algebraMap_delta, map_sub, polyDelta_X, polyDelta_C, hy, sub_self, map_zero])
+  have := congrArg natDegree (IsFractionRing.injective F[X] L ha)
+  rw [natDegree_X_sub_C, natDegree_C] at this
+  exact one_ne_zero this
+
+variable [CharZero F]
 
 /-- For a primitive `θ` with no new constants, a polynomial with a Liouville form is `D q + g` with
 `q` a polynomial and `g ∈ F` with a Liouville form over `F`. -/
@@ -408,17 +419,6 @@ theorem hexp_reduced (hc : NoNewConstants F (stepDer D (algebraMap F[X] L (C w *
     rw [key]
     exact IsProperWith.sum (by simp) hS _ fun j _ => (hprop j).const_mul _
   linear_combination eq_zero_of_isProperWith_div_X_pow hprop'
-
-omit [CharZero F] in
-/-- For a primitive `θ` with no new constants, `w` is not a derivative in `F`. -/
-theorem prim_not_der (hc : NoNewConstants F (stepDer D (algebraMap F[X] L (C w)))) (y : F) :
-    D y ≠ w := by
-  intro hy
-  obtain ⟨a, ha⟩ := hc (algebraMap F[X] L (X - C y)) (by
-    rw [stepDer_algebraMap_delta, map_sub, polyDelta_X, polyDelta_C, hy, sub_self, map_zero])
-  have := congrArg natDegree (IsFractionRing.injective F[X] L ha)
-  rw [natDegree_X_sub_C, natDegree_C] at this
-  exact one_ne_zero this
 
 /-- For a primitive `θ` with no new constants, the coefficient problems of a polynomial `p` with a
 Liouville form, for `n ≥ deg p`: the coefficient of `θⁿ`, `n ≥ 1`, is `D b + c w` with `c` a

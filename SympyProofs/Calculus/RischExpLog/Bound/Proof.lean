@@ -86,72 +86,24 @@ end Coeff
 
 section Prim
 
-variable {F : Type} [Field F] [CharZero F] {D : Derivation ℤ F F} {w : F}
+variable {F : Type} [Field F] {D : Derivation ℤ F F} {w : F}
 
-/-- For a constant `qₙ ≠ 0` and `n ≥ 1`, `D qₙ₋₁ + qₙ n w ≠ 0`, since `w` is not a derivative. -/
-theorem prim_second_ne (hnd : ∀ y : F, D y ≠ w) {q : F[X]} (hn : 1 ≤ q.natDegree)
-    (hD : D q.leadingCoeff = 0) :
-    D (q.coeff (q.natDegree - 1)) + q.leadingCoeff * q.natDegree * w ≠ 0 := by
-  intro h
-  have hq0 : q.leadingCoeff ≠ 0 := leadingCoeff_ne_zero.mpr (by rintro rfl; simp at hn)
-  have hn0 : (q.natDegree : F) ≠ 0 := by exact_mod_cast (by omega : q.natDegree ≠ 0)
-  have hc : D (q.leadingCoeff * q.natDegree) = 0 := by
-    rw [Derivation.leibniz, Derivation.map_natCast, hD, smul_zero, smul_zero, add_zero]
-  apply hnd (-(q.coeff (q.natDegree - 1)) / (q.leadingCoeff * q.natDegree))
-  rw [der_div, hc, mul_zero, sub_zero, map_neg,
-    show D (q.coeff (q.natDegree - 1)) = -(q.leadingCoeff * q.natDegree * w) by
-      linear_combination h]
-  field_simp
-
-omit [CharZero F] in
 theorem coeff_polyDelta_prim_top (q : F[X]) :
     (polyDelta D (C w) q).coeff q.natDegree = D q.leadingCoeff := by
   rw [coeff_polyDelta_prim, coeff_eq_zero_of_natDegree_lt (Nat.lt_succ_self _), zero_mul,
     zero_mul, add_zero]
   rfl
 
-omit [CharZero F] in
 theorem coeff_polyDelta_prim_pred {q : F[X]} (hn : 1 ≤ q.natDegree) :
     (polyDelta D (C w) q).coeff (q.natDegree - 1) =
       D (q.coeff (q.natDegree - 1)) + q.leadingCoeff * q.natDegree * w := by
   rw [coeff_polyDelta_prim, Nat.sub_add_cancel hn, Nat.cast_sub hn, Nat.cast_one, sub_add_cancel]
   rfl
 
-omit [CharZero F] in
 theorem ite_zero_mul' (c : Prop) [Decidable c] (a x : F) :
     (if c then 0 else a * x) = (if c then 0 else a) * x := by
   rw [ite_mul, zero_mul]
 
-/-- Primitive `θ`, `B < A − 1` or `b = 0`. -/
-theorem prim_natDegree_le_lt (hnd : ∀ y : F, D y ≠ w) {A Bp q : F[X]} (hA : A ≠ 0)
-    (hB : Bp = 0 ∨ Bp.natDegree + 1 < A.natDegree) :
-    q.natDegree ≤ (A * polyDelta D (C w) q + Bp * q).natDegree + 1 - A.natDegree := by
-  rcases Nat.eq_zero_or_pos q.natDegree with h0 | hn
-  · omega
-  have hBq : ∀ j, A.natDegree + q.natDegree - 1 ≤ j → (Bp * q).coeff j = 0 := by
-    intro j hj
-    rcases hB with rfl | hB
-    · rw [zero_mul, coeff_zero]
-    · exact coeff_eq_zero_of_natDegree_lt
-        (lt_of_le_of_lt (natDegree_mul_le_of_le le_rfl le_rfl) (by omega))
-  have hδ := natDegree_polyDelta_prim_le D w q
-  have hlA := leadingCoeff_ne_zero.mpr hA
-  by_cases hD : D q.leadingCoeff = 0
-  · have hne : (A * polyDelta D (C w) q + Bp * q).coeff (A.natDegree + (q.natDegree - 1)) ≠ 0 := by
-      rw [coeff_add, coeff_mul_pred le_rfl hδ hn, coeff_polyDelta_prim_pred hn,
-        coeff_polyDelta_prim_top, hD, hBq _ (by omega)]
-      simp only [mul_zero, ite_self, add_zero]
-      exact mul_ne_zero hlA (prim_second_ne hnd hn hD)
-    have := le_natDegree_of_ne_zero hne
-    omega
-  · have hne : (A * polyDelta D (C w) q + Bp * q).coeff (A.natDegree + q.natDegree) ≠ 0 := by
-      rw [coeff_add, coeff_mul_add_eq_of_natDegree_le le_rfl hδ, coeff_polyDelta_prim_top,
-        hBq _ (by omega), add_zero]
-      exact mul_ne_zero hlA hD
-    have := le_natDegree_of_ne_zero hne
-    omega
-
-omit [CharZero F] in
 /-- Primitive `θ`, `B = A − 1`: the bound, or `α = D z + n w` for `α = −lc B / lc A`. -/
 theorem prim_natDegree_le_pred {A Bp q : F[X]} (hA : A ≠ 0)
     (hB : Bp.natDegree + 1 = A.natDegree) :
@@ -199,7 +151,6 @@ theorem prim_natDegree_le_pred {A Bp q : F[X]} (hA : A ≠ 0)
     have := le_natDegree_of_ne_zero hne
     omega
 
-omit [CharZero F] in
 /-- Primitive `θ`, `B = A`: the bound, or `β = D z + n w` for
 `β = (a_{A−1} lc B / lc A − b_{A−1}) / lc A`. -/
 theorem prim_natDegree_le_eq {A Bp q : F[X]} (hA : A ≠ 0) (hB : Bp.natDegree = A.natDegree) :
@@ -254,21 +205,65 @@ theorem prim_natDegree_le_eq {A Bp q : F[X]} (hA : A ≠ 0) (hB : Bp.natDegree =
     have := le_natDegree_of_ne_zero h1
     omega
 
+variable [CharZero F]
+
+/-- For a constant `qₙ ≠ 0` and `n ≥ 1`, `D qₙ₋₁ + qₙ n w ≠ 0`, since `w` is not a derivative. -/
+theorem prim_second_ne (hnd : ∀ y : F, D y ≠ w) {q : F[X]} (hn : 1 ≤ q.natDegree)
+    (hD : D q.leadingCoeff = 0) :
+    D (q.coeff (q.natDegree - 1)) + q.leadingCoeff * q.natDegree * w ≠ 0 := by
+  intro h
+  have hq0 : q.leadingCoeff ≠ 0 := leadingCoeff_ne_zero.mpr (by rintro rfl; simp at hn)
+  have hn0 : (q.natDegree : F) ≠ 0 := by exact_mod_cast (by omega : q.natDegree ≠ 0)
+  have hc : D (q.leadingCoeff * q.natDegree) = 0 := by
+    rw [Derivation.leibniz, Derivation.map_natCast, hD, smul_zero, smul_zero, add_zero]
+  apply hnd (-(q.coeff (q.natDegree - 1)) / (q.leadingCoeff * q.natDegree))
+  rw [der_div, hc, mul_zero, sub_zero, map_neg,
+    show D (q.coeff (q.natDegree - 1)) = -(q.leadingCoeff * q.natDegree * w) by
+      linear_combination h]
+  field_simp
+
+/-- Primitive `θ`, `B < A − 1` or `b = 0`. -/
+theorem prim_natDegree_le_lt (hnd : ∀ y : F, D y ≠ w) {A Bp q : F[X]} (hA : A ≠ 0)
+    (hB : Bp = 0 ∨ Bp.natDegree + 1 < A.natDegree) :
+    q.natDegree ≤ (A * polyDelta D (C w) q + Bp * q).natDegree + 1 - A.natDegree := by
+  rcases Nat.eq_zero_or_pos q.natDegree with h0 | hn
+  · omega
+  have hBq : ∀ j, A.natDegree + q.natDegree - 1 ≤ j → (Bp * q).coeff j = 0 := by
+    intro j hj
+    rcases hB with rfl | hB
+    · rw [zero_mul, coeff_zero]
+    · exact coeff_eq_zero_of_natDegree_lt
+        (lt_of_le_of_lt (natDegree_mul_le_of_le le_rfl le_rfl) (by omega))
+  have hδ := natDegree_polyDelta_prim_le D w q
+  have hlA := leadingCoeff_ne_zero.mpr hA
+  by_cases hD : D q.leadingCoeff = 0
+  · have hne : (A * polyDelta D (C w) q + Bp * q).coeff (A.natDegree + (q.natDegree - 1)) ≠ 0 := by
+      rw [coeff_add, coeff_mul_pred le_rfl hδ hn, coeff_polyDelta_prim_pred hn,
+        coeff_polyDelta_prim_top, hD, hBq _ (by omega)]
+      simp only [mul_zero, ite_self, add_zero]
+      exact mul_ne_zero hlA (prim_second_ne hnd hn hD)
+    have := le_natDegree_of_ne_zero hne
+    omega
+  · have hne : (A * polyDelta D (C w) q + Bp * q).coeff (A.natDegree + q.natDegree) ≠ 0 := by
+      rw [coeff_add, coeff_mul_add_eq_of_natDegree_le le_rfl hδ, coeff_polyDelta_prim_top,
+        hBq _ (by omega), add_zero]
+      exact mul_ne_zero hlA hD
+    have := le_natDegree_of_ne_zero hne
+    omega
+
 end Prim
 
 section Hexp
 
-variable {F L : Type} [Field F] [CharZero F] [Field L] [Algebra F[X] L] [IsFractionRing F[X] L]
+variable {F L : Type} [Field F] [Field L] [Algebra F[X] L] [IsFractionRing F[X] L]
   {D : Derivation ℤ F F} {w : F}
 
-omit [CharZero F] [Field L] [Algebra F[X] L] [IsFractionRing F[X] L] in
 theorem polyDelta_hexp_C_mul_X_pow (y : F) (n : ℕ) :
     polyDelta D (C w * X) (C y * X ^ n) = C (D y + n * w * y) * X ^ n := by
   rw [Derivation.leibniz, polyDelta_hexp_X_pow, polyDelta_C, smul_eq_mul, smul_eq_mul]
   simp only [C_add, C_mul]
   ring
 
-omit [CharZero F] in
 /-- For `θ = exp u` with no new constants, `y θⁿ` is not a constant: `D y + n w y ≠ 0`. -/
 theorem hexp_der_ne (hc : NoNewConstants F (stepDer D (algebraMap F[X] L (C w * X)))) {y : F}
     (hy : y ≠ 0) {n : ℕ} (hn : 1 ≤ n) : D y + n * w * y ≠ 0 := by
@@ -279,7 +274,6 @@ theorem hexp_der_ne (hc : NoNewConstants F (stepDer D (algebraMap F[X] L (C w * 
   rw [natDegree_C_mul_X_pow n y hy, natDegree_C] at this
   omega
 
-omit [CharZero F] in
 /-- For `θ = exp u` with no new constants, at most one integer `μ` makes `x + μ w` a logarithmic
 derivative. -/
 theorem hexp_isLogDeriv_unique (hc : NoNewConstants F (stepDer D (algebraMap F[X] L (C w * X))))
@@ -302,7 +296,6 @@ theorem hexp_isLogDeriv_unique (hc : NoNewConstants F (stepDer D (algebraMap F[X
     field_simp
     ring
 
-omit [CharZero F] in
 /-- `θ = exp u`, `B < A` or `b = 0`. -/
 theorem hexp_natDegree_le_lt (hc : NoNewConstants F (stepDer D (algebraMap F[X] L (C w * X))))
     {A Bp q : F[X]} (hA : A ≠ 0) (hB : Bp = 0 ∨ Bp.natDegree < A.natDegree) :
@@ -322,7 +315,6 @@ theorem hexp_natDegree_le_lt (hc : NoNewConstants F (stepDer D (algebraMap F[X] 
   have := le_natDegree_of_ne_zero hne
   omega
 
-omit [CharZero F] [Field L] [Algebra F[X] L] [IsFractionRing F[X] L] in
 /-- `θ = exp u`, `B = A`: the bound, or `α − n w` is a logarithmic derivative, for
 `α = −lc B / lc A`. -/
 theorem hexp_natDegree_le_eq {A Bp q : F[X]} (hA : A ≠ 0) (hB : Bp.natDegree = A.natDegree) :
@@ -356,7 +348,6 @@ section Spec
 
 variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
 
-omit [Algebra (K nc) k] in
 theorem K.ofBase_natCast (N : ℕ) :
     ∀ n, K.ofBase (nc + n) ((N : ℕ) : K nc) = (N : K (nc + n))
   | 0 => K.ofBase_self _
@@ -364,7 +355,6 @@ theorem K.ofBase_natCast (N : ℕ) :
     rw [K.ofBase_succ, K.ofBase_natCast N n]
     exact map_natCast K.liftHom N
 
-omit [Algebra (K nc) k] in
 /-- A natural number of `K (nc + n)` is found by `natOfConst`. -/
 theorem natOfConst_natCast [RationalRelations (K nc)]
     [LawfulRationalRelations (K nc)] (N : ℕ) : natOfConst (nc := nc) ((N : ℕ) : K (nc + n))

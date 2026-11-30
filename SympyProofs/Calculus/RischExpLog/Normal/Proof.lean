@@ -401,7 +401,7 @@ end Order
 
 section Der
 
-variable {F L : Type} [Field F] [Field L] [Algebra F[X] L] [IsFractionRing F[X] L]
+variable {F L : Type} [Field F] [Field L] [Algebra F[X] L]
 
 /-- The logarithmic derivative of a product. -/
 theorem logDer_mul (D : Derivation ℤ L L) {x y : L} (hx : x ≠ 0) (hy : y ≠ 0) :
@@ -429,12 +429,13 @@ variable {D : Derivation ℤ L L} {δ : F[X] → F[X]} {P : F[X]}
   (hD : ∀ p, D (algebraMap F[X] L p) = algebraMap F[X] L (δ p))
 include hD
 
-omit [IsFractionRing F[X] L] in
 theorem IntegralAt.der (hP : Prime P) {x : L} (hx : IntegralAt P x) : IntegralAt P (D x) := by
   obtain ⟨a, b, hb, rfl⟩ := hx
   rw [der_div, hD, hD]
   exact ⟨δ a * b - a * δ b, b ^ 2, fun h => hb (hP.dvd_of_dvd_pow h), by
     rw [map_sub, map_mul, map_mul, map_pow]⟩
+
+variable [IsFractionRing F[X] L]
 
 /-- The logarithmic derivative of a unit at `P` is integral at `P`. -/
 theorem UnitAt.logDer_integralAt (hP : Prime P) {u : L} (hu : UnitAt P u) :

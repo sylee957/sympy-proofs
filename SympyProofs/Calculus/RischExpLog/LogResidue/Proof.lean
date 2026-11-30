@@ -225,7 +225,6 @@ theorem mapM_option_forall₂ {α β : Type} {f : α → Option β} :
         subst h
         exact List.Forall₂.cons hfa (mapM_option_forall₂ hl)
 
-omit [Field k] [Algebra (K nc) k] in
 theorem forall₂_getD {α β : Type} {P : α → β → Prop} {a : α} {b : β} :
     ∀ {l : List α} {l' : List β}, List.Forall₂ P l l' → ∀ j < l.length, P (l.getD j a) (l'.getD j b)
   | [], [], _, j, hj => absurd hj (Nat.not_lt_zero _)
@@ -341,16 +340,29 @@ end Checks
 
 section PolyPart
 
-variable {F L : Type} [Field F] [Field L] [Algebra F[X] L] [IsFractionRing F[X] L]
+variable {F L : Type} [Field F] [Field L] [Algebra F[X] L]
 
 /-- `x` is `κ` plus a proper fraction. -/
 def PolyPart (x : L) (κ : F) : Prop :=
   ∃ R E : F[X], E ≠ 0 ∧ R.degree < E.degree ∧
     x = algebraMap F[X] L (C κ) + algebraMap F[X] L R / algebraMap F[X] L E
 
-omit [IsFractionRing F[X] L] in
 theorem PolyPart.of_C (c : F) : PolyPart (algebraMap F[X] L (C c)) c :=
   ⟨0, 1, one_ne_zero, by simp, by simp⟩
+
+theorem PolyPart.mul_C {x : L} {κ : F} (h : PolyPart x κ) (c : F) :
+    PolyPart (algebraMap F[X] L (C c) * x) (c * κ) := by
+  obtain ⟨R, E, hE, hd, rfl⟩ := h
+  have hdeg : (C c * R).degree < E.degree := by
+    rcases eq_or_ne c 0 with rfl | hc
+    · rw [C_0, zero_mul, degree_zero]
+      exact bot_lt_iff_ne_bot.mpr (degree_ne_bot.mpr hE)
+    · rw [degree_C_mul hc]
+      exact hd
+  refine ⟨C c * R, E, hE, hdeg, ?_⟩
+  rw [C_mul, map_mul, map_mul, mul_add, mul_div_assoc]
+
+variable [IsFractionRing F[X] L]
 
 theorem PolyPart.add {x y : L} {κ₁ κ₂ : F} (h₁ : PolyPart x κ₁) (h₂ : PolyPart y κ₂) :
     PolyPart (x + y) (κ₁ + κ₂) := by
@@ -369,19 +381,6 @@ theorem PolyPart.add {x y : L} {κ₁ κ₂ : F} (h₁ : PolyPart x κ₁) (h₂
     rw [C_add, map_add, map_add, map_mul, map_mul, map_mul]
     field_simp
     ring
-
-omit [IsFractionRing F[X] L] in
-theorem PolyPart.mul_C {x : L} {κ : F} (h : PolyPart x κ) (c : F) :
-    PolyPart (algebraMap F[X] L (C c) * x) (c * κ) := by
-  obtain ⟨R, E, hE, hd, rfl⟩ := h
-  have hdeg : (C c * R).degree < E.degree := by
-    rcases eq_or_ne c 0 with rfl | hc
-    · rw [C_0, zero_mul, degree_zero]
-      exact bot_lt_iff_ne_bot.mpr (degree_ne_bot.mpr hE)
-    · rw [degree_C_mul hc]
-      exact hd
-  refine ⟨C c * R, E, hE, hdeg, ?_⟩
-  rw [C_mul, map_mul, map_mul, mul_add, mul_div_assoc]
 
 theorem PolyPart.sub {x y : L} {κ₁ κ₂ : F} (h₁ : PolyPart x κ₁) (h₂ : PolyPart y κ₂) :
     PolyPart (x - y) (κ₁ - κ₂) := by
@@ -492,7 +491,6 @@ theorem PolyPart.logDer_monic (D : Derivation ℤ F F) {t : F[X]} (ht : t.natDeg
   simp only [map_mul]
   ring
 
-omit [IsFractionRing F[X] L] in
 /-- Polynomials with no common root in an algebraic closure are coprime. -/
 theorem isCoprime_of_forall_aeval {p q : F[X]} (hp : p ≠ 0)
     (h : ∀ β : AlgebraicClosure F, aeval β p = 0 → aeval β q ≠ 0) : IsCoprime p q := by
