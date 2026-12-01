@@ -113,6 +113,16 @@ noncomputable def liftModel {R : Type} [CommRing R] [IsDomain R] : Model R n →
     (g := (algebraMap (MvPolynomial (Fin (n + 1)) R) (Model R (n + 1))).comp Poly.mvLift)
     ((IsFractionRing.injective _ (Model R (n + 1))).comp Poly.mvLift_injective)
 
+/-- The rational functions in `n` variables as an algebra under those in `n + 1`, by
+`liftModel`. -/
+noncomputable instance {R : Type} [CommRing R] [IsDomain R] :
+    Algebra (Model R n) (Model R (n + 1)) :=
+  liftModel.toAlgebra
+
+theorem algebraMap_model {R : Type} [CommRing R] [IsDomain R] (z : Model R n) :
+    algebraMap (Model R n) (Model R (n + 1)) z = liftModel z :=
+  rfl
+
 theorem Poly.toModel_lift (p : Poly n) : (lift p).toModel = liftModel p.toModel := by
   simp [toModel, liftModel, toMvPolynomial_lift]
 

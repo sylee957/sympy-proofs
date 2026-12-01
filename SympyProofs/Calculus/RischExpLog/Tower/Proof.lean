@@ -13,7 +13,8 @@ By its property, generator by generator: `x′ = 1`; a logarithm `θ = log a` ha
 and an exponential `θ = exp u` has `θ′ = u′ θ`, with `a′` and `u′` in the field below; and the
 generators below keep their derivatives (`DerSpec`, `der_spec`). These are the only derivatives
 that do (`der_unique`), by induction on the tower. The derivation of each level extends the one
-below (`der_log_lift`, `der_exp_lift`). -/
+below (`der_log_lift`, `der_exp_lift`). In the model, `Tower.derivation` gives generator `i` the
+derivative `t.der i` (`derivation_eq_modelDer`). -/
 
 @[expose] public section
 
@@ -127,5 +128,38 @@ theorem Tower.der_exp_lift {ng : ℕ} (t : Tower nc (ng + 1)) (u y : K (nc + (ng
     K.der (t.exp u).der (K.lift y) = K.lift (K.der t.der y) := by
   rw [Tower.der_exp]
   exact K.der_tower_lift _ _ y
+
+open Hex Polynomial in
+/-- **The derivation of a tower in the model is the one of its generators**: through `K.val`,
+`Tower.derivation` gives generator `i` the derivative `t.der i`. The programs and their proofs
+work with `modelDer`. -/
+theorem Tower.derivation_eq_modelDer (k : Type) [Field k] [Algebra (K nc) k] :
+    ∀ {ng : ℕ} (t : Tower nc ng), t.derivation k = modelDer fun i => K.val k (t.der i)
+  | _, .x => by
+    rw [Tower.derivation, Tower.der_x, modelDer_tower]
+    congr 1
+    · ext x
+      rw [modelDer_height_zero]
+      rfl
+    · change (1 : Model k 1) = algebraMap _ _ (polyVal k (DensePoly.C 1))
+      rw [polyVal_C, map_one, C_1, map_one]
+  | _, .log t a => by
+    rw [Tower.derivation, Tower.der_log, modelDer_tower, ← Tower.derivation_eq_modelDer k t]
+    congr 1
+    change _ = algebraMap _ _ (polyVal k (DensePoly.C _))
+    rw [polyVal_C, algebraMap_step_C, map_div₀ (K.val k), K.val_der,
+      ← Tower.derivation_eq_modelDer k t]
+  | _, .exp t u => by
+    rw [Tower.derivation, Tower.der_exp, modelDer_tower, ← Tower.derivation_eq_modelDer k t]
+    congr 1
+    change _ = algebraMap _ _ (polyVal k (DensePoly.monomial 1 _))
+    rw [polyVal_monomial, ← C_mul_X_eq_monomial, map_mul, algebraMap_step_C, K.val_der,
+      ← Tower.derivation_eq_modelDer k t]
+
+/-- Admissibility in terms of the derivatives of the generators. -/
+theorem Tower.admissible_iff_modelDer (k : Type) [Field k] [Algebra (K nc) k] {ng : ℕ}
+    (t : Tower nc ng) :
+    Admissible k t ↔ ConstantsAre k (modelDer fun i => K.val k (t.der i)) := by
+  rw [Admissible, Tower.derivation_eq_modelDer]
 
 end SympyProofs.Calculus.RischExpLog
