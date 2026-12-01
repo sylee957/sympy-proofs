@@ -1,12 +1,13 @@
 module
 
-public import SympyProofs.Calculus.RischExpLog.Level.Program
+public import SympyProofs.Calculus.RischExpLog.Tower.Program
 public import SympyProofs.Calculus.RischExpLog.Monomial.Tower
-import all SympyProofs.Calculus.RischExpLog.Level.Program
+import all SympyProofs.Calculus.RischExpLog.Tower.Program
 
 /-! The derivatives `Tower.der t` of the generators of a tower `t`. Its body is `@[no_expose]`:
 other components see `Tower.der` only through this file, which sees the body with `import all`.
-Its equations are `der_x`, `der_log` and `der_exp`.
+Its equations are `der_x`, `der_log` and `der_exp`, and `derArray` holds the same derivatives
+(`derArray_getD`, `derArray_fn`).
 
 By its property, generator by generator: `x′ = 1`; a logarithm `θ = log a` has `θ′ = a′ / a`
 and an exponential `θ = exp u` has `θ′ = u′ θ`, with `a′` and `u′` in the field below; and the
@@ -19,6 +20,26 @@ below (`der_log_lift`, `der_exp_lift`). -/
 namespace SympyProofs.Calculus.RischExpLog
 
 variable {nc : ℕ}
+
+theorem getD_ofFn {α : Type} {m : ℕ} (f : Fin m → α) (i : Fin m) (d : α) :
+    (Array.ofFn f).getD i d = f i := by
+  simp [Array.getD]
+
+/-- `derArray` holds the derivatives of the generators. -/
+theorem Tower.derArray_getD : ∀ {n : ℕ} (t : Tower nc n) (i : Fin n),
+    t.derArray.getD i 0 = t.der i
+  | _, .x, i => by
+    rw [Tower.derArray, getD_ofFn]
+    rfl
+  | _, .log t a, i | _, .exp t a, i => by
+    have h : (fun i : Fin _ => t.derArray.getD i 0) = t.der := funext (Tower.derArray_getD t)
+    simp only [Tower.derArray]
+    rw [h, getD_ofFn]
+    rfl
+
+theorem Tower.derArray_fn {n : ℕ} (t : Tower nc n) :
+    (fun i : Fin n => t.derArray.getD i 0) = t.der :=
+  funext (Tower.derArray_getD t)
 
 /-- The derivatives of the generators of `x`: `x′ = 1` over the constants. -/
 theorem Tower.der_x : (Tower.x : Tower nc 1).der = (Monomial.prim (1 : K nc)).tower Fin.elim0 := by

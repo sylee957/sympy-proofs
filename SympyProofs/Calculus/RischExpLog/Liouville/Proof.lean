@@ -237,7 +237,7 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [IsAlgClosed k]
 /-- **No elementary antiderivative.** In an admissible tower over an algebraically closed `k`,
 after `nonelementary` the integrand has no antiderivative in any elementary extension of the
 model: it would have a Liouville form in the model, by Liouville's theorem. -/
-theorem Tower.no_elementary_antiderivative (t : Tower nc n) (hk : Admissible k t.der)
+theorem Tower.no_elementary_antiderivative (t : Tower nc n) (hk : Admissible k t)
     {f : K (nc + n)} (h : t.integrate f = .nonelementary) [Differential (Model k n)]
     (hD : (Differential.deriv : Derivation ℤ (Model k n) (Model k n)) =
       modelDer fun i => K.val k (t.der i))

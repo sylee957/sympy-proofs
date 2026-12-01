@@ -6,7 +6,7 @@ public import SympyProofs.Calculus.RischExpLog.Admissible.Proof
 public import SympyProofs.Calculus.RischExpLog.ParamRde.Proof
 public import SympyProofs.Calculus.RischExpLog.Primitive.Proof
 public import SympyProofs.Calculus.RischExpLog.Hyperexp.Proof
-import all SympyProofs.Calculus.RischExpLog.Level.Program
+public import SympyProofs.Calculus.RischExpLog.Tower.Proof
 
 /-! The induction on the height: every level of an admissible tower meets its specification.
 
@@ -28,25 +28,6 @@ open Polynomial
 section Derivatives
 
 variable {nc n : ℕ}
-
-theorem getD_ofFn {α : Type} {m : ℕ} (f : Fin m → α) (i : Fin m) (d : α) :
-    (Array.ofFn f).getD i d = f i := by
-  simp [Array.getD]
-
-/-- `derArray` holds the derivatives of the generators. -/
-theorem Tower.derArray_getD : ∀ {n : ℕ} (t : Tower nc n) (i : Fin n),
-    t.derArray.getD i 0 = t.der i
-  | _, .x, i => by
-    rw [Tower.derArray, getD_ofFn]
-    rfl
-  | _, .log t a, i | _, .exp t a, i => by
-    have h : (fun i : Fin _ => t.derArray.getD i 0) = t.der := funext (Tower.derArray_getD t)
-    simp only [Tower.derArray]
-    rw [h, getD_ofFn]
-    rfl
-
-theorem Tower.derArray_fn (t : Tower nc n) : (fun i : Fin n => t.derArray.getD i 0) = t.der :=
-  funext (Tower.derArray_getD t)
 
 theorem Tower.level_log (t : Tower nc (n + 1)) (a : K (nc + (n + 1))) :
     (t.log a).level = Level.step t.level.below t.der (.prim (K.der t.der a / a)) (some a) := by
@@ -148,23 +129,30 @@ variable [IsAlgClosed k]
 
 /-- **The induction.** Every level of an admissible tower meets its specification: the level
 below does, and an admissible step adds no constants. At `log a` the argument is nonzero. -/
-theorem Tower.level_spec : ∀ {n : ℕ} (t : Tower nc n), Admissible k t.der → t.level.Spec k t.der
-  | _, .x, hk => Level.step_spec k (Level.base_spec k Fin.elim0) hk
+theorem Tower.level_spec : ∀ {n : ℕ} (t : Tower nc n), Admissible k t → t.level.Spec k t.der
+  | _, .x, hk => by
+    unfold Admissible at hk
+    rw [Tower.der_x] at hk ⊢
+    exact Level.step_spec k (Level.base_spec k Fin.elim0) hk
       (fun p ls => Below.base_logExact k Fin.elim0 p ls) (fun _ _ => Or.inl rfl)
       (fun _ h => by cases h)
   | _, .log t a, hk => by
+    unfold Admissible at hk
+    rw [Tower.der_log] at hk
     have hL := Tower.level_spec t
       (constantsAre_of_admissible t.der (.prim (K.der t.der a / a)) k hk)
     have ha : a ≠ 0 := log_arg_ne_zero k hk
-    rw [Tower.level_log]
+    rw [Tower.level_log, Tower.der_log]
     refine Level.step_spec k hL hk ⟨ha, by rw [div_mul_cancel₀ _ ha]⟩ (fun w₀ hw₀ => ?_)
       (fun w₀ hw₀ => by cases hw₀)
     simp only [Monomial.prim.injEq] at hw₀
     exact Or.inr ⟨a, ha, by rw [← hw₀, div_mul_cancel₀ _ ha]⟩
   | _, .exp t u, hk => by
+    unfold Admissible at hk
+    rw [Tower.der_exp] at hk
     have hL := Tower.level_spec t
       (constantsAre_of_admissible t.der (.hexp (K.der t.der u)) k hk)
-    rw [Tower.level_exp]
+    rw [Tower.level_exp, Tower.der_exp]
     exact Level.step_spec k hL hk ⟨u, rfl⟩ (fun w₀ hw₀ => by cases hw₀)
       (fun w₀ hw₀ => ⟨u, Monomial.hexp.inj hw₀⟩)
 
@@ -178,12 +166,17 @@ variable {nc n : ℕ}
 theorem Tower.integrate_check :
     ∀ {n : ℕ} (t : Tower nc n) {f : K (nc + n)} {e : Elementary (nc + n)},
       t.integrate f = .elementary e → e.deriv (K.der t.der) = some f
-  | _, .x, _, _, h => Level.step_integrate_sound h
+  | _, .x, _, _, h => by
+    simp only [Tower.integrate, Tower.level, Level.x] at h
+    rw [Tower.der_x]
+    exact Level.step_integrate_sound h
   | _, .log _ _, _, _, h => by
     simp only [Tower.integrate, Tower.level_log] at h
+    rw [Tower.der_log]
     exact Level.step_integrate_sound h
   | _, .exp _ _, _, _, h => by
     simp only [Tower.integrate, Tower.level_exp] at h
+    rw [Tower.der_exp]
     exact Level.step_integrate_sound h
 
 variable (k : Type) [Field k] [Algebra (K nc) k] [IsAlgClosed k]
@@ -191,7 +184,7 @@ variable (k : Type) [Field k] [Algebra (K nc) k] [IsAlgClosed k]
 /-- **`integrate_sound`.** In an admissible tower over an algebraically closed `k`, an elementary
 answer `v + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` is an antiderivative: with `α` over the roots of each
 `Rⱼ`, all in `k`, its derivative is the integrand, and no `Sⱼ(α)` vanishes. -/
-theorem Tower.integrate_sound (t : Tower nc n) (hk : Admissible k t.der)
+theorem Tower.integrate_sound (t : Tower nc n) (hk : Admissible k t)
     {f : K (nc + n)} {e : Elementary (nc + n)} (h : t.integrate f = .elementary e) :
     K.val k f = modelDer (fun i => K.val k (t.der i)) (K.val k e.rational) +
         (e.logs.map fun l => logSumAt k t.der l.1 l.2).sum ∧
@@ -201,7 +194,7 @@ theorem Tower.integrate_sound (t : Tower nc n) (hk : Admissible k t.der)
 
 /-- In an admissible tower over an algebraically closed `k`, an elementary answer is a Liouville
 form of the integrand. -/
-theorem Tower.integrate_hasLiouvilleForm (t : Tower nc n) (hk : Admissible k t.der)
+theorem Tower.integrate_hasLiouvilleForm (t : Tower nc n) (hk : Admissible k t)
     {f : K (nc + n)}
     {e : Elementary (nc + n)} (h : t.integrate f = .elementary e) :
     HasLiouvilleForm (modelDer fun i => K.val k (t.der i)) (K.val k f) :=
@@ -209,14 +202,14 @@ theorem Tower.integrate_hasLiouvilleForm (t : Tower nc n) (hk : Admissible k t.d
 
 /-- **`integrate_complete`.** In an admissible tower over an algebraically closed `k`,
 `nonelementary` means that the integrand has no Liouville form in the model. -/
-theorem Tower.integrate_complete (t : Tower nc n) (hk : Admissible k t.der) {f : K (nc + n)}
+theorem Tower.integrate_complete (t : Tower nc n) (hk : Admissible k t) {f : K (nc + n)}
     (h : t.integrate f = .nonelementary) :
     ¬ HasLiouvilleForm (modelDer fun i => K.val k (t.der i)) (K.val k f) :=
   (Tower.level_spec k t hk).integrate_complete h
 
 /-- **`solve_spec`.** In an admissible tower over an algebraically closed `k`, `solve` describes
 exactly the solutions `(y, c)` of `y′ + f y = Σⱼ cⱼ gⱼ` in the model. -/
-theorem Tower.solve_spec (t : Tower nc n) (hk : Admissible k t.der) (f : K (nc + n))
+theorem Tower.solve_spec (t : Tower nc n) (hk : Admissible k t) (f : K (nc + n))
     (gs : List (K (nc + n))) : (t.solve f gs).Exact k t.der f gs :=
   (Tower.level_spec k t hk).solve_exact f gs
 
@@ -224,10 +217,10 @@ theorem Tower.solve_spec (t : Tower nc n) (hk : Admissible k t.der) (f : K (nc +
 of `t` is exact, so is the check of the step. -/
 theorem admissible_and_iff {t : Tower nc (n + 1)} (m : Monomial (K (nc + (n + 1))))
     (hm : ∀ w₀, m = .hexp w₀ → ∃ u, K.der t.der u = w₀)
-    (ht : t.admissible = true ↔ Admissible k t.der) :
+    (ht : t.admissible = true ↔ Admissible k t) :
     (t.admissible && stepAdmissible t.level.below m) = true ↔
       ConstantsAre k (modelDer fun i => K.val k (n := n + 1 + 1) (m.tower t.der i)) := by
-  have hstep : ∀ hk1 : Admissible k t.der, stepAdmissible t.level.below m = true ↔
+  have hstep : ∀ hk1 : Admissible k t, stepAdmissible t.level.below m = true ↔
       ConstantsAre k (modelDer fun i => K.val k (n := n + 1 + 1) (m.tower t.der i)) :=
     fun hk1 => stepAdmissible_iff k t.der m (Tower.level_spec k t hk1) hk1 hm
   rw [Bool.and_eq_true]
@@ -241,18 +234,23 @@ theorem admissible_and_iff {t : Tower nc (n + 1)} (m : Monomial (K (nc + (n + 1)
 /-- **The check of a tower.** A tower is admissible over an algebraically closed `k`, its
 constants exactly `k`, exactly when no step adds constants by its check from the level below. -/
 theorem Tower.admissible_iff : ∀ {n : ℕ} (t : Tower nc n), t.admissible = true
-    ↔ Admissible k t.der
-  | _, .x => stepAdmissible_iff k Fin.elim0 (.prim 1) (Level.base_spec k Fin.elim0)
+    ↔ Admissible k t
+  | _, .x => by
+    unfold Admissible
+    rw [Tower.der_x]
+    exact stepAdmissible_iff k Fin.elim0 (.prim 1) (Level.base_spec k Fin.elim0)
       (constantsAre_height_zero k _) (fun _ h => by cases h)
   | _, .log t a => by
-    rw [Tower.admissible_log]
+    unfold Admissible
+    rw [Tower.admissible_log, Tower.der_log]
     exact admissible_and_iff k _ (fun _ h => by cases h) (Tower.admissible_iff t)
   | _, .exp t u => by
-    rw [Tower.admissible_exp]
+    unfold Admissible
+    rw [Tower.admissible_exp, Tower.der_exp]
     exact admissible_and_iff k _ (fun _ h => ⟨u, Monomial.hexp.inj h⟩) (Tower.admissible_iff t)
 
 /-- `x` over the constants is admissible: `y′ = 1` has no solution at the constants. -/
-theorem Tower.admissible_x : Admissible k (Tower.x : Tower nc 1).der := by
+theorem Tower.admissible_x : Admissible k (Tower.x : Tower nc 1) := by
   refine (Tower.admissible_iff k Tower.x).mp ?_
   change stepAdmissible (Level.base : Level nc nc).below (.prim 1) = true
   simp only [stepAdmissible, Option.isNone_iff_eq_none]

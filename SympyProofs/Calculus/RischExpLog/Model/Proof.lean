@@ -7,6 +7,7 @@ public import Mathlib.Algebra.MvPolynomial.PDeriv
 public import Mathlib.FieldTheory.Differential.Basic
 public import Mathlib.RingTheory.Derivation.MapCoeffs
 public import Mathlib.RingTheory.Localization.Integral
+public import SympyProofs.Calculus.RischExpLog.Tower.Program
 
 /-! The model of a tower over a field `k` of constants.
 
@@ -454,12 +455,12 @@ theorem HasLiouvilleForm.eq_zero (hD : ∀ x, D x = 0) {f : F} (hf : HasLiouvill
 
 end Forms
 
-/-- Derivation data `v` is admissible over `k` when the constants of the model are exactly `k`.
-The generators are transcendental over the field below by construction: they are independent
-variables. -/
-def Admissible {nc : ℕ} (k : Type) [Field k] [Algebra (K nc) k] {n : ℕ}
-    (v : Fin n → K (nc + n)) : Prop :=
-  ConstantsAre k (modelDer fun i => K.val k (v i))
+/-- A tower `t` is admissible over `k` when the constants of its field over `k` are exactly `k`:
+`ConstantsAre k D` for the derivation `D` of the tower, so every `x` with `D x = 0` comes from
+`k`. The generators are transcendental over the field below by construction: they are
+independent variables. -/
+def Admissible {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (t : Tower nc n) : Prop :=
+  ConstantsAre k (modelDer fun i => K.val k (t.der i))
 
 section StepDer
 
