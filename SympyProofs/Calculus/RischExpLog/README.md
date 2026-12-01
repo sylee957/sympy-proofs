@@ -436,10 +436,9 @@ derived from `solve` meet the specifications that the integration steps assume.
   * Step theorems are stated for any field of fractions `L` of `F[X]`.
   * `stepVal` reads `K.stepHom` in the model, so `split f` describes `val f`.
 * **Admissible towers.** The generators are independent variables, so each is transcendental
-  over the field below. The model of a tower `t` over `k`, `t.ModelField k`, is `Model k n` as a
-  differential field with the derivation of the tower, and `t` is admissible over `k`,
-  `Admissible k t`, when it adds no constants: `Differential.ContainConstants k (t.ModelField k)`,
-  as at height `0`. A Boolean check is proved equivalent, one step at a
+  over the field below. The derivation of a tower `t`, read in its model over `k`, is
+  `t.derivation k`, and `t` is admissible over `k`, `Admissible k t`, when it adds no constants:
+  `ConstantsAre k (t.derivation k)`, as at height `0`. A Boolean check is proved equivalent, one step at a
   time, when the constants below are `k` and the level below meets its specification: a
   primitive `θ′ = w` is admissible exactly when `w` is not a derivative below, that is when
   `risch 0 w` fails, and `exp u` exactly when `logRelations ⟨0, [u′], [], [[]]⟩ = some [0]`.
@@ -488,8 +487,9 @@ supplies the algebraic step (`isLiouville_of_finiteDimensional`) and the composi
   each adding no constants.
 * `IsElementary.hasLiouvilleForm`: an element of `F` with an antiderivative in an elementary
   extension has a Liouville form over `F`.
-* `Tower.no_elementary_antiderivative`: after `t.integrate f = .nonelementary`, `t.val k f` has
-  no antiderivative in any elementary extension of the model `t.ModelField k`.
+* `Tower.no_elementary_antiderivative`: after `t.integrate f = .nonelementary`, `val f` has no
+  antiderivative in any elementary extension of `Model k n`, made a differential field by the
+  derivation of the tower.
 
 ## Layout
 
@@ -525,7 +525,7 @@ that imports little: `Model/Proof.lean` defines `Admissible k t` for the towers 
 | `Eval/` | `K.splitValue`, an element at an integer in the newest generator from `split`; `Frac.valueNewest`, the same on a representative, `P(t) / Q(t)` when `Q(t) ≠ 0` and no value when only `Q(t)` vanishes | the elements `x` with `x ε(D) = ε(N)` for `D(t) ≠ 0`, for an injective `ε : F[X] →+* L`, form a subring on which `N(t) / D(t)` is a ring homomorphism; the value from `split` is that value; on a representative it is the value from `split`, so it lifts to `K.valueNewest` |
 | `Gcd/` | `toMonic`, a polynomial over a field divided by its leading coefficient; `gcdMonic`, Euclid's algorithm with monic remainders | the divisors of `gcdMonic p q` are the common divisors of `p` and `q`, since each step multiplies the divisor by a nonzero constant and reduces modulo it, and `q.size + 1` steps suffice; so it is associated with Mathlib's gcd |
 | `Constants/` | the value of a row at a vector; the natural roots of a polynomial over `ℚ`: the root of a linear one, or those below the bound at which its leading term dominates, found by doubling | the rational value of a constant of `K 0`; an integer vector from a rational one by a common denominator; the natural roots over `ℚ` are exact, since no root reaches a bound at which the leading term dominates |
-| `Model/` | none | `Model k n` and `modelDer`, the one derivation that vanishes on `k` and sends generator `i` to `w i` (`ModelDerSpec`, `modelDer_unique`), defined by choice from the construction `extendFrac` of `mkDerivation`; `K.val` and `val_der`, the step in the model (`stepDer`, `stepVal`), the model of a tower of `Tower/` as a differential field (`Tower.ModelField`, with `Tower.val`) and its admissibility, Mathlib's `ContainConstants` (`Admissible k t`), Liouville forms |
+| `Model/` | none | `Model k n` and `modelDer`, the one derivation that vanishes on `k` and sends generator `i` to `w i` (`ModelDerSpec`, `modelDer_unique`), defined by choice from the construction `extendFrac` of `mkDerivation`; `K.val` and `val_der`, the step in the model (`stepDer`, `stepVal`), the derivation of a tower of `Tower/` in the model (`Tower.derivation`) and its admissibility (`Admissible k t`), Liouville forms |
 | `Monomial/` | the newest generator as a primitive or hyperexponential monomial, the derivatives `tower` of the generators of `F(θ)`, the derivation `polyD` of `F[θ]` | `polyD` is the derivation of the tower on polynomials in `θ`; in `Tower.lean`, the interface of the derivatives `tower` of the generators of `F(θ)`, whose body is `@[no_expose]`: `θ′` for `θ` and the lift of `v i` below it (`tower_zero`, `tower_succ`); in the model their derivation is the step derivation with `θ′` (`modelDer_tower`), so it restricts to the one of `F` (`K.der_tower_lift`); `tower` gives `θ′` for `θ` and its derivation extends the one of `F` (`TowerSpec`), and it is the only one (`tower_unique`) |
 | `Tower/` | `Tower`: `x`, then logarithms `log a` and exponentials `exp u`; the derivatives of the generators `Tower.der`, whose body is `@[no_expose]`, and `Tower.derArray` computing each once | `derArray` holds the derivatives; the interface of `Tower.der`: its equations (`Tower.der_x`, `Tower.der_log`, `Tower.der_exp`), and its property, generator by generator: `x′ = 1`, `(log a)′ = a′ / a` and `(exp u)′ = u′ exp u` with `a′` and `u′` in the field below, and the generators below keep their derivatives (`Tower.DerSpec`); it is the only one (`Tower.der_unique`), and the derivation of each level extends the one below (`Tower.der_log_lift`, `Tower.der_exp_lift`) |
 | `Hermite/` | the canonical representation, Yun's squarefree factorization, Hermite reduction; Bézout steps from Hex's extended Euclidean algorithm with monic remainders; every exact division and the simplicity of the result checked | `f = D g + h + r` for every result, with the special part of degree below `k`; the canonical representation has a proper normal part; when every squarefree normal polynomial is coprime to its derivative, as in an admissible tower, the checks pass and `hermiteReduce` never fails |

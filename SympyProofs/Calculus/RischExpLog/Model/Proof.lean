@@ -518,51 +518,21 @@ theorem HasLiouvilleForm.eq_zero (hD : ∀ x, D x = 0) {f : F} (hf : HasLiouvill
 
 end Forms
 
-section TowerModel
+section TowerDer
 
-/-- The model of a tower `t` over `k`: the rational functions over `k` in its generators, a
-differential field with the derivation of the tower. -/
-def Tower.ModelField {nc n : ℕ} (k : Type) [Field k] (_t : Tower nc n) : Type :=
-  SympyProofs.Calculus.RischExpLog.Model k n
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
-variable {nc n : ℕ} (k : Type) [Field k] (t : Tower nc n)
+/-- The derivation of the field of a tower `t`, read in its model over `k`: generator `i` has the
+derivative `t.der i`, and `k` has derivative `0`. -/
+noncomputable def Tower.derivation (t : Tower nc n) : Derivation ℤ (Model k n) (Model k n) :=
+  modelDer fun i => K.val k (t.der i)
 
-noncomputable instance : Field (t.ModelField k) := inferInstanceAs (Field (Model k n))
-
-noncomputable instance : Algebra k (t.ModelField k) := inferInstanceAs (Algebra k (Model k n))
-
-/-- The derivation of the tower in its model: generator `i` has the derivative `t.der i`, read
-over `k`. -/
-noncomputable instance [Algebra (K nc) k] : Differential (t.ModelField k) :=
-  ⟨modelDer fun i => K.val k (t.der i)⟩
-
-/-- The field of the tower in its model over `k`. -/
-noncomputable def Tower.val [Algebra (K nc) k] (t : Tower nc n) : K (nc + n) →+* t.ModelField k :=
-  K.val k
-
-/-- A tower `t` is admissible over `k` when its model adds no constants: the constants of
-`t.ModelField k` are exactly `k`. The generators are transcendental over the field below by
+/-- A tower `t` is admissible over `k` when its derivation adds no constants: the constants of its
+field over `k` are exactly `k`. The generators are transcendental over the field below by
 construction: they are independent variables. -/
-def Admissible [Algebra (K nc) k] (t : Tower nc n) : Prop :=
-  Differential.ContainConstants k (t.ModelField k)
+def Admissible (t : Tower nc n) : Prop := ConstantsAre k (t.derivation k)
 
-variable {k t} [Algebra (K nc) k]
-
-/-- Admissibility in the form of the step lemmas: the derivation of the tower, read over `k`, has
-the constants `k`. -/
-theorem admissible_iff_constantsAre :
-    Admissible k t ↔ ConstantsAre k (modelDer fun i => K.val k (t.der i)) :=
-  ⟨fun h _ hx => h.mem_range_of_deriv_eq_zero hx, fun h => ⟨fun hx => h _ hx⟩⟩
-
-theorem Admissible.constantsAre (h : Admissible k t) :
-    ConstantsAre k (modelDer fun i => K.val k (t.der i)) :=
-  admissible_iff_constantsAre.mp h
-
-theorem admissible_of_constantsAre (h : ConstantsAre k (modelDer fun i => K.val k (t.der i))) :
-    Admissible k t :=
-  admissible_iff_constantsAre.mpr h
-
-end TowerModel
+end TowerDer
 
 section StepDer
 
