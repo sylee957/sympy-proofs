@@ -2,7 +2,7 @@
 
 A verified decision procedure for elementary integration in towers of logarithms and
 exponentials over a general field of constants. Polynomial arithmetic and its theory come from
-[Hex](https://github.com/leanprover/hex). Nothing is imported from `Calculus/Antiderivative`.
+[Hex](https://github.com/leanprover/hex).
 
 A tower is `x, t₁, …, tₙ` with `x′ = 1`. Each `tᵢ` is either `log aᵢ`, with
 `tᵢ′ = aᵢ′ / aᵢ`, or `exp uᵢ`, with `tᵢ′ = uᵢ′ · tᵢ`, where `aᵢ, uᵢ ∈ Kᵢ₋₁`. For `f ∈ Kₙ`,
