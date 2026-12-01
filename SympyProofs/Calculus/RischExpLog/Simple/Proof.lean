@@ -184,7 +184,7 @@ variable (k : Type) [Field k] [Algebra (K nc) k] (w : Fin n → K (nc + n))
 `toZPoly G m` at `z = α` is `evθ α G`, a polynomial in `θ` over the model. -/
 theorem eval_toZPoly {G : DensePoly (DensePoly (K (nc + n)))} {m : ℕ}
     (hG : ∀ i, (Bridge.toPolynomial (G.coeff i)).degree < m) (α : Model k n) :
-    (zVal k (n' := n + 1) (toZPoly G m)).eval (liftModel α) =
+    (polyVal k (n := n + 1) (toZPoly G m)).eval (liftModel α) =
       algebraMap (Model k n)[X] (Model k (n + 1)) (evθ k α G) := by
   set B : ℕ → (Model k n)[X] := fun l =>
     (Bridge.toPolynomial (DensePoly.ofCoeffs (G.toArray.map fun c => c.coeff l))).map
@@ -194,10 +194,10 @@ theorem eval_toZPoly {G : DensePoly (DensePoly (K (nc + n)))} {m : ℕ}
     rw [hB, coeff_map, Bridge.coeff_toPolynomial,
       coeff_ofCoeffs_map (fun c : DensePoly (K (nc + n)) => c.coeff l)
           (DensePoly.coeff_zero l) G i]
-  have hz : zVal k (n' := n + 1) (toZPoly G m) = (∑ l ∈ Finset.range m, monomial l (B l)).map
+  have hz : polyVal k (n := n + 1) (toZPoly G m) = (∑ l ∈ Finset.range m, monomial l (B l)).map
       (algebraMap (Model k n)[X] (Model k (n + 1))) := by
     ext l
-    rw [zVal, coeff_map, Bridge.coeff_toPolynomial, coeff_toZPoly, coeff_map, finsetSum_coeff]
+    rw [polyVal, coeff_map, Bridge.coeff_toPolynomial, coeff_toZPoly, coeff_map, finsetSum_coeff]
     simp only [coeff_monomial_apply, Finset.sum_ite_eq', Finset.mem_range]
     split_ifs with hl
     · rw [coeffZ, K.val_evalGen]
@@ -240,14 +240,14 @@ coefficients. -/
 theorem logDeriv_isSome (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
     {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n + 1)))} (hm : P.leadingCoeff = 1)
     (hc : ∀ j, K.der w (P.coeff j) = 0) (hsize : 1 < P.size)
-    (hS : ∀ α ∈ zRoots k P, (zVal k S).eval (liftModel α) ≠ 0) :
+    (hS : ∀ α ∈ zRoots k P, (polyVal k S).eval (liftModel α) ≠ 0) :
     ∃ Li, logDeriv w m P S = some Li := by
   obtain ⟨hsplit, hmon, -⟩ := roots_of_const k w hk hm hc
-  have hcopM : IsCoprime (zVal k S) (zVal k (liftZ P)) := by
-    rw [zVal_liftZ, (hsplit.map liftModel).eq_prod_roots_of_monic (hmon.map _),
+  have hcopM : IsCoprime (polyVal k S) (polyVal k (liftZ P)) := by
+    rw [polyVal_liftZ, (hsplit.map liftModel).eq_prod_roots_of_monic (hmon.map _),
       hsplit.roots_map_of_injective liftModel.injective]
-    have key : ∀ s : Multiset (Model k n), (∀ α ∈ s, (zVal k S).eval (liftModel α) ≠ 0) →
-        IsCoprime (zVal k S) ((s.map liftModel).map fun a => X - C a).prod := by
+    have key : ∀ s : Multiset (Model k n), (∀ α ∈ s, (polyVal k S).eval (liftModel α) ≠ 0) →
+        IsCoprime (polyVal k S) ((s.map liftModel).map fun a => X - C a).prod := by
       intro s
       induction s using Multiset.induction_on with
       | empty => intro _; simp [isCoprime_one_right]
@@ -302,7 +302,7 @@ theorem logTerms_eq_some (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
       simp at hsize
     obtain ⟨hT, hsz, hlc⟩ := scale_monic hP0
     have hroots : ∀ α ∈ zRoots k (DensePoly.scale P.leadingCoeff⁻¹ P),
-        (zVal k (n' := n + 1) (toZPoly G ((DensePoly.scale P.leadingCoeff⁻¹ P).size - 1))).eval
+        (polyVal k (n := n + 1) (toZPoly G ((DensePoly.scale P.leadingCoeff⁻¹ P).size - 1))).eval
           (liftModel α) ≠ 0 := by
       intro α hα
       rw [eval_toZPoly k (fun i => degree_lt_size_scale hP0 (hdeg i)) α]

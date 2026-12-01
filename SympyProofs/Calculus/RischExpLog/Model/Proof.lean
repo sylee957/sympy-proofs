@@ -3,6 +3,7 @@ module
 public import SympyProofs.Calculus.RischExpLog.Der.Proof
 public import SympyProofs.Calculus.RischExpLog.Step.Proof
 public import SympyProofs.Calculus.RischExpLog.Model.Der
+public import SympyProofs.Calculus.RischExpLog.Model.Forms
 public import Mathlib.Algebra.MvPolynomial.Derivation
 public import Mathlib.Algebra.MvPolynomial.PDeriv
 public import Mathlib.FieldTheory.Differential.Basic
@@ -14,11 +15,12 @@ public import SympyProofs.Calculus.RischExpLog.Tower.Program
 
 * `Model k n` is the field of rational functions in `n` variables over `k`, and `modelDer w` is
   its derivation that vanishes on `k` and sends generator `i` to `w i`, in `Model/Der.lean`.
-* `K.val` maps a tower into the model. It is injective and commutes with `der`.
+* `K.val` maps a tower into the model. It is injective and commutes with `der`. `polyVal` reads a
+  polynomial over the field of a tower in the model, coefficient by coefficient.
 * The step in the model: `Model k (n + 1)` is the field of fractions of `(Model k n)[X]`, with
   `X` the newest generator, and its derivation is `stepDer`, the derivation of `F(θ)` that
   extends the one of `F` by `θ′`. `stepVal` reads `K.stepHom` in the model.
-* Constants and Liouville forms, for the theorems of later stages.
+* Constants, Liouville forms and the meaning of an answer, in `Model/Forms.lean`.
 * The derivation of a tower in the model, `Tower.derivation`, one generator at a time by
   `stepDer`, and its admissibility. -/
 
@@ -192,76 +194,51 @@ theorem K.val_der (v : Fin n → K (nc + n)) (f : K (nc + n)) :
 
 end Val
 
-section Forms
+section PolyVal
 
-variable {F : Type} [Field F]
+open Polynomial
 
-/-- The constants of `D` are exactly `k`: every element with derivative `0` comes from `k`. -/
-def ConstantsAre (k : Type) [Field k] [Algebra k F] (D : Derivation ℤ F F) : Prop :=
-  ∀ x : F, D x = 0 → x ∈ Set.range (algebraMap k F)
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
-/-- A Liouville form of `f` for `D`: `f = Σⱼ cⱼ · D uⱼ / uⱼ + D v`, with constants `cⱼ`. It is the
-form in Mathlib's `IsLiouville`, where `D uⱼ / uⱼ` is `logDeriv uⱼ`. -/
-def HasLiouvilleForm (D : Derivation ℤ F F) (f : F) : Prop :=
-  ∃ (ι : Type) (_ : Fintype ι) (c : ι → F) (_ : ∀ j, D (c j) = 0) (u : ι → F) (v : F),
-    f = ∑ j, c j * (D (u j) / u j) + D v
+/-- A polynomial in the newest generator over `K (nc + n)`, in the model. -/
+noncomputable def polyVal (p : DensePoly (K (nc + n))) : (Model k n)[X] :=
+  (Bridge.toPolynomial p).map (K.val k)
 
-variable {D : Derivation ℤ F F}
+theorem coeff_polyVal (p : DensePoly (K (nc + n))) (i : ℕ) :
+    (polyVal k p).coeff i = K.val k (p.coeff i) := by
+  rw [polyVal, coeff_map, Bridge.coeff_toPolynomial]
 
-theorem HasLiouvilleForm.add {f g : F} (hf : HasLiouvilleForm D f) (hg : HasLiouvilleForm D g) :
-    HasLiouvilleForm D (f + g) := by
-  obtain ⟨ι, _, c, hc, u, v, rfl⟩ := hf
-  obtain ⟨ι', _, c', hc', u', v', rfl⟩ := hg
-  refine ⟨ι ⊕ ι', inferInstance, Sum.elim c c', ?_, Sum.elim u u', v + v', ?_⟩
-  · rintro (j | j)
-    · exact hc j
-    · exact hc' j
-  · rw [Fintype.sum_sum_type, map_add]
-    simp only [Sum.elim_inl, Sum.elim_inr]
-    ring
+theorem polyVal_zero : polyVal k (0 : DensePoly (K (nc + n))) = 0 := by
+  rw [polyVal, Bridge.toPolynomial_zero, Polynomial.map_zero]
 
-theorem HasLiouvilleForm.der (v : F) : HasLiouvilleForm D (D v) :=
-  ⟨Empty, inferInstance, Empty.elim, (·.elim), Empty.elim, v, by simp⟩
+theorem polyVal_one : polyVal k (1 : DensePoly (K (nc + n))) = 1 := by
+  rw [polyVal, Bridge.toPolynomial_one, Polynomial.map_one]
 
-theorem HasLiouvilleForm.zero : HasLiouvilleForm D (0 : F) := by
-  simpa using HasLiouvilleForm.der (D := D) (0 : F)
+theorem polyVal_add (p q : DensePoly (K (nc + n))) : polyVal k (p + q) = polyVal k p
+    + polyVal k q := by
+  rw [polyVal, Bridge.toPolynomial_add, Polynomial.map_add, polyVal, polyVal]
 
-/-- One logarithm `c log u`, with `c` a constant. -/
-theorem HasLiouvilleForm.log {c u : F} (hc : D c = 0) : HasLiouvilleForm D (c * (D u / u)) :=
-  ⟨Unit, inferInstance, fun _ => c, fun _ => hc, fun _ => u, 0, by simp⟩
+theorem polyVal_sub (p q : DensePoly (K (nc + n))) : polyVal k (p - q) = polyVal k p
+    - polyVal k q := by
+  rw [polyVal, Bridge.toPolynomial_sub, Polynomial.map_sub, polyVal, polyVal]
 
-theorem HasLiouvilleForm.multiset_sum (s : Multiset F) (h : ∀ x ∈ s, HasLiouvilleForm D x) :
-    HasLiouvilleForm D s.sum := by
-  induction s using Multiset.induction_on with
-  | empty => simpa using HasLiouvilleForm.zero (D := D)
-  | cons a s ih =>
-    rw [Multiset.sum_cons]
-    exact (h a (Multiset.mem_cons_self a s)).add
-      (ih fun x hx => h x (Multiset.mem_cons_of_mem hx))
+theorem polyVal_mul (p q : DensePoly (K (nc + n))) : polyVal k (p * q) = polyVal k p
+    * polyVal k q := by
+  rw [polyVal, Bridge.toPolynomial_mul, Polynomial.map_mul, polyVal, polyVal]
 
-theorem HasLiouvilleForm.list_sum (l : List F) (h : ∀ x ∈ l, HasLiouvilleForm D x) :
-    HasLiouvilleForm D l.sum := by
-  rw [← Multiset.sum_coe]
-  exact HasLiouvilleForm.multiset_sum _ h
+theorem polyVal_monomial (i : ℕ) (c : K (nc + n)) :
+    polyVal k (DensePoly.monomial i c) = monomial i (K.val k c) := by
+  rw [polyVal, Bridge.toPolynomial_monomial, Polynomial.map_monomial]
 
-theorem HasLiouvilleForm.neg {f : F} (hf : HasLiouvilleForm D f) : HasLiouvilleForm D (-f) := by
-  obtain ⟨ι, _, c, hc, u, v, rfl⟩ := hf
-  refine ⟨ι, inferInstance, fun j => -c j, fun j => by rw [map_neg, hc j, neg_zero], u, -v, ?_⟩
-  rw [map_neg, neg_add, ← Finset.sum_neg_distrib]
-  simp only [neg_mul]
+theorem polyVal_C (c : K (nc + n)) : polyVal k (DensePoly.C c) = C (K.val k c) := by
+  rw [polyVal, Bridge.toPolynomial_C, Polynomial.map_C]
 
-theorem HasLiouvilleForm.sub {f g : F} (hf : HasLiouvilleForm D f) (hg : HasLiouvilleForm D g) :
-    HasLiouvilleForm D (f - g) := by
-  rw [sub_eq_add_neg]
-  exact hf.add hg.neg
+theorem polyVal_derivative (p : DensePoly (K (nc + n))) :
+    polyVal k p.derivative = derivative (polyVal k p) := by
+  rw [polyVal, Bridge.toPolynomial_derivative, ← derivative_map]
+  rfl
 
-/-- For the zero derivation only `0` has a Liouville form. -/
-theorem HasLiouvilleForm.eq_zero (hD : ∀ x, D x = 0) {f : F} (hf : HasLiouvilleForm D f) :
-    f = 0 := by
-  obtain ⟨ι, _, c, -, u, v, rfl⟩ := hf
-  simp [hD]
-
-end Forms
+end PolyVal
 
 section StepDer
 

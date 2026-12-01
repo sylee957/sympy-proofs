@@ -11,8 +11,9 @@ when the constants of the model of `K (nc + n)` are `k`, `Elementary.deriv` give
 
   `D v + Σⱼ Σ_{Rⱼ(α) = 0} α Sⱼ(α)′ / Sⱼ(α)`,
 
-with every residue `α` in `k` and every `Sⱼ(α)` nonzero. An answer that passes the check is
-therefore a Liouville form of the integrand.
+with every residue `α` in `k` and every `Sⱼ(α)` nonzero. Read in the model (`Elementary.toModel`),
+an answer that passes the check integrates the integrand (`Elementary.toModel_integrates`), so it
+is a Liouville form of it.
 
 For completeness the check must pass on the answers a step assembles. `Below.Spec` is the
 specification of the level below. The log terms of the logarithmic part pass the check with the
@@ -30,8 +31,8 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (
 /-- `Σ_{P(β) = 0} β S(β)′ / S(β)` in the model of height `n`, for `P` and `S` over
 `K (nc + n)`. -/
 noncomputable def logSumAt (P S : DensePoly (K (nc + n))) : Model k n :=
-  ((zVal k P).roots.map fun β =>
-    β * modelDer (fun i => K.val k (v i)) ((zVal k S).eval β) / (zVal k S).eval β).sum
+  ((polyVal k P).roots.map fun β =>
+    β * modelDer (fun i => K.val k (v i)) ((polyVal k S).eval β) / (polyVal k S).eval β).sum
 
 /-- What the checks of `logDerivAt` give. -/
 theorem logDerivAt_eq_some {P S : DensePoly (K (nc + n))} {x : K (nc + n)}
@@ -66,18 +67,18 @@ variable [IsAlgClosed k]
 `k` and each `S(β)` nonzero. -/
 theorem logDerivAt_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v i)))
     {P S : DensePoly (K (nc + n))} {x : K (nc + n)} (h : logDerivAt (K.der v) P S = some x) :
-    K.val k x = logSumAt k v P S ∧ ∀ β ∈ (zVal k P).roots,
-      β ∈ Set.range (algebraMap k (Model k n)) ∧ (zVal k S).eval β ≠ 0 := by
+    K.val k x = logSumAt k v P S ∧ ∀ β ∈ (polyVal k P).roots,
+      β ∈ Set.range (algebraMap k (Model k n)) ∧ (polyVal k S).eval β ≠ 0 := by
   obtain ⟨hsize, hlc, hc, Sinv, hinv, rfl⟩ := logDerivAt_eq_some v h
   obtain ⟨hsplit, hmon, hroots⟩ := roots_of_const k v hk hlc hc
-  change (zVal k P).Splits at hsplit
-  change (zVal k P).Monic at hmon
-  change ∀ α ∈ (zVal k P).roots, α ∈ Set.range (algebraMap k (Model k n)) at hroots
+  change (polyVal k P).Splits at hsplit
+  change (polyVal k P).Monic at hmon
+  change ∀ α ∈ (polyVal k P).roots, α ∈ Set.range (algebraMap k (Model k n)) at hroots
   have hPm : (Bridge.toPolynomial P).Monic := by
     rw [Monic, Bridge.leadingCoeff_toPolynomial, hlc]
-  have hone : ∀ β ∈ (zVal k P).roots, (zVal k S).eval β * (zVal k Sinv).eval β = 1 := by
+  have hone : ∀ β ∈ (polyVal k P).roots, (polyVal k S).eval β * (polyVal k Sinv).eval β = 1 := by
     intro β hβ
-    have hroot : (zVal k P).eval β = 0 := (mem_roots hmon.ne_zero).mp hβ
+    have hroot : (polyVal k P).eval β = 0 := (mem_roots hmon.ne_zero).mp hβ
     have hmod : Bridge.toPolynomial (S * Sinv) % Bridge.toPolynomial P = 1 := by
       rw [← Bridge.toPolynomial_mod, hinv, Bridge.toPolynomial_one]
     have hdm := EuclideanDomain.mod_add_div (Bridge.toPolynomial (S * Sinv))
@@ -86,15 +87,15 @@ theorem logDerivAt_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v i)))
     have h2 := congrArg (fun q => (q.map (K.val k)).eval β) hdm
     simp only [Polynomial.map_add, Polynomial.map_one, Polynomial.map_mul, eval_add, eval_one,
       eval_mul] at h2
-    change 1 + (zVal k P).eval _ * _ = (zVal k (S * Sinv)).eval _ at h2
-    rw [hroot, zero_mul, add_zero, zVal_mul, eval_mul] at h2
+    change 1 + (polyVal k P).eval _ * _ = (polyVal k (S * Sinv)).eval _ at h2
+    rw [hroot, zero_mul, add_zero, polyVal_mul, eval_mul] at h2
     exact h2.symm
   refine ⟨?_, fun β hβ => ⟨hroots β hβ, fun h0 => by simpa [h0] using hone β hβ⟩⟩
-  have hsz : (zVal k P).natDegree - 1 = P.size - 2 := by
-    rw [zVal, natDegree_map, natDegree_toPolynomial_eq (by omega)]
+  have hsz : (polyVal k P).natDegree - 1 = P.size - 2 := by
+    rw [polyVal, natDegree_map, natDegree_toPolynomial_eq (by omega)]
     omega
-  rw [← Bridge.coeff_toPolynomial, ← coeff_map, ← zVal, zVal_mod k hPm, zVal_mul, zVal_mul,
-    zVal_mul, zVal_monomial_one, zVal_derCoeffs, zVal_derivative, ← hsz,
+  rw [← Bridge.coeff_toPolynomial, ← coeff_map, ← polyVal, polyVal_modByMonic k hPm, polyVal_mul,
+    polyVal_mul, polyVal_mul, polyVal_X, polyVal_derCoeffs, polyVal_derivative, ← hsz,
     ← sum_roots_eval_eq_coeff hsplit hmon, logSumAt]
   congr 1
   refine Multiset.map_congr rfl fun β hβ => ?_
@@ -111,8 +112,8 @@ theorem logsDeriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v i))) :
     ∀ (ts : List (DensePoly (K (nc + n)) × DensePoly (K (nc + n)))) (x : K (nc + n)),
       logsDeriv (K.der v) ts = some x →
         K.val k x = (ts.map fun t => logSumAt k v t.1 t.2).sum ∧
-        ∀ t ∈ ts, ∀ β ∈ (zVal k t.1).roots,
-          β ∈ Set.range (algebraMap k (Model k n)) ∧ (zVal k t.2).eval β ≠ 0 := by
+        ∀ t ∈ ts, ∀ β ∈ (polyVal k t.1).roots,
+          β ∈ Set.range (algebraMap k (Model k n)) ∧ (polyVal k t.2).eval β ≠ 0 := by
   intro ts
   induction ts with
   | nil =>
@@ -142,8 +143,8 @@ theorem Elementary.deriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v
     {e : Elementary (nc + n)} {x : K (nc + n)} (h : e.deriv (K.der v) = some x) :
     K.val k x = modelDer (fun i => K.val k (v i)) (K.val k e.rational) +
         (e.logs.map fun t => logSumAt k v t.1 t.2).sum ∧
-      ∀ t ∈ e.logs, ∀ β ∈ (zVal k t.1).roots,
-        β ∈ Set.range (algebraMap k (Model k n)) ∧ (zVal k t.2).eval β ≠ 0 := by
+      ∀ t ∈ e.logs, ∀ β ∈ (polyVal k t.1).roots,
+        β ∈ Set.range (algebraMap k (Model k n)) ∧ (polyVal k t.2).eval β ≠ 0 := by
   unfold Elementary.deriv at h
   split at h
   · rename_i y hy
@@ -153,19 +154,30 @@ theorem Elementary.deriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v
     exact ⟨by rw [map_add, K.val_der, hv], hr⟩
   · exact absurd h (by simp)
 
+/-- An answer `v + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` read in the model over `k`. -/
+noncomputable def Elementary.toModel (e : Elementary (nc + n)) : ElementaryForm (Model k n) where
+  rational := K.val k e.rational
+  logs := e.logs.map fun l => (polyVal k l.1, polyVal k l.2)
+
+/-- **An answer that passes the check integrates the integrand**, in the model. -/
+theorem Elementary.toModel_integrates (hk : ConstantsAre k (modelDer fun i => K.val k (v i)))
+    {e : Elementary (nc + n)} {x : K (nc + n)} (h : e.deriv (K.der v) = some x) :
+    (e.toModel k).Integrates (modelDer fun i => K.val k (v i)) (K.val k x) := by
+  obtain ⟨hv, hr⟩ := Elementary.deriv_spec k v hk h
+  refine ⟨fun l hl β hβ => ?_, fun l hl β hβ => ?_, ?_⟩
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hl
+    obtain ⟨⟨a, rfl⟩, -⟩ := hr t ht β hβ
+    exact modelDer_const _ a
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hl
+    exact (hr t ht β hβ).2
+  · rw [hv, ElementaryForm.deriv, Elementary.toModel, List.map_map]
+    rfl
+
 /-- An answer that passes the check is a Liouville form of the integrand. -/
 theorem Elementary.hasLiouvilleForm (hk : ConstantsAre k (modelDer fun i => K.val k (v i)))
     {e : Elementary (nc + n)} {f : K (nc + n)} (h : e.deriv (K.der v) = some f) :
-    HasLiouvilleForm (modelDer fun i => K.val k (v i)) (K.val k f) := by
-  obtain ⟨hv, hr⟩ := Elementary.deriv_spec k v hk h
-  rw [hv]
-  refine (HasLiouvilleForm.der _).add (HasLiouvilleForm.list_sum _ fun x hx => ?_)
-  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
-  refine HasLiouvilleForm.multiset_sum _ fun y hy => ?_
-  obtain ⟨β, hβ, rfl⟩ := Multiset.mem_map.mp hy
-  obtain ⟨⟨a, rfl⟩, -⟩ := hr t ht _ hβ
-  rw [mul_div_assoc]
-  exact HasLiouvilleForm.log (modelDer_const _ a)
+    HasLiouvilleForm (modelDer fun i => K.val k (v i)) (K.val k f) :=
+  (Elementary.toModel_integrates k v hk h).hasLiouvilleForm
 
 end Deriv
 
@@ -429,12 +441,12 @@ theorem logSumAt_lift (hk0 : ConstantsAre k (modelDer fun i => K.val k (v i)))
     logSumAt k (n := n + 1) (m.tower v) (liftZ P) (liftZ S) = liftModel (logSumAt k v P S) := by
   obtain ⟨hsplit, -, -⟩ := roots_of_const k v hk0 hlc hc
   unfold logSumAt
-  rw [zVal_liftZ k P, hsplit.roots_map_of_injective liftModel.injective, Multiset.map_map,
+  rw [polyVal_liftZ k P, hsplit.roots_map_of_injective liftModel.injective, Multiset.map_map,
     map_multiset_sum, Multiset.map_map]
   congr 1
   refine Multiset.map_congr rfl fun β _ => ?_
   simp only [Function.comp_apply]
-  rw [zVal_liftZ k S, eval_map, eval₂_at_apply, modelDer_tower_liftModel, map_div₀, map_mul]
+  rw [polyVal_liftZ k S, eval_map, eval₂_at_apply, modelDer_tower_liftModel, map_div₀, map_mul]
   rfl
 
 /-- A log term from below passes the check once lifted, with the lifted value. -/

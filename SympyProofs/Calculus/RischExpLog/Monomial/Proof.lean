@@ -32,39 +32,6 @@ section PolyVal
 
 variable (k : Type) [Field k] [Algebra (K nc) k]
 
-/-- A polynomial in the newest generator over `K (nc + n)`, in the model. -/
-noncomputable def polyVal (p : DensePoly (K (nc + n))) : (Model k n)[X] :=
-  (Bridge.toPolynomial p).map (K.val k)
-
-theorem coeff_polyVal (p : DensePoly (K (nc + n))) (i : ℕ) :
-    (polyVal k p).coeff i = K.val k (p.coeff i) := by
-  rw [polyVal, coeff_map, Bridge.coeff_toPolynomial]
-
-theorem polyVal_zero : polyVal k (0 : DensePoly (K (nc + n))) = 0 := by
-  rw [polyVal, Bridge.toPolynomial_zero, Polynomial.map_zero]
-
-theorem polyVal_one : polyVal k (1 : DensePoly (K (nc + n))) = 1 := by
-  rw [polyVal, Bridge.toPolynomial_one, Polynomial.map_one]
-
-theorem polyVal_add (p q : DensePoly (K (nc + n))) : polyVal k (p + q) = polyVal k p
-    + polyVal k q := by
-  rw [polyVal, Bridge.toPolynomial_add, Polynomial.map_add, polyVal, polyVal]
-
-theorem polyVal_sub (p q : DensePoly (K (nc + n))) : polyVal k (p - q) = polyVal k p
-    - polyVal k q := by
-  rw [polyVal, Bridge.toPolynomial_sub, Polynomial.map_sub, polyVal, polyVal]
-
-theorem polyVal_mul (p q : DensePoly (K (nc + n))) : polyVal k (p * q) = polyVal k p
-    * polyVal k q := by
-  rw [polyVal, Bridge.toPolynomial_mul, Polynomial.map_mul, polyVal, polyVal]
-
-theorem polyVal_monomial (i : ℕ) (c : K (nc + n)) :
-    polyVal k (DensePoly.monomial i c) = monomial i (K.val k c) := by
-  rw [polyVal, Bridge.toPolynomial_monomial, Polynomial.map_monomial]
-
-theorem polyVal_C (c : K (nc + n)) : polyVal k (DensePoly.C c) = C (K.val k c) := by
-  rw [polyVal, Bridge.toPolynomial_C, Polynomial.map_C]
-
 theorem K.val_evalGen_polyVal (p : DensePoly (K (nc + n))) :
     K.val k (n := n + 1) (K.evalGen p) = algebraMap (Model k n)[X] (Model k (n + 1))
         (polyVal k p) :=

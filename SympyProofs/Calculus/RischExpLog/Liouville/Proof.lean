@@ -16,8 +16,8 @@ public import Mathlib.FieldTheory.Differential.Liouville
   (`isLiouville_of_finiteDimensional`), and Liouville extensions compose (`IsLiouville.trans`).
   So an element with an antiderivative in an elementary extension has a Liouville form over the
   field.
-* **After `nonelementary`.** In an admissible tower the integrand has no Liouville form in the
-  model, so no antiderivative in any elementary extension of it. -/
+* **After `nonelementary`.** An element with no Liouville form has no antiderivative in any
+  elementary extension: `Tower.no_elementary_antiderivative` in `Main.lean`. -/
 
 @[expose] public section
 
@@ -226,29 +226,5 @@ theorem IsElementary.hasLiouvilleForm [CharZero F] {E : Type} [Field E] [Differe
   exact ⟨ι₀, inferInstance, c₀, hc₀, u₀, v₀, h₀⟩
 
 end Elementary
-
-section Tower
-
-open Differential
-
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [IsAlgClosed k]
-
-/-- **No elementary antiderivative.** In an admissible tower over an algebraically closed `k`,
-after `nonelementary` the integrand has no antiderivative in any elementary extension of the
-model, made a differential field by the derivation of the tower: it would have a Liouville form
-in the model, by Liouville's theorem. -/
-theorem Tower.no_elementary_antiderivative (t : Tower nc n) (hk : Admissible k t)
-    {f : K (nc + n)} (h : t.integrate f = .nonelementary) [Differential (Model k n)]
-    (hD : (Differential.deriv : Derivation ℤ (Model k n) (Model k n)) = t.derivation k)
-    {E : Type} [Field E] [Differential E] [Algebra (Model k n) E]
-    (hE : IsElementary (Model k n) E) (y : E) : y′ ≠ algebraMap (Model k n) E (K.val k f) := by
-  intro hy
-  have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
-  have hLF := hE.hasLiouvilleForm hy
-  rw [hD] at hLF
-  exact Tower.integrate_complete k t hk h hLF
-
-end Tower
 
 end SympyProofs.Calculus.RischExpLog

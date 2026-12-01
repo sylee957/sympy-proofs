@@ -103,10 +103,6 @@ section Spec
 variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (w : Fin n → K (nc + n))
       (m : Monomial (K (nc + n)))
 
-/-- A polynomial in `z` over `K (nc + n')`, in the model. -/
-noncomputable def zVal {n' : ℕ} (S : DensePoly (K (nc + n'))) : (Model k n')[X] :=
-  (Bridge.toPolynomial S).map (K.val k)
-
 /-- The roots of a polynomial in `z` over `F`, in the model of height `n`. -/
 noncomputable def zRoots (P : DensePoly (K (nc + n))) : Multiset (Model k n) :=
   ((Bridge.toPolynomial P).map (K.val k)).roots
@@ -115,35 +111,32 @@ noncomputable def zRoots (P : DensePoly (K (nc + n))) : Multiset (Model k n) :=
 noncomputable def logSum (P : DensePoly (K (nc + n))) (S : DensePoly (K (nc + (n + 1)))) :
     Model k (n + 1) :=
   ((zRoots k P).map fun α => liftModel α *
-    modelDer (fun i => K.val k (n := n + 1) (m.tower w i)) ((zVal k S).eval (liftModel α)) /
-      (zVal k S).eval (liftModel α)).sum
+    modelDer (fun i => K.val k (n := n + 1) (m.tower w i)) ((polyVal k S).eval (liftModel α)) /
+      (polyVal k S).eval (liftModel α)).sum
 
 theorem toPolynomial_liftZ (P : DensePoly (K (nc + n))) :
     Bridge.toPolynomial (liftZ P) = (Bridge.toPolynomial P).map K.liftHom := by
   rw [← Bridge.toPolynomial_ofCoeffs_map]
   rfl
 
-theorem zVal_liftZ (P : DensePoly (K (nc + n))) :
-    zVal k (n' := n + 1) (liftZ P) = ((Bridge.toPolynomial P).map (K.val k)).map liftModel := by
-  rw [zVal, toPolynomial_liftZ, Polynomial.map_map, Polynomial.map_map]
+theorem polyVal_liftZ (P : DensePoly (K (nc + n))) :
+    polyVal k (n := n + 1) (liftZ P) = ((Bridge.toPolynomial P).map (K.val k)).map liftModel := by
+  rw [polyVal, toPolynomial_liftZ, Polynomial.map_map, Polynomial.map_map]
   congr 1
   ext x
   exact K.val_lift k x
 
-theorem zVal_derCoeffs {n' : ℕ} (v : Fin n' → K (nc + n')) (S : DensePoly (K (nc + n'))) :
-    zVal k (DensePoly.ofCoeffs (S.toArray.map (K.der v))) =
-      coeffDer (modelDer fun i => K.val k (v i)) (zVal k S) := by
+theorem polyVal_derCoeffs {n' : ℕ} (v : Fin n' → K (nc + n')) (S : DensePoly (K (nc + n'))) :
+    polyVal k (DensePoly.ofCoeffs (S.toArray.map (K.der v))) =
+      coeffDer (modelDer fun i => K.val k (v i)) (polyVal k S) := by
   ext l
-  rw [zVal, coeff_map, Bridge.coeff_toPolynomial_ofCoeffs_map _ (K.der_zero _), coeff_coeffDer,
-    zVal, coeff_map, K.val_der]
+  rw [polyVal, coeff_map, Bridge.coeff_toPolynomial_ofCoeffs_map _ (K.der_zero _), coeff_coeffDer,
+    polyVal, coeff_map, K.val_der]
 
-theorem zVal_mul {n' : ℕ} (A B : DensePoly (K (nc + n'))) : zVal k (A * B) = zVal k A
-    * zVal k B := by
-  rw [zVal, Bridge.toPolynomial_mul, Polynomial.map_mul, zVal, zVal]
-
-theorem zVal_mod {n' : ℕ} {A B : DensePoly (K (nc + n'))} (hB : (Bridge.toPolynomial B).Monic) :
-    zVal k (A % B) = zVal k A %ₘ zVal k B := by
-  rw [zVal, Bridge.toPolynomial_mod, ← modByMonic_eq_mod _ hB, map_modByMonic _ hB, zVal, zVal]
+theorem polyVal_modByMonic {n' : ℕ} {A B : DensePoly (K (nc + n'))}
+    (hB : (Bridge.toPolynomial B).Monic) : polyVal k (A % B) = polyVal k A %ₘ polyVal k B := by
+  rw [polyVal, Bridge.toPolynomial_mod, ← modByMonic_eq_mod _ hB, map_modByMonic _ hB, polyVal,
+    polyVal]
 
 /-- What the checks of `logDeriv` give: an inverse of `S` modulo `P`, and the value. -/
 theorem logDeriv_eq_some {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n + 1)))}
@@ -161,13 +154,9 @@ theorem logDeriv_eq_some {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n
       simp only [Option.some.injEq] at h
       exact ⟨_, by simpa using hinv, h.symm⟩
 
-theorem zVal_monomial_one {n' : ℕ} : zVal k (DensePoly.monomial 1 (1 : K (nc + n'))) = X := by
-  rw [zVal, Bridge.toPolynomial_monomial, Polynomial.map_monomial, map_one,
+theorem polyVal_X {n' : ℕ} : polyVal k (DensePoly.monomial 1 (1 : K (nc + n'))) = X := by
+  rw [polyVal, Bridge.toPolynomial_monomial, Polynomial.map_monomial, map_one,
     Polynomial.monomial_one_one_eq_X]
-
-theorem zVal_derivative {n' : ℕ} (A : DensePoly (K (nc + n'))) :
-    zVal k A.derivative = derivative (zVal k A) := by
-  rw [zVal, Bridge.toPolynomial_derivative, ← Polynomial.derivative_map, zVal]
 
 /-- The degree of a nonzero dense polynomial is its size minus one. -/
 theorem natDegree_toPolynomial_eq {F : Type} [Field F] [DecidableEq F] {P : DensePoly F}
@@ -211,24 +200,24 @@ theorem logDeriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
     {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n + 1)))} {Li : K (nc + (n + 1))}
     (h : logDeriv w m P S = some Li) (hm : P.leadingCoeff = 1)
     (hc : ∀ j, K.der w (P.coeff j) = 0) (hsize : 1 < P.size) :
-    K.val k Li = logSum k w m P S ∧ ∀ α ∈ zRoots k P, (zVal k S).eval (liftModel α) ≠ 0 := by
+    K.val k Li = logSum k w m P S ∧ ∀ α ∈ zRoots k P, (polyVal k S).eval (liftModel α) ≠ 0 := by
   obtain ⟨hsplit, hmon, hroots⟩ := roots_of_const k w hk hm hc
   obtain ⟨Sinv, hinv, rfl⟩ := logDeriv_eq_some w m h
   have hPm : (Bridge.toPolynomial (liftZ P)).Monic := by
     rw [toPolynomial_liftZ]
     exact Monic.map _ (by rw [Monic, Bridge.leadingCoeff_toPolynomial, hm])
-  have hPz := zVal_liftZ k P
-  have hPzm : (zVal k (n' := n + 1) (liftZ P)).Monic := by rw [hPz]; exact hmon.map _
-  have hPzs : (zVal k (n' := n + 1) (liftZ P)).Splits := by rw [hPz]; exact hsplit.map _
-  have hPzroots : (zVal k (n' := n + 1) (liftZ P)).roots = (zRoots k P).map liftModel := by
+  have hPz := polyVal_liftZ k P
+  have hPzm : (polyVal k (n := n + 1) (liftZ P)).Monic := by rw [hPz]; exact hmon.map _
+  have hPzs : (polyVal k (n := n + 1) (liftZ P)).Splits := by rw [hPz]; exact hsplit.map _
+  have hPzroots : (polyVal k (n := n + 1) (liftZ P)).roots = (zRoots k P).map liftModel := by
     rw [hPz, zRoots, hsplit.roots_map_of_injective liftModel.injective]
   have hone : ∀ α ∈ zRoots k P,
-      (zVal k S).eval (liftModel α) * (zVal k Sinv).eval (liftModel α) = 1 := by
+      (polyVal k S).eval (liftModel α) * (polyVal k Sinv).eval (liftModel α) = 1 := by
     intro α hα
-    have hβ : liftModel α ∈ (zVal k (n' := n + 1) (liftZ P)).roots := by
+    have hβ : liftModel α ∈ (polyVal k (n := n + 1) (liftZ P)).roots := by
       rw [hPzroots]
       exact Multiset.mem_map_of_mem _ hα
-    have hroot : (zVal k (n' := n + 1) (liftZ P)).eval (liftModel α) = 0 :=
+    have hroot : (polyVal k (n := n + 1) (liftZ P)).eval (liftModel α) = 0 :=
         (mem_roots hPzm.ne_zero).mp hβ
     have hmod : Bridge.toPolynomial (S * Sinv) % Bridge.toPolynomial (liftZ P) = 1 := by
       rw [← Bridge.toPolynomial_mod, hinv, Bridge.toPolynomial_one]
@@ -238,16 +227,16 @@ theorem logDeriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
     have h2 := congrArg (fun q => (q.map (K.val k)).eval (liftModel α)) hdm
     simp only [Polynomial.map_add, Polynomial.map_one, Polynomial.map_mul, eval_add, eval_one,
       eval_mul] at h2
-    change 1 + (zVal k (n' := n + 1) (liftZ P)).eval _ * _ = (zVal k (S * Sinv)).eval _ at h2
-    rw [hroot, zero_mul, add_zero, zVal_mul, eval_mul] at h2
+    change 1 + (polyVal k (n := n + 1) (liftZ P)).eval _ * _ = (polyVal k (S * Sinv)).eval _ at h2
+    rw [hroot, zero_mul, add_zero, polyVal_mul, eval_mul] at h2
     exact h2.symm
   refine ⟨?_, fun α hα h0 => by simpa [h0] using hone α hα⟩
-  have hsz : (zVal k (n' := n + 1) (liftZ P)).natDegree - 1 = P.size - 2 := by
+  have hsz : (polyVal k (n := n + 1) (liftZ P)).natDegree - 1 = P.size - 2 := by
     rw [hPz, natDegree_map, natDegree_map, natDegree_toPolynomial_eq (by omega)]
     omega
-  rw [← Bridge.coeff_toPolynomial, ← coeff_map, ← zVal, zVal_mod k (n' := n + 1) hPm, zVal_mul,
-      zVal_mul,
-    zVal_mul, zVal_monomial_one, zVal_derCoeffs, zVal_derivative, ← hsz,
+  rw [← Bridge.coeff_toPolynomial, ← coeff_map, ← polyVal, polyVal_modByMonic k (n' := n + 1) hPm,
+      polyVal_mul, polyVal_mul,
+    polyVal_mul, polyVal_X, polyVal_derCoeffs, polyVal_derivative, ← hsz,
     ← sum_roots_eval_eq_coeff hPzs hPzm, hPzroots, Multiset.map_map, logSum]
   congr 1
   refine Multiset.map_congr rfl fun α hα => ?_
@@ -291,7 +280,7 @@ theorem logTerms_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i))) :
       logTerms w m ps = some (ts, L) →
         K.val k L = (ts.map fun t => logSum k w m t.1 t.2).sum ∧
         ∀ t ∈ ts, ∀ α ∈ zRoots k t.1, α ∈ Set.range (algebraMap k (Model k n)) ∧
-          (zVal k (n' := n + 1) t.2).eval (liftModel α) ≠ 0 := by
+          (polyVal k (n := n + 1) t.2).eval (liftModel α) ≠ 0 := by
   intro ps
   induction ps with
   | nil =>
@@ -347,7 +336,7 @@ theorem logPartWith_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
     K.join a d = K.evalGen lp.poly + lp.deriv ∧
       K.val k (n := n + 1) lp.deriv = (lp.terms.map fun t => logSum k w m t.1 t.2).sum ∧
       ∀ t ∈ lp.terms, ∀ α ∈ zRoots k t.1, α ∈ Set.range (algebraMap k (Model k n)) ∧
-        (zVal k (n' := n + 1) t.2).eval (liftModel α) ≠ 0 := by
+        (polyVal k (n := n + 1) t.2).eval (liftModel α) ≠ 0 := by
   unfold logPartWith at h
   dsimp only at h
   split at h
@@ -423,7 +412,7 @@ theorem logPart_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i))) {nc
     K.join a d = K.evalGen lp.poly + lp.deriv ∧
       K.val k (n := n + 1) lp.deriv = (lp.terms.map fun t => logSum k w m t.1 t.2).sum ∧
       ∀ t ∈ lp.terms, ∀ α ∈ zRoots k t.1, α ∈ Set.range (algebraMap k (Model k n)) ∧
-        (zVal k (n' := n + 1) t.2).eval (liftModel α) ≠ 0 := by
+        (polyVal k (n := n + 1) t.2).eval (liftModel α) ≠ 0 := by
   rcases logPart_found_cases w m h with ⟨rfl, rfl⟩ | ⟨r, hr⟩
   · refine ⟨?_, by simp, by simp⟩
     simp [K.join, K.evalGen_zero]

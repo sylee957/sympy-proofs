@@ -396,11 +396,6 @@ open Hex
 theorem polyVal_ne_zero {p : DensePoly (K (nc + n))} (hp : p ≠ 0) : polyVal k p ≠ 0 :=
   Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hp)
 
-theorem polyVal_derivative (p : DensePoly (K (nc + n))) :
-    polyVal k p.derivative = derivative (polyVal k p) := by
-  rw [polyVal, Bridge.toPolynomial_derivative, ← derivative_map]
-  rfl
-
 theorem polyVal_mod (p q : DensePoly (K (nc + n))) :
     polyVal k (p % q) = polyVal k p % polyVal k q := by
   rw [polyVal, Bridge.toPolynomial_mod, Polynomial.map_mod, polyVal, polyVal]

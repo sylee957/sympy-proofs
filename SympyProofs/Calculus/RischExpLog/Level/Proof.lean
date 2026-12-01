@@ -15,9 +15,10 @@ public import SympyProofs.Calculus.RischExpLog.Tower.Proof
 * **One step.** When the level below meets its specification and the step adds no constants,
   integration, `solve` and `logRelations` at the step meet theirs, by the theorems of each step.
   At `log a` the argument is nonzero, since `log 0` would add the constant `θ` with `θ′ = 0`.
-* **The tower.** Soundness of integration needs nothing of the levels below: an answer has passed
-  the check of its derivative. Completeness, `solve` and the check of admissibility follow from
-  the specifications, by induction on the tower. -/
+* **The tower.** An answer of integration has passed the check of its derivative, whatever the
+  tower (`Tower.integrate_check`). Completeness, `solve` and the check of admissibility follow
+  from the specifications, by induction on the tower. The theorems of the integrator, stated
+  from these, are in `Main.lean`. -/
 
 @[expose] public section
 
@@ -180,43 +181,6 @@ theorem Tower.integrate_check :
     exact Level.step_integrate_sound h
 
 variable (k : Type) [Field k] [Algebra (K nc) k] [IsAlgClosed k]
-
-/-- **`integrate_sound`.** In an admissible tower over an algebraically closed `k`, an elementary
-answer `v + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` is an antiderivative: with `α` over the roots of each
-`Rⱼ`, all in `k`, its derivative is the integrand, and no `Sⱼ(α)` vanishes. -/
-theorem Tower.integrate_sound (t : Tower nc n) (hk : Admissible k t)
-    {f : K (nc + n)} {e : Elementary (nc + n)} (h : t.integrate f = .elementary e) :
-    K.val k f = t.derivation k (K.val k e.rational) +
-        (e.logs.map fun l => logSumAt k t.der l.1 l.2).sum ∧
-      ∀ l ∈ e.logs, ∀ β ∈ (zVal k l.1).roots,
-        β ∈ Set.range (algebraMap k (Model k n)) ∧ (zVal k l.2).eval β ≠ 0 := by
-  rw [Tower.derivation_eq_modelDer]
-  exact Elementary.deriv_spec k t.der ((Tower.admissible_iff_modelDer k t).mp hk)
-    (Tower.integrate_check t h)
-
-/-- In an admissible tower over an algebraically closed `k`, an elementary answer is a Liouville
-form of the integrand. -/
-theorem Tower.integrate_hasLiouvilleForm (t : Tower nc n) (hk : Admissible k t)
-    {f : K (nc + n)}
-    {e : Elementary (nc + n)} (h : t.integrate f = .elementary e) :
-    HasLiouvilleForm (t.derivation k) (K.val k f) := by
-  rw [Tower.derivation_eq_modelDer]
-  exact Elementary.hasLiouvilleForm k t.der ((Tower.admissible_iff_modelDer k t).mp hk)
-    (Tower.integrate_check t h)
-
-/-- **`integrate_complete`.** In an admissible tower over an algebraically closed `k`,
-`nonelementary` means that the integrand has no Liouville form in the model. -/
-theorem Tower.integrate_complete (t : Tower nc n) (hk : Admissible k t) {f : K (nc + n)}
-    (h : t.integrate f = .nonelementary) :
-    ¬ HasLiouvilleForm (t.derivation k) (K.val k f) := by
-  rw [Tower.derivation_eq_modelDer]
-  exact (Tower.level_spec k t hk).integrate_complete h
-
-/-- **`solve_spec`.** In an admissible tower over an algebraically closed `k`, `solve` describes
-exactly the solutions `(y, c)` of `y′ + f y = Σⱼ cⱼ gⱼ` in the model. -/
-theorem Tower.solve_spec (t : Tower nc n) (hk : Admissible k t) (f : K (nc + n))
-    (gs : List (K (nc + n))) : (t.solve f gs).Exact k t.der f gs :=
-  (Tower.level_spec k t hk).solve_exact f gs
 
 /-- One step of the check, for the monomial `m` of the newest generator over `t`: when the check
 of `t` is exact, so is the check of the step. -/
