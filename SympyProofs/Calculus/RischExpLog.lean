@@ -23,9 +23,11 @@ public import SympyProofs.Calculus.RischExpLog.LogRelations.Proof
 public import SympyProofs.Calculus.RischExpLog.LogResidue.Proof
 public import SympyProofs.Calculus.RischExpLog.LogStep.Proof
 public import SympyProofs.Calculus.RischExpLog.Modular.Proof
-public import SympyProofs.Calculus.RischExpLog.Model.Der
+public import SympyProofs.Calculus.RischExpLog.Model.ExtendFrac
+public import SympyProofs.Calculus.RischExpLog.Model.ModelDer
 public import SympyProofs.Calculus.RischExpLog.Model.Forms
 public import SympyProofs.Calculus.RischExpLog.Model.Proof
+public import SympyProofs.Calculus.RischExpLog.Model.StepDer
 public import SympyProofs.Calculus.RischExpLog.Monomial.Tower
 public import SympyProofs.Calculus.RischExpLog.Normal.Proof
 public import SympyProofs.Calculus.RischExpLog.ParamRde.Proof

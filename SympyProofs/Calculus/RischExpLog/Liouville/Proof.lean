@@ -90,7 +90,7 @@ theorem isLiouville_of_transcendental [CharZero F] [ContainConstants F K] {θ : 
     exact ⟨r, s, hrs⟩
   have hD : (Differential.deriv : Derivation ℤ K K) =
       stepDer (Differential.deriv : Derivation ℤ F F) (algebraMap F[X] K t) := by
-    refine stepDer_unique (fun a => ?_) ?_
+    refine stepDer_unique ⟨fun a => ?_, ?_⟩
     · rw [halg, halg, aeval_C, aeval_C, deriv_algebraMap]
     · rw [halg, halg, aeval_X, ht]
   have hc : NoNewConstants F

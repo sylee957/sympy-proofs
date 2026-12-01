@@ -2,7 +2,8 @@ module
 
 public import SympyProofs.Calculus.RischExpLog.Der.Proof
 public import SympyProofs.Calculus.RischExpLog.Step.Proof
-public import SympyProofs.Calculus.RischExpLog.Model.Der
+public import SympyProofs.Calculus.RischExpLog.Model.ModelDer
+public import SympyProofs.Calculus.RischExpLog.Model.StepDer
 public import SympyProofs.Calculus.RischExpLog.Model.Forms
 public import Mathlib.Algebra.MvPolynomial.Derivation
 public import Mathlib.Algebra.MvPolynomial.PDeriv
@@ -14,12 +15,12 @@ public import SympyProofs.Calculus.RischExpLog.Tower.Program
 /-! The model of a tower over a field `k` of constants.
 
 * `Model k n` is the field of rational functions in `n` variables over `k`, and `modelDer w` is
-  its derivation that vanishes on `k` and sends generator `i` to `w i`, in `Model/Der.lean`.
+  its derivation that vanishes on `k` and sends generator `i` to `w i`, in `Model/ModelDer.lean`.
 * `K.val` maps a tower into the model. It is injective and commutes with `der`. `polyVal` reads a
   polynomial over the field of a tower in the model, coefficient by coefficient.
 * The step in the model: `Model k (n + 1)` is the field of fractions of `(Model k n)[X]`, with
   `X` the newest generator, and its derivation is `stepDer`, the derivation of `F(θ)` that
-  extends the one of `F` by `θ′`. `stepVal` reads `K.stepHom` in the model.
+  extends the one of `F` by `θ′`, in `Model/StepDer.lean`. `stepVal` reads `K.stepHom` in the model.
 * Constants, Liouville forms and the meaning of an answer, in `Model/Forms.lean`.
 * The derivation of a tower in the model, `Tower.derivation`, one generator at a time by
   `stepDer`, and its admissibility. -/
@@ -239,83 +240,6 @@ theorem polyVal_derivative (p : DensePoly (K (nc + n))) :
   rfl
 
 end PolyVal
-
-section StepDer
-
-open Polynomial
-
-variable {F L : Type} [Field F] [Field L] [Algebra F[X] L]
-
-/-- The derivation of `F[X]` that applies `D` to the coefficients. -/
-noncomputable def coeffDer (D : Derivation ℤ F F) : Derivation ℤ F[X] F[X] :=
-  letI : Differential F := ⟨D⟩
-  Differential.mapCoeffs
-
-theorem coeffDer_C (D : Derivation ℤ F F) (a : F) : coeffDer D (C a) = C (D a) := by
-  let _ : Differential F := ⟨D⟩
-  exact Differential.mapCoeffs_C a
-
-theorem coeffDer_X (D : Derivation ℤ F F) : coeffDer D (X : F[X]) = 0 := by
-  let _ : Differential F := ⟨D⟩
-  exact Differential.mapCoeffs_X
-
-theorem coeff_coeffDer (D : Derivation ℤ F F) (p : F[X]) (i : ℕ) :
-    (coeffDer D p).coeff i = D (p.coeff i) := by
-  let _ : Differential F := ⟨D⟩
-  exact Differential.coeff_mapCoeffs p i
-
-/-- The derivation of `F[X]` into `L` that applies `D` to the coefficients and sends `X` to
-`θ'`. -/
-noncomputable def polyStepDer (D : Derivation ℤ F F) (θ' : L) : Derivation ℤ F[X] L :=
-  Derivation.mk' (AddMonoidHom.mk'
-    (fun p => algebraMap F[X] L (coeffDer D p) + algebraMap F[X] L (derivative p) * θ')
-    fun p q => by simp only [map_add, add_mul]; ring).toIntLinearMap fun p q => by
-    simp only [AddMonoidHom.coe_toIntLinearMap, AddMonoidHom.mk'_apply, Derivation.leibniz,
-      smul_eq_mul, derivative_mul, map_add, map_mul, Algebra.smul_def]
-    ring
-
-theorem polyStepDer_apply (D : Derivation ℤ F F) (θ' : L) (p : F[X]) :
-    polyStepDer D θ' p =
-      algebraMap F[X] L (coeffDer D p) + algebraMap F[X] L (derivative p) * θ' :=
-  rfl
-
-variable [IsFractionRing F[X] L]
-
-/-- The derivation of `F(θ)`, a field of fractions `L` of `F[X]`, that extends `D` and sends `θ`
-to `θ'`. -/
-noncomputable def stepDer (D : Derivation ℤ F F) (θ' : L) : Derivation ℤ L L :=
-  extendFrac (polyStepDer D θ')
-
-theorem stepDer_algebraMap (D : Derivation ℤ F F) (θ' : L) (p : F[X]) :
-    stepDer D θ' (algebraMap F[X] L p) =
-      algebraMap F[X] L (coeffDer D p) + algebraMap F[X] L (derivative p) * θ' :=
-  extendFrac_algebraMap _ p
-
-/-- `stepDer D θ'` extends `D`. -/
-theorem stepDer_C (D : Derivation ℤ F F) (θ' : L) (a : F) :
-    stepDer D θ' (algebraMap F[X] L (C a)) = algebraMap F[X] L (C (D a)) := by
-  rw [stepDer_algebraMap, coeffDer_C, derivative_C, map_zero, zero_mul, add_zero]
-
-/-- `stepDer D θ'` sends `θ` to `θ'`. -/
-theorem stepDer_X (D : Derivation ℤ F F) (θ' : L) : stepDer D θ' (algebraMap F[X] L X) = θ' := by
-  rw [stepDer_algebraMap, coeffDer_X, derivative_X, map_zero, map_one, one_mul, zero_add]
-
-/-- **`stepDer` is unique.** A derivation of `L` that extends `D` and sends `θ` to `θ'` is
-`stepDer D θ'`: it agrees with it on `F[X]`, by induction. -/
-theorem stepDer_unique {D : Derivation ℤ F F} {θ' : L} {D' : Derivation ℤ L L}
-    (hC : ∀ a : F, D' (algebraMap F[X] L (C a)) = algebraMap F[X] L (C (D a)))
-    (hX : D' (algebraMap F[X] L X) = θ') : D' = stepDer D θ' := by
-  refine extendFrac_unique _ D' fun p => ?_
-  induction p using Polynomial.induction_on with
-  | C a => rw [hC, polyStepDer_apply, coeffDer_C, derivative_C, map_zero, zero_mul, add_zero]
-  | add p q hp hq => rw [map_add, map_add, hp, hq, map_add]
-  | monomial m a hm =>
-    have hθ : polyStepDer D θ' X = θ' := by
-      rw [polyStepDer_apply, coeffDer_X, derivative_X, map_zero, map_one, one_mul, zero_add]
-    rw [show C a * X ^ (m + 1) = C a * X ^ m * X by ring, map_mul, Derivation.leibniz D',
-      leibniz_algebraMap (polyStepDer D θ'), hm, hX, hθ, smul_eq_mul, smul_eq_mul]
-
-end StepDer
 
 section StepModel
 
@@ -678,12 +602,12 @@ theorem Tower.derivation_unique
       (hx (Tower.derivation_spec k).x_const (Tower.derivation_spec k).x_der).symm
   | _, .log t a => by
     rw [Tower.derivation, ← Tower.derivation_unique h t]
-    refine stepDer_unique (fun z => ?_) ?_
+    refine stepDer_unique ⟨fun z => ?_, ?_⟩
     · rw [algebraMap_step_C, algebraMap_step_C, h.log_below]
     · rw [h.log_der]
   | _, .exp t u => by
     rw [Tower.derivation, ← Tower.derivation_unique h t]
-    refine stepDer_unique (fun z => ?_) ?_
+    refine stepDer_unique ⟨fun z => ?_, ?_⟩
     · rw [algebraMap_step_C, algebraMap_step_C, h.exp_below]
     · rw [h.exp_der]
 

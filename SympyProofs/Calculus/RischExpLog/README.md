@@ -451,8 +451,8 @@ derived from `solve` meet the specifications that the integration steps assume.
   only candidates. Completeness assumes its specifications.
 * **Derivations.** Derivations are over `ℤ`, with the `ℤ`-algebra structure of the field, as
   in Mathlib's `Differential`.
-  * A derivation of a field of fractions is built by the quotient rule, from an additive map
-    with the Leibniz rule.
+  * A derivation of a field of fractions is built by the quotient rule, from a derivation of
+    the ring (`extendFrac`).
   * `Model` is a definition rather than an abbreviation of `FractionRing`. Otherwise the
     `ℤ`-algebra of `FractionRing` would compete with the field's.
   * For the same reason, no derivation is taken on `RatFunc`.
@@ -512,8 +512,8 @@ Each component is a directory with two files.
   to it from representatives, and an instance with laws.
 
 A component may split its proofs by topic into further files beside `Proof.lean`, such as
-`Field/Lift.lean`, `Der/Spec.lean`, `Step/EvalGen.lean`, `Model/Der.lean`, `Model/Forms.lean`
-and `Monomial/Tower.lean`.
+`Field/Lift.lean`, `Der/Spec.lean`, `Step/EvalGen.lean`, `Model/ExtendFrac.lean`,
+`Model/ModelDer.lean`, `Model/StepDer.lean`, `Model/Forms.lean` and `Monomial/Tower.lean`.
 
 `Main.lean`, beside the components, states the theorems of the integrator, each proved in a few
 lines from the components. What they use is in `Model/Forms.lean`, `Model/Proof.lean` and
@@ -522,8 +522,8 @@ lines from the components. What they use is in `Model/Forms.lean`, `Model/Proof.
 A program whose code is a choice of implementation is `@[no_expose]`, such as `K.lift`, `K.der`,
 `evalGen`, `Monomial.tower` and `Tower.der`. Other
 components see its type and its characterization, and only the proofs of its component see its
-body, through `import all`. `modelDer`, defined by choice from its specification, is `@[no_expose]` as
-well: other files use the specification.
+body, through `import all`. `modelDer` and `stepDer` are `@[no_expose]` as well: their bodies
+are constructions, and other files use their specifications.
 
 A program may use what an earlier `Proof.lean` defines. The quotient rule in
 `Der/Program.lean`, for example, computes in the field `K n`. A proof may use a later program
@@ -541,7 +541,7 @@ that imports little: `Model/Proof.lean` defines `Admissible k t` for the towers 
 | `Eval/` | `K.splitValue`, an element at an integer in the newest generator from `split`; `Frac.valueNewest`, the same on a representative, `P(t) / Q(t)` when `Q(t) ≠ 0` and no value when only `Q(t)` vanishes | the elements `x` with `x ε(D) = ε(N)` for `D(t) ≠ 0`, for an injective `ε : F[X] →+* L`, form a subring on which `N(t) / D(t)` is a ring homomorphism; the value from `split` is that value; on a representative it is the value from `split`, so it lifts to `K.valueNewest` |
 | `Gcd/` | `toMonic`, a polynomial over a field divided by its leading coefficient; `gcdMonic`, Euclid's algorithm with monic remainders | the divisors of `gcdMonic p q` are the common divisors of `p` and `q`, since each step multiplies the divisor by a nonzero constant and reduces modulo it, and `q.size + 1` steps suffice; so it is associated with Mathlib's gcd |
 | `Constants/` | the value of a row at a vector; the natural roots of a polynomial over `ℚ`: the root of a linear one, or those below the bound at which its leading term dominates, found by doubling | the rational value of a constant of `K 0`; an integer vector from a rational one by a common denominator; the natural roots over `ℚ` are exact, since no root reaches a bound at which the leading term dominates |
-| `Model/` | none | `Model k n`; in `Der.lean`, `modelDer`, the one derivation that vanishes on `k` and sends generator `i` to `w i` (`ModelDerSpec`, `modelDer_unique`), defined by choice from the construction `extendFrac` of `mkDerivation`; `K.val` and `val_der`, the step in the model (`stepDer`, `stepVal`), the derivation of a tower of `Tower/` in the model (`Tower.derivation`), one generator at a time by `stepDer`, and by its property, level by level: `k` has derivative `0` and `x′ = 1`, `(log a)′ = a′ / a` and `(exp u)′ = u′ exp u`, and each level extends the one below (`Tower.DerivationSpec`); it is the only one (`Tower.derivation_unique`, by `stepDer_unique`: a derivation of `F(θ)` is fixed by its values on `F` and at `θ`); its admissibility (`Admissible k t`); `polyVal`, a polynomial over the field of a tower read in the model; in `Forms.lean`, for any field with a derivation: `ConstantsAre`, Liouville forms (`HasLiouvilleForm`), and elementary forms `v + Σⱼ Σ_{Rⱼ(β) = 0} β log Sⱼ(β)` with `Integrates`, which gives a Liouville form |
+| `Model/` | none | `Model k n`; in `ExtendFrac.lean`, the extension of a derivation of a domain to its field of fractions by the quotient rule (`extendFrac`), the only derivation that agrees with it on the domain; in `ModelDer.lean`, `modelDer`, the one derivation that vanishes on `k` and sends generator `i` to `w i` (`ModelDerSpec`, `modelDer_unique`), built as `extendFrac` of `mkDerivation`; in `StepDer.lean`, `stepDer D θ′`, the one derivation of `F(θ)` that extends `D` and sends `θ` to `θ′` (`StepDerSpec`, `stepDer_unique`), built as `extendFrac` of `D` on the coefficients plus `p′(θ) θ′`; `K.val` and `val_der`, the step in the model (`modelDer_step`, `stepVal`); the derivation of a tower of `Tower/` in the model (`Tower.derivation`), one generator at a time by `stepDer`, and by its property, level by level: `k` has derivative `0` and `x′ = 1`, `(log a)′ = a′ / a` and `(exp u)′ = u′ exp u`, and each level extends the one below (`Tower.DerivationSpec`); it is the only one (`Tower.derivation_unique`, by `stepDer_unique`: a derivation of `F(θ)` is fixed by its values on `F` and at `θ`); its admissibility (`Admissible k t`); `polyVal`, a polynomial over the field of a tower read in the model; in `Forms.lean`, for any field with a derivation: `ConstantsAre`, Liouville forms (`HasLiouvilleForm`), and elementary forms `v + Σⱼ Σ_{Rⱼ(β) = 0} β log Sⱼ(β)` with `Integrates`, which gives a Liouville form |
 | `Monomial/` | the newest generator as a primitive or hyperexponential monomial, the derivatives `tower` of the generators of `F(θ)`, the derivation `polyD` of `F[θ]` | `polyD` is the derivation of the tower on polynomials in `θ`; in `Tower.lean`, the interface of the derivatives `tower` of the generators of `F(θ)`, whose body is `@[no_expose]`: `θ′` for `θ` and the lift of `v i` below it (`tower_zero`, `tower_succ`); in the model their derivation is the step derivation with `θ′` (`modelDer_tower`), so it restricts to the one of `F` (`K.der_tower_lift`); `tower` gives `θ′` for `θ` and its derivation extends the one of `F` (`TowerSpec`), and it is the only one (`tower_unique`) |
 | `Tower/` | `Tower`: `x`, then logarithms `log a` and exponentials `exp u`; the derivatives of the generators `Tower.der`, whose body is `@[no_expose]`, and `Tower.derArray` computing each once | `derArray` holds the derivatives; the interface of `Tower.der`: its equations (`Tower.der_x`, `Tower.der_log`, `Tower.der_exp`), and its property, generator by generator: `x′ = 1`, `(log a)′ = a′ / a` and `(exp u)′ = u′ exp u` with `a′` and `u′` in the field below, and the generators below keep their derivatives (`Tower.DerSpec`); it is the only one (`Tower.der_unique`), and the derivation of each level extends the one below (`Tower.der_log_lift`, `Tower.der_exp_lift`); in the model, `Tower.derivation` gives generator `i` the derivative `t.der i` (`Tower.derivation_eq_modelDer`, `Tower.admissible_iff_modelDer`) |
 | `Hermite/` | the canonical representation, Yun's squarefree factorization, Hermite reduction; Bézout steps from Hex's extended Euclidean algorithm with monic remainders; every exact division and the simplicity of the result checked | `f = D g + h + r` for every result, with the special part of degree below `k`; the canonical representation has a proper normal part; when every squarefree normal polynomial is coprime to its derivative, as in an admissible tower, the checks pass and `hermiteReduce` never fails |
