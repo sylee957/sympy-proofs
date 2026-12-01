@@ -170,27 +170,90 @@ theorem polyModelDer_isLeibniz (w : Fin n → Model k n) : IsLeibniz (polyModelD
     rw [polyModelDer_apply, polyModelDer_apply, polyModelDer_apply, Derivation.leibniz,
       Algebra.smul_def, Algebra.smul_def]
 
-/-- The derivation of the model that vanishes on `k` and sends generator `i` to `w i`. -/
+/-- **The derivation of the model with the derivatives `w`**: it vanishes on `k` and sends
+generator `i` to `w i`. -/
+structure ModelDerSpec (w : Fin n → Model k n) (D : Derivation ℤ (Model k n) (Model k n)) :
+    Prop where
+  /-- The constants `k` have derivative `0`. -/
+  map_const (c : k) : D (algebraMap k (Model k n) c) = 0
+  /-- Generator `i` has derivative `w i`. -/
+  map_X (i : Fin n) :
+    D (algebraMap (MvPolynomial (Fin n) k) (Model k n) (MvPolynomial.X i)) = w i
+
+theorem algebraMap_C_eq (c : k) :
+    algebraMap (MvPolynomial (Fin n) k) (Model k n) (MvPolynomial.C c) =
+      algebraMap k (Model k n) c := by
+  rw [IsScalarTower.algebraMap_apply k (MvPolynomial (Fin n) k) (Model k n),
+    MvPolynomial.algebraMap_eq]
+
+/-- The construction meets the specification: `mkDerivation` on the polynomials, extended to the
+fractions by the quotient rule. -/
+theorem extendFrac_modelDerSpec (w : Fin n → Model k n) :
+    ModelDerSpec w (extendFrac (polyModelDer w) (polyModelDer_isLeibniz w)) where
+  map_const c := by
+    rw [← algebraMap_C_eq, extendFrac_algebraMap, polyModelDer_apply, MvPolynomial.derivation_C]
+  map_X i := by
+    rw [extendFrac_algebraMap, polyModelDer_apply, MvPolynomial.mkDerivation_X]
+
+/-- A derivation that meets the specification is the construction: on the polynomials it is
+`mkDerivation`, by induction, and so on the fractions by `extendFrac_unique`. -/
+theorem ModelDerSpec.eq_extendFrac {w : Fin n → Model k n}
+    {D : Derivation ℤ (Model k n) (Model k n)} (h : ModelDerSpec w D) :
+    D = extendFrac (polyModelDer w) (polyModelDer_isLeibniz w) :=
+  extendFrac_unique _ _ D fun p => by
+    rw [polyModelDer_apply]
+    induction p using MvPolynomial.induction_on with
+    | C a => rw [algebraMap_C_eq, h.map_const, MvPolynomial.derivation_C]
+    | add p q hp hq => simp only [map_add, hp, hq]
+    | mul_X p i hp =>
+      rw [map_mul, Derivation.leibniz, Derivation.leibniz, hp, h.map_X,
+        MvPolynomial.mkDerivation_X, smul_eq_mul, smul_eq_mul, Algebra.smul_def, Algebra.smul_def]
+
+theorem modelDer_existsUnique (w : Fin n → Model k n) :
+    ∃! D : Derivation ℤ (Model k n) (Model k n), ModelDerSpec w D :=
+  ⟨_, extendFrac_modelDerSpec w, fun _ h => h.eq_extendFrac⟩
+
+/-- **The derivation of the model** that vanishes on `k` and sends generator `i` to `w i`: the
+one derivation that meets `ModelDerSpec`. -/
 noncomputable def modelDer (w : Fin n → Model k n) : Derivation ℤ (Model k n) (Model k n) :=
-  extendFrac (polyModelDer w) (polyModelDer_isLeibniz w)
+  (modelDer_existsUnique w).exists.choose
+
+/-- **What `modelDer` is.** -/
+theorem modelDer_spec (w : Fin n → Model k n) : ModelDerSpec w (modelDer w) :=
+  (modelDer_existsUnique w).exists.choose_spec
+
+/-- **`modelDer` is unique.** -/
+theorem modelDer_unique {w : Fin n → Model k n} {D : Derivation ℤ (Model k n) (Model k n)}
+    (h : ModelDerSpec w D) : D = modelDer w :=
+  (modelDer_existsUnique w).unique h (modelDer_spec w)
+
+/-- `modelDer` is characterized by the specification. -/
+theorem modelDerSpec_iff {w : Fin n → Model k n} {D : Derivation ℤ (Model k n) (Model k n)} :
+    ModelDerSpec w D ↔ D = modelDer w :=
+  ⟨modelDer_unique, fun h => h ▸ modelDer_spec w⟩
+
+/-- `modelDer` is the construction. -/
+theorem modelDer_eq_extendFrac (w : Fin n → Model k n) :
+    modelDer w = extendFrac (polyModelDer w) (polyModelDer_isLeibniz w) :=
+  (modelDer_spec w).eq_extendFrac
 
 theorem modelDer_algebraMap (w : Fin n → Model k n) (p : MvPolynomial (Fin n) k) :
-    modelDer w (algebraMap _ (Model k n) p) = MvPolynomial.mkDerivation k w p :=
-  extendFrac_algebraMap _ _ p
+    modelDer w (algebraMap _ (Model k n) p) = MvPolynomial.mkDerivation k w p := by
+  rw [modelDer_eq_extendFrac]
+  exact extendFrac_algebraMap _ _ p
 
 theorem modelDer_X (w : Fin n → Model k n) (i : Fin n) :
-    modelDer w (algebraMap (MvPolynomial (Fin n) k) (Model k n) (MvPolynomial.X i)) = w i := by
-  rw [modelDer_algebraMap, MvPolynomial.mkDerivation_X]
+    modelDer w (algebraMap (MvPolynomial (Fin n) k) (Model k n) (MvPolynomial.X i)) = w i :=
+  (modelDer_spec w).map_X i
 
 theorem modelDer_C (w : Fin n → Model k n) (c : k) :
     modelDer w (algebraMap (MvPolynomial (Fin n) k) (Model k n) (MvPolynomial.C c)) = 0 := by
-  rw [modelDer_algebraMap, MvPolynomial.derivation_C]
+  rw [algebraMap_C_eq, (modelDer_spec w).map_const]
 
 /-- The constants `k` have derivative `0`. -/
 theorem modelDer_const (w : Fin n → Model k n) (c : k) :
-    modelDer w (algebraMap k (Model k n) c) = 0 := by
-  rw [IsScalarTower.algebraMap_apply k (MvPolynomial (Fin n) k) (Model k n),
-    MvPolynomial.algebraMap_eq, modelDer_C]
+    modelDer w (algebraMap k (Model k n) c) = 0 :=
+  (modelDer_spec w).map_const c
 
 /-- On a polynomial, the derivation of the model is `Σᵢ ∂p/∂xᵢ · w i`. -/
 theorem mkDerivation_eq_sum (w : Fin n → Model k n) (p : MvPolynomial (Fin n) k) :
@@ -455,12 +518,51 @@ theorem HasLiouvilleForm.eq_zero (hD : ∀ x, D x = 0) {f : F} (hf : HasLiouvill
 
 end Forms
 
-/-- A tower `t` is admissible over `k` when the constants of its field over `k` are exactly `k`:
-`ConstantsAre k D` for the derivation `D` of the tower, so every `x` with `D x = 0` comes from
-`k`. The generators are transcendental over the field below by construction: they are
-independent variables. -/
-def Admissible {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (t : Tower nc n) : Prop :=
-  ConstantsAre k (modelDer fun i => K.val k (t.der i))
+section TowerModel
+
+/-- The model of a tower `t` over `k`: the rational functions over `k` in its generators, a
+differential field with the derivation of the tower. -/
+def Tower.ModelField {nc n : ℕ} (k : Type) [Field k] (_t : Tower nc n) : Type :=
+  SympyProofs.Calculus.RischExpLog.Model k n
+
+variable {nc n : ℕ} (k : Type) [Field k] (t : Tower nc n)
+
+noncomputable instance : Field (t.ModelField k) := inferInstanceAs (Field (Model k n))
+
+noncomputable instance : Algebra k (t.ModelField k) := inferInstanceAs (Algebra k (Model k n))
+
+/-- The derivation of the tower in its model: generator `i` has the derivative `t.der i`, read
+over `k`. -/
+noncomputable instance [Algebra (K nc) k] : Differential (t.ModelField k) :=
+  ⟨modelDer fun i => K.val k (t.der i)⟩
+
+/-- The field of the tower in its model over `k`. -/
+noncomputable def Tower.val [Algebra (K nc) k] (t : Tower nc n) : K (nc + n) →+* t.ModelField k :=
+  K.val k
+
+/-- A tower `t` is admissible over `k` when its model adds no constants: the constants of
+`t.ModelField k` are exactly `k`. The generators are transcendental over the field below by
+construction: they are independent variables. -/
+def Admissible [Algebra (K nc) k] (t : Tower nc n) : Prop :=
+  Differential.ContainConstants k (t.ModelField k)
+
+variable {k t} [Algebra (K nc) k]
+
+/-- Admissibility in the form of the step lemmas: the derivation of the tower, read over `k`, has
+the constants `k`. -/
+theorem admissible_iff_constantsAre :
+    Admissible k t ↔ ConstantsAre k (modelDer fun i => K.val k (t.der i)) :=
+  ⟨fun h _ hx => h.mem_range_of_deriv_eq_zero hx, fun h => ⟨fun hx => h _ hx⟩⟩
+
+theorem Admissible.constantsAre (h : Admissible k t) :
+    ConstantsAre k (modelDer fun i => K.val k (t.der i)) :=
+  admissible_iff_constantsAre.mp h
+
+theorem admissible_of_constantsAre (h : ConstantsAre k (modelDer fun i => K.val k (t.der i))) :
+    Admissible k t :=
+  admissible_iff_constantsAre.mpr h
+
+end TowerModel
 
 section StepDer
 

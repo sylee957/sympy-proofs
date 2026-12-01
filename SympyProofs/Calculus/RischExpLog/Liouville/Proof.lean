@@ -236,19 +236,17 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [IsAlgClosed k]
 
 /-- **No elementary antiderivative.** In an admissible tower over an algebraically closed `k`,
 after `nonelementary` the integrand has no antiderivative in any elementary extension of the
-model: it would have a Liouville form in the model, by Liouville's theorem. -/
+model `t.ModelField k`, a differential field with the derivation of the tower: it would have a
+Liouville form in the model, by Liouville's theorem. -/
 theorem Tower.no_elementary_antiderivative (t : Tower nc n) (hk : Admissible k t)
-    {f : K (nc + n)} (h : t.integrate f = .nonelementary) [Differential (Model k n)]
-    (hD : (Differential.deriv : Derivation ℤ (Model k n) (Model k n)) =
-      modelDer fun i => K.val k (t.der i))
-    {E : Type} [Field E] [Differential E] [Algebra (Model k n) E]
-    (hE : IsElementary (Model k n) E) (y : E) : y′ ≠ algebraMap (Model k n) E (K.val k f) := by
+    {f : K (nc + n)} (h : t.integrate f = .nonelementary)
+    {E : Type} [Field E] [Differential E] [Algebra (t.ModelField k) E]
+    (hE : IsElementary (t.ModelField k) E) (y : E) :
+    y′ ≠ algebraMap (t.ModelField k) E (t.val k f) := by
   intro hy
-  have : CharZero (Model k n) :=
+  have : CharZero (t.ModelField k) :=
     charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
-  have hLF := hE.hasLiouvilleForm hy
-  rw [hD] at hLF
-  exact Tower.integrate_complete k t hk h hLF
+  exact Tower.integrate_complete k t hk h (hE.hasLiouvilleForm hy)
 
 end Tower
 
