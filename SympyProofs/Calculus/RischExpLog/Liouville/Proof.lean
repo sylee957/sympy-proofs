@@ -3,7 +3,8 @@ module
 public import SympyProofs.Calculus.RischExpLog.Level.Proof
 public import Mathlib.FieldTheory.Differential.Liouville
 
-/-! Liouville's theorem, and no elementary antiderivative after `nonelementary`.
+/-! Liouville's theorem: an element with an antiderivative in an elementary extension has a
+Liouville form. Elementary extensions, `IsElementary`, are defined in `Model/Forms.lean`.
 
 * **The logarithm and exponential steps.** Let `K = F(θ)` with `θ` transcendental and no new
   constants. `K` is a field of fractions of `F[X]`, with `X ↦ θ`, and its derivation is `stepDer`,
@@ -16,8 +17,8 @@ public import Mathlib.FieldTheory.Differential.Liouville
   (`isLiouville_of_finiteDimensional`), and Liouville extensions compose (`IsLiouville.trans`).
   So an element with an antiderivative in an elementary extension has a Liouville form over the
   field.
-* **After `nonelementary`.** An element with no Liouville form has no antiderivative in any
-  elementary extension: `Tower.no_elementary_antiderivative` in `Main.lean`. -/
+* **The converse**, in `Liouville/AdjoinLog.lean`: a Liouville form gives an elementary integral,
+  so `HasElementaryIntegral` is `HasLiouvilleForm` (`hasElementaryIntegral_iff`). -/
 
 @[expose] public section
 
@@ -134,17 +135,6 @@ section Elementary
 
 open Differential IntermediateField
 
-/-- One elementary step `K / F` that adds no constants: `K` is finite over `F`, or `K = F(θ)` for
-a logarithm `θ′ = a′ / a` or an exponential `θ′ = u′ θ` of an element of `F`. -/
-structure IsElementaryStep (F K : Type) [Field F] [Field K] [Differential F] [Differential K]
-    [Algebra F K] : Prop where
-  /-- The step adds no constants. -/
-  constants : ContainConstants F K
-  /-- The step is algebraic, a logarithm or an exponential. -/
-  gen : FiniteDimensional F K ∨ ∃ θ : K, F⟮θ⟯ = ⊤ ∧
-    ((∃ a : F, θ′ = algebraMap F K (Differential.logDeriv a)) ∨
-      ∃ u : F, θ′ = algebraMap F K u′ * θ)
-
 /-- **Liouville's theorem for one step.** An elementary step is a Liouville extension: an
 algebraic one by Mathlib, and a transcendental logarithm or exponential by the step theorems. -/
 theorem IsElementaryStep.isLiouville {F K : Type} [Field F] [Field K] [Differential F]
@@ -163,16 +153,6 @@ theorem IsElementaryStep.isLiouville {F K : Type} [Field F] [Field K] [Different
         (equivOfEq hgen).toLinearEquiv.finiteDimensional
       have : FiniteDimensional F K := topEquiv.toLinearEquiv.finiteDimensional
       exact isLiouville_of_finiteDimensional
-
-/-- An elementary extension `E / F`: a finite tower of elementary steps. -/
-inductive IsElementary (F : Type) [Field F] [Differential F] :
-    (E : Type) → [Field E] → [Differential E] → [Algebra F E] → Prop
-  /-- `F` itself. -/
-  | refl : IsElementary F F
-  /-- One more elementary step `E / K` over an elementary extension `K / F`. -/
-  | step {K E : Type} [Field K] [Differential K] [Algebra F K] [Field E] [Differential E]
-      [Algebra K E] [DifferentialAlgebra K E] [Algebra F E] [IsScalarTower F K E] :
-      IsElementary F K → IsElementaryStep K E → IsElementary F E
 
 variable {F : Type} [Field F] [Differential F]
 

@@ -2,6 +2,8 @@ module
 
 public import Mathlib.Algebra.Polynomial.Roots
 public import Mathlib.RingTheory.Derivation.Basic
+public import Mathlib.FieldTheory.Differential.Basic
+public import Mathlib.FieldTheory.IntermediateField.Adjoin.Basic
 
 /-! Statements about a field `F` with a derivation `D`, with no tower and no Hex: the theorems of
 the integrator are stated with them.
@@ -11,7 +13,10 @@ the integrator are stated with them.
   Mathlib's `IsLiouville`.
 * `ElementaryForm F`: an answer `v + Σⱼ Σ_{Rⱼ(β) = 0} β log Sⱼ(β)` over `F`, and
   `a.Integrates D f`: the roots `β` are constants, no `Sⱼ(β)` vanishes, and
-  `D v + Σⱼ Σ β · D (Sⱼ(β)) / Sⱼ(β) = f`. It gives a Liouville form of `f`. -/
+  `D v + Σⱼ Σ β · D (Sⱼ(β)) / Sⱼ(β) = f`. It gives a Liouville form of `f`.
+* `IsElementary F E`: `E` is a finite tower of elementary steps over `F`, each algebraic, a
+  logarithm or an exponential of an element of the field below, and each adding no constants.
+  `HasElementaryIntegral D f`: `f` has an antiderivative in an elementary extension of `F`. -/
 
 @[expose] public section
 
@@ -131,5 +136,39 @@ theorem ElementaryForm.Integrates.hasLiouvilleForm {D : Derivation ℤ F F} {a :
   exact HasLiouvilleForm.log (h.root_const l hl β hβ)
 
 end Answers
+
+section Elementary
+
+open Differential IntermediateField
+
+/-- One elementary step `K / F` that adds no constants: `K` is finite over `F`, or `K = F(θ)` for
+a logarithm `θ′ = a′ / a` or an exponential `θ′ = u′ θ` of an element of `F`. -/
+structure IsElementaryStep (F K : Type) [Field F] [Field K] [Differential F] [Differential K]
+    [Algebra F K] : Prop where
+  /-- The step adds no constants. -/
+  constants : ContainConstants F K
+  /-- The step is algebraic, a logarithm or an exponential. -/
+  gen : FiniteDimensional F K ∨ ∃ θ : K, F⟮θ⟯ = ⊤ ∧
+    ((∃ a : F, θ′ = algebraMap F K (Differential.logDeriv a)) ∨
+      ∃ u : F, θ′ = algebraMap F K u′ * θ)
+
+/-- An elementary extension `E / F`: a finite tower of elementary steps. -/
+inductive IsElementary (F : Type) [Field F] [Differential F] :
+    (E : Type) → [Field E] → [Differential E] → [Algebra F E] → Prop
+  /-- `F` itself. -/
+  | refl : IsElementary F F
+  /-- One more elementary step `E / K` over an elementary extension `K / F`. -/
+  | step {K E : Type} [Field K] [Differential K] [Algebra F K] [Field E] [Differential E]
+      [Algebra K E] [DifferentialAlgebra K E] [Algebra F E] [IsScalarTower F K E] :
+      IsElementary F K → IsElementaryStep K E → IsElementary F E
+
+/-- **`f` has an elementary integral**: an antiderivative in an elementary extension of `F`, with
+the derivation `D`. -/
+def HasElementaryIntegral {F : Type} [Field F] (D : Derivation ℤ F F) (f : F) : Prop :=
+  letI : Differential F := ⟨D⟩
+  ∃ (E : Type) (_ : Field E) (_ : Differential E) (_ : Algebra F E),
+    IsElementary F E ∧ ∃ y : E, y′ = algebraMap F E f
+
+end Elementary
 
 end SympyProofs.Calculus.RischExpLog
