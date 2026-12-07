@@ -109,17 +109,17 @@ structure ElementaryForm (F : Type) [Field F] where
 /-- The derivative of `v + Σⱼ Σ_{Rⱼ(β) = 0} β log Sⱼ(β)` when the roots `β` are constants:
 `D v + Σⱼ Σ_{Rⱼ(β) = 0} β · D (Sⱼ(β)) / Sⱼ(β)`. -/
 noncomputable def ElementaryForm.deriv (D : Derivation ℤ F F) (a : ElementaryForm F) : F :=
-  D a.rational + (a.logs.map fun l =>
-    (l.1.roots.map fun β => β * D (l.2.eval β) / l.2.eval β).sum).sum
+  D a.rational + (a.logs.map fun (R, S) =>
+    (R.roots.map fun β => β * D (S.eval β) / S.eval β).sum).sum
 
 /-- **`a` is an integral of `f`**: the roots `β` of each `Rⱼ` are constants, no `Sⱼ(β)` vanishes,
 and the derivative of `a` is `f`. -/
 structure ElementaryForm.Integrates (D : Derivation ℤ F F) (a : ElementaryForm F) (f : F) :
     Prop where
   /-- The roots `β` are constants. -/
-  root_const : ∀ l ∈ a.logs, ∀ β ∈ l.1.roots, D β = 0
+  root_const : ∀ R S, (R, S) ∈ a.logs → ∀ β ∈ R.roots, D β = 0
   /-- No `Sⱼ(β)` vanishes. -/
-  eval_ne_zero : ∀ l ∈ a.logs, ∀ β ∈ l.1.roots, l.2.eval β ≠ 0
+  eval_ne_zero : ∀ R S, (R, S) ∈ a.logs → ∀ β ∈ R.roots, S.eval β ≠ 0
   /-- The derivative of `a` is `f`. -/
   deriv_eq : a.deriv D = f
 
@@ -129,11 +129,11 @@ theorem ElementaryForm.Integrates.hasLiouvilleForm {D : Derivation ℤ F F} {a :
     {f : F} (h : a.Integrates D f) : HasLiouvilleForm D f := by
   rw [← h.deriv_eq, ElementaryForm.deriv]
   refine (HasLiouvilleForm.der _).add (HasLiouvilleForm.list_sum _ fun x hx => ?_)
-  obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hx
+  obtain ⟨⟨R, S⟩, hl, rfl⟩ := List.mem_map.mp hx
   refine HasLiouvilleForm.multiset_sum _ fun y hy => ?_
   obtain ⟨β, hβ, rfl⟩ := Multiset.mem_map.mp hy
   rw [mul_div_assoc]
-  exact HasLiouvilleForm.log (h.root_const l hl β hβ)
+  exact HasLiouvilleForm.log (h.root_const R S hl β hβ)
 
 end Answers
 

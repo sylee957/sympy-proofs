@@ -111,9 +111,9 @@ theorem logDerivAt_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v i)))
 theorem logsDeriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v i))) :
     ∀ (ts : List (DensePoly (K (nc + n)) × DensePoly (K (nc + n)))) (x : K (nc + n)),
       logsDeriv (K.der v) ts = some x →
-        K.val k x = (ts.map fun t => logSumAt k v t.1 t.2).sum ∧
-        ∀ t ∈ ts, ∀ β ∈ (polyVal k t.1).roots,
-          β ∈ Set.range (algebraMap k (Model k n)) ∧ (polyVal k t.2).eval β ≠ 0 := by
+        K.val k x = (ts.map fun (P, S) => logSumAt k v P S).sum ∧
+        ∀ P S, (P, S) ∈ ts → ∀ β ∈ (polyVal k P).roots,
+          β ∈ Set.range (algebraMap k (Model k n)) ∧ (polyVal k S).eval β ≠ 0 := by
   intro ts
   induction ts with
   | nil =>
@@ -131,10 +131,11 @@ theorem logsDeriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v i))) :
       subst h
       obtain ⟨hv₁, hr₁⟩ := logDerivAt_spec k v hk h₁
       obtain ⟨hv₂, hr₂⟩ := ih _ h₂
-      refine ⟨by rw [map_add, hv₁, hv₂, List.map_cons, List.sum_cons], fun t ht => ?_⟩
-      rcases List.mem_cons.mp ht with rfl | ht
-      · exact hr₁
-      · exact hr₂ t ht
+      refine ⟨by rw [map_add, hv₁, hv₂, List.map_cons, List.sum_cons], fun P' S' ht => ?_⟩
+      rcases List.mem_cons.mp ht with h | ht
+      · obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
+        exact hr₁
+      · exact hr₂ P' S' ht
     · exact absurd h (by simp)
 
 /-- The check of an elementary integral: `D v + Σⱼ Σ_{Rⱼ(β) = 0} β Sⱼ(β)′ / Sⱼ(β)` in the model,
@@ -142,9 +143,9 @@ with every residue in `k` and every `Sⱼ(β)` nonzero. -/
 theorem Elementary.deriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v i)))
     {e : Elementary (nc + n)} {x : K (nc + n)} (h : e.deriv (K.der v) = some x) :
     K.val k x = modelDer (fun i => K.val k (v i)) (K.val k e.rational) +
-        (e.logs.map fun t => logSumAt k v t.1 t.2).sum ∧
-      ∀ t ∈ e.logs, ∀ β ∈ (polyVal k t.1).roots,
-        β ∈ Set.range (algebraMap k (Model k n)) ∧ (polyVal k t.2).eval β ≠ 0 := by
+        (e.logs.map fun (R, S) => logSumAt k v R S).sum ∧
+      ∀ R S, (R, S) ∈ e.logs → ∀ β ∈ (polyVal k R).roots,
+        β ∈ Set.range (algebraMap k (Model k n)) ∧ (polyVal k S).eval β ≠ 0 := by
   unfold Elementary.deriv at h
   split at h
   · rename_i y hy
@@ -157,19 +158,21 @@ theorem Elementary.deriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v
 /-- An answer `v + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` read in the model over `k`. -/
 noncomputable def Elementary.toModel (e : Elementary (nc + n)) : ElementaryForm (Model k n) where
   rational := K.val k e.rational
-  logs := e.logs.map fun l => (polyVal k l.1, polyVal k l.2)
+  logs := e.logs.map fun (R, S) => (polyVal k R, polyVal k S)
 
 /-- **An answer that passes the check integrates the integrand**, in the model. -/
 theorem Elementary.toModel_integrates (hk : ConstantsAre k (modelDer fun i => K.val k (v i)))
     {e : Elementary (nc + n)} {x : K (nc + n)} (h : e.deriv (K.der v) = some x) :
     (e.toModel k).Integrates (modelDer fun i => K.val k (v i)) (K.val k x) := by
   obtain ⟨hv, hr⟩ := Elementary.deriv_spec k v hk h
-  refine ⟨fun l hl β hβ => ?_, fun l hl β hβ => ?_, ?_⟩
-  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hl
-    obtain ⟨⟨a, rfl⟩, -⟩ := hr t ht β hβ
+  refine ⟨fun R S hl β hβ => ?_, fun R S hl β hβ => ?_, ?_⟩
+  · obtain ⟨⟨R₀, S₀⟩, ht, h⟩ := List.mem_map.mp hl
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
+    obtain ⟨⟨a, rfl⟩, -⟩ := hr R₀ S₀ ht β hβ
     exact modelDer_const _ a
-  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hl
-    exact (hr t ht β hβ).2
+  · obtain ⟨⟨R₀, S₀⟩, ht, h⟩ := List.mem_map.mp hl
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
+    exact (hr R₀ S₀ ht β hβ).2
   · rw [hv, ElementaryForm.deriv, Elementary.toModel, List.map_map]
     rfl
 
@@ -472,7 +475,7 @@ theorem logsDeriv_lift (hk : ConstantsAre k
     (modelDer fun i => K.val k (n := n + 1) (m.tower v i))) :
     ∀ (ts : List (DensePoly (K (nc + n)) × DensePoly (K (nc + n)))) (x : K (nc + n)),
       logsDeriv (K.der v) ts = some x →
-        logsDeriv (K.der (m.tower v)) (ts.map fun t => (liftZ t.1, liftZ t.2)) =
+        logsDeriv (K.der (m.tower v)) (ts.map fun (P, S) => (liftZ P, liftZ S)) =
           some (K.lift x) := by
   intro ts
   induction ts with

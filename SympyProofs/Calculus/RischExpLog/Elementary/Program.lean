@@ -95,6 +95,6 @@ def Elementary.deriv (D : K n → K n) (e : Elementary n) : Option (K n) :=
 
 /-- An elementary integral over `K n` as one over `K (n + 1)`. -/
 def Elementary.lift (e : Elementary n) : Elementary (n + 1) :=
-  ⟨K.lift e.rational, e.logs.map fun t => (liftZ t.1, liftZ t.2)⟩
+  ⟨K.lift e.rational, e.logs.map fun (R, S) => (liftZ R, liftZ S)⟩
 
 end SympyProofs.Calculus.RischExpLog
