@@ -201,7 +201,7 @@ open Polynomial
 
 variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
-/-- A polynomial in the newest generator over `K (nc + n)`, in the model. -/
+/-- A polynomial over `K (nc + n)`, its coefficients sent into the model by `K.val k`. -/
 noncomputable def polyVal (p : DensePoly (K (nc + n))) : (Model k n)[X] :=
   (Bridge.toPolynomial p).map (K.val k)
 
