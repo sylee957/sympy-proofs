@@ -18,3 +18,7 @@ rev = "v4.36.0"
 name = "SympyProofs"
 # Many files here do not use the module system yet. Mathlib asks for it since v4.36.0.
 allowNonModules = true
+
+[[lean_exe]]
+name = "rischexplog-integral"
+root = "SympyProofs.Calculus.RischExpLogFrontend.Bench.Integral"
