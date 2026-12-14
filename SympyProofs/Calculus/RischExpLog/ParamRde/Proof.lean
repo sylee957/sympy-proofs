@@ -15,6 +15,8 @@ specification, `solveStep` describes exactly the solutions of `y′ + f y = Σ�
 
 @[expose] public section
 
+open HexPolyTheory (toPolynomial toPolynomial_monomial toPolynomial_mul)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Polynomial
@@ -87,16 +89,16 @@ theorem normalReduce_a_ne_zero (f : K (nc + (n + 1)))
     (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v m f gs).a ≠ 0 := by
   simp only [normalReduce]
   refine toPolynomial_ne_zero.mp ?_
-  rw [Bridge.toPolynomial_mul]
+  rw [toPolynomial_mul]
   exact mul_ne_zero (toPolynomial_ne_zero.mpr (normalPart_ne_zero m (split_snd_ne_zero _)))
     (toPolynomial_ne_zero.mpr (normalDen_ne_zero m _ _))
 
 theorem specialReduce_A_ne_zero (B : Below nc (nc + n)) {a : DensePoly (K (nc + n))}
     (ha : a ≠ 0)
     (bNum : DensePoly (K (nc + n))) (bExp : ℕ) (Gs : List (K (nc + (n + 1)))) :
-    Bridge.toPolynomial (specialReduce B m a bNum bExp Gs).A ≠ 0 := by
+    toPolynomial (specialReduce B m a bNum bExp Gs).A ≠ 0 := by
   simp only [specialReduce]
-  rw [Bridge.toPolynomial_mul, Bridge.toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1,
+  rw [toPolynomial_mul, toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1,
     one_mul]
   exact mul_ne_zero (pow_ne_zero _ X_ne_zero) (toPolynomial_ne_zero.mpr ha)
 
@@ -199,12 +201,12 @@ theorem solveStep_exact {B : Below nc (nc + n)} (hB : B.Spec k v)
   have hcsH : cs.length = sr.Hs.length := by
     rw [hsr, specialReduce_Hs_length]
     exact hcsG
-  have hA0 : Bridge.toPolynomial sr.A ≠ 0 :=
+  have hA0 : toPolynomial sr.A ≠ 0 :=
     specialReduce_A_ne_zero m B (normalReduce_a_ne_zero v m f gs) _ _ _
   have hex := polyRdeA_exact k v m hB.solve_exact hA0 sr.B sr.Hs N
   have hhq : K.val k (n := n + 1) (K.evalGen (nr.h * nr.q)) ≠ 0 :=
     val_evalGen_ne_zero k (toPolynomial_ne_zero.mp (by
-      rw [Bridge.toPolynomial_mul]
+      rw [toPolynomial_mul]
       exact mul_ne_zero (toPolynomial_ne_zero.mpr (normalDen_ne_zero m _ _))
         (toPolynomial_ne_zero.mpr (weakNormalizer_ne_zero v m f))))
   have hdenv : K.val k (n := n + 1) (K.evalGen (DensePoly.monomial sr.s 1 * (nr.h * nr.q))) =

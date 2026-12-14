@@ -18,6 +18,9 @@ public import Mathlib.Algebra.BigOperators.Field
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial toPolynomial toPolynomial_one
+  toPolynomial_scale toPolynomial_zero)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Polynomial
@@ -132,30 +135,30 @@ open Hex
 /-- `P` scaled by the inverse of its leading coefficient keeps its size and has leading
 coefficient `1`. -/
 theorem scale_monic {P : DensePoly (K (nc + n))} (hP : P ≠ 0) :
-    Bridge.toPolynomial (DensePoly.scale P.leadingCoeff⁻¹ P) =
-        C P.leadingCoeff⁻¹ * Bridge.toPolynomial P ∧
+    toPolynomial (DensePoly.scale P.leadingCoeff⁻¹ P) =
+        C P.leadingCoeff⁻¹ * toPolynomial P ∧
       (DensePoly.scale P.leadingCoeff⁻¹ P).size = P.size ∧
       (DensePoly.scale P.leadingCoeff⁻¹ P).leadingCoeff = 1 := by
-  have hT : Bridge.toPolynomial (DensePoly.scale P.leadingCoeff⁻¹ P) =
-      C P.leadingCoeff⁻¹ * Bridge.toPolynomial P := Bridge.toPolynomial_scale _ _
-  have hP0 : Bridge.toPolynomial P ≠ 0 := toPolynomial_ne_zero.mpr hP
+  have hT : toPolynomial (DensePoly.scale P.leadingCoeff⁻¹ P) =
+      C P.leadingCoeff⁻¹ * toPolynomial P := toPolynomial_scale _ _
+  have hP0 : toPolynomial P ≠ 0 := toPolynomial_ne_zero.mpr hP
   have hlc : P.leadingCoeff ≠ 0 := by
-    rw [← Bridge.leadingCoeff_toPolynomial]
+    rw [← leadingCoeff_toPolynomial]
     exact leadingCoeff_ne_zero.mpr hP0
-  have hS0 : Bridge.toPolynomial (DensePoly.scale P.leadingCoeff⁻¹ P) ≠ 0 := by
+  have hS0 : toPolynomial (DensePoly.scale P.leadingCoeff⁻¹ P) ≠ 0 := by
     rw [hT]
     exact mul_ne_zero (C_ne_zero.mpr (inv_ne_zero hlc)) hP0
   refine ⟨hT, ?_, ?_⟩
   · rw [size_eq_natDegree_add_one hS0, size_eq_natDegree_add_one hP0, hT,
       natDegree_C_mul (inv_ne_zero hlc)]
-  · rw [← Bridge.leadingCoeff_toPolynomial, hT, leadingCoeff_mul, leadingCoeff_C,
-      Bridge.leadingCoeff_toPolynomial, inv_mul_cancel₀ hlc]
+  · rw [← leadingCoeff_toPolynomial, hT, leadingCoeff_mul, leadingCoeff_C,
+      leadingCoeff_toPolynomial, inv_mul_cancel₀ hlc]
 
 /-- A degree below that of `P` is below the size of its monic associate minus one. -/
 theorem degree_lt_size_scale {P : DensePoly (K (nc + n))} (hP : P ≠ 0) {c : (K (nc + n))[X]}
-    (h : c.degree < (Bridge.toPolynomial P).degree) :
+    (h : c.degree < (toPolynomial P).degree) :
     c.degree < ((DensePoly.scale P.leadingCoeff⁻¹ P).size - 1 : ℕ) := by
-  have hP0 : Bridge.toPolynomial P ≠ 0 := toPolynomial_ne_zero.mpr hP
+  have hP0 : toPolynomial P ≠ 0 := toPolynomial_ne_zero.mpr hP
   rw [(scale_monic hP).2.1, size_eq_natDegree_add_one hP0, Nat.add_sub_cancel,
     ← degree_eq_natDegree hP0]
   exact h
@@ -183,21 +186,21 @@ variable (k : Type) [Field k] [Algebra (K nc) k] (w : Fin n → K (nc + n))
 /-- A log argument read at a residue: when every coefficient of `G` has degree below `m` in `z`,
 `toZPoly G m` at `z = α` is `evθ α G`, a polynomial in `θ` over the model. -/
 theorem eval_toZPoly {G : DensePoly (DensePoly (K (nc + n)))} {m : ℕ}
-    (hG : ∀ i, (Bridge.toPolynomial (G.coeff i)).degree < m) (α : Model k n) :
+    (hG : ∀ i, (toPolynomial (G.coeff i)).degree < m) (α : Model k n) :
     (polyVal k (n := n + 1) (toZPoly G m)).eval (liftModel α) =
       algebraMap (Model k n)[X] (Model k (n + 1)) (evθ k α G) := by
   set B : ℕ → (Model k n)[X] := fun l =>
-    (Bridge.toPolynomial (DensePoly.ofCoeffs (G.toArray.map fun c => c.coeff l))).map
+    (toPolynomial (DensePoly.ofCoeffs (G.toArray.map fun c => c.coeff l))).map
       (K.val k) with hB
   have hBc : ∀ l i, (B l).coeff i = K.val k ((G.coeff i).coeff l) := by
     intro l i
-    rw [hB, coeff_map, Bridge.coeff_toPolynomial,
+    rw [hB, coeff_map, coeff_toPolynomial,
       coeff_ofCoeffs_map (fun c : DensePoly (K (nc + n)) => c.coeff l)
           (DensePoly.coeff_zero l) G i]
   have hz : polyVal k (n := n + 1) (toZPoly G m) = (∑ l ∈ Finset.range m, monomial l (B l)).map
       (algebraMap (Model k n)[X] (Model k (n + 1))) := by
     ext l
-    rw [polyVal, coeff_map, Bridge.coeff_toPolynomial, coeff_toZPoly, coeff_map, finsetSum_coeff]
+    rw [polyVal, coeff_map, coeff_toPolynomial, coeff_toZPoly, coeff_map, finsetSum_coeff]
     simp only [coeff_monomial_apply, Finset.sum_ite_eq', Finset.mem_range]
     split_ifs with hl
     · rw [coeffZ, K.val_evalGen]
@@ -209,7 +212,7 @@ theorem eval_toZPoly {G : DensePoly (DensePoly (K (nc + n)))} {m : ℕ}
   rw [eval_finsetSum, finsetSum_coeff, coeff_evθ, evZ,
     eval_eq_sum_range_of_degree_lt (by rw [degree_map]; exact hG i) α]
   refine Finset.sum_congr rfl fun l _ => ?_
-  rw [eval_monomial, ← C_pow, coeff_mul_C, hBc, coeff_map, Bridge.coeff_toPolynomial]
+  rw [eval_monomial, ← C_pow, coeff_mul_C, hBc, coeff_map, coeff_toPolynomial]
 
 /-- When `val f` is a polynomial in `θ` over the model, the denominator of `split f` is `1`. -/
 theorem split_snd_eq_one {x : K (nc + (n + 1))} {q : (Model k n)[X]}
@@ -218,20 +221,20 @@ theorem split_snd_eq_one {x : K (nc + (n + 1))} {q : (Model k n)[X]}
   rw [K.join, map_div₀, K.val_evalGen, K.val_evalGen, h] at hval
   have hmon := (K.split_snd_monic x).map (K.val k)
   have hE0 : algebraMap (Model k n)[X] (Model k (n + 1))
-      ((Bridge.toPolynomial (K.split x).2).map (K.val k)) ≠ 0 :=
+      ((toPolynomial (K.split x).2).map (K.val k)) ≠ 0 :=
     algebraMap_ne_zero hmon.ne_zero
-  have heq : (Bridge.toPolynomial (K.split x).1).map (K.val k) =
-      q * (Bridge.toPolynomial (K.split x).2).map (K.val k) := by
+  have heq : (toPolynomial (K.split x).1).map (K.val k) =
+      q * (toPolynomial (K.split x).2).map (K.val k) := by
     apply IsFractionRing.injective (Model k n)[X] (Model k (n + 1))
     rw [map_mul, ← hval, div_mul_cancel₀ _ hE0]
-  have hunit : IsUnit ((Bridge.toPolynomial (K.split x).2).map (K.val k)) :=
+  have hunit : IsUnit ((toPolynomial (K.split x).2).map (K.val k)) :=
     ((Polynomial.isCoprime_map (K.val k)).mpr (K.split_isCoprime x)).isUnit_of_dvd'
       ⟨q, by rw [heq, mul_comm]⟩ dvd_rfl
-  have hdeg : (Bridge.toPolynomial (K.split x).2).natDegree = 0 := by
+  have hdeg : (toPolynomial (K.split x).2).natDegree = 0 := by
     have := natDegree_eq_zero_of_isUnit hunit
     rwa [natDegree_map] at this
   apply Bridge.toPolynomial_injective
-  rw [(K.split_snd_monic x).natDegree_eq_zero.mp hdeg, Bridge.toPolynomial_one]
+  rw [(K.split_snd_monic x).natDegree_eq_zero.mp hdeg, toPolynomial_one]
 
 variable [IsAlgClosed k]
 
@@ -259,12 +262,12 @@ theorem logDeriv_isSome (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
         rw [dvd_iff_isRoot]
         exact h α (Multiset.mem_cons_self α s)
     exact key _ hS
-  have hcop : IsCoprime (Bridge.toPolynomial S) (Bridge.toPolynomial (liftZ P)) :=
+  have hcop : IsCoprime (toPolynomial S) (toPolynomial (liftZ P)) :=
     (Polynomial.isCoprime_map (K.val k)).mp hcopM
-  have hP0 : Bridge.toPolynomial P ≠ 0 := fun h0 => by
-    rw [(Bridge.toPolynomial_injective (h0.trans Bridge.toPolynomial_zero.symm) : P = 0)] at hsize
+  have hP0 : toPolynomial P ≠ 0 := fun h0 => by
+    rw [(Bridge.toPolynomial_injective (h0.trans toPolynomial_zero.symm) : P = 0)] at hsize
     simp at hsize
-  have hPz0 : Bridge.toPolynomial (liftZ P) ≠ 0 := by
+  have hPz0 : toPolynomial (liftZ P) ≠ 0 := by
     rw [toPolynomial_liftZ]
     exact Polynomial.map_ne_zero hP0
   have hPz : 1 < (liftZ P).size := by
@@ -283,7 +286,7 @@ theorem logTerms_eq_some (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
     ∀ ps : List (DensePoly (K (nc + n)) × DensePoly (DensePoly (K (nc + n)))),
       (∀ x ∈ ps, 1 < x.1.size ∧
         (∀ j, K.der w ((DensePoly.scale x.1.leadingCoeff⁻¹ x.1).coeff j) = 0) ∧
-        (∀ i, (Bridge.toPolynomial (x.2.coeff i)).degree < (Bridge.toPolynomial x.1).degree) ∧
+        (∀ i, (toPolynomial (x.2.coeff i)).degree < (toPolynomial x.1).degree) ∧
         ∀ α : Model k n, evZ k α x.1 = 0 → evθ k α x.2 ≠ 0) →
       ∃ L, logTerms w m ps = some (ps.map fun x =>
         (DensePoly.scale x.1.leadingCoeff⁻¹ x.1,
@@ -310,7 +313,7 @@ theorem logTerms_eq_some (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
         have h1 : evZ k α (DensePoly.scale P.leadingCoeff⁻¹ P) = 0 := isRoot_of_mem_roots hα
         rw [evZ_scale] at h1
         refine (mul_eq_zero.mp h1).resolve_left ((_root_.map_ne_zero _).mpr (inv_ne_zero ?_))
-        rw [← Bridge.leadingCoeff_toPolynomial]
+        rw [← leadingCoeff_toPolynomial]
         exact leadingCoeff_ne_zero.mpr (toPolynomial_ne_zero.mpr hP0)
       exact (map_ne_zero_iff _ (IsFractionRing.injective (Model k n)[X] (Model k (n + 1)))).mpr
         (hne α hαP)
@@ -333,21 +336,21 @@ variable
 open Hex
 
 theorem evθ_constZ (α : Model k n) (d : DensePoly (K (nc + n))) :
-    evθ k α (constZ d) = (Bridge.toPolynomial d).map (K.val k) := by
+    evθ k α (constZ d) = (toPolynomial d).map (K.val k) := by
   ext i
-  rw [coeff_evθ, coeff_constZ, evZ_C, coeff_map, Bridge.coeff_toPolynomial]
+  rw [coeff_evθ, coeff_constZ, evZ_C, coeff_map, coeff_toPolynomial]
 
 theorem evθ_subZMul (α : Model k n) (A B : DensePoly (K (nc + n))) :
     evθ k α (subZMul A B) =
-      (Bridge.toPolynomial A).map (K.val k) - C α * (Bridge.toPolynomial B).map (K.val k) := by
+      (toPolynomial A).map (K.val k) - C α * (toPolynomial B).map (K.val k) := by
   ext i
   rw [coeff_evθ, coeff_subZMul, evZ_sub, evZ_C, evZ_monomial_one, coeff_sub, coeff_C_mul,
-    coeff_map, coeff_map, Bridge.coeff_toPolynomial, Bridge.coeff_toPolynomial, mul_comm]
+    coeff_map, coeff_map, coeff_toPolynomial, coeff_toPolynomial, mul_comm]
 
 theorem zRoots_scale {P : DensePoly (K (nc + n))} (hP : P ≠ 0) :
     zRoots k (DensePoly.scale P.leadingCoeff⁻¹ P) = zRoots k P := by
   have hlc : P.leadingCoeff ≠ 0 := by
-    rw [← Bridge.leadingCoeff_toPolynomial]
+    rw [← leadingCoeff_toPolynomial]
     exact leadingCoeff_ne_zero.mpr (toPolynomial_ne_zero.mpr hP)
   rw [zRoots, zRoots, (scale_monic hP).1, Polynomial.map_mul, Polynomial.map_C,
     roots_C_mul _ ((_root_.map_ne_zero _).mpr (inv_ne_zero hlc))]
@@ -358,11 +361,11 @@ variable [IsAlgClosed k]
 both split over `k`. -/
 theorem der_coeff_of_dvd (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
     {f P : DensePoly (K (nc + n))} (hf : f.leadingCoeff = 1) (hc : ∀ j, K.der w (f.coeff j) = 0)
-    (hP : P.leadingCoeff = 1) (hdvd : Bridge.toPolynomial P ∣ Bridge.toPolynomial f) (j : ℕ) :
+    (hP : P.leadingCoeff = 1) (hdvd : toPolynomial P ∣ toPolynomial f) (j : ℕ) :
     K.der w (P.coeff j) = 0 := by
   obtain ⟨hsplit, hmon, hroots⟩ := roots_of_const k w hk hf hc
-  have hPm : ((Bridge.toPolynomial P).map (K.val k)).Monic :=
-    Monic.map _ (by rw [Monic, Bridge.leadingCoeff_toPolynomial, hP])
+  have hPm : ((toPolynomial P).map (K.val k)).Monic :=
+    Monic.map _ (by rw [Monic, leadingCoeff_toPolynomial, hP])
   have hdvdF := Polynomial.map_dvd (K.val k) hdvd
   have hlift := (hsplit.of_dvd hmon.ne_zero hdvdF).mem_lift_of_roots_mem_range hPm
     (algebraMap k (Model k n)) fun α hα => by
@@ -370,15 +373,15 @@ theorem der_coeff_of_dvd (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
       exact RingHom.mem_range.mpr ⟨c, hc⟩
   obtain ⟨c, hc'⟩ := (lifts_iff_coeff_lifts _).mp hlift j
   apply K.val_injective k
-  rw [K.val_der, map_zero, ← Bridge.coeff_toPolynomial, ← coeff_map, ← hc', modelDer_const]
+  rw [K.val_der, map_zero, ← coeff_toPolynomial, ← coeff_map, ← hc', modelDer_const]
 
 /-- In an admissible tower `logPartExact` never fails: for `d` squarefree and coprime to `D d`, it
 answers `found` or `nonconstant`. -/
 theorem logPartExact_ne_failed (hk : ConstantsAre k
     (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
     {a d : DensePoly (K (nc + n))} (hd : d ≠ 0)
-    (hsep : IsCoprime (Bridge.toPolynomial d) (Bridge.toPolynomial d).derivative)
-    (hcopD : IsCoprime (Bridge.toPolynomial d) (Bridge.toPolynomial (polyD w m d))) :
+    (hsep : IsCoprime (toPolynomial d) (toPolynomial d).derivative)
+    (hcopD : IsCoprime (toPolynomial d) (toPolynomial (polyD w m d))) :
     logPartExact w m a d ≠ .failed := by
   have hk0 : ConstantsAre k (modelDer fun i => K.val k (w i)) :=
     constantsAre_of_admissible w m k hk
@@ -410,29 +413,29 @@ theorem logPartExact_ne_failed (hk : ConstantsAre k
   generalize DensePoly.scale r.leadingCoeff⁻¹ r = rm at hall hmon hrlc ⊢
   unfold logPartWith
   dsimp only
-  have hrm0 : Bridge.toPolynomial rm ≠ 0 := by
+  have hrm0 : toPolynomial rm ≠ 0 := by
     intro h0
     have := congrArg Polynomial.leadingCoeff h0
-    rw [Bridge.leadingCoeff_toPolynomial, hrlc, leadingCoeff_zero] at this
+    rw [leadingCoeff_toPolynomial, hrlc, leadingCoeff_zero] at this
     exact one_ne_zero this
   obtain ⟨hsplit, -, -⟩ := roots_of_const k w hk0 hrlc hall
   -- the squarefree part `Q` of `rm`
   obtain ⟨-, hQrm, hQ0, hQm⟩ := sqfPart_spec hrm0
-  have hQpow : Bridge.toPolynomial rm ∣ Bridge.toPolynomial
-      (rm / gcdMonic rm rm.derivative) ^ (Bridge.toPolynomial rm).natDegree := by
+  have hQpow : toPolynomial rm ∣ toPolynomial
+      (rm / gcdMonic rm rm.derivative) ^ (toPolynomial rm).natDegree := by
     refine (dvd_iff_mult_le hrm0 (pow_ne_zero _ hQ0)).mpr fun t => ?_
     rw [mult_pow hQ0, hQm t]
-    have := mult_le_natDegree (p := Bridge.toPolynomial rm) t
+    have := mult_le_natDegree (p := toPolynomial rm) t
     split_ifs with h1 <;> omega
-  have hQsep : (Bridge.toPolynomial (rm / gcdMonic rm rm.derivative)).Separable := by
+  have hQsep : (toPolynomial (rm / gcdMonic rm rm.derivative)).Separable := by
     refine PerfectField.separable_iff_squarefree.mpr ((squarefree_iff_mult hQ0).mpr fun t => ?_)
     rw [hQm t]
     split_ifs <;> omega
-  have hQrmdvd : Bridge.toPolynomial (rm / gcdMonic rm rm.derivative) ∣
-      Bridge.toPolynomial rm := Dvd.intro_left _ hQrm.symm
+  have hQrmdvd : toPolynomial (rm / gcdMonic rm rm.derivative) ∣
+      toPolynomial rm := Dvd.intro_left _ hQrm.symm
   generalize rm / gcdMonic rm rm.derivative = Q at hQ0 hQpow hQsep hQrmdvd ⊢
   -- Euclid's algorithm over `F[z]/(Q)`
-  have hdF0 : (Bridge.toPolynomial d).map (K.val k) ≠ 0 :=
+  have hdF0 : (toPolynomial d).map (K.val k) ≠ 0 :=
     Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hd)
   obtain ⟨hassoc, hout⟩ := gcdMod_spec (k := k) (Q.size + (subZMul a (polyD w m d)).size + 1) Q
     (constZ d) (subZMul a (polyD w m d)) hQ0 (by omega) fun α _ => by
@@ -449,7 +452,7 @@ theorem logPartExact_ne_failed (hk : ConstantsAre k
     obtain ⟨h1, h2, h3, h4⟩ := hout x hx
     obtain ⟨hT, -, hlc⟩ := scale_monic (hps0 x hx)
     have hlc0 : x.1.leadingCoeff ≠ 0 := by
-      rw [← Bridge.leadingCoeff_toPolynomial]
+      rw [← leadingCoeff_toPolynomial]
       exact leadingCoeff_ne_zero.mpr (toPolynomial_ne_zero.mpr (hps0 x hx))
     refine ⟨h1, der_coeff_of_dvd k w hk0 hrlc hall hlc ?_, h3, fun α hα => (h4 α hα).1⟩
     rw [hT]
@@ -460,10 +463,10 @@ theorem logPartExact_ne_failed (hk : ConstantsAre k
   dsimp only
   -- the residue sum in the model
   set D := modelDer fun i => K.val k (w i) with hDdef
-  set t := (Bridge.toPolynomial m.deriv).map (K.val k) with htdef
-  set dF := (Bridge.toPolynomial d).map (K.val k) with hdFdef
-  set aF := (Bridge.toPolynomial a).map (K.val k) with haFdef
-  have hδ : polyDelta D t dF = (Bridge.toPolynomial (polyD w m d)).map (K.val k) :=
+  set t := (toPolynomial m.deriv).map (K.val k) with htdef
+  set dF := (toPolynomial d).map (K.val k) with hdFdef
+  set aF := (toPolynomial a).map (K.val k) with haFdef
+  have hδ : polyDelta D t dF = (toPolynomial (polyD w m d)).map (K.val k) :=
     (map_val_polyD w m k d).symm
   set Mp : Multiset (Model k n × (Model k n)[X]) :=
     (ps : Multiset (DensePoly (K (nc + n)) × DensePoly (DensePoly (K (nc + n))))).bind fun x =>
@@ -474,7 +477,7 @@ theorem logPartExact_ne_failed (hk : ConstantsAre k
     obtain ⟨α, hα, rfl⟩ := Multiset.mem_map.mp hy
     exact ⟨x, Multiset.mem_coe.mp hx, hα, rfl⟩
   have hfst : Mp.map Prod.fst =
-      ((ps.map fun x => Bridge.toPolynomial x.1).prod.map (K.val k)).roots := by
+      ((ps.map fun x => toPolynomial x.1).prod.map (K.val k)).roots := by
     rw [hMp, Multiset.map_bind, Polynomial.map_list_prod, List.map_map, roots_list_prod,
       ← Multiset.map_coe, Multiset.bind_map]
     · simp only [Multiset.map_map, Function.comp_def, Multiset.map_id']
@@ -491,8 +494,8 @@ theorem logPartExact_ne_failed (hk : ConstantsAre k
     have h := ((hout x hx).2.2.2 α (isRoot_of_mem_roots hα)).2 (evθ k α x.2)
     rw [evθ_constZ, evθ_subZMul, ← hδ] at h
     exact h.mp dvd_rfl
-  have hmapι : ∀ p : DensePoly (K (nc + n)), (Bridge.toPolynomial p).map (closureVal k) =
-      ((Bridge.toPolynomial p).map (K.val k)).map
+  have hmapι : ∀ p : DensePoly (K (nc + n)), (toPolynomial p).map (closureVal k) =
+      ((toPolynomial p).map (K.val k)).map
         (algebraMap (Model k n) (AlgebraicClosure (Model k n))) := fun p => by
     rw [Polynomial.map_map]
     rfl
@@ -500,17 +503,17 @@ theorem logPartExact_ne_failed (hk : ConstantsAre k
   have hcover : ∀ β : AlgebraicClosure (Model k n), aeval β dF = 0 →
       ∃ y ∈ Mp, aeval β y.2 = 0 := by
     intro β hβ
-    have hβr : β ∈ ((Bridge.toPolynomial d).map (closureVal k)).roots := by
+    have hβr : β ∈ ((toPolynomial d).map (closureVal k)).roots := by
       rw [mem_roots (Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hd)), IsRoot.def, hmapι,
         eval_map_algebraMap]
       exact hβ
-    have hρ : ((Bridge.toPolynomial a).map (closureVal k)).eval β /
-        ((Bridge.toPolynomial (polyD w m d)).map (closureVal k)).eval β ∈
-        ((Bridge.toPolynomial rm).map (closureVal k)).roots := by
+    have hρ : ((toPolynomial a).map (closureVal k)).eval β /
+        ((toPolynomial (polyD w m d)).map (closureVal k)).eval β ∈
+        ((toPolynomial rm).map (closureVal k)).roots := by
       have h := roots_multiset_prod_X_sub_C
-        (((Bridge.toPolynomial d).map (closureVal k)).roots.map fun β =>
-          ((Bridge.toPolynomial a).map (closureVal k)).eval β /
-            ((Bridge.toPolynomial (polyD w m d)).map (closureVal k)).eval β)
+        (((toPolynomial d).map (closureVal k)).roots.map fun β =>
+          ((toPolynomial a).map (closureVal k)).eval β /
+            ((toPolynomial (polyD w m d)).map (closureVal k)).eval β)
       rw [Multiset.map_map, Function.comp_def] at h
       rw [hmon, h]
       exact Multiset.mem_map_of_mem _ hβr
@@ -518,7 +521,7 @@ theorem logPartExact_ne_failed (hk : ConstantsAre k
       (algebraMap (Model k n) (AlgebraicClosure (Model k n))).injective] at hρ
     obtain ⟨c, hc, hcρ⟩ := Multiset.mem_map.mp hρ
     have hcQ : evZ k c Q = 0 := by
-      have h1 : ((Bridge.toPolynomial rm).map (K.val k)).eval c = 0 := isRoot_of_mem_roots hc
+      have h1 : ((toPolynomial rm).map (K.val k)).eval c = 0 := isRoot_of_mem_roots hc
       obtain ⟨e, he⟩ := hQpow
       have h2 := congrArg (fun p => (p.map (K.val k)).eval c) he
       simp only [Polynomial.map_mul, Polynomial.map_pow, eval_mul, eval_pow, h1, zero_mul] at h2
@@ -527,7 +530,7 @@ theorem logPartExact_ne_failed (hk : ConstantsAre k
       obtain ⟨e, he⟩ := hassoc.dvd
       have h2 := congrArg (fun p => (p.map (K.val k)).eval c) he
       simp only [Polynomial.map_mul, eval_mul] at h2
-      rw [show ((Bridge.toPolynomial Q).map (K.val k)).eval c = 0 from hcQ, zero_mul,
+      rw [show ((toPolynomial Q).map (K.val k)).eval c = 0 from hcQ, zero_mul,
         Polynomial.map_list_prod, eval_list_prod, List.prod_eq_zero_iff, List.map_map,
         List.map_map, List.mem_map] at h2
       obtain ⟨x, hx, hx0⟩ := h2
@@ -551,7 +554,7 @@ theorem logPartExact_ne_failed (hk : ConstantsAre k
     rw [he, map_mul, minpoly.aeval, zero_mul]
   -- the simple part minus the residue sum is a polynomial
   have hsq : Squarefree dF :=
-    ((show (Bridge.toPolynomial d).Separable from hsep).map).squarefree
+    ((show (toPolynomial d).Separable from hsep).map).squarefree
   have hcop : IsCoprime dF (polyDelta D t dF) := by
     rw [hδ, hdFdef, Polynomial.isCoprime_map]
     exact hcopD
@@ -589,8 +592,8 @@ theorem logPartExact_ne_failed (hk : ConstantsAre k
 theorem logPart_ne_failed (hk : ConstantsAre k
     (modelDer fun i => K.val k (n := n + 1) (m.tower w i))) {nc' : ℕ}
     {a d : DensePoly (K (nc + n))} (hd : d ≠ 0)
-    (hsep : IsCoprime (Bridge.toPolynomial d) (Bridge.toPolynomial d).derivative)
-    (hcopD : IsCoprime (Bridge.toPolynomial d) (Bridge.toPolynomial (polyD w m d))) :
+    (hsep : IsCoprime (toPolynomial d) (toPolynomial d).derivative)
+    (hcopD : IsCoprime (toPolynomial d) (toPolynomial (polyD w m d))) :
     logPart (nc := nc') w m a d ≠ .failed := by
   rcases logPart_eq w m nc' a d with h | ⟨r, lp, -, h⟩ <;> rw [h]
   · exact logPartExact_ne_failed k w m hk hd hsep hcopD

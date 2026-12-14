@@ -23,6 +23,10 @@ public import SympyProofs.Calculus.RischExpLog.Simple.Proof
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial toPolynomial toPolynomial_C
+  toPolynomial_add toPolynomial_derivative toPolynomial_mod toPolynomial_monomial toPolynomial_mul
+  toPolynomial_one toPolynomial_scale toPolynomial_sub toPolynomial_zero)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Polynomial
@@ -33,15 +37,15 @@ variable {nc : ℕ} {Ω : Type} [Field Ω] (ι : K nc →+* Ω)
 
 open Hex
 
-theorem toPolynomial_linFactor (c : K nc) : Bridge.toPolynomial (linFactor c) = X - C c := by
-  rw [linFactor, Bridge.toPolynomial_sub, Bridge.toPolynomial_monomial, Bridge.toPolynomial_C,
+theorem toPolynomial_linFactor (c : K nc) : toPolynomial (linFactor c) = X - C c := by
+  rw [linFactor, toPolynomial_sub, toPolynomial_monomial, toPolynomial_C,
     ← C_mul_X_pow_eq_monomial, C_1, one_mul, pow_one]
 
 /-- Horner's rule from index `a`: the coefficients `cⱼ N^{N−(a+j)}` in powers of `z − s`, at
 `z = N σ + s`, give `N^{N−a} Σⱼ cⱼ σʲ`. -/
 theorem eval_shift_aux (s : K nc) (N : ℕ) (σ : Ω) :
     ∀ (cs : List (K nc)) (a : ℕ), a + cs.length ≤ N + 1 →
-      ((Bridge.toPolynomial (((List.range' a cs.length).zip cs).foldr (fun ic acc =>
+      ((toPolynomial (((List.range' a cs.length).zip cs).foldr (fun ic acc =>
           acc * linFactor s + DensePoly.C (ic.2 * (N : K nc) ^ (N - ic.1))) 0)).map ι).eval
         ((N : Ω) * σ + ι s) =
         (N : Ω) ^ (N - a) * ((listPoly cs).map ι).eval σ
@@ -49,7 +53,7 @@ theorem eval_shift_aux (s : K nc) (N : ℕ) (σ : Ω) :
   | c :: cs, a, h => by
     have ih := eval_shift_aux s N σ cs (a + 1) (by simp at h; omega)
     rw [List.length_cons, List.range'_succ, List.zip_cons_cons, List.foldr_cons,
-      Bridge.toPolynomial_add, Bridge.toPolynomial_mul, Bridge.toPolynomial_C,
+      toPolynomial_add, toPolynomial_mul, toPolynomial_C,
       toPolynomial_linFactor, Polynomial.map_add, Polynomial.map_mul, eval_add, eval_mul, ih]
     simp only [Polynomial.map_C, eval_C, Polynomial.map_sub, Polynomial.map_X, eval_sub, eval_X,
       listPoly, Polynomial.map_add, Polynomial.map_mul, eval_add, eval_mul]
@@ -65,7 +69,7 @@ theorem eval_shift_aux (s : K nc) (N : ℕ) (σ : Ω) :
 
 /-- `T(N σ + s_{N−1}) = N^N S(σ)` for `T = shiftRoots S`. -/
 theorem eval_shiftRoots (ss : List (K nc)) (σ : Ω) :
-    ((Bridge.toPolynomial (shiftRoots ss)).map ι).eval
+    ((toPolynomial (shiftRoots ss)).map ι).eval
         (((ss.length - 1 : ℕ) : Ω) * σ + ι (ss.getD (ss.length - 1 - 1) 0)) =
       ((ss.length - 1 : ℕ) : Ω) ^ (ss.length - 1) * ((listPoly ss).map ι).eval σ := by
   have h := eval_shift_aux ι (ss.getD (ss.length - 1 - 1) 0) (ss.length - 1) σ ss 0 (by omega)
@@ -73,10 +77,10 @@ theorem eval_shiftRoots (ss : List (K nc)) (σ : Ω) :
   rw [← h, shiftRoots, List.range_eq_range']
 
 theorem toPolynomial_foldr_mul (l : List (DensePoly (K nc))) :
-    Bridge.toPolynomial (l.foldr (· * ·) 1) = (l.map Bridge.toPolynomial).prod := by
+    toPolynomial (l.foldr (· * ·) 1) = (l.map toPolynomial).prod := by
   induction l with
-  | nil => simp [Bridge.toPolynomial_one]
-  | cons a l ih => rw [List.foldr_cons, Bridge.toPolynomial_mul, ih, List.map_cons, List.prod_cons]
+  | nil => simp [toPolynomial_one]
+  | cons a l ih => rw [List.foldr_cons, toPolynomial_mul, ih, List.map_cons, List.prod_cons]
 
 /-- Every root of `S` is `ρ_Q` plus an integer, for `ρ_Q` from `rhoRep`. -/
 theorem rhoRep_sound [CharZero Ω] {ss : List (K nc)} {ρ : K nc}
@@ -97,10 +101,10 @@ theorem rhoRep_sound [CharZero Ω] {ss : List (K nc)} {ρ : K nc}
     set s := ss.getD (N - 1) 0
     have hN0 : (N : Ω) ≠ 0 := Nat.cast_ne_zero.mpr h0.1
     set rs := (t₀ :: ts).filter fun t => (t - t₀) % (N : ℤ) == 0
-    have hdvd : Bridge.toPolynomial T ∣ Bridge.toPolynomial
+    have hdvd : toPolynomial T ∣ toPolynomial
         ((rs.map fun t => polyPow (linFactor ((t : ℤ) : K nc)) N).foldr (· * ·) 1) := by
-      rw [← EuclideanDomain.mod_eq_zero, ← Bridge.toPolynomial_mod, hP, Bridge.toPolynomial_zero]
-    have hTe : ((Bridge.toPolynomial T).map ι).eval ((N : Ω) * σ + ι s) = 0 := by
+      rw [← EuclideanDomain.mod_eq_zero, ← toPolynomial_mod, hP, toPolynomial_zero]
+    have hTe : ((toPolynomial T).map ι).eval ((N : Ω) * σ + ι s) = 0 := by
       rw [← hT, eval_shiftRoots, hσ, mul_zero]
     obtain ⟨U, hU⟩ := hdvd
     have hPe := congrArg (fun p => (p.map ι).eval ((N : Ω) * σ + ι s)) hU
@@ -140,8 +144,8 @@ theorem one_lt_size_of_aeval {P : DensePoly (K (nc + n))} (hP : P ≠ 0)
 /-- A refinement keeps the pieces nonzero divisors of `D`, and a root of a piece is a root of one
 of its parts. -/
 theorem refineBy_spec (a D : DensePoly (K (nc + n))) (Ps : List (DensePoly (K (nc + n))))
-    (hPs : ∀ P ∈ Ps, P ≠ 0 ∧ Bridge.toPolynomial P ∣ Bridge.toPolynomial D) :
-    (∀ P ∈ refineBy a Ps, P ≠ 0 ∧ Bridge.toPolynomial P ∣ Bridge.toPolynomial D) ∧
+    (hPs : ∀ P ∈ Ps, P ≠ 0 ∧ toPolynomial P ∣ toPolynomial D) :
+    (∀ P ∈ refineBy a Ps, P ≠ 0 ∧ toPolynomial P ∣ toPolynomial D) ∧
     ∀ β : AlgebraicClosure (Model k n), (∃ P ∈ Ps, aeval β (polyVal k P) = 0) →
       ∃ P ∈ refineBy a Ps, aeval β (polyVal k P) = 0 := by
   constructor
@@ -171,9 +175,9 @@ theorem refineBy_spec (a D : DensePoly (K (nc + n))) (Ps : List (DensePoly (K (n
 
 /-- Refinements keep the pieces nonzero divisors of `D` and the roots of the start. -/
 theorem foldr_refineBy_spec (D : DensePoly (K (nc + n))) (init : List (DensePoly (K (nc + n))))
-    (hinit : ∀ P ∈ init, P ≠ 0 ∧ Bridge.toPolynomial P ∣ Bridge.toPolynomial D) :
+    (hinit : ∀ P ∈ init, P ≠ 0 ∧ toPolynomial P ∣ toPolynomial D) :
     ∀ as : List (DensePoly (K (nc + n))),
-      (∀ P ∈ as.foldr refineBy init, P ≠ 0 ∧ Bridge.toPolynomial P ∣ Bridge.toPolynomial D) ∧
+      (∀ P ∈ as.foldr refineBy init, P ≠ 0 ∧ toPolynomial P ∣ toPolynomial D) ∧
       ∀ β : AlgebraicClosure (Model k n), (∃ P ∈ init, aeval β (polyVal k P) = 0) →
         ∃ P ∈ as.foldr refineBy init, aeval β (polyVal k P) = 0
   | [] => ⟨hinit, fun _ h => h⟩
@@ -184,11 +188,11 @@ theorem foldr_refineBy_spec (D : DensePoly (K (nc + n))) (init : List (DensePoly
 
 /-- The pieces are nonzero divisors of `d`, and every root of `d` is a root of a piece. -/
 theorem pieces_spec {d : DensePoly (K (nc + n))} (hd : d ≠ 0) (logs : List (K (nc + (n + 1)))) :
-    (∀ P ∈ pieces d logs, P ≠ 0 ∧ Bridge.toPolynomial P ∣ Bridge.toPolynomial d) ∧
+    (∀ P ∈ pieces d logs, P ≠ 0 ∧ toPolynomial P ∣ toPolynomial d) ∧
     ∀ β : AlgebraicClosure (Model k n), aeval β (polyVal k d) = 0 →
       ∃ P ∈ pieces d logs, aeval β (polyVal k P) = 0 := by
   have hinit : ∀ P ∈ [d].filter (fun P => 1 < P.size),
-      P ≠ 0 ∧ Bridge.toPolynomial P ∣ Bridge.toPolynomial d := by
+      P ≠ 0 ∧ toPolynomial P ∣ toPolynomial d := by
     intro P hP
     rw [(List.mem_singleton.mp (List.mem_filter.mp hP).1)]
     exact ⟨hd, dvd_rfl⟩
@@ -259,7 +263,7 @@ theorem constOf_some {p : DensePoly (K (nc + n))} {c : K nc}
 theorem eval_resultant_root {Q A B : DensePoly (K (nc + n))} (hQ : Q ≠ 0)
     {β : AlgebraicClosure (Model k n)} (hβ : aeval β (polyVal k Q) = 0)
     {z : AlgebraicClosure (Model k n)} (hz : aeval β (polyVal k A) = z * aeval β (polyVal k B)) :
-    ((Bridge.toPolynomial (DensePoly.resultant (constZ Q) (subZMul A B))).map
+    ((toPolynomial (DensePoly.resultant (constZ Q) (subZMul A B))).map
       (closureVal k)).eval z = 0 := by
   rw [map_resultant k Q A B, eval_mul, eval_multiset_prod, Multiset.prod_eq_zero, mul_zero]
   rw [Multiset.map_map]
@@ -310,10 +314,10 @@ theorem pieceResidues_sound
         have h3' : aeval β (polyVal k Qj) * aeval β (polyVal k inv) = cVal k n γ := h3
         linear_combination (-aeval β (polyVal k Qj)) * hinv + aeval β (polyVal k Dd) * h3'
       · set S := monicRes Q Qb Dd
-        have hS : (listPoly ss).map (cVal k n) = (Bridge.toPolynomial S).map (closureVal k) := by
+        have hS : (listPoly ss).map (cVal k n) = (toPolynomial S).map (closureVal k) := by
           have hf := mapM_option_forall₂ hss
           ext i
-          rw [coeff_map, coeff_map, coeff_listPoly, Bridge.coeff_toPolynomial]
+          rw [coeff_map, coeff_map, coeff_listPoly, coeff_toPolynomial]
           by_cases hi : i < S.size
           · have h4 := forall₂_getD (a := (0 : K (nc + n))) (b := (0 : K nc)) hf i
               (by simpa using hi)
@@ -331,7 +335,7 @@ theorem pieceResidues_sound
             (aeval β (polyVal k Qb) / aeval β (polyVal k Dd)) = 0 := by
           rw [hS]
           simp only [S, monicRes, resZ_eq]
-          rw [Bridge.toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, eval_mul, eval_C,
+          rw [toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, eval_mul, eval_C,
             eval_resultant_root k hQ hβ hz, mul_zero]
         obtain ⟨z, hz'⟩ := rhoRep_sound (cVal k n) hρ' h5
         exact ⟨z, by rw [← hz', div_mul_cancel₀ _ hD0]⟩
@@ -885,7 +889,7 @@ theorem rhoRep_complete {M : Multiset (K nc)} (hM : M ≠ 0)
       rw [Multiset.sum_map_sub, Multiset.map_id']
     rw [hs, h1, ← sub_eq_add_neg, ← h3, h2]
   set T := shiftRoots ss with hT
-  have hTpoly : Bridge.toPolynomial T = (M.map fun a => X - C ((tf a : ℤ) : K nc)).prod := by
+  have hTpoly : toPolynomial T = (M.map fun a => X - C ((tf a : ℤ) : K nc)).prod := by
     apply Polynomial.funext
     intro τ
     have h := eval_shiftRoots (RingHom.id (K nc)) ss ((τ - ss.getD (N - 1) 0) / N)
@@ -901,11 +905,11 @@ theorem rhoRep_complete {M : Multiset (K nc)} (hM : M ≠ 0)
     rw [← htf a ha]
     field_simp
     ring
-  have hT0 : Bridge.toPolynomial T ≠ 0 := by
+  have hT0 : toPolynomial T ≠ 0 := by
     rw [hTpoly]
     exact (monic_multiset_prod_of_monic _ _ fun a _ => monic_X_sub_C _).ne_zero
   set cs := (List.range T.size).map T.coeff
-  have hcsT : listPoly cs = Bridge.toPolynomial T := listPoly_coeffs T
+  have hcsT : listPoly cs = toPolynomial T := listPoly_coeffs T
   have hroots : ∀ t : ℤ, t ∈ intRoots cs ↔ ∃ a ∈ M, t = tf a := by
     intro t
     rw [mem_intRoots (hcsT ▸ hT0) t, hcsT, hTpoly, eval_multiset_prod, Multiset.prod_eq_zero_iff,
@@ -927,7 +931,7 @@ theorem rhoRep_complete {M : Multiset (K nc)} (hM : M ≠ 0)
       ring
     rw [Int.cast_inj.mp h1, Int.mul_emod_right]
     rfl
-  have hdvd : Bridge.toPolynomial T ∣ Bridge.toPolynomial
+  have hdvd : toPolynomial T ∣ toPolynomial
       ((rs.map fun t => polyPow (linFactor ((t : ℤ) : K nc)) N).foldr (· * ·) 1) := by
     set Mt := M.map fun a => ((tf a : ℤ) : K nc)
     have hle : Mt ≤ N • Mt.dedup := by
@@ -950,7 +954,7 @@ theorem rhoRep_complete {M : Multiset (K nc)} (hM : M ≠ 0)
       rw [Multiset.map_map]
       rfl
     have h2 :
-        ((rs.map (Bridge.toPolynomial ∘ fun t : ℤ => polyPow (linFactor (t : K nc)) N)).prod) =
+        ((rs.map (toPolynomial ∘ fun t : ℤ => polyPow (linFactor (t : K nc)) N)).prod) =
         (((rs.map fun t : ℤ => (t : K nc) : List (K nc)) : Multiset _).map
           fun c => X - C c).prod ^ N := by
       have hpow : ∀ l : List ℤ, ((l.map fun t : ℤ => X - C (t : K nc)).prod) ^ N =
@@ -973,7 +977,7 @@ theorem rhoRep_complete {M : Multiset (K nc)} (hM : M ≠ 0)
   have hmod :
       (rs.map fun t => polyPow (linFactor ((t : ℤ) : K nc)) N).foldr (· * ·) 1 % T = 0 := by
     apply Bridge.toPolynomial_injective
-    rw [Bridge.toPolynomial_mod, Bridge.toPolynomial_zero]
+    rw [toPolynomial_mod, toPolynomial_zero]
     exact EuclideanDomain.mod_eq_zero.mpr hdvd
   unfold rhoRep
   simp only [hlen, Nat.add_sub_cancel, hlast, bne_self_eq_false, Bool.or_false, beq_iff_eq, hN0,
@@ -1007,16 +1011,16 @@ theorem size_gcd_derivative_lt {p : DensePoly (K (nc + n))} (hp : p ≠ 0) (h1 :
   have hp0 := toPolynomial_ne_zero.mpr hp
   have hd0 : p.derivative ≠ 0 := by
     intro h0
-    have h2 := congrArg Bridge.toPolynomial h0
-    rw [Bridge.toPolynomial_derivative, Bridge.toPolynomial_zero] at h2
+    have h2 := congrArg toPolynomial h0
+    rw [toPolynomial_derivative, toPolynomial_zero] at h2
     have h3 := derivative_eq_zero.mp h2
     have h4 := size_eq_natDegree_add_one hp0
     omega
   have hg0 := toPolynomial_gcd_ne_zero_right (p := p) hd0
   have hgd := toPolynomial_gcd_dvd_right p p.derivative
   have h5 := natDegree_le_of_dvd hgd (toPolynomial_ne_zero.mpr hd0)
-  rw [Bridge.toPolynomial_derivative] at h5
-  have h6 := natDegree_derivative_le (Bridge.toPolynomial p)
+  rw [toPolynomial_derivative] at h5
+  have h6 := natDegree_derivative_le (toPolynomial p)
   have h7 := size_eq_natDegree_add_one hp0
   rw [size_eq_natDegree_add_one hg0]
   omega
@@ -1087,7 +1091,7 @@ theorem mult_le_of_dvd' {p q : (Model k n)[X]} (hp : p ≠ 0) (hq : q ≠ 0) (h 
 none. -/
 theorem foldr_refineBy_split [CharZero (Model k n)] (D : DensePoly (K (nc + n))) (hD0 : D ≠ 0)
     (hD : Squarefree (polyVal k D)) (init : List (DensePoly (K (nc + n))))
-    (hinit : ∀ P ∈ init, P ≠ 0 ∧ Bridge.toPolynomial P ∣ Bridge.toPolynomial D) :
+    (hinit : ∀ P ∈ init, P ≠ 0 ∧ toPolynomial P ∣ toPolynomial D) :
     ∀ as : List (DensePoly (K (nc + n))), ∀ P ∈ as.foldr refineBy init, ∀ a ∈ as,
       ∀ t t' : AlgebraicClosure (Model k n), aeval t (polyVal k P) = 0 →
         aeval t' (polyVal k P) = 0 → (aeval t (polyVal k a) = 0 ↔ aeval t' (polyVal k a) = 0)
@@ -1121,7 +1125,7 @@ theorem mult_split_const {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0)
   have : CharZero (Model k n) :=
     charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
   have hinit : ∀ Q ∈ [d].filter (fun P => 1 < P.size),
-      Q ≠ 0 ∧ Bridge.toPolynomial Q ∣ Bridge.toPolynomial d := by
+      Q ≠ 0 ∧ toPolynomial Q ∣ toPolynomial d := by
     intro Q hQ
     rw [List.mem_singleton.mp (List.mem_filter.mp hQ).1]
     exact ⟨hd0, dvd_rfl⟩
@@ -1273,19 +1277,19 @@ theorem listPoly_range_coeff {F : Type} [Field F] (P : F[X]) {N : ℕ} (hN : P.n
 /-- The monic `res_θ(Q, A − z B)` in an algebraic closure of the model is
 `∏_{Q(t) = 0} (z − A(t) / B(t))`, when `B` does not vanish at the roots of `Q`. -/
 theorem map_monicRes {Q A B : DensePoly (K (nc + n))} (hQ : Q ≠ 0)
-    (hb0 : ∀ t ∈ ((Bridge.toPolynomial Q).map (closureVal k)).roots,
-      ((Bridge.toPolynomial B).map (closureVal k)).eval t ≠ 0) :
-    (Bridge.toPolynomial (monicRes Q A B)).map (closureVal k) =
-      (((Bridge.toPolynomial Q).map (closureVal k)).roots.map fun t =>
-        X - C (((Bridge.toPolynomial A).map (closureVal k)).eval t /
-          ((Bridge.toPolynomial B).map (closureVal k)).eval t)).prod := by
+    (hb0 : ∀ t ∈ ((toPolynomial Q).map (closureVal k)).roots,
+      ((toPolynomial B).map (closureVal k)).eval t ≠ 0) :
+    (toPolynomial (monicRes Q A B)).map (closureVal k) =
+      (((toPolynomial Q).map (closureVal k)).roots.map fun t =>
+        X - C (((toPolynomial A).map (closureVal k)).eval t /
+          ((toPolynomial B).map (closureVal k)).eval t)).prod := by
   have hres := map_resultant k Q A B
-  have hQΩ0 : (Bridge.toPolynomial Q).map (closureVal k) ≠ 0 :=
+  have hQΩ0 : (toPolynomial Q).map (closureVal k) ≠ 0 :=
     Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hQ)
   simp only [monicRes, resZ_eq]
-  generalize (Bridge.toPolynomial Q).map (closureVal k) = dΩ at hres hQΩ0 hb0 ⊢
-  generalize (Bridge.toPolynomial A).map (closureVal k) = aΩ at hres ⊢
-  generalize (Bridge.toPolynomial B).map (closureVal k) = bΩ at hres hb0 ⊢
+  generalize (toPolynomial Q).map (closureVal k) = dΩ at hres hQΩ0 hb0 ⊢
+  generalize (toPolynomial A).map (closureVal k) = aΩ at hres ⊢
+  generalize (toPolynomial B).map (closureVal k) = bΩ at hres hb0 ⊢
   have hfactor : ∀ β ∈ dΩ.roots, C (aΩ.eval β) - X * C (bΩ.eval β) =
       C (-bΩ.eval β) * (X - C (aΩ.eval β / bΩ.eval β)) := by
     intro β hβ
@@ -1310,9 +1314,9 @@ theorem map_monicRes {Q A B : DensePoly (K (nc + n))} (hQ : Q ≠ 0)
     exact monic_multiset_prod_of_monic _ _ fun β _ => monic_X_sub_C _
   generalize DensePoly.resultant (constZ Q) (subZMul A B) = r at hres ⊢
   have hlc : closureVal k r.leadingCoeff = κ := by
-    rw [← Bridge.leadingCoeff_toPolynomial, ← leadingCoeff_map, hres, leadingCoeff_mul,
+    rw [← leadingCoeff_toPolynomial, ← leadingCoeff_map, hres, leadingCoeff_mul,
       leadingCoeff_C, hMm.leadingCoeff, mul_one]
-  rw [Bridge.toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, hres, map_inv₀, hlc,
+  rw [toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, hres, map_inv₀, hlc,
     ← mul_assoc, ← C_mul, inv_mul_cancel₀ hκ0, C_1, one_mul]
 
 theorem mapM_map_eq_some {α β γ : Type} {h : α → γ} {f : γ → Option β} {g : α → β} :
@@ -1339,7 +1343,7 @@ differing by integers, the checks of the piece pass. -/
 theorem pieceResidues_isSome
     {d Qb Q : DensePoly (K (nc + n))} {Qs : List (DensePoly (K (nc + n)))} (hQ1 : 1 < Q.size)
     (hQsq : Squarefree (polyVal k Q))
-    (hcop : IsCoprime (Bridge.toPolynomial (polyD v m d)) (Bridge.toPolynomial Q))
+    (hcop : IsCoprime (toPolynomial (polyD v m d)) (toPolynomial Q))
     (hγ : ∀ Qj ∈ Qs, ∃ γ : K nc, ∀ t : AlgebraicClosure (Model k n),
       aeval t (polyVal k Q) = 0 →
         aeval t (polyVal k Qj) = cVal k n γ * aeval t (polyVal k (polyD v m d)))
@@ -1362,7 +1366,7 @@ theorem pieceResidues_isSome
       aeval t (polyVal k Dd) * aeval t (polyVal k inv) = 1 := by
     intro t ht
     rw [← map_mul, ← polyVal_mul, ← aeval_mod k ht, hmod, polyVal_one, map_one]
-  have hQdeg : 0 < (Bridge.toPolynomial Q).degree := by
+  have hQdeg : 0 < (toPolynomial Q).degree := by
     rw [← natDegree_pos_iff_degree_pos]
     have := size_eq_natDegree_add_one (toPolynomial_ne_zero.mpr hQ0)
     omega
@@ -1371,8 +1375,8 @@ theorem pieceResidues_isSome
     refine mapM_isSome_of_forall fun Qj hQj => ?_
     obtain ⟨γ, hγ'⟩ := hγ Qj hQj
     refine ⟨γ, ?_⟩
-    have hdvd : Bridge.toPolynomial Q ∣
-        Bridge.toPolynomial (Qj * inv) - Bridge.toPolynomial
+    have hdvd : toPolynomial Q ∣
+        toPolynomial (Qj * inv) - toPolynomial
             (DensePoly.C (K.ofBase (nc + n) γ)) := by
       apply (map_dvd_map' (K.val k)).mp
       rw [Polynomial.map_sub]
@@ -1383,26 +1387,26 @@ theorem pieceResidues_isSome
       rfl
     have hC : (Qj * inv) % Q = DensePoly.C (K.ofBase (nc + n) γ) := by
       apply Bridge.toPolynomial_injective
-      rw [Bridge.toPolynomial_mod]
+      rw [toPolynomial_mod]
       refine mod_eq_of_dvd_sub (toPolynomial_ne_zero.mpr hQ0) hdvd ?_
-      rw [Bridge.toPolynomial_C]
+      rw [toPolynomial_C]
       exact degree_C_le.trans_lt hQdeg
     unfold constOf
     rw [hC]
     simp only [DensePoly.size_C_le_one, ↓reduceIte, DensePoly.coeff_C, constValue_ofBase]
   -- the residues of `b`
-  have hroots : ∀ t, t ∈ ((Bridge.toPolynomial Q).map (closureVal k)).roots ↔
+  have hroots : ∀ t, t ∈ ((toPolynomial Q).map (closureVal k)).roots ↔
       aeval t (polyVal k Q) = 0 := by
     intro t
     rw [mem_roots (Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hQ0)), IsRoot, closureVal_eval]
-  have hb0 : ∀ t ∈ ((Bridge.toPolynomial Q).map (closureVal k)).roots,
-      ((Bridge.toPolynomial Dd).map (closureVal k)).eval t ≠ 0 := by
+  have hb0 : ∀ t ∈ ((toPolynomial Q).map (closureVal k)).roots,
+      ((toPolynomial Dd).map (closureVal k)).eval t ≠ 0 := by
     intro t ht
     rw [closureVal_eval]
     exact left_ne_zero_of_mul_eq_one (hinv t ((hroots t).mp ht))
-  set M := ((Bridge.toPolynomial Q).map (closureVal k)).roots.map ρc
+  set M := ((toPolynomial Q).map (closureVal k)).roots.map ρc
   set Pc := (M.map fun a => X - C a).prod
-  have hSP : (Bridge.toPolynomial (monicRes Q Qb Dd)).map (closureVal k) = Pc.map (cVal k n) := by
+  have hSP : (toPolynomial (monicRes Q Qb Dd)).map (closureVal k) = Pc.map (cVal k n) := by
     rw [map_monicRes k hQ0 hb0, Polynomial.map_multiset_prod, Multiset.map_map, Multiset.map_map]
     refine congrArg Multiset.prod (Multiset.map_congr rfl fun t ht => ?_)
     simp only [Function.comp_apply, Polynomial.map_sub, Polynomial.map_X, Polynomial.map_C,
@@ -1413,12 +1417,12 @@ theorem pieceResidues_isSome
   have hcoeffS : ∀ i, (monicRes Q Qb Dd).coeff i = K.ofBase (nc + n) (Pc.coeff i) := by
     intro i
     apply closureVal_injective k
-    rw [closureVal_ofBase, ← Bridge.coeff_toPolynomial, ← coeff_map, hSP, coeff_map]
+    rw [closureVal_ofBase, ← coeff_toPolynomial, ← coeff_map, hSP, coeff_map]
   have hPm : Pc.Monic := monic_multiset_prod_of_monic _ _ fun a _ => monic_X_sub_C a
   have hS0 : monicRes Q Qb Dd ≠ 0 := by
     intro h0
     have := hSP
-    rw [h0, Bridge.toPolynomial_zero, Polynomial.map_zero] at this
+    rw [h0, toPolynomial_zero, Polynomial.map_zero] at this
     exact (hPm.map (cVal k n)).ne_zero this.symm
   have hsize : (monicRes Q Qb Dd).size = Multiset.card M + 1 := by
     rw [size_eq_natDegree_add_one (toPolynomial_ne_zero.mpr hS0),
@@ -1430,7 +1434,7 @@ theorem pieceResidues_isSome
     mapM_map_eq_some fun i _ => by rw [hcoeffS, constValue_ofBase]
   -- the representative
   have hM : M ≠ 0 := by
-    have hdeg : ((Bridge.toPolynomial Q).map (closureVal k)).degree ≠ 0 := by
+    have hdeg : ((toPolynomial Q).map (closureVal k)).degree ≠ 0 := by
       rw [degree_map]
       exact hQdeg.ne'
     obtain ⟨t, ht⟩ := IsAlgClosed.exists_root _ hdeg
@@ -1660,7 +1664,7 @@ at `(1, e, λ)` for integers `e`: its residues are integers, and on each piece t
 is the constant `Σₖ cⱼₖ νₖ`. -/
 theorem residueRows_complete
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0) (hdsq : Squarefree (Bridge.toPolynomial d))
+    {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0) (hdsq : Squarefree (toPolynomial d))
     (hdn : NormalFor m d) (p : LogProblem nc (nc + (n + 1)))
         {quots : List (DensePoly (K (nc + n)))}
     (hq : List.Forall₂ (fun g Q => K.val k g *

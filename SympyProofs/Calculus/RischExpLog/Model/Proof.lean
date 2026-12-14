@@ -27,6 +27,10 @@ public import SympyProofs.Calculus.RischExpLog.Tower.Program
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial toPolynomial toPolynomial_C toPolynomial_add
+  toPolynomial_derivative toPolynomial_monomial toPolynomial_mul toPolynomial_one toPolynomial_sub
+  toPolynomial_zero)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
@@ -203,40 +207,40 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
 /-- A polynomial over `K (nc + n)`, its coefficients sent into the model by `K.val k`. -/
 noncomputable def polyVal (p : DensePoly (K (nc + n))) : (Model k n)[X] :=
-  (Bridge.toPolynomial p).map (K.val k)
+  (toPolynomial p).map (K.val k)
 
 theorem coeff_polyVal (p : DensePoly (K (nc + n))) (i : ℕ) :
     (polyVal k p).coeff i = K.val k (p.coeff i) := by
-  rw [polyVal, coeff_map, Bridge.coeff_toPolynomial]
+  rw [polyVal, coeff_map, coeff_toPolynomial]
 
 theorem polyVal_zero : polyVal k (0 : DensePoly (K (nc + n))) = 0 := by
-  rw [polyVal, Bridge.toPolynomial_zero, Polynomial.map_zero]
+  rw [polyVal, toPolynomial_zero, Polynomial.map_zero]
 
 theorem polyVal_one : polyVal k (1 : DensePoly (K (nc + n))) = 1 := by
-  rw [polyVal, Bridge.toPolynomial_one, Polynomial.map_one]
+  rw [polyVal, toPolynomial_one, Polynomial.map_one]
 
 theorem polyVal_add (p q : DensePoly (K (nc + n))) : polyVal k (p + q) = polyVal k p
     + polyVal k q := by
-  rw [polyVal, Bridge.toPolynomial_add, Polynomial.map_add, polyVal, polyVal]
+  rw [polyVal, toPolynomial_add, Polynomial.map_add, polyVal, polyVal]
 
 theorem polyVal_sub (p q : DensePoly (K (nc + n))) : polyVal k (p - q) = polyVal k p
     - polyVal k q := by
-  rw [polyVal, Bridge.toPolynomial_sub, Polynomial.map_sub, polyVal, polyVal]
+  rw [polyVal, toPolynomial_sub, Polynomial.map_sub, polyVal, polyVal]
 
 theorem polyVal_mul (p q : DensePoly (K (nc + n))) : polyVal k (p * q) = polyVal k p
     * polyVal k q := by
-  rw [polyVal, Bridge.toPolynomial_mul, Polynomial.map_mul, polyVal, polyVal]
+  rw [polyVal, toPolynomial_mul, Polynomial.map_mul, polyVal, polyVal]
 
 theorem polyVal_monomial (i : ℕ) (c : K (nc + n)) :
     polyVal k (DensePoly.monomial i c) = monomial i (K.val k c) := by
-  rw [polyVal, Bridge.toPolynomial_monomial, Polynomial.map_monomial]
+  rw [polyVal, toPolynomial_monomial, Polynomial.map_monomial]
 
 theorem polyVal_C (c : K (nc + n)) : polyVal k (DensePoly.C c) = C (K.val k c) := by
-  rw [polyVal, Bridge.toPolynomial_C, Polynomial.map_C]
+  rw [polyVal, toPolynomial_C, Polynomial.map_C]
 
 theorem polyVal_derivative (p : DensePoly (K (nc + n))) :
     polyVal k p.derivative = derivative (polyVal k p) := by
-  rw [polyVal, Bridge.toPolynomial_derivative, ← derivative_map]
+  rw [polyVal, toPolynomial_derivative, ← derivative_map]
   rfl
 
 end PolyVal

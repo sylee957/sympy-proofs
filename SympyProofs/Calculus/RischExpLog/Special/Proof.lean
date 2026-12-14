@@ -21,6 +21,8 @@ public import SympyProofs.Calculus.RischExpLog.Bound.Proof
 
 @[expose] public section
 
+open HexPolyTheory (toPolynomial toPolynomial_monomial)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Polynomial
@@ -247,7 +249,7 @@ theorem laurentPart_spec (m : Monomial (K (nc + n))) (G : K (nc + (n + 1))) :
         algebraMap (Model k n)[X] (Model k (n + 1)) X ^ (laurentPart m G).2.1 +
       K.val k (n := n + 1) (laurentPart m G).2.2 ∧
     ∃ num den : DensePoly (K (nc + n)), den ≠ 0 ∧ NormalFor m den ∧
-      (Bridge.toPolynomial num).degree < (Bridge.toPolynomial den).degree ∧
+      (toPolynomial num).degree < (toPolynomial den).degree ∧
       (laurentPart m G).2.2 = K.join num den := by
   obtain ⟨c, hc, hcden⟩ := canonicalRep_isSome m (K.split G).1 (split_snd_ne_zero G)
   have hlp : laurentPart m G =
@@ -683,9 +685,9 @@ theorem specialReduce_hexp {B : Below nc (nc + n)} (hB : B.Spec k v)
   have : CharZero (Model k n) :=
     charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
   have hθ0 : algebraMap (Model k n)[X] (Model k (n + 1)) X ≠ 0 := algebraMap_ne_zero X_ne_zero
-  have ht : (Bridge.toPolynomial (Monomial.hexp w₀).deriv).map (K.val k) =
+  have ht : (toPolynomial (Monomial.hexp w₀).deriv).map (K.val k) =
       C (K.val k w₀) * X := by
-    rw [Monomial.deriv, Bridge.toPolynomial_monomial, Polynomial.map_monomial,
+    rw [Monomial.deriv, toPolynomial_monomial, Polynomial.map_monomial,
       ← C_mul_X_pow_eq_monomial, pow_one]
   have hDL : modelDer (fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i)) =
       stepDer (modelDer fun i => K.val k (v i))

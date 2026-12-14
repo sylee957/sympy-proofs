@@ -22,6 +22,9 @@ both sides are the sum over the roots, by `logDerivAt_spec`. -/
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial toPolynomial toPolynomial_mod
+  toPolynomial_mul toPolynomial_one)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex Polynomial
@@ -74,15 +77,15 @@ theorem logDerivAt_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v i)))
   change (polyVal k P).Splits at hsplit
   change (polyVal k P).Monic at hmon
   change ∀ α ∈ (polyVal k P).roots, α ∈ Set.range (algebraMap k (Model k n)) at hroots
-  have hPm : (Bridge.toPolynomial P).Monic := by
-    rw [Monic, Bridge.leadingCoeff_toPolynomial, hlc]
+  have hPm : (toPolynomial P).Monic := by
+    rw [Monic, leadingCoeff_toPolynomial, hlc]
   have hone : ∀ β ∈ (polyVal k P).roots, (polyVal k S).eval β * (polyVal k Sinv).eval β = 1 := by
     intro β hβ
     have hroot : (polyVal k P).eval β = 0 := (mem_roots hmon.ne_zero).mp hβ
-    have hmod : Bridge.toPolynomial (S * Sinv) % Bridge.toPolynomial P = 1 := by
-      rw [← Bridge.toPolynomial_mod, hinv, Bridge.toPolynomial_one]
-    have hdm := EuclideanDomain.mod_add_div (Bridge.toPolynomial (S * Sinv))
-      (Bridge.toPolynomial P)
+    have hmod : toPolynomial (S * Sinv) % toPolynomial P = 1 := by
+      rw [← toPolynomial_mod, hinv, toPolynomial_one]
+    have hdm := EuclideanDomain.mod_add_div (toPolynomial (S * Sinv))
+      (toPolynomial P)
     rw [hmod] at hdm
     have h2 := congrArg (fun q => (q.map (K.val k)).eval β) hdm
     simp only [Polynomial.map_add, Polynomial.map_one, Polynomial.map_mul, eval_add, eval_one,
@@ -94,7 +97,7 @@ theorem logDerivAt_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v i)))
   have hsz : (polyVal k P).natDegree - 1 = P.size - 2 := by
     rw [polyVal, natDegree_map, natDegree_toPolynomial_eq (by omega)]
     omega
-  rw [← Bridge.coeff_toPolynomial, ← coeff_map, ← polyVal, polyVal_modByMonic k hPm, polyVal_mul,
+  rw [← coeff_toPolynomial, ← coeff_map, ← polyVal, polyVal_modByMonic k hPm, polyVal_mul,
     polyVal_mul, polyVal_mul, polyVal_X, polyVal_derCoeffs, polyVal_derivative, ← hsz,
     ← sum_roots_eval_eq_coeff hsplit hmon, logSumAt]
   congr 1
@@ -377,12 +380,12 @@ theorem coeff_liftZ (P : DensePoly (K (nc + n))) (j : ℕ) : (liftZ P).coeff j =
   coeff_ofCoeffs_map K.lift (map_zero K.liftHom) P j
 
 theorem size_liftZ (P : DensePoly (K (nc + n))) : (liftZ P).size = P.size := by
-  by_cases hP : Bridge.toPolynomial P = 0
-  · have h0 : Bridge.toPolynomial (liftZ P) = 0 := by
+  by_cases hP : toPolynomial P = 0
+  · have h0 : toPolynomial (liftZ P) = 0 := by
       rw [toPolynomial_liftZ, hP, Polynomial.map_zero]
     rw [(DensePoly.size_eq_zero_iff _).mpr (toPolynomial_ne_zero.not_left.mp (not_not.mpr h0)),
       (DensePoly.size_eq_zero_iff _).mpr (toPolynomial_ne_zero.not_left.mp (not_not.mpr hP))]
-  · have hPz : Bridge.toPolynomial (liftZ P) ≠ 0 := by
+  · have hPz : toPolynomial (liftZ P) ≠ 0 := by
       rw [toPolynomial_liftZ]
       exact Polynomial.map_ne_zero hP
     rw [size_eq_natDegree_add_one hPz, size_eq_natDegree_add_one hP, toPolynomial_liftZ,
@@ -390,8 +393,8 @@ theorem size_liftZ (P : DensePoly (K (nc + n))) : (liftZ P).size = P.size := by
 
 theorem leadingCoeff_liftZ (P : DensePoly (K (nc + n))) :
     (liftZ P).leadingCoeff = K.lift P.leadingCoeff := by
-  rw [← Bridge.leadingCoeff_toPolynomial, toPolynomial_liftZ, leadingCoeff_map,
-    Bridge.leadingCoeff_toPolynomial, K.liftHom_apply]
+  rw [← leadingCoeff_toPolynomial, toPolynomial_liftZ, leadingCoeff_map,
+    leadingCoeff_toPolynomial, K.liftHom_apply]
 
 /-- The sum of the derivatives of two lists of log terms. -/
 theorem logsDeriv_append (D : K (nc + n) → K (nc + n)) {l₁ l₂ : List
@@ -415,17 +418,17 @@ theorem logsDeriv_append (D : K (nc + n) → K (nc + n)) {l₁ l₂ : List
 
 /-- `S` is coprime to `P` when it is invertible modulo `P`. -/
 theorem isCoprime_of_mod_eq_one {S Sinv P : DensePoly (K (nc + n))} (h : (S * Sinv) % P = 1) :
-    IsCoprime (Bridge.toPolynomial S) (Bridge.toPolynomial P) := by
-  have hm := EuclideanDomain.mod_add_div (Bridge.toPolynomial (S * Sinv)) (Bridge.toPolynomial P)
-  generalize Bridge.toPolynomial (S * Sinv) / Bridge.toPolynomial P = t at hm
-  rw [← Bridge.toPolynomial_mod, h, Bridge.toPolynomial_one, Bridge.toPolynomial_mul] at hm
-  exact ⟨Bridge.toPolynomial Sinv, -t, by linear_combination -hm⟩
+    IsCoprime (toPolynomial S) (toPolynomial P) := by
+  have hm := EuclideanDomain.mod_add_div (toPolynomial (S * Sinv)) (toPolynomial P)
+  generalize toPolynomial (S * Sinv) / toPolynomial P = t at hm
+  rw [← toPolynomial_mod, h, toPolynomial_one, toPolynomial_mul] at hm
+  exact ⟨toPolynomial Sinv, -t, by linear_combination -hm⟩
 
 /-- `logDerivAt` succeeds for a monic `P` with constant coefficients and an `S` coprime to it. -/
 theorem logDerivAt_isSome (D : K (nc + n) → K (nc + n)) {P S : DensePoly (K (nc + n))}
     (hsize : 1 < P.size)
     (hlc : P.leadingCoeff = 1) (hc : ∀ j, D (P.coeff j) = 0)
-    (hcop : IsCoprime (Bridge.toPolynomial S) (Bridge.toPolynomial P)) :
+    (hcop : IsCoprime (toPolynomial S) (toPolynomial P)) :
     ∃ x, logDerivAt D P S = some x := by
   obtain ⟨hsz, hinv⟩ := xgcd_inv hcop hsize
   have hall : P.toArray.all (fun c => D c == 0) = true :=
@@ -458,7 +461,7 @@ theorem logDerivAt_lift (hk : ConstantsAre k (modelDer fun i => K.val k (n := n 
     logDerivAt (K.der (m.tower v)) (liftZ P) (liftZ S) = some (K.lift x) := by
   have hk0 := constantsAre_of_admissible v m k hk
   obtain ⟨hsize, hlc, hc, Sinv, hinv, -⟩ := logDerivAt_eq_some v h
-  have hcop : IsCoprime (Bridge.toPolynomial (liftZ S)) (Bridge.toPolynomial (liftZ P)) := by
+  have hcop : IsCoprime (toPolynomial (liftZ S)) (toPolynomial (liftZ P)) := by
     rw [toPolynomial_liftZ, toPolynomial_liftZ]
     exact (Polynomial.isCoprime_map _).mpr (isCoprime_of_mod_eq_one hinv)
   obtain ⟨y, hy⟩ := logDerivAt_isSome (K.der (m.tower v)) (by rw [size_liftZ]; exact hsize)

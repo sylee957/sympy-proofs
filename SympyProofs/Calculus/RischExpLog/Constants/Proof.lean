@@ -19,6 +19,9 @@ of `ratRows`, and of `natValue` and `natRoots` that read them, are in `Solve/`. 
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial eval_toPolynomial leadingCoeff_toPolynomial
+  natDegree_toPolynomial toPolynomial toPolynomial_zero)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 theorem rowValue_map_mul (r q : List ℚ) (d : ℚ) :
@@ -259,22 +262,22 @@ theorem le_num_div_den {x : ℚ} {m : ℕ} (h : (m : ℚ) ≤ x) : m ≤ x.num.t
 
 /-- A natural root of a nonzero `p` is at most `natRootBound p`. -/
 theorem le_natRootBound {p : Hex.DensePoly ℚ} (hp : p ≠ 0) {m : ℕ}
-    (h : (Bridge.toPolynomial p).eval (m : ℚ) = 0) : m ≤ natRootBound p := by
+    (h : (toPolynomial p).eval (m : ℚ) = 0) : m ≤ natRootBound p := by
   rcases Nat.eq_zero_or_pos m with rfl | hm
   · exact Nat.zero_le _
-  have hT : Bridge.toPolynomial p ≠ 0 := fun h0 =>
-    hp ((Bridge.equiv (R := ℚ)).injective (h0.trans Bridge.toPolynomial_zero.symm))
+  have hT : toPolynomial p ≠ 0 := fun h0 =>
+    hp ((HexPolyTheory.equiv (R := ℚ)).injective (h0.trans toPolynomial_zero.symm))
   have hle := natRoot_le hT hm h
-  have hlc : 0 < |(Bridge.toPolynomial p).leadingCoeff| :=
+  have hlc : 0 < |(toPolynomial p).leadingCoeff| :=
     abs_pos.mpr (leadingCoeff_ne_zero.mpr hT)
-  have hm' : (m : ℚ) ≤ (∑ i ∈ Finset.range (Bridge.toPolynomial p).natDegree,
-      |(Bridge.toPolynomial p).coeff i|) / |(Bridge.toPolynomial p).leadingCoeff| := by
+  have hm' : (m : ℚ) ≤ (∑ i ∈ Finset.range (toPolynomial p).natDegree,
+      |(toPolynomial p).coeff i|) / |(toPolynomial p).leadingCoeff| := by
     rw [le_div_iff₀ hlc]
     exact hle
   have hb := le_num_div_den hm'
   unfold natRootBound
-  simp only [Bridge.natDegree_toPolynomial, Bridge.coeff_toPolynomial,
-    Bridge.leadingCoeff_toPolynomial, Hex.DensePoly.natDegree_eq_size_sub_one] at hb
+  simp only [natDegree_toPolynomial, coeff_toPolynomial,
+    leadingCoeff_toPolynomial, Hex.DensePoly.natDegree_eq_size_sub_one] at hb
   dsimp only
   rw [sum_range_eq_list]
   omega
@@ -330,17 +333,17 @@ theorem eval_ne_zero_of_dominates {p : ℚ[X]} {B x : ℚ} (hB : 0 < B) (hBx : B
 /-- `dominatesAt` is the domination of the leading term, read on the polynomial. -/
 theorem dominatesAt_iff (p : Hex.DensePoly ℚ) (B : ℕ) :
     dominatesAt p B = true ↔
-      ∑ i ∈ Finset.range (Bridge.toPolynomial p).natDegree,
-          |(Bridge.toPolynomial p).coeff i| * (B : ℚ) ^ i <
-        |(Bridge.toPolynomial p).leadingCoeff| * (B : ℚ) ^ (Bridge.toPolynomial p).natDegree := by
-  simp only [dominatesAt, decide_eq_true_eq, Bridge.natDegree_toPolynomial,
-    Bridge.coeff_toPolynomial, Bridge.leadingCoeff_toPolynomial,
+      ∑ i ∈ Finset.range (toPolynomial p).natDegree,
+          |(toPolynomial p).coeff i| * (B : ℚ) ^ i <
+        |(toPolynomial p).leadingCoeff| * (B : ℚ) ^ (toPolynomial p).natDegree := by
+  simp only [dominatesAt, decide_eq_true_eq, natDegree_toPolynomial,
+    coeff_toPolynomial, leadingCoeff_toPolynomial,
     Hex.DensePoly.natDegree_eq_size_sub_one]
   rw [sum_range_eq_list]
 
 /-- Every natural root of a nonzero `p` is below `doublingBound p fuel B`, from any `B ≥ 1`. -/
 theorem lt_doublingBound {p : Hex.DensePoly ℚ} (hp : p ≠ 0) {m : ℕ}
-    (h : (Bridge.toPolynomial p).eval (m : ℚ) = 0) :
+    (h : (toPolynomial p).eval (m : ℚ) = 0) :
     ∀ (fuel B : ℕ), 1 ≤ B → m < doublingBound p fuel B
   | 0, _, _ => by
     have := le_natRootBound hp h
@@ -379,19 +382,19 @@ theorem mem_natCandidate (r : ℚ) (m : ℕ) :
 
 /-- `natRootsQ` finds exactly the natural roots of a nonzero `p` over `ℚ`. -/
 theorem natRootsQ_mem {p : Hex.DensePoly ℚ} (hp : p ≠ 0) (m : ℕ) :
-    m ∈ natRootsQ p ↔ (Bridge.toPolynomial p).eval (m : ℚ) = 0 := by
-  have hT : Bridge.toPolynomial p ≠ 0 := fun h0 =>
-    hp ((Bridge.equiv (R := ℚ)).injective (h0.trans Bridge.toPolynomial_zero.symm))
+    m ∈ natRootsQ p ↔ (toPolynomial p).eval (m : ℚ) = 0 := by
+  have hT : toPolynomial p ≠ 0 := fun h0 =>
+    hp ((HexPolyTheory.equiv (R := ℚ)).injective (h0.trans toPolynomial_zero.symm))
   unfold natRootsQ
   by_cases h2 : p.size = 2
-  · have hdeg : (Bridge.toPolynomial p).natDegree = 1 := by
-      rw [Bridge.natDegree_toPolynomial, Hex.DensePoly.natDegree_eq_size_sub_one, h2]
+  · have hdeg : (toPolynomial p).natDegree = 1 := by
+      rw [natDegree_toPolynomial, Hex.DensePoly.natDegree_eq_size_sub_one, h2]
     have hc1 : p.coeff 1 ≠ 0 := by
       have := leadingCoeff_ne_zero.mpr hT
-      rwa [leadingCoeff, hdeg, Bridge.coeff_toPolynomial] at this
-    have heval : (Bridge.toPolynomial p).eval (m : ℚ) = p.coeff 0 + p.coeff 1 * m := by
+      rwa [leadingCoeff, hdeg, coeff_toPolynomial] at this
+    have heval : (toPolynomial p).eval (m : ℚ) = p.coeff 0 + p.coeff 1 * m := by
       rw [eval_eq_sum_range, hdeg]
-      simp [Finset.sum_range_succ, Bridge.coeff_toPolynomial]
+      simp [Finset.sum_range_succ, coeff_toPolynomial]
     have key : (m : ℚ) = -p.coeff 0 / p.coeff 1 ↔ p.coeff 0 + p.coeff 1 * m = 0 := by
       rw [eq_div_iff hc1]
       constructor <;> intro h <;> linarith
@@ -401,14 +404,14 @@ theorem natRootsQ_mem {p : Hex.DensePoly ℚ} (hp : p ≠ 0) (m : ℕ) :
   · have h2' : (p.size == 2) = false := by simpa using h2
     simp only [h2', Bool.false_eq_true, ↓reduceIte]
     rw [List.mem_filter, List.mem_range, beq_iff_eq, ← Hex.DensePoly.eval_eq_evalImpl,
-      ← Bridge.eval_toPolynomial]
+      ← eval_toPolynomial]
     exact ⟨fun h => h.2, fun h => ⟨lt_doublingBound hp h _ 1 le_rfl, h⟩⟩
 
 /-- The row polynomial over `ℚ` is `listPoly` of the row. -/
 theorem toPolynomial_ofCoeffs_toArray (q : List ℚ) :
-    Bridge.toPolynomial (Hex.DensePoly.ofCoeffs q.toArray) = listPoly q := by
+    toPolynomial (Hex.DensePoly.ofCoeffs q.toArray) = listPoly q := by
   ext i
-  rw [Bridge.coeff_toPolynomial, Hex.DensePoly.coeff_ofCoeffs, coeff_listPoly]
+  rw [coeff_toPolynomial, Hex.DensePoly.coeff_ofCoeffs, coeff_listPoly]
   simp
   rfl
 

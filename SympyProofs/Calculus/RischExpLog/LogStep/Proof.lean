@@ -20,6 +20,8 @@ public import SympyProofs.Calculus.RischExpLog.Special.Proof
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial toPolynomial toPolynomial_mul)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Polynomial
@@ -196,7 +198,7 @@ open Hex
 
 /-- The squarefree part of a nonzero polynomial is nonzero and divides it. -/
 theorem sqfPart_parts {f : DensePoly (K (nc + n))} (hf : f ≠ 0) :
-    sqfPart f ≠ 0 ∧ Bridge.toPolynomial (sqfPart f) ∣ Bridge.toPolynomial f :=
+    sqfPart f ≠ 0 ∧ toPolynomial (sqfPart f) ∣ toPolynomial f :=
   have hg0 := gcd_ne_zero_left (q := f.derivative) hf
   have hgd := toPolynomial_gcd_dvd_left f f.derivative
   ⟨div_ne_zero_of_dvd hf hg0 hgd, toPolynomial_div_dvd hg0 hgd⟩
@@ -212,10 +214,10 @@ theorem mult_polyVal_sqfPart [CharZero (Model k n)] {f : DensePoly (K (nc + n))}
   split_ifs <;> omega
 
 theorem normalPart_dvd {M : DensePoly (K (nc + n))} (hM : M ≠ 0) :
-    Bridge.toPolynomial (normalPart m M) ∣ Bridge.toPolynomial M :=
-  ⟨Bridge.toPolynomial (DensePoly.monomial (specialOrder m M) 1), by
-    rw [← Bridge.toPolynomial_mul]
-    exact congrArg Bridge.toPolynomial (divTheta_mul_monomial (specialOrder_low m hM)).symm⟩
+    toPolynomial (normalPart m M) ∣ toPolynomial M :=
+  ⟨toPolynomial (DensePoly.monomial (specialOrder m M) 1), by
+    rw [← toPolynomial_mul]
+    exact congrArg toPolynomial (divTheta_mul_monomial (specialOrder_low m hM)).symm⟩
 
 /-- The parts of the shape: the common denominator `M` and `d` are nonzero, `d ∣ M`, and
 `S = M / d` is nonzero with `d S = M`. -/
@@ -250,7 +252,7 @@ theorem val_eq_common {gs : List (K (nc + (n + 1)))} {g : K (nc + (n + 1))} (hg 
 theorem polyVal_div_add_mod (P S : DensePoly (K (nc + n))) :
     polyVal k (P / S) * polyVal k S + polyVal k (P % S) = polyVal k P := by
   rw [← polyVal_mul, ← polyVal_add]
-  exact congrArg (polyVal k) (Bridge.field_divMod_spec P S)
+  exact congrArg (polyVal k) (Hex.DensePoly.DivModLaws.divMod_spec P S)
 
 /-- A combination with constant coefficients of polynomials, read in `F(θ)`. -/
 theorem alg_listDot_C (cs : List k) (ps : List (Model k n)[X]) :
@@ -455,10 +457,10 @@ theorem squarefree_polyVal_stepShape_d (gs : List (K (nc + (n + 1)))) :
 
 /-- The squarefree part `d` is squarefree over `K (nc + n)`. -/
 theorem squarefree_stepShape_d (gs : List (K (nc + (n + 1)))) :
-    Squarefree (Bridge.toPolynomial (stepShape m gs).d) := by
+    Squarefree (toPolynomial (stepShape m gs).d) := by
   have hE := normalPart_ne_zero m (commonDen_ne_zero gs)
   have h := sqfPart_spec (toPolynomial_ne_zero.mpr hE)
-  change Squarefree (Bridge.toPolynomial (normalPart m (commonDen gs) /
+  change Squarefree (toPolynomial (normalPart m (commonDen gs) /
     gcdMonic (normalPart m (commonDen gs)) (normalPart m (commonDen gs)).derivative))
   rw [squarefree_iff_mult h.2.2.1]
   intro t
@@ -477,10 +479,10 @@ theorem normalFor_stepShape_d (gs : List (K (nc + (n + 1)))) : NormalFor m
     change (stepShape (.hexp w₀) gs).d.coeff 0 ≠ 0
     intro h0
     apply hE.2
-    have hX : (X : (K (nc + n))[X]) ∣ Bridge.toPolynomial (normalPart (.hexp w₀)
+    have hX : (X : (K (nc + n))[X]) ∣ toPolynomial (normalPart (.hexp w₀)
         (commonDen gs)) :=
-      (X_dvd_iff.mpr (by rw [Bridge.coeff_toPolynomial]; exact h0)).trans hdE
-    rw [← Bridge.coeff_toPolynomial]
+      (X_dvd_iff.mpr (by rw [coeff_toPolynomial]; exact h0)).trans hdE
+    rw [← coeff_toPolynomial]
     exact X_dvd_iff.mp hX
 
 end Shape

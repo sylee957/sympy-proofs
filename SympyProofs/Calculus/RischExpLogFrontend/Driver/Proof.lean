@@ -22,6 +22,8 @@ interval inside where it is regular. -/
 
 @[expose] public section
 
+open HexPolyTheory (natDegree_toPolynomial toPolynomial toPolynomial_one)
+
 namespace SympyProofs.Calculus.RischExpLogFrontend
 
 open SympyProofs.Calculus.RischExpLog Filter Topology
@@ -196,13 +198,13 @@ theorem constExpr_hasValue : ∀ (k off : ℕ) (c : K k), (constExpr γ k off c)
       simp only [h1, ↓reduceIte] at hreg
       have hq : K.evalGen (K.split c).2 = 1 := by
         have hm := K.split_snd_monic c
-        have hd : (Bridge.toPolynomial (K.split c).2).natDegree = 0 := by
-          rw [Bridge.natDegree_toPolynomial]
+        have hd : (toPolynomial (K.split c).2).natDegree = 0 := by
+          rw [natDegree_toPolynomial]
           simp [Hex.DensePoly.natDegree, Hex.DensePoly.degree?, beq_iff_eq.mp h1]
-        have h1' : Bridge.toPolynomial (K.split c).2 = 1 :=
+        have h1' : toPolynomial (K.split c).2 = 1 :=
           Polynomial.eq_one_of_monic_natDegree_zero hm hd
         have : (K.split c).2 = 1 :=
-          Bridge.toPolynomial_injective (by rw [h1', Bridge.toPolynomial_one])
+          Bridge.toPolynomial_injective (by rw [h1', toPolynomial_one])
         rw [this]
         exact K.evalGen_one (nc := k) (n := 0)
       have hp := polyExpr_hasValue γ ρ s off _ (K.split c).1 hv0 hcoef hreg

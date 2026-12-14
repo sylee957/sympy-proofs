@@ -18,6 +18,8 @@ one, and a representative gives the value from `split`.
 
 @[expose] public section
 
+open HexPolyTheory (eval_toPolynomial toPolynomial)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex Polynomial
@@ -127,17 +129,17 @@ theorem genEval_injective (k : ℕ) : Function.Injective (genEval k) := fun p q 
   exact IsFractionRing.injective (K k)[X] (RatFunc (K k)) h'
 
 theorem evalGen_eq_genEval (P : DensePoly (K k)) :
-    K.evalGen P = genEval k (Bridge.toPolynomial P) :=
+    K.evalGen P = genEval k (toPolynomial P) :=
   K.stepHom_injective (by rw [K.stepHom_evalGen, stepHom_genEval])
 
 theorem ofPoly_eq_genEval (p : Poly (k + 1)) :
-    K.ofPoly p = genEval k (Bridge.toPolynomial (K.polyView p)) :=
+    K.ofPoly p = genEval k (toPolynomial (K.polyView p)) :=
   K.stepHom_injective (by rw [K.stepHom_ofPoly, K.ratEmbed_toMvPolynomial, stepHom_genEval])
 
 /-- `x ε(D) = ε(N)` for the parts `(N, D)` of `split x`. -/
 theorem mul_genEval_split (x : K (k + 1)) :
-    x * genEval k (Bridge.toPolynomial (K.split x).2) =
-      genEval k (Bridge.toPolynomial (K.split x).1) := by
+    x * genEval k (toPolynomial (K.split x).2) =
+      genEval k (toPolynomial (K.split x).1) := by
   have hne : K.evalGen (K.split x).2 ≠ 0 := by
     rw [evalGen_eq_genEval]
     exact (map_ne_zero_iff _ (genEval_injective k)).mpr (K.split_snd_monic x).ne_zero
@@ -148,10 +150,10 @@ theorem mul_genEval_split (x : K (k + 1)) :
 
 theorem K.splitValue_eq (t : ℕ) (x : K (k + 1)) :
     K.splitValue t x =
-      if (Bridge.toPolynomial (K.split x).2).eval (t : K k) = 0 then none
-      else some ((Bridge.toPolynomial (K.split x).1).eval (t : K k) /
-        (Bridge.toPolynomial (K.split x).2).eval (t : K k)) := by
-  simp only [K.splitValue, Bridge.eval_toPolynomial, DensePoly.eval_eq_evalImpl, beq_iff_eq]
+      if (toPolynomial (K.split x).2).eval (t : K k) = 0 then none
+      else some ((toPolynomial (K.split x).1).eval (t : K k) /
+        (toPolynomial (K.split x).2).eval (t : K k)) := by
+  simp only [K.splitValue, eval_toPolynomial, DensePoly.eval_eq_evalImpl, beq_iff_eq]
 
 theorem K.splitValue_zero (t : ℕ) : K.splitValue t (0 : K (k + 1)) = some 0 := by
   rw [K.splitValue_eq, (K.toPolynomial_split 0).1, (K.toPolynomial_split 0).2, map_zero,
@@ -175,9 +177,9 @@ theorem ofPoly_C_natCast (t : ℕ) : K.ofPoly (Poly.C (t : ℤ) : Poly k) = (t :
 /-- `ofPoly` of a value over `Poly k` is the value of the image over `K k`. -/
 theorem ofPoly_evalImpl (P : DensePoly (Poly k)) (t : ℕ) :
     K.ofPoly (P.evalImpl (Poly.C (t : ℤ))) =
-      ((Bridge.toPolynomial P).map K.ofPolyHom).eval (t : K k) := by
+      ((toPolynomial P).map K.ofPolyHom).eval (t : K k) := by
   rw [← ofPoly_C_natCast, eval_map, ← K.ofPolyHom_apply (Poly.C _), eval₂_at_apply,
-    K.ofPolyHom_apply, Bridge.eval_toPolynomial, DensePoly.eval_eq_evalImpl]
+    K.ofPolyHom_apply, eval_toPolynomial, DensePoly.eval_eq_evalImpl]
 
 /-- On a representative, `Frac.valueNewest` is the value from `split`. -/
 theorem Frac.valueNewest_eq (t : ℕ) (a : Frac (k + 1)) :
@@ -186,10 +188,10 @@ theorem Frac.valueNewest_eq (t : ℕ) (a : Frac (k + 1)) :
   · have hx : K.mk a = 0 := by rw [K.mk_eq_div, hden, K.ofPoly_zero, div_zero]
     rw [hx, K.splitValue_zero]
     simp [Frac.valueNewest, hden]
-  set P := Bridge.toPolynomial (K.polyView a.num)
-  set Q := Bridge.toPolynomial (K.polyView a.den)
-  set N := Bridge.toPolynomial (K.split (K.mk a)).1
-  set D := Bridge.toPolynomial (K.split (K.mk a)).2
+  set P := toPolynomial (K.polyView a.num)
+  set Q := toPolynomial (K.polyView a.den)
+  set N := toPolynomial (K.split (K.mk a)).1
+  set D := toPolynomial (K.split (K.mk a)).2
   have hxQ : K.mk a * genEval k Q = genEval k P := by
     rw [← ofPoly_eq_genEval, ← ofPoly_eq_genEval, K.mk_eq_div,
       div_mul_cancel₀ _ (K.ofPoly_eq_zero.not.mpr hden)]

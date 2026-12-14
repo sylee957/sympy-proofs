@@ -30,6 +30,8 @@ public import SympyProofs.Calculus.RischExpLog.LogResidue.Proof
 
 @[expose] public section
 
+open HexPolyTheory (leadingCoeff_toPolynomial)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Polynomial
@@ -1026,7 +1028,7 @@ theorem split_fst_ne_zero {ℓ : K (nc + (n + 1))} (hℓ : ℓ ≠ 0) : (K.split
 /-- A nonzero `ℓ` has a nonzero leading coefficient. -/
 theorem leadCoeffK_ne_zero {ℓ : K (nc + (n + 1))} (hℓ : ℓ ≠ 0) : leadCoeffK ℓ ≠ 0 := by
   unfold leadCoeffK
-  rw [← Bridge.leadingCoeff_toPolynomial]
+  rw [← leadingCoeff_toPolynomial]
   exact leadingCoeff_ne_zero.mpr (toPolynomial_ne_zero.mpr (split_fst_ne_zero hℓ))
 
 end LogCombo

@@ -16,6 +16,10 @@ public import SympyProofs.Calculus.RischExpLog.Hermite.Proof
 
 @[expose] public section
 
+open HexPolyTheory (natDegree_toPolynomial toPolynomial toPolynomial_C toPolynomial_add
+  toPolynomial_mod toPolynomial_monomial toPolynomial_mul toPolynomial_one toPolynomial_scale
+  toPolynomial_sub toPolynomial_zero)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex Polynomial
@@ -26,23 +30,23 @@ variable {F : Type} [Field F] [DecidableEq F]
 
 theorem dense_zero_mod (P : DensePoly F) : (0 : DensePoly F) % P = 0 := by
   apply Bridge.toPolynomial_injective
-  rw [Bridge.toPolynomial_mod, Bridge.toPolynomial_zero, EuclideanDomain.zero_mod]
+  rw [toPolynomial_mod, toPolynomial_zero, EuclideanDomain.zero_mod]
 
 theorem dense_mul_zero (c : DensePoly F) : c * 0 = 0 := by
   apply Bridge.toPolynomial_injective
-  rw [Bridge.toPolynomial_mul, Bridge.toPolynomial_zero, mul_zero]
+  rw [toPolynomial_mul, toPolynomial_zero, mul_zero]
 
 theorem dense_sub_zero (p : DensePoly F) : p - 0 = p := by
   apply Bridge.toPolynomial_injective
-  rw [Bridge.toPolynomial_sub, Bridge.toPolynomial_zero, sub_zero]
+  rw [toPolynomial_sub, toPolynomial_zero, sub_zero]
 
 theorem dense_mul_one (c : DensePoly F) : c * 1 = c := by
   apply Bridge.toPolynomial_injective
-  rw [Bridge.toPolynomial_mul, Bridge.toPolynomial_one, mul_one]
+  rw [toPolynomial_mul, toPolynomial_one, mul_one]
 
 theorem dense_sub_self (c : DensePoly F) : c - c = 0 := by
   apply Bridge.toPolynomial_injective
-  rw [Bridge.toPolynomial_sub, Bridge.toPolynomial_zero, sub_self]
+  rw [toPolynomial_sub, toPolynomial_zero, sub_self]
 
 /-- A dense polynomial whose coefficients vanish from `s` on has size at most `s`. -/
 theorem size_le_of_coeff_eq_zero {A : Type} [Zero A] [DecidableEq A] {p : DensePoly A} {s : ℕ}
@@ -71,40 +75,40 @@ section Eval
 
 /-- A polynomial in `z` over `K (nc + n)`, evaluated at `α` in the model. -/
 noncomputable def evZ (α : Model k n) (p : DensePoly (K (nc + n))) : Model k n :=
-  ((Bridge.toPolynomial p).map (K.val k)).eval α
+  ((toPolynomial p).map (K.val k)).eval α
 
 variable {k} {α : Model k n}
 
 theorem evZ_zero : evZ k α (0 : DensePoly (K (nc + n))) = 0 := by
-  rw [evZ, Bridge.toPolynomial_zero, Polynomial.map_zero, eval_zero]
+  rw [evZ, toPolynomial_zero, Polynomial.map_zero, eval_zero]
 
 theorem evZ_one : evZ k α (1 : DensePoly (K (nc + n))) = 1 := by
-  rw [evZ, Bridge.toPolynomial_one, Polynomial.map_one, eval_one]
+  rw [evZ, toPolynomial_one, Polynomial.map_one, eval_one]
 
 theorem evZ_add (p q : DensePoly (K (nc + n))) : evZ k α (p + q) = evZ k α p + evZ k α q := by
-  rw [evZ, Bridge.toPolynomial_add, Polynomial.map_add, eval_add, evZ, evZ]
+  rw [evZ, toPolynomial_add, Polynomial.map_add, eval_add, evZ, evZ]
 
 theorem evZ_sub (p q : DensePoly (K (nc + n))) : evZ k α (p - q) = evZ k α p - evZ k α q := by
-  rw [evZ, Bridge.toPolynomial_sub, Polynomial.map_sub, eval_sub, evZ, evZ]
+  rw [evZ, toPolynomial_sub, Polynomial.map_sub, eval_sub, evZ, evZ]
 
 theorem evZ_mul (p q : DensePoly (K (nc + n))) : evZ k α (p * q) = evZ k α p * evZ k α q := by
-  rw [evZ, Bridge.toPolynomial_mul, Polynomial.map_mul, eval_mul, evZ, evZ]
+  rw [evZ, toPolynomial_mul, Polynomial.map_mul, eval_mul, evZ, evZ]
 
 theorem evZ_C (c : K (nc + n)) : evZ k α (DensePoly.C c) = K.val k c := by
-  rw [evZ, Bridge.toPolynomial_C, Polynomial.map_C, eval_C]
+  rw [evZ, toPolynomial_C, Polynomial.map_C, eval_C]
 
 theorem evZ_scale (c : K (nc + n)) (p : DensePoly (K (nc + n))) :
     evZ k α (DensePoly.scale c p) = K.val k c * evZ k α p := by
-  rw [evZ, Bridge.toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, eval_mul, eval_C, evZ]
+  rw [evZ, toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, eval_mul, eval_C, evZ]
 
 theorem evZ_monomial_one (b : K (nc + n)) : evZ k α (DensePoly.monomial 1 b) = K.val k b * α := by
-  rw [evZ, Bridge.toPolynomial_monomial, Polynomial.map_monomial, eval_monomial, pow_one]
+  rw [evZ, toPolynomial_monomial, Polynomial.map_monomial, eval_monomial, pow_one]
 
 /-- At a root of `P`, reduction modulo `P` does not change the value. -/
 theorem evZ_mod {P : DensePoly (K (nc + n))} (hα : evZ k α P = 0) (x : DensePoly (K (nc + n))) :
     evZ k α (x % P) = evZ k α x := by
-  have h := EuclideanDomain.mod_add_div (Bridge.toPolynomial x) (Bridge.toPolynomial P)
-  rw [← Bridge.toPolynomial_mod] at h
+  have h := EuclideanDomain.mod_add_div (toPolynomial x) (toPolynomial P)
+  rw [← toPolynomial_mod] at h
   have := congrArg (fun q => (q.map (K.val k)).eval α) h
   simp only [Polynomial.map_add, Polynomial.map_mul, eval_add, eval_mul] at this
   rw [evZ, evZ, ← this]
@@ -183,8 +187,8 @@ theorem size_scaleMod_le (P c : DensePoly (K (nc + n))) (p : DensePoly
   (DensePoly.size_ofCoeffs_le _).trans (by simp)
 
 theorem dense_one_ne_zero : (1 : DensePoly (K (nc + n))) ≠ 0 := fun h => by
-  have := congrArg Bridge.toPolynomial h
-  rw [Bridge.toPolynomial_one, Bridge.toPolynomial_zero] at this
+  have := congrArg toPolynomial h
+  rw [toPolynomial_one, toPolynomial_zero] at this
   exact one_ne_zero this
 
 /-- When `c` inverts the leading coefficient of `q` modulo `P`, `scaleMod P c q` keeps the size of
@@ -285,45 +289,45 @@ theorem evθ_zero {α : Model k n} : evθ k α (0 : DensePoly (DensePoly (K (nc 
   exact evZ_zero
 
 theorem evZ_eq_zero_of_dvd {a b : DensePoly (K (nc + n))}
-    (h : Bridge.toPolynomial a ∣ Bridge.toPolynomial b) {α : Model k n} (ha : evZ k α a = 0) :
+    (h : toPolynomial a ∣ toPolynomial b) {α : Model k n} (ha : evZ k α a = 0) :
     evZ k α b = 0 := by
   obtain ⟨c, hc⟩ := h
   rw [evZ] at ha ⊢
   rw [hc, Polynomial.map_mul, eval_mul, ha, zero_mul]
 
 /-- A nonzero polynomial of size at most `1` is a unit. -/
-theorem isUnit_of_size_le_one {P : DensePoly (K (nc + n))} (hP : Bridge.toPolynomial P ≠ 0)
-    (h : P.size ≤ 1) : IsUnit (Bridge.toPolynomial P) := by
+theorem isUnit_of_size_le_one {P : DensePoly (K (nc + n))} (hP : toPolynomial P ≠ 0)
+    (h : P.size ≤ 1) : IsUnit (toPolynomial P) := by
   have hdeg := size_le_one_iff.mp h
   rw [eq_C_of_natDegree_eq_zero hdeg] at hP ⊢
   exact isUnit_C.mpr (Ne.isUnit fun h0 => hP (by rw [h0, C_0]))
 
 /-- The size of a nonzero dense polynomial is its degree plus one. -/
-theorem size_eq_natDegree_add_one {P : DensePoly (K (nc + n))} (hP : Bridge.toPolynomial P ≠ 0) :
-    P.size = (Bridge.toPolynomial P).natDegree + 1 := by
+theorem size_eq_natDegree_add_one {P : DensePoly (K (nc + n))} (hP : toPolynomial P ≠ 0) :
+    P.size = (toPolynomial P).natDegree + 1 := by
   have hpos : 0 < P.size := Nat.pos_of_ne_zero fun h0 =>
-    hP (by rw [(DensePoly.size_eq_zero_iff P).mp h0, Bridge.toPolynomial_zero])
-  rw [Bridge.natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one]
+    hP (by rw [(DensePoly.size_eq_zero_iff P).mp h0, toPolynomial_zero])
+  rw [natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one]
   omega
 
 /-- `x % P = 1` when `P` divides `x − 1` and is not constant. -/
 theorem mod_eq_one {x P : DensePoly (K (nc + n))} (hP : 1 < P.size)
-    (h : Bridge.toPolynomial P ∣ Bridge.toPolynomial x - 1) : x % P = 1 := by
-  have hP0 : Bridge.toPolynomial P ≠ 0 := fun h0 => by
-    rw [(Bridge.toPolynomial_injective (h0.trans Bridge.toPolynomial_zero.symm) : P = 0)] at hP
+    (h : toPolynomial P ∣ toPolynomial x - 1) : x % P = 1 := by
+  have hP0 : toPolynomial P ≠ 0 := fun h0 => by
+    rw [(Bridge.toPolynomial_injective (h0.trans toPolynomial_zero.symm) : P = 0)] at hP
     simp at hP
-  have hdeg : 0 < (Bridge.toPolynomial P).degree := by
+  have hdeg : 0 < (toPolynomial P).degree := by
     rw [← natDegree_pos_iff_degree_pos]
     have := size_eq_natDegree_add_one hP0
     omega
   apply Bridge.toPolynomial_injective
-  rw [Bridge.toPolynomial_mod, Bridge.toPolynomial_one]
-  have hm := EuclideanDomain.mod_add_div (Bridge.toPolynomial x) (Bridge.toPolynomial P)
-  have hdvd : Bridge.toPolynomial P ∣ Bridge.toPolynomial x % Bridge.toPolynomial P - 1 := by
+  rw [toPolynomial_mod, toPolynomial_one]
+  have hm := EuclideanDomain.mod_add_div (toPolynomial x) (toPolynomial P)
+  have hdvd : toPolynomial P ∣ toPolynomial x % toPolynomial P - 1 := by
     obtain ⟨t, ht⟩ := h
-    exact ⟨t - Bridge.toPolynomial x / Bridge.toPolynomial P, by linear_combination ht + hm⟩
-  have hlt : (Bridge.toPolynomial x % Bridge.toPolynomial P - 1).degree <
-      (Bridge.toPolynomial P).degree :=
+    exact ⟨t - toPolynomial x / toPolynomial P, by linear_combination ht + hm⟩
+  have hlt : (toPolynomial x % toPolynomial P - 1).degree <
+      (toPolynomial P).degree :=
     lt_of_le_of_lt (degree_sub_le _ _)
       (max_lt (degree_mod_lt _ hP0) (by rwa [degree_one]))
   exact sub_eq_zero.mp (eq_zero_of_dvd_of_degree_lt hdvd hlt)
@@ -331,7 +335,7 @@ theorem mod_eq_one {x P : DensePoly (K (nc + n))} (hP : 1 < P.size)
 /-- For `S` coprime to a nonconstant `P`, the first Bézout coefficient of `xgcdLeftMonic S P`,
 scaled by the inverse of the gcd, inverts `S` modulo `P`. -/
 theorem xgcd_inv {S P : DensePoly (K (nc + n))}
-    (hcop : IsCoprime (Bridge.toPolynomial S) (Bridge.toPolynomial P)) (hP : 1 < P.size) :
+    (hcop : IsCoprime (toPolynomial S) (toPolynomial P)) (hP : 1 < P.size) :
     (DensePoly.xgcdLeftMonic S P).gcd.size = 1 ∧
       (S * DensePoly.scale ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0)⁻¹
         (DensePoly.xgcdLeftMonic S P).left) % P = 1 := by
@@ -340,7 +344,7 @@ theorem xgcd_inv {S P : DensePoly (K (nc + n))}
   obtain ⟨t, hbez⟩ := toPolynomial_xgcdLeftMonic_bezout S P
   rw [hC] at hbez
   refine ⟨hsz, mod_eq_one hP ?_⟩
-  rw [Bridge.toPolynomial_mul, Bridge.toPolynomial_scale]
+  rw [toPolynomial_mul, toPolynomial_scale]
   refine ⟨-(C ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0)⁻¹ * t), ?_⟩
   have hg1 : C ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0)⁻¹ *
       C ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0) = (1 : (K (nc + n))[X]) := by
@@ -352,13 +356,13 @@ theorem xgcd_inv {S P : DensePoly (K (nc + n))}
 `P'`, `evθ α G` is nonzero and has exactly the common divisors of `evθ α p` and `evθ α q`. -/
 theorem gcdMod_spec :
     ∀ (fuel : ℕ) (P : DensePoly (K (nc + n))) (p q : DensePoly (DensePoly (K (nc + n)))),
-      Bridge.toPolynomial P ≠ 0 → P.size + q.size ≤ fuel →
+      toPolynomial P ≠ 0 → P.size + q.size ≤ fuel →
       (∀ α : Model k n, evZ k α P = 0 → evθ k α p ≠ 0) →
-      Associated (Bridge.toPolynomial P)
-          ((gcdMod fuel P p q).map fun x => Bridge.toPolynomial x.1).prod ∧
+      Associated (toPolynomial P)
+          ((gcdMod fuel P p q).map fun x => toPolynomial x.1).prod ∧
         ∀ x ∈ gcdMod fuel P p q, 1 < x.1.size ∧
-          Bridge.toPolynomial x.1 ∣ Bridge.toPolynomial P ∧
-          (∀ i, (Bridge.toPolynomial (x.2.coeff i)).degree < (Bridge.toPolynomial x.1).degree) ∧
+          toPolynomial x.1 ∣ toPolynomial P ∧
+          (∀ i, (toPolynomial (x.2.coeff i)).degree < (toPolynomial x.1).degree) ∧
           ∀ α : Model k n, evZ k α x.1 = 0 → evθ k α x.2 ≠ 0 ∧
             ∀ c : (Model k n)[X], c ∣ evθ k α x.2 ↔ c ∣ evθ k α p ∧ c ∣ evθ k α q := by
   intro fuel
@@ -367,7 +371,7 @@ theorem gcdMod_spec :
     intro P p q hP hsize _
     exfalso
     have : P.size = 0 := by omega
-    exact hP (by rw [(DensePoly.size_eq_zero_iff P).mp this, Bridge.toPolynomial_zero])
+    exact hP (by rw [(DensePoly.size_eq_zero_iff P).mp this, toPolynomial_zero])
   | succ fuel ih =>
     intro P p q hP hsize hp
     unfold gcdMod
@@ -388,7 +392,7 @@ theorem gcdMod_spec :
       simp only [List.mem_singleton] at hx
       subst hx
       refine ⟨hP1, dvd_rfl, fun i => ?_, fun α hα => ⟨?_, fun c => ?_⟩⟩
-      · rw [coeff_reduceMod, Bridge.toPolynomial_mod]
+      · rw [coeff_reduceMod, toPolynomial_mod]
         exact degree_mod_lt _ hP
       · rw [evθ_reduceMod hα]
         exact hp α hα
@@ -400,14 +404,14 @@ theorem gcdMod_spec :
       exact hq0 (by simp [show (reduceMod P q).size = 0 by omega])
     have hc0 : (reduceMod P q).leadingCoeff ≠ 0 :=
       DensePoly.leadingCoeff_ne_zero_of_pos_size _ hqpos
-    have hTc0 : Bridge.toPolynomial (reduceMod P q).leadingCoeff ≠ 0 :=
+    have hTc0 : toPolynomial (reduceMod P q).leadingCoeff ≠ 0 :=
       toPolynomial_ne_zero.mpr hc0
     have hqsize := size_reduceMod_le P q
     split
     · -- the leading coefficient is invertible modulo `P`
       rename_i hg
-      have hcop : IsCoprime (Bridge.toPolynomial (reduceMod P q).leadingCoeff)
-          (Bridge.toPolynomial P) := by
+      have hcop : IsCoprime (toPolynomial (reduceMod P q).leadingCoeff)
+          (toPolynomial P) := by
         rw [← EuclideanDomain.gcd_isUnit_iff]
         exact (toPolynomial_gcdMonic_associated _ P).isUnit_iff.mp
           (isUnit_of_size_le_one (toPolynomial_gcd_ne_zero hTc0) hg)
@@ -419,20 +423,20 @@ theorem gcdMod_spec :
           (DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).left % P = cinv
       have htop : (cinv * (reduceMod P q).leadingCoeff) % P = 1 := by
         refine mod_eq_one hP1 ?_
-        rw [← hcinv, Bridge.toPolynomial_mul, Bridge.toPolynomial_mod, Bridge.toPolynomial_scale]
+        rw [← hcinv, toPolynomial_mul, toPolynomial_mod, toPolynomial_scale]
         have hm := EuclideanDomain.mod_add_div
           (C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ *
-            Bridge.toPolynomial (DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).left)
-          (Bridge.toPolynomial P)
+            toPolynomial (DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).left)
+          (toPolynomial P)
         have hg1 : C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ *
             C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0) =
               (1 : (K (nc + n))[X]) := by
           rw [← C_mul, inv_mul_cancel₀ hne, C_1]
         refine ⟨-(C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ * t) -
           (C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ *
-            Bridge.toPolynomial (DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).left) /
-              Bridge.toPolynomial P * Bridge.toPolynomial (reduceMod P q).leadingCoeff, ?_⟩
-        linear_combination (Bridge.toPolynomial (reduceMod P q).leadingCoeff) * hm +
+            toPolynomial (DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).left) /
+              toPolynomial P * toPolynomial (reduceMod P q).leadingCoeff, ?_⟩
+        linear_combination (toPolynomial (reduceMod P q).leadingCoeff) * hm +
           C ((DensePoly.xgcdLeftMonic (reduceMod P q).leadingCoeff P).gcd.coeff 0)⁻¹ * hbez + hg1
       obtain ⟨hq'size, hq'lc⟩ := scaleMod_spec (P := P) (c := cinv) hqpos htop
       have hq'pos : 0 < (scaleMod P cinv (reduceMod P q)).size := by omega
@@ -471,73 +475,73 @@ theorem gcdMod_spec :
     · -- the leading coefficient is a zero divisor: split `P`
       rename_i hg
       rw [not_le] at hg
-      have hg0 : Bridge.toPolynomial (gcdMonic (reduceMod P q).leadingCoeff P) ≠ 0 :=
+      have hg0 : toPolynomial (gcdMonic (reduceMod P q).leadingCoeff P) ≠ 0 :=
         toPolynomial_gcd_ne_zero hTc0
       have hgc := toPolynomial_gcd_dvd_left (reduceMod P q).leadingCoeff P
       have hgP := toPolynomial_gcd_dvd_right (reduceMod P q).leadingCoeff P
       generalize hgdef : gcdMonic (reduceMod P q).leadingCoeff P = g at hg0 hgc hgP hg
       have hlc : g.leadingCoeff ≠ 0 :=
         DensePoly.leadingCoeff_ne_zero_of_pos_size g (by omega)
-      have hTg' : Bridge.toPolynomial (DensePoly.scale g.leadingCoeff⁻¹ g) =
-          C g.leadingCoeff⁻¹ * Bridge.toPolynomial g := Bridge.toPolynomial_scale _ _
-      have hassg : Associated (Bridge.toPolynomial (DensePoly.scale g.leadingCoeff⁻¹ g))
-          (Bridge.toPolynomial g) := by
+      have hTg' : toPolynomial (DensePoly.scale g.leadingCoeff⁻¹ g) =
+          C g.leadingCoeff⁻¹ * toPolynomial g := toPolynomial_scale _ _
+      have hassg : Associated (toPolynomial (DensePoly.scale g.leadingCoeff⁻¹ g))
+          (toPolynomial g) := by
         rw [hTg']
         exact (associated_isUnit_mul_left_iff (isUnit_C.mpr (inv_ne_zero hlc).isUnit)).mpr
           (Associated.refl _)
       generalize hg'def : DensePoly.scale g.leadingCoeff⁻¹ g = g' at hTg' hassg
-      have hg'0 : Bridge.toPolynomial g' ≠ 0 := fun h0 => hg0 (hassg.eq_zero_iff.mp h0)
-      have hg'P : Bridge.toPolynomial g' ∣ Bridge.toPolynomial P := hassg.dvd.trans hgP
+      have hg'0 : toPolynomial g' ≠ 0 := fun h0 => hg0 (hassg.eq_zero_iff.mp h0)
+      have hg'P : toPolynomial g' ∣ toPolynomial P := hassg.dvd.trans hgP
       obtain ⟨Pc, hPc⟩ := hg'P
-      have hTPc : Bridge.toPolynomial (P / g') = Pc := by
+      have hTPc : toPolynomial (P / g') = Pc := by
         rw [toPolynomial_div hg'0 ⟨Pc, hPc⟩, hPc, mul_div_cancel_left₀ _ hg'0]
       have hPc0 : Pc ≠ 0 := by
         rintro rfl
         rw [mul_zero] at hPc
         exact hP hPc
       -- degrees
-      have hdg : (Bridge.toPolynomial g').natDegree = (Bridge.toPolynomial g).natDegree := by
+      have hdg : (toPolynomial g').natDegree = (toPolynomial g).natDegree := by
         rw [hTg', natDegree_C_mul (inv_ne_zero hlc)]
-      have hgpos : 1 ≤ (Bridge.toPolynomial g).natDegree := by
+      have hgpos : 1 ≤ (toPolynomial g).natDegree := by
         have := size_eq_natDegree_add_one hg0
         omega
-      have hcdeg : (Bridge.toPolynomial (reduceMod P q).leadingCoeff).degree <
-          (Bridge.toPolynomial P).degree := by
-        rw [DensePoly.leadingCoeff_eq_coeff_last _ hqpos, coeff_reduceMod, Bridge.toPolynomial_mod]
+      have hcdeg : (toPolynomial (reduceMod P q).leadingCoeff).degree <
+          (toPolynomial P).degree := by
+        rw [DensePoly.leadingCoeff_eq_coeff_last _ hqpos, coeff_reduceMod, toPolynomial_mod]
         exact degree_mod_lt _ hP
-      have hgle : (Bridge.toPolynomial g).natDegree < (Bridge.toPolynomial P).natDegree :=
+      have hgle : (toPolynomial g).natDegree < (toPolynomial P).natDegree :=
         lt_of_le_of_lt (natDegree_le_of_dvd hgc hTc0)
           (natDegree_lt_natDegree hTc0 hcdeg)
-      have hPdeg : (Bridge.toPolynomial P).natDegree =
-          (Bridge.toPolynomial g').natDegree + Pc.natDegree := by
+      have hPdeg : (toPolynomial P).natDegree =
+          (toPolynomial g').natDegree + Pc.natDegree := by
         rw [hPc, natDegree_mul hg'0 hPc0]
       have hsP := size_eq_natDegree_add_one hP
       have hsg' := size_eq_natDegree_add_one hg'0
       have hsPc := size_eq_natDegree_add_one (P := P / g') (by rw [hTPc]; exact hPc0)
       rw [hTPc] at hsPc
       have hroots : ∀ (x : DensePoly (K (nc + n))),
-          Bridge.toPolynomial x ∣ Bridge.toPolynomial P →
+          toPolynomial x ∣ toPolynomial P →
           ∀ α : Model k n, evZ k α x = 0 → evθ k α p ≠ 0 :=
         fun x hx α hα => hp α (evZ_eq_zero_of_dvd hx hα)
-      have hg'dvd : Bridge.toPolynomial g' ∣ Bridge.toPolynomial P := ⟨Pc, hPc⟩
-      have hPcdvd : Bridge.toPolynomial (P / g') ∣ Bridge.toPolynomial P :=
-        ⟨Bridge.toPolynomial g', by rw [hTPc, hPc, mul_comm]⟩
+      have hg'dvd : toPolynomial g' ∣ toPolynomial P := ⟨Pc, hPc⟩
+      have hPcdvd : toPolynomial (P / g') ∣ toPolynomial P :=
+        ⟨toPolynomial g', by rw [hTPc, hPc, mul_comm]⟩
       obtain ⟨h1a, h1b⟩ := ih g' p (reduceMod P q) hg'0 (by omega) (hroots g' hg'dvd)
       obtain ⟨h2a, h2b⟩ := ih (P / g') p (reduceMod P q) (by rw [hTPc]; exact hPc0)
         (by omega) (hroots _ hPcdvd)
       refine ⟨?_, fun x hx => ?_⟩
       · rw [List.map_append, List.prod_append, hPc, ← hTPc]
         exact h1a.mul_mul h2a
-      · have hcase : ∀ D : DensePoly (K (nc + n)), Bridge.toPolynomial D ∣ Bridge.toPolynomial P →
-            (1 < x.1.size ∧ Bridge.toPolynomial x.1 ∣ Bridge.toPolynomial D ∧
-              (∀ i, (Bridge.toPolynomial (x.2.coeff i)).degree <
-                (Bridge.toPolynomial x.1).degree) ∧
+      · have hcase : ∀ D : DensePoly (K (nc + n)), toPolynomial D ∣ toPolynomial P →
+            (1 < x.1.size ∧ toPolynomial x.1 ∣ toPolynomial D ∧
+              (∀ i, (toPolynomial (x.2.coeff i)).degree <
+                (toPolynomial x.1).degree) ∧
               ∀ α : Model k n, evZ k α x.1 = 0 → evθ k α x.2 ≠ 0 ∧
                 ∀ c : (Model k n)[X], c ∣ evθ k α x.2 ↔
                   c ∣ evθ k α p ∧ c ∣ evθ k α (reduceMod P q)) →
-            1 < x.1.size ∧ Bridge.toPolynomial x.1 ∣ Bridge.toPolynomial P ∧
-              (∀ i, (Bridge.toPolynomial (x.2.coeff i)).degree <
-                (Bridge.toPolynomial x.1).degree) ∧
+            1 < x.1.size ∧ toPolynomial x.1 ∣ toPolynomial P ∧
+              (∀ i, (toPolynomial (x.2.coeff i)).degree <
+                (toPolynomial x.1).degree) ∧
               ∀ α : Model k n, evZ k α x.1 = 0 → evθ k α x.2 ≠ 0 ∧
                 ∀ c : (Model k n)[X], c ∣ evθ k α x.2 ↔ c ∣ evθ k α p ∧ c ∣ evθ k α q := by
           intro D hD ⟨e1, e2, e3, e4⟩

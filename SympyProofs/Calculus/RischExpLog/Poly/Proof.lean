@@ -1,13 +1,15 @@
 module
 
 public import SympyProofs.Calculus.RischExpLog.Poly.Program
-public import SympyProofs.Calculus.RischExpLog.Bridge.Recursive
+public import SympyProofs.Calculus.RischExpLog.Bridge.Extra
 public import Mathlib.Algebra.MvPolynomial.PDeriv
 
 /-! Polynomials in Mathlib's terms: Hex's formal derivative is Mathlib's partial derivative, and
 `lift` puts a polynomial into the constant coefficients in the new variable `0`. -/
 
 @[expose] public section
+
+open HexPolyTheory (toPolynomial_C)
 
 namespace SympyProofs.Calculus.RischExpLog
 
@@ -78,9 +80,9 @@ theorem mvLift_X {R : Type} [CommRing R] (i : Fin n) :
 theorem toMvPolynomial_lift (p : Poly n) :
     HexMvPolyTheory.toMvPolynomial (lift p) = mvLift (HexMvPolyTheory.toMvPolynomial p) := by
   apply (MvPolynomial.finSuccEquiv ℤ n).injective
-  rw [← BridgeMv.recursiveMap_toUnivariate (cmp' := lexArray), lift, ofUni,
+  rw [← HexMvPolyTheory.recursiveMap_toUnivariate (cmp' := lexArray), lift, ofUni,
     MvPoly.toUnivariate_ofUnivariate]
-  simp [mvLift, BridgeMv.recursiveMap, Bridge.toPolynomial_C]
+  simp [mvLift, Bridge.recursiveMap_eq, toPolynomial_C]
 
 end Poly
 

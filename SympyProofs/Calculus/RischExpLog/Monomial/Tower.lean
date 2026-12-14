@@ -19,6 +19,8 @@ other components see `tower` only through this file, which sees the body with `i
 
 @[expose] public section
 
+open HexPolyTheory (toPolynomial)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex Polynomial
@@ -44,7 +46,7 @@ theorem modelDer_tower (k : Type) [Field k] [Algebra (K nc) k] :
     modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) =
       stepDer (modelDer fun i => K.val k (v i))
         (algebraMap (Model k n)[X] (Model k (n + 1))
-          ((Bridge.toPolynomial m.deriv).map (K.val k))) := by
+          ((toPolynomial m.deriv).map (K.val k))) := by
   rw [Monomial.tower, modelDer_val_step, K.val_evalGen]
 
 /-- The derivation of the tower restricts to the one of the field below. -/

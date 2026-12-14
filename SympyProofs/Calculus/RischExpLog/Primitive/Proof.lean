@@ -17,6 +17,9 @@ constants it is `c w₀` itself, and for a logarithm `c w₀` is a logarithmic d
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial natDegree_toPolynomial toPolynomial toPolynomial_C
+  toPolynomial_add toPolynomial_derivative toPolynomial_monomial toPolynomial_mul toPolynomial_sub)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
@@ -69,11 +72,11 @@ theorem coeff_polyD_prim (v : Fin n → K (nc + n)) (w₀ : K (nc + n))
     (q : DensePoly (K (nc + n))) (i : ℕ) :
     (polyD v (.prim w₀) q).coeff i =
       K.der v (q.coeff i) + q.coeff (i + 1) * ((i + 1 : ℕ) : K (nc + n)) * w₀ := by
-  rw [← Bridge.coeff_toPolynomial, polyD, Bridge.toPolynomial_add, Bridge.toPolynomial_mul,
-    Bridge.toPolynomial_derivative, Monomial.deriv, Bridge.toPolynomial_C, Polynomial.coeff_add,
+  rw [← coeff_toPolynomial, polyD, toPolynomial_add, toPolynomial_mul,
+    toPolynomial_derivative, Monomial.deriv, toPolynomial_C, Polynomial.coeff_add,
     Polynomial.coeff_mul_C, Polynomial.coeff_derivative,
-    Bridge.coeff_toPolynomial_ofCoeffs_map _ (K.der_zero v), Bridge.coeff_toPolynomial,
-    Bridge.coeff_toPolynomial]
+    Bridge.coeff_toPolynomial_ofCoeffs_map _ (K.der_zero v), coeff_toPolynomial,
+    coeff_toPolynomial]
   push_cast
   ring
 
@@ -103,22 +106,22 @@ theorem primPoly_spec (hB : B.Spec k v)
   have : CharZero (Model k n) :=
     charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
   have hc := noNewConstants_of_admissible v (.prim w₀) k hk
-  have ht : (Bridge.toPolynomial (Monomial.prim w₀).deriv).map (K.val k) = C (K.val k w₀) := by
-    rw [Monomial.deriv, Bridge.toPolynomial_C, Polynomial.map_C]
+  have ht : (toPolynomial (Monomial.prim w₀).deriv).map (K.val k) = C (K.val k w₀) := by
+    rw [Monomial.deriv, toPolynomial_C, Polynomial.map_C]
   rw [ht] at hc
   have hform : ∀ p : DensePoly (K (nc + n)),
       HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i))
         (K.val k (n := n + 1) (K.evalGen p)) →
       HasLiouvilleForm (stepDer (modelDer fun i => K.val k (v i))
           (algebraMap (Model k n)[X] (Model k (n + 1)) (C (K.val k w₀))))
-        (algebraMap (Model k n)[X] (Model k (n + 1)) ((Bridge.toPolynomial p).map (K.val k))) := by
+        (algebraMap (Model k n)[X] (Model k (n + 1)) ((toPolynomial p).map (K.val k))) := by
     intro p h
     rwa [modelDer_tower, ht, K.val_evalGen] at h
   have hθ : K.der ((Monomial.prim w₀).tower v) (K.gen 0) = K.lift w₀ := by
     rw [K.der_gen_zero, Monomial.tower_zero, Monomial.deriv, K.evalGen_C]
   have hdeg : ∀ (p : DensePoly (K (nc + n))) (j : ℕ), p.size ≤ j + 1 →
-      ((Bridge.toPolynomial p).map (K.val k)).natDegree ≤ j := fun p j hp => by
-    rw [natDegree_map, Bridge.natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one]
+      ((toPolynomial p).map (K.val k)).natDegree ≤ j := fun p j hp => by
+    rw [natDegree_map, natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one]
     omega
   intro j
   induction j with
@@ -127,7 +130,7 @@ theorem primPoly_spec (hB : B.Spec k v)
     have hp0 : K.evalGen p = K.lift (p.coeff 0) := evalGen_of_size_le_one hp
     obtain ⟨-, h0⟩ := prim_coeff hc (hform p hLF) (hdeg p 0 hp)
     obtain ⟨c, hcD, hcLF⟩ := h0 rfl
-    rw [coeff_map, Bridge.coeff_toPolynomial] at hcLF
+    rw [coeff_map, coeff_toPolynomial] at hcLF
     cases hli : B.limitedIntegrate (p.coeff 0) w₀ with
     | some bc =>
       obtain ⟨b, c'⟩ := bc
@@ -164,7 +167,7 @@ theorem primPoly_spec (hB : B.Spec k v)
     intro p q hp hLF
     obtain ⟨h1, -⟩ := prim_coeff hc (hform p hLF) (hdeg p (j + 1) hp)
     obtain ⟨b, c, hcD, hbc⟩ := h1 (by omega)
-    rw [coeff_map, Bridge.coeff_toPolynomial] at hbc
+    rw [coeff_map, coeff_toPolynomial] at hbc
     cases hli : B.limitedIntegrate (p.coeff (j + 1)) w₀ with
     | none => exact absurd hbc (hB.limitedIntegrate_complete hli b c hcD)
     | some bc =>
@@ -178,14 +181,14 @@ theorem primPoly_spec (hB : B.Spec k v)
         DensePoly.monomial (j + 1) b' with hq₀
       have hq₀c : ∀ i, q₀.coeff i = (if j + 2 = i then c' / ((j + 2 : ℕ) : K (nc + n)) else 0) +
           if j + 1 = i then b' else 0 := fun i => by
-        rw [hq₀, ← Bridge.coeff_toPolynomial, Bridge.toPolynomial_add,
-          Bridge.toPolynomial_monomial, Bridge.toPolynomial_monomial, Polynomial.coeff_add,
+        rw [hq₀, ← coeff_toPolynomial, toPolynomial_add,
+          toPolynomial_monomial, toPolynomial_monomial, Polynomial.coeff_add,
           coeff_monomial_apply, coeff_monomial_apply]
       have hp' : (p - polyD v (.prim w₀) q₀).size ≤ j + 1 := by
         refine size_le_of_coeff_eq_zero fun i hi => ?_
         change _ = (0 : K (nc + n))
-        rw [← Bridge.coeff_toPolynomial, Bridge.toPolynomial_sub, Polynomial.coeff_sub,
-          Bridge.coeff_toPolynomial, Bridge.coeff_toPolynomial, coeff_polyD_prim, hq₀c, hq₀c]
+        rw [← coeff_toPolynomial, toPolynomial_sub, Polynomial.coeff_sub,
+          coeff_toPolynomial, coeff_toPolynomial, coeff_polyD_prim, hq₀c, hq₀c]
         rcases Nat.lt_or_ge i (j + 2) with hlt | hge
         · have hi' : i = j + 1 := by omega
           subst hi'

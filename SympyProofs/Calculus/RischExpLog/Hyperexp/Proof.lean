@@ -16,6 +16,8 @@ Liouville form below, where `c w₀ = (c u)′` is a derivative. -/
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial toPolynomial toPolynomial_monomial)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
@@ -201,32 +203,32 @@ theorem integrateHexp_complete (hB : B.Spec k v)
   generalize hr.poly + lp.poly = p at hfp hLF ⊢
   -- in the model, the Laurent polynomial is `s / θᵏ`
   have hc := noNewConstants_of_admissible v (.hexp w₀) k hk
-  have ht : (Bridge.toPolynomial (Monomial.hexp w₀).deriv).map (K.val k) =
+  have ht : (toPolynomial (Monomial.hexp w₀).deriv).map (K.val k) =
       C (K.val k w₀) * X := by
-    rw [Monomial.deriv, Bridge.toPolynomial_monomial, ← C_mul_X_pow_eq_monomial,
+    rw [Monomial.deriv, toPolynomial_monomial, ← C_mul_X_pow_eq_monomial,
       Polynomial.map_mul, Polynomial.map_C, Polynomial.map_pow, Polynomial.map_X, pow_one]
   rw [ht] at hc
-  have hmono : (Bridge.toPolynomial (DensePoly.monomial hr.k (1 : K (nc + n)))).map (K.val k) =
+  have hmono : (toPolynomial (DensePoly.monomial hr.k (1 : K (nc + n)))).map (K.val k) =
       X ^ hr.k := by
-    rw [Bridge.toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1, one_mul,
+    rw [toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1, one_mul,
       Polynomial.map_pow, Polynomial.map_X]
   have hX : algebraMap (Model k n)[X] (Model k (n + 1)) X ≠ 0 := algebraMap_ne_zero X_ne_zero
   have e : K.val k (n := n + 1) (K.evalGen p + K.join hr.special (DensePoly.monomial hr.k 1)) =
       algebraMap (Model k n)[X] (Model k (n + 1))
-          ((Bridge.toPolynomial p).map (K.val k) * X ^ hr.k +
-            (Bridge.toPolynomial hr.special).map (K.val k)) /
+          ((toPolynomial p).map (K.val k) * X ^ hr.k +
+            (toPolynomial hr.special).map (K.val k)) /
         algebraMap (Model k n)[X] (Model k (n + 1)) X ^ hr.k := by
     rw [map_add, K.join, map_div₀, K.val_evalGen, K.val_evalGen, K.val_evalGen, hmono, map_add,
       map_mul, map_pow]
     field_simp
   rw [e, modelDer_tower, ht] at hLF
   obtain ⟨hcoef, c, hcD, hcLF⟩ := hexp_coeff hc hLF
-  have hsF : ∀ i, ((Bridge.toPolynomial p).map (K.val k) * X ^ hr.k +
-      (Bridge.toPolynomial hr.special).map (K.val k)).coeff i =
+  have hsF : ∀ i, ((toPolynomial p).map (K.val k) * X ^ hr.k +
+      (toPolynomial hr.special).map (K.val k)).coeff i =
         (if hr.k ≤ i then K.val k (p.coeff (i - hr.k)) else 0) +
           K.val k (hr.special.coeff i) := fun i => by
-    rw [Polynomial.coeff_add, coeff_mul_X_pow', coeff_map, coeff_map, Bridge.coeff_toPolynomial,
-      Bridge.coeff_toPolynomial]
+    rw [Polynomial.coeff_add, coeff_mul_X_pow', coeff_map, coeff_map, coeff_toPolynomial,
+      coeff_toPolynomial]
   have hsp0 : ∀ i, hr.k ≤ i → K.val k (hr.special.coeff i) = 0 := fun i hi => by
     rw [DensePoly.coeff_eq_zero_of_size_le _ (by omega)]
     exact map_zero _
@@ -260,8 +262,8 @@ theorem integrateHexp_complete (hB : B.Spec k v)
   -- the constant term has a Liouville form below
   have hLF0 : HasLiouvilleForm (modelDer fun i => K.val k (v i)) (K.val k (p.coeff 0)) := by
     obtain ⟨u, hu⟩ := hw
-    have e1 : ((Bridge.toPolynomial p).map (K.val k) * X ^ hr.k +
-        (Bridge.toPolynomial hr.special).map (K.val k)).coeff hr.k = K.val k (p.coeff 0) := by
+    have e1 : ((toPolynomial p).map (K.val k) * X ^ hr.k +
+        (toPolynomial hr.special).map (K.val k)).coeff hr.k = K.val k (p.coeff 0) := by
       rw [hsF, ite_eq_left le_rfl, Nat.sub_self, hsp0 _ le_rfl, add_zero]
     have e2 : c * K.val k w₀ = modelDer (fun i => K.val k (v i)) (c * K.val k u) := by
       rw [Derivation.leibniz, hcD, smul_zero, add_zero, smul_eq_mul, ← K.val_der, hu]

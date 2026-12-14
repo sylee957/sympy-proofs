@@ -15,6 +15,9 @@ public import SympyProofs.Calculus.RischExpLog.Bridge.Extra
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial natDegree_toPolynomial toPolynomial toPolynomial_C
+  toPolynomial_monomial toPolynomial_mul toPolynomial_sub toPolynomial_zero)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex Polynomial
@@ -56,25 +59,25 @@ theorem coeff_subZMul (A B : DensePoly (K n)) (j : ℕ) :
       DensePoly.coeff_eq_zero_of_size_le A (by omega),
       DensePoly.coeff_eq_zero_of_size_le B (by omega)]
     apply Bridge.toPolynomial_injective
-    rw [Bridge.toPolynomial_sub, Bridge.toPolynomial_C, Bridge.toPolynomial_monomial]
-    change Bridge.toPolynomial 0 = C 0 - monomial 1 0
-    rw [Bridge.toPolynomial_zero]
+    rw [toPolynomial_sub, toPolynomial_C, toPolynomial_monomial]
+    change toPolynomial 0 = C 0 - monomial 1 0
+    rw [toPolynomial_zero]
     simp
 
 theorem specialize_constZ (d : DensePoly (K n)) (a : K n) :
-    DensePoly.specialize (constZ d) a = Bridge.toPolynomial d := by
+    Hex.DensePoly.specialize (constZ d) a = toPolynomial d := by
   ext j
-  rw [DensePoly.coeff_specialize, Bridge.coeff_toPolynomial, coeff_constZ,
-    DensePoly.eval_toPolynomial, Bridge.toPolynomial_C, eval_C]
+  rw [Hex.DensePoly.coeff_specialize, coeff_toPolynomial, coeff_constZ,
+    Hex.DensePoly.eval_toPolynomial, toPolynomial_C, eval_C]
 
 theorem specialize_subZMul (A B : DensePoly (K n)) (a : K n) :
-    DensePoly.specialize (subZMul A B) a =
-      Bridge.toPolynomial A - C a * Bridge.toPolynomial B := by
+    Hex.DensePoly.specialize (subZMul A B) a =
+      toPolynomial A - C a * toPolynomial B := by
   ext j
-  rw [DensePoly.coeff_specialize, coeff_subZMul, DensePoly.eval_toPolynomial,
-    Bridge.toPolynomial_sub, Bridge.toPolynomial_C, Bridge.toPolynomial_monomial, eval_sub,
-    eval_C, eval_monomial, pow_one, coeff_sub, coeff_C_mul, Bridge.coeff_toPolynomial,
-    Bridge.coeff_toPolynomial, mul_comm]
+  rw [Hex.DensePoly.coeff_specialize, coeff_subZMul, Hex.DensePoly.eval_toPolynomial,
+    toPolynomial_sub, toPolynomial_C, toPolynomial_monomial, eval_sub,
+    eval_C, eval_monomial, pow_one, coeff_sub, coeff_C_mul, coeff_toPolynomial,
+    coeff_toPolynomial, mul_comm]
 
 theorem size_constZ (d : DensePoly (K n)) : (constZ d).size = d.size := by
   apply le_antisymm
@@ -91,8 +94,8 @@ theorem size_constZ (d : DensePoly (K n)) : (constZ d).size = d.size := by
     exact h1 (dense_C_eq_zero h2)
 
 theorem natDegree_constZ (d : DensePoly (K n)) :
-    (constZ d).natDegree = (Bridge.toPolynomial d).natDegree := by
-  rw [Bridge.natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one,
+    (constZ d).natDegree = (toPolynomial d).natDegree := by
+  rw [natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one,
     DensePoly.natDegree_eq_size_sub_one, size_constZ]
 
 /-- Two polynomials with the same vanishing coefficients have the same size. -/
@@ -111,8 +114,8 @@ theorem size_eq_of_coeff_eq_zero_iff {S : Type} [Zero S] [DecidableEq S] {p q : 
 theorem coeff_scale_C_eq_zero_iff {u : K n} (hu : u ≠ 0) (P : DensePoly (DensePoly (K n)))
     (j : ℕ) : (DensePoly.scale (DensePoly.C u) P).coeff j = 0 ↔ P.coeff j = 0 := by
   rw [DensePoly.coeff_scale_semiring, ← Bridge.toPolynomial_injective.eq_iff,
-    ← Bridge.toPolynomial_injective.eq_iff (b := 0), Bridge.toPolynomial_mul,
-    Bridge.toPolynomial_C, Bridge.toPolynomial_zero, mul_eq_zero, C_eq_zero]
+    ← Bridge.toPolynomial_injective.eq_iff (b := 0), toPolynomial_mul,
+    toPolynomial_C, toPolynomial_zero, mul_eq_zero, C_eq_zero]
   simp [hu]
 
 /-- Scaling by a nonzero constant keeps the degree in `θ`. -/
@@ -128,8 +131,8 @@ theorem constZ_scale (c : K n) (d : DensePoly (K n)) :
   rw [coeff_constZ, DensePoly.coeff_scale_semiring, DensePoly.coeff_scale_semiring,
     coeff_constZ]
   apply Bridge.toPolynomial_injective
-  rw [Bridge.toPolynomial_C, Bridge.toPolynomial_mul, Bridge.toPolynomial_C,
-    Bridge.toPolynomial_C, C_mul]
+  rw [toPolynomial_C, toPolynomial_mul, toPolynomial_C,
+    toPolynomial_C, C_mul]
 
 theorem subZMul_scale (e : K n) (A B : DensePoly (K n)) :
     subZMul (DensePoly.scale e A) (DensePoly.scale e B) =
@@ -139,15 +142,15 @@ theorem subZMul_scale (e : K n) (A B : DensePoly (K n)) :
   rw [coeff_subZMul, DensePoly.coeff_scale_semiring, DensePoly.coeff_scale_semiring,
     DensePoly.coeff_scale_semiring, coeff_subZMul]
   apply Bridge.toPolynomial_injective
-  simp only [Bridge.toPolynomial_sub, Bridge.toPolynomial_mul, Bridge.toPolynomial_C,
-    Bridge.toPolynomial_monomial, C_mul, ← C_mul_monomial]
+  simp only [toPolynomial_sub, toPolynomial_mul, toPolynomial_C,
+    toPolynomial_monomial, C_mul, ← C_mul_monomial]
   ring
 
 /-- `resScaled` is the resultant for nonzero `c` and `e`. -/
 theorem resScaled_eq {c e : K n} (hc : c ≠ 0) (he : e ≠ 0) (d A B : DensePoly (K n)) :
     resScaled c e d A B = DensePoly.resultant (constZ d) (subZMul A B) := by
   unfold resScaled
-  rw [constZ_scale, subZMul_scale, DensePoly.resultant_scale_C _ _ _ _
+  rw [constZ_scale, subZMul_scale, Bridge.DensePoly.resultant_scale_C _ _ _ _
     (natDegree_scale_C hc _) (natDegree_scale_C he _), DensePoly.scale_scale,
     inv_mul_cancel₀ (mul_ne_zero (pow_ne_zero _ hc) (pow_ne_zero _ he)), DensePoly.scale_one]
 

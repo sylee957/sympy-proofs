@@ -24,6 +24,9 @@ public import SympyProofs.Calculus.RischExpLog.Elementary.Proof
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial natDegree_toPolynomial toPolynomial
+  toPolynomial_mod toPolynomial_scale toPolynomial_sub)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex Polynomial
@@ -162,7 +165,7 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (
 
 theorem natDegree_polyVal (p : DensePoly (K (nc + n))) : (polyVal k p).natDegree = p.size
     - 1 := by
-  rw [polyVal, natDegree_map, Bridge.natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one]
+  rw [polyVal, natDegree_map, natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one]
 
 theorem listDot_map_add {M A : Type} [CommSemiring M] (as : List M) (bs : List A) (f g : A → M) :
     listDot as (bs.map fun x => f x + g x) = listDot as (bs.map f) + listDot as (bs.map g) := by
@@ -198,7 +201,7 @@ theorem modelL_coeff_top (hb : 2 ≤ b.size) (p : (Model k n)[X]) :
     show p.natDegree + (b.size - 1) = (polyVal k b).natDegree + p.natDegree by
       rw [natDegree_polyVal]
       ring,
-    coeff_mul_degree_add_degree, polyVal, leadingCoeff_map, Bridge.leadingCoeff_toPolynomial]
+    coeff_mul_degree_add_degree, polyVal, leadingCoeff_map, leadingCoeff_toPolynomial]
 
 /-- Division from the top keeps `q′ + b q + r`, keeps `deg q ≤ N`, and clears the remainder in
 the degrees it has passed. -/
@@ -429,7 +432,7 @@ theorem polyVal_subScale (h u : DensePoly (K (nc + n))) (c : K nc) :
       polyVal k h - C (algebraMap k (Model k n) (algebraMap (K nc) k c)) * polyVal k u := by
   have hs : polyVal k (DensePoly.scale (K.ofBase (nc + n) c) u) =
       C (K.val k (K.ofBase (nc + n) c)) * polyVal k u := by
-    rw [polyVal, Bridge.toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, polyVal]
+    rw [polyVal, toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, polyVal]
   unfold subScale
   split
   · rename_i hc
@@ -777,9 +780,9 @@ theorem coeff_subScale_eq_zero {h u : DensePoly (K (nc + n))} (c : K nc) {j : �
   unfold subScale
   split
   · exact hh
-  · rw [← Bridge.coeff_toPolynomial, Bridge.toPolynomial_sub, Bridge.toPolynomial_scale,
-      Polynomial.coeff_sub, Polynomial.coeff_C_mul, Bridge.coeff_toPolynomial,
-      Bridge.coeff_toPolynomial, hh, hu, mul_zero, sub_zero]
+  · rw [← coeff_toPolynomial, toPolynomial_sub, toPolynomial_scale,
+      Polynomial.coeff_sub, Polynomial.coeff_C_mul, coeff_toPolynomial,
+      coeff_toPolynomial, hh, hu, mul_zero, sub_zero]
 
 /-- Elimination keeps the basis and the offsets vanishing below `i`. -/
 theorem PolyElim.run_vanish (m i : ℕ) : ∀ (fuel : ℕ) (e : PolyElim nc (nc + n)),
@@ -1253,7 +1256,7 @@ theorem modelLA_zero (a b : DensePoly (K (nc + n))) : modelLA k v m a b 0 = 0 :=
 
 theorem polyVal_scale (c : K (nc + n)) (p : DensePoly (K (nc + n))) :
     polyVal k (DensePoly.scale c p) = C (K.val k c) * polyVal k p := by
-  rw [polyVal, Bridge.toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, polyVal]
+  rw [polyVal, toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, polyVal]
 
 /-- The derivation of `F[θ]` in the model is linear over the constants. -/
 theorem delta_listDot (cs : List k) (ps : List (Model k n)[X]) :
@@ -1511,27 +1514,27 @@ theorem bezoutAll_isSome {b a : DensePoly (K (nc + n))}
     exact ⟨p :: ps, by simp [bezoutAll, hp, hps]⟩
 
 /-- Dividing by `gcdMonic` leaves coprime polynomials. -/
-theorem isCoprime_div_gcd {a b : DensePoly (K (nc + n))} (ha : Bridge.toPolynomial a ≠ 0) :
-    IsCoprime (Bridge.toPolynomial (a / gcdMonic a b))
-      (Bridge.toPolynomial (b / gcdMonic a b)) := by
+theorem isCoprime_div_gcd {a b : DensePoly (K (nc + n))} (ha : toPolynomial a ≠ 0) :
+    IsCoprime (toPolynomial (a / gcdMonic a b))
+      (toPolynomial (b / gcdMonic a b)) := by
   have hg0 := toPolynomial_gcd_ne_zero (q := b) ha
   obtain ⟨A, hA⟩ := toPolynomial_gcd_dvd_left a b
   obtain ⟨B, hB⟩ := toPolynomial_gcd_dvd_right a b
-  have hTA : Bridge.toPolynomial (a / gcdMonic a b) = A := by
+  have hTA : toPolynomial (a / gcdMonic a b) = A := by
     rw [toPolynomial_div hg0 ⟨A, hA⟩, hA, mul_div_cancel_left₀ _ hg0]
-  have hTB : Bridge.toPolynomial (b / gcdMonic a b) = B := by
+  have hTB : toPolynomial (b / gcdMonic a b) = B := by
     rw [toPolynomial_div hg0 ⟨B, hB⟩, hB, mul_div_cancel_left₀ _ hg0]
   rw [hTA, hTB, ← EuclideanDomain.gcd_isUnit_iff]
-  have he : Bridge.toPolynomial (gcdMonic a b) * EuclideanDomain.gcd A B ∣
-      Bridge.toPolynomial (gcdMonic a b) := by
+  have he : toPolynomial (gcdMonic a b) * EuclideanDomain.gcd A B ∣
+      toPolynomial (gcdMonic a b) := by
     refine dvd_trans ?_ (toPolynomial_gcdMonic_associated a b).symm.dvd
     refine EuclideanDomain.dvd_gcd ?_ ?_
     · rw [hA]
       exact mul_dvd_mul_left _ (EuclideanDomain.gcd_dvd_left A B)
     · rw [hB]
       exact mul_dvd_mul_left _ (EuclideanDomain.gcd_dvd_right A B)
-  have h1 : Bridge.toPolynomial (gcdMonic a b) * EuclideanDomain.gcd A B ∣
-      Bridge.toPolynomial (gcdMonic a b) * 1 := by rwa [mul_one]
+  have h1 : toPolynomial (gcdMonic a b) * EuclideanDomain.gcd A B ∣
+      toPolynomial (gcdMonic a b) * 1 := by rwa [mul_one]
   exact isUnit_of_dvd_one ((mul_dvd_mul_iff_left hg0).mp h1)
 
 /-- The right side split by Bézout: `Σⱼ cⱼ Gⱼ = (Σⱼ cⱼ rⱼ) b + (Σⱼ cⱼ sⱼ) a`. -/
@@ -1721,7 +1724,7 @@ the bound, or ends. -/
 theorem spde_exact {solve : K (nc + n) → List (K (nc + n)) → Solution nc (nc + n)}
     (hs : ∀ f gs, (solve f gs).Exact k v f gs) :
     ∀ (fuel : ℕ) (a b : DensePoly (K (nc + n))) (Gs : List (DensePoly (K (nc + n)))) (N : ℕ),
-      Bridge.toPolynomial a ≠ 0 → N < fuel →
+      toPolynomial a ≠ 0 → N < fuel →
         (spde solve v m fuel a b Gs N).ExactA k v m a b Gs N := by
   intro fuel
   induction fuel with
@@ -1730,16 +1733,16 @@ theorem spde_exact {solve : K (nc + n) → List (K (nc + n)) → Solution nc (nc
     intro a b Gs N ha hN
     simp only [spde]
     obtain ⟨g, hg⟩ : ∃ g, gcdMonic a b = g := ⟨_, rfl⟩
-    have hg0 : Bridge.toPolynomial g ≠ 0 := hg ▸ toPolynomial_gcd_ne_zero ha
+    have hg0 : toPolynomial g ≠ 0 := hg ▸ toPolynomial_gcd_ne_zero ha
     obtain ⟨A, hA⟩ := hg ▸ toPolynomial_gcd_dvd_left a b
     obtain ⟨B, hB⟩ := hg ▸ toPolynomial_gcd_dvd_right a b
     have hcop := isCoprime_div_gcd (b := b) ha
     rw [hg] at hcop ⊢
-    have hTA : Bridge.toPolynomial (a / g) = A := by
+    have hTA : toPolynomial (a / g) = A := by
       rw [toPolynomial_div hg0 ⟨A, hA⟩, hA, mul_div_cancel_left₀ _ hg0]
-    have hTB : Bridge.toPolynomial (b / g) = B := by
+    have hTB : toPolynomial (b / g) = B := by
       rw [toPolynomial_div hg0 ⟨B, hB⟩, hB, mul_div_cancel_left₀ _ hg0]
-    have hTa0 : Bridge.toPolynomial (a / g) ≠ 0 := by
+    have hTa0 : toPolynomial (a / g) ≠ 0 := by
       rw [hTA]
       rintro rfl
       rw [mul_zero] at hA
@@ -1752,20 +1755,20 @@ theorem spde_exact {solve : K (nc + n) → List (K (nc + n)) → Solution nc (nc
       rw [hTB, hB, Polynomial.map_mul]
     have hG : ∀ G, polyVal k G = polyVal k g * polyVal k ((G - G % g) / g) + polyVal k (G % g) := by
       intro G
-      have hsub : Bridge.toPolynomial (G - G % g) =
-          Bridge.toPolynomial g * (Bridge.toPolynomial G / Bridge.toPolynomial g) := by
-        rw [Bridge.toPolynomial_sub, Bridge.toPolynomial_mod, EuclideanDomain.mod_eq_sub_mul_div,
+      have hsub : toPolynomial (G - G % g) =
+          toPolynomial g * (toPolynomial G / toPolynomial g) := by
+        rw [toPolynomial_sub, toPolynomial_mod, EuclideanDomain.mod_eq_sub_mul_div,
           sub_sub_cancel]
-      have h1 : Bridge.toPolynomial ((G - G % g) / g) =
-          Bridge.toPolynomial G / Bridge.toPolynomial g := by
+      have h1 : toPolynomial ((G - G % g) / g) =
+          toPolynomial G / toPolynomial g := by
         rw [toPolynomial_div hg0 ⟨_, hsub⟩, hsub, mul_div_cancel_left₀ _ hg0]
       simp only [polyVal]
-      rw [h1, Bridge.toPolynomial_mod, ← Polynomial.map_mul, ← Polynomial.map_add,
+      rw [h1, toPolynomial_mod, ← Polynomial.map_mul, ← Polynomial.map_add,
         EuclideanDomain.div_add_mod]
     have hR : ∀ G, (polyVal k (G % g)).degree < (polyVal k g).degree := by
       intro G
       simp only [polyVal]
-      rw [Polynomial.degree_map, Polynomial.degree_map, Bridge.toPolynomial_mod]
+      rw [Polynomial.degree_map, Polynomial.degree_map, toPolynomial_mod]
       exact Polynomial.degree_mod_lt _ hg0
     refine exactA_gcd k v m Gs N (fun G => (G - G % g) / g) (· % g) (Polynomial.map_ne_zero hg0)
       hpa hpb hG hR ?_
@@ -1811,7 +1814,7 @@ theorem spde_exact {solve : K (nc + n) → List (K (nc + n)) → Solution nc (nc
 /-- The polynomial solutions of `a q′ + b q = Σⱼ cⱼ Gⱼ` with `deg q ≤ N` are exact for `a ≠ 0`. -/
 theorem polyRdeA_exact {solve : K (nc + n) → List (K (nc + n)) → Solution nc (nc + n)}
     (hs : ∀ f gs, (solve f gs).Exact k v f gs) {a : DensePoly (K (nc + n))}
-    (ha : Bridge.toPolynomial a ≠ 0) (b : DensePoly (K (nc + n)))
+    (ha : toPolynomial a ≠ 0) (b : DensePoly (K (nc + n)))
         (Gs : List (DensePoly (K (nc + n))))
     (N : ℕ) : (polyRdeA solve v m a b Gs N).ExactA k v m a b Gs N :=
   spde_exact k v m hs (N + 1) a b Gs N ha (Nat.lt_succ_self N)

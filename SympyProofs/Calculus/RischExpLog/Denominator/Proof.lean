@@ -24,6 +24,9 @@ public import SympyProofs.Calculus.RischExpLog.Specialize.Proof
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial toPolynomial toPolynomial_C toPolynomial_derivative
+  toPolynomial_mod toPolynomial_monomial toPolynomial_mul toPolynomial_zero)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Polynomial
@@ -398,16 +401,16 @@ theorem polyVal_ne_zero {p : DensePoly (K (nc + n))} (hp : p ≠ 0) : polyVal k 
 
 theorem polyVal_mod (p q : DensePoly (K (nc + n))) :
     polyVal k (p % q) = polyVal k p % polyVal k q := by
-  rw [polyVal, Bridge.toPolynomial_mod, Polynomial.map_mod, polyVal, polyVal]
+  rw [polyVal, toPolynomial_mod, Polynomial.map_mod, polyVal, polyVal]
 
 theorem polyVal_div {p q : DensePoly (K (nc + n))} (hq : q ≠ 0)
-    (h : Bridge.toPolynomial q ∣ Bridge.toPolynomial p) :
+    (h : toPolynomial q ∣ toPolynomial p) :
     polyVal k (p / q) = polyVal k p / polyVal k q := by
   rw [polyVal, toPolynomial_div (toPolynomial_ne_zero.mpr hq) h, Polynomial.map_div, polyVal,
     polyVal]
 
 theorem polyVal_mul_div {p q : DensePoly (K (nc + n))} (hq : q ≠ 0)
-    (h : Bridge.toPolynomial q ∣ Bridge.toPolynomial p) :
+    (h : toPolynomial q ∣ toPolynomial p) :
     polyVal k q * polyVal k (p / q) = polyVal k p := by
   rw [polyVal_div k hq h]
   exact EuclideanDomain.mul_div_cancel' (polyVal_ne_zero k hq) (Polynomial.map_dvd _ h)
@@ -424,7 +427,7 @@ theorem polyVal_gcd_associated [DecidableEq (Model k n)] (p q : DensePoly (K (nc
 
 theorem toPolynomial_gcd_ne_zero_right {p q : DensePoly (K (nc + n))}
     (hq : q ≠ 0) :
-    Bridge.toPolynomial (gcdMonic p q) ≠ 0 := fun h0 =>
+    toPolynomial (gcdMonic p q) ≠ 0 := fun h0 =>
   toPolynomial_ne_zero.mpr hq (zero_dvd_iff.mp (h0 ▸ toPolynomial_gcd_dvd_right p q))
 
 theorem gcd_ne_zero_right {p q : DensePoly (K (nc + n))} (hq : q ≠ 0) : gcdMonic p q ≠ 0 :=
@@ -435,15 +438,15 @@ theorem gcd_ne_zero_left {p q : DensePoly (K (nc + n))} (hp : p ≠ 0) : gcdMoni
 
 /-- An exact quotient of a nonzero polynomial is nonzero. -/
 theorem div_ne_zero_of_dvd {p q : DensePoly (K (nc + n))} (hp : p ≠ 0) (hq : q ≠ 0)
-    (h : Bridge.toPolynomial q ∣ Bridge.toPolynomial p) : p / q ≠ 0 := by
+    (h : toPolynomial q ∣ toPolynomial p) : p / q ≠ 0 := by
   intro h0
   have := polyVal_mul_div (K nc) hq h
   rw [h0, polyVal_zero, mul_zero] at this
   exact polyVal_ne_zero (K nc) hp this.symm
 
 theorem toPolynomial_div_dvd {p q : DensePoly (K (nc + n))} (hq : q ≠ 0)
-    (h : Bridge.toPolynomial q ∣ Bridge.toPolynomial p) :
-    Bridge.toPolynomial (p / q) ∣ Bridge.toPolynomial p := by
+    (h : toPolynomial q ∣ toPolynomial p) :
+    toPolynomial (p / q) ∣ toPolynomial p := by
   rw [toPolynomial_div (toPolynomial_ne_zero.mpr hq) h]
   exact Dvd.intro_left _ (EuclideanDomain.mul_div_cancel' (toPolynomial_ne_zero.mpr hq) h)
 
@@ -488,7 +491,7 @@ theorem mult_polyVal_gcd {p q : DensePoly (K (nc + n))} (hp : p ≠ 0) (hq : q �
     mult_gcd (polyVal_ne_zero k hp) (polyVal_ne_zero k hq)]
 
 theorem mult_polyVal_div {p q : DensePoly (K (nc + n))} (hp : p ≠ 0) (hq : q ≠ 0)
-    (h : Bridge.toPolynomial q ∣ Bridge.toPolynomial p) (t : AlgebraicClosure (Model k n)) :
+    (h : toPolynomial q ∣ toPolynomial p) (t : AlgebraicClosure (Model k n)) :
     mult t (polyVal k (p / q)) = mult t (polyVal k p) - mult t (polyVal k q) := by
   rw [polyVal_div k hq h]
   exact mult_div (polyVal_ne_zero k hq) (Polynomial.map_dvd _ h) (polyVal_ne_zero k hp) t
@@ -510,9 +513,9 @@ theorem mult_polyVal_gcd_derivative {p : DensePoly (K (nc + n))} (hp : p ≠ 0)
 
 theorem simplePart_parts {d : DensePoly (K (nc + n))} (hd : d ≠ 0) :
     let g := gcdMonic d d.derivative
-    g ≠ 0 ∧ Bridge.toPolynomial g ∣ Bridge.toPolynomial d ∧ d / g ≠ 0 ∧
+    g ≠ 0 ∧ toPolynomial g ∣ toPolynomial d ∧ d / g ≠ 0 ∧
       gcdMonic (d / g) g ≠ 0 ∧
-      Bridge.toPolynomial (gcdMonic (d / g) g) ∣ Bridge.toPolynomial (d / g) :=
+      toPolynomial (gcdMonic (d / g) g) ∣ toPolynomial (d / g) :=
   have hg0 := gcd_ne_zero_left (q := d.derivative) hd
   have hgd := toPolynomial_gcd_dvd_left d d.derivative
   have hs0 := div_ne_zero_of_dvd hd hg0 hgd
@@ -523,7 +526,7 @@ theorem simplePart_ne_zero {d : DensePoly (K (nc + n))} (hd : d ≠ 0) : simpleP
   exact div_ne_zero_of_dvd hs0 hG0 hGs
 
 theorem simplePart_dvd {d : DensePoly (K (nc + n))} (hd : d ≠ 0) :
-    Bridge.toPolynomial (simplePart d) ∣ Bridge.toPolynomial d := by
+    toPolynomial (simplePart d) ∣ toPolynomial d := by
   obtain ⟨hg0, hgd, -, hG0, hGs⟩ := simplePart_parts hd
   exact (toPolynomial_div_dvd hG0 hGs).trans (toPolynomial_div_dvd hg0 hgd)
 
@@ -611,7 +614,7 @@ theorem normalizerProd_ne_zero {A B d₁ : DensePoly (K (nc + n))} (hd₁ : d₁
     change polyPow (gcdMonic (A - DensePoly.scale (c : K (nc + n)) B) d₁) c *
       normalizerProd A B d₁ ns ≠ 0
     refine toPolynomial_ne_zero.mp ?_
-    rw [Bridge.toPolynomial_mul, toPolynomial_polyPow]
+    rw [toPolynomial_mul, toPolynomial_polyPow]
     exact mul_ne_zero (pow_ne_zero _ (toPolynomial_gcd_ne_zero_right hd₁))
       (toPolynomial_ne_zero.mpr ih)
 
@@ -631,7 +634,7 @@ theorem factor_dvd_normalizerProd (A B d₁ : DensePoly (K (nc + n))) {c : ℕ} 
     · exact dvd_mul_of_dvd_right (factor_dvd_normalizerProd A B d₁ h) _
 
 theorem closureVal_eval (p : DensePoly (K (nc + n))) (β : AlgebraicClosure (Model k n)) :
-    ((Bridge.toPolynomial p).map (closureVal k)).eval β = aeval β (polyVal k p) := by
+    ((toPolynomial p).map (closureVal k)).eval β = aeval β (polyVal k p) := by
   rw [eval_map, aeval_def, polyVal, eval₂_map]
   rfl
 
@@ -649,14 +652,14 @@ theorem aeval_ne_zero_of_isCoprime {F : Type} [Field F] {x y : F[X]} (h : IsCopr
 theorem resultant_eval_eq_zero {d₁ A B : DensePoly (K (nc + n))} (hd₁ : d₁ ≠ 0)
     {β : AlgebraicClosure (Model k n)} (hβd : aeval β (polyVal k d₁) = 0) {c : ℕ}
     (hβ : aeval β (polyVal k A) = (c : AlgebraicClosure (Model k n)) * aeval β (polyVal k B)) :
-    (Bridge.toPolynomial (DensePoly.resultant (constZ d₁) (subZMul A B))).eval (c : K (nc + n))
+    (toPolynomial (DensePoly.resultant (constZ d₁) (subZMul A B))).eval (c : K (nc + n))
         = 0 := by
   have hres := map_resultant k d₁ A B
-  have hroot : β ∈ ((Bridge.toPolynomial d₁).map (closureVal k)).roots := by
+  have hroot : β ∈ ((toPolynomial d₁).map (closureVal k)).roots := by
     rw [mem_roots (Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hd₁)), IsRoot,
       closureVal_eval]
     exact hβd
-  have h0 : ((Bridge.toPolynomial (DensePoly.resultant (constZ d₁) (subZMul A B))).map
+  have h0 : ((toPolynomial (DensePoly.resultant (constZ d₁) (subZMul A B))).map
       (closureVal k)).eval (closureVal k (c : K (nc + n))) = 0 := by
     rw [hres, eval_mul, eval_multiset_prod, Multiset.prod_eq_zero, mul_zero]
     rw [Multiset.map_map]
@@ -674,8 +677,8 @@ theorem resultant_ne_zero {a₀ d₀ d₁ A B : DensePoly (K (nc + n))} (hd₁ :
     DensePoly.resultant (constZ d₁) (subZMul A B) ≠ 0 := by
   intro h0
   have hres := map_resultant k d₁ A B
-  rw [h0, Bridge.toPolynomial_zero, Polynomial.map_zero] at hres
-  have hlc : ((Bridge.toPolynomial d₁).map (closureVal k)).leadingCoeff ≠ 0 :=
+  rw [h0, toPolynomial_zero, Polynomial.map_zero] at hres
+  have hlc : ((toPolynomial d₁).map (closureVal k)).leadingCoeff ≠ 0 :=
     leadingCoeff_ne_zero.mpr (Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hd₁))
   obtain ⟨x, hx, hx0⟩ := Multiset.mem_map.mp (Multiset.prod_eq_zero_iff.mp
     ((mul_eq_zero.mp hres.symm).resolve_left (C_ne_zero.mpr (pow_ne_zero _ hlc))))
@@ -704,7 +707,7 @@ open Hex
 
 /-- The common denominator is nonzero and a multiple of every denominator. -/
 theorem commonDen_spec : ∀ gs : List (K (nc + (n + 1))), commonDen gs ≠ 0 ∧
-    ∀ g ∈ gs, Bridge.toPolynomial (K.split g).2 ∣ Bridge.toPolynomial (commonDen gs)
+    ∀ g ∈ gs, toPolynomial (K.split g).2 ∣ toPolynomial (commonDen gs)
   | [] => ⟨dense_one_ne_zero, by simp⟩
   | g :: gs => by
     obtain ⟨he, hdiv⟩ := commonDen_spec gs
@@ -712,18 +715,18 @@ theorem commonDen_spec : ∀ gs : List (K (nc + (n + 1))), commonDen gs ≠ 0 �
     have hG0 := toPolynomial_gcd_ne_zero (q := (K.split g).2) (toPolynomial_ne_zero.mpr he)
     have hGd := toPolynomial_gcd_dvd_right (commonDen gs) (K.split g).2
     obtain ⟨e', he'⟩ := toPolynomial_gcd_dvd_left (commonDen gs) (K.split g).2
-    have hT : Bridge.toPolynomial (commonDen (g :: gs)) = Bridge.toPolynomial (commonDen gs) *
-        (Bridge.toPolynomial (K.split g).2 /
-          Bridge.toPolynomial (gcdMonic (commonDen gs) (K.split g).2)) := by
-      change Bridge.toPolynomial (commonDen gs *
+    have hT : toPolynomial (commonDen (g :: gs)) = toPolynomial (commonDen gs) *
+        (toPolynomial (K.split g).2 /
+          toPolynomial (gcdMonic (commonDen gs) (K.split g).2)) := by
+      change toPolynomial (commonDen gs *
         ((K.split g).2 / gcdMonic (commonDen gs) (K.split g).2)) = _
-      rw [Bridge.toPolynomial_mul, toPolynomial_div hG0 hGd]
-    have hq0 : Bridge.toPolynomial (K.split g).2 /
-        Bridge.toPolynomial (gcdMonic (commonDen gs) (K.split g).2) ≠ 0 := fun h0 => by
+      rw [toPolynomial_mul, toPolynomial_div hG0 hGd]
+    have hq0 : toPolynomial (K.split g).2 /
+        toPolynomial (gcdMonic (commonDen gs) (K.split g).2) ≠ 0 := fun h0 => by
       have := EuclideanDomain.mul_div_cancel' hG0 hGd
       rw [h0, mul_zero] at this
       exact toPolynomial_ne_zero.mpr hd this.symm
-    have hne : Bridge.toPolynomial (commonDen (g :: gs)) ≠ 0 := by
+    have hne : toPolynomial (commonDen (g :: gs)) ≠ 0 := by
       rw [hT]
       exact mul_ne_zero (toPolynomial_ne_zero.mpr he) hq0
     refine ⟨toPolynomial_ne_zero.mp hne, fun g' hg' => ?_⟩
@@ -884,14 +887,14 @@ theorem weakNormalizer_spec (f : K (nc + (n + 1))) {P : (Model k n)[X]}
 
 /-- `gcd(p, ∂p) ∣ gcd(e, ∂e)` when `p ∣ e`. -/
 theorem gcd_derivative_dvd {p e : DensePoly (K (nc + n))}
-    (hpe : Bridge.toPolynomial p ∣ Bridge.toPolynomial e) :
-    Bridge.toPolynomial (gcdMonic p p.derivative) ∣
-      Bridge.toPolynomial (gcdMonic e e.derivative) := by
+    (hpe : toPolynomial p ∣ toPolynomial e) :
+    toPolynomial (gcdMonic p p.derivative) ∣
+      toPolynomial (gcdMonic e e.derivative) := by
   refine dvd_trans ?_ (toPolynomial_gcdMonic_associated e e.derivative).symm.dvd
   refine EuclideanDomain.dvd_gcd ((toPolynomial_gcd_dvd_left p _).trans hpe) ?_
   obtain ⟨w, hw⟩ := hpe
   have h1 := toPolynomial_gcd_dvd_right p p.derivative
-  rw [Bridge.toPolynomial_derivative] at h1 ⊢
+  rw [toPolynomial_derivative] at h1 ⊢
   rw [hw, derivative_mul]
   exact dvd_add (dvd_mul_of_dvd_left h1 _) (dvd_mul_of_dvd_left (toPolynomial_gcd_dvd_left p _) _)
 
@@ -900,8 +903,8 @@ theorem normalDen_parts (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1)))) :
     let e := normalPart m (commonDen gs)
     d ≠ 0 ∧ e ≠ 0 ∧ gcdMonic d e ≠ 0 ∧ gcdMonic e e.derivative ≠ 0 ∧
       gcdMonic (gcdMonic d e) (gcdMonic d e).derivative ≠ 0 ∧
-      Bridge.toPolynomial (gcdMonic (gcdMonic d e) (gcdMonic d e).derivative) ∣
-        Bridge.toPolynomial (gcdMonic e e.derivative) :=
+      toPolynomial (gcdMonic (gcdMonic d e) (gcdMonic d e).derivative) ∣
+        toPolynomial (gcdMonic e e.derivative) :=
   have hd := normalPart_ne_zero m (split_snd_ne_zero f)
   have he := normalPart_ne_zero m (commonDen_ne_zero gs)
   have hp := gcd_ne_zero_left (q := normalPart m (commonDen gs)) hd
@@ -1078,15 +1081,15 @@ theorem normalDen_coeff_zero {w₀ : K (nc + n)} (f : K (nc + (n + 1)))
     (gs : List (K (nc + (n + 1)))) :
     (normalDen (.hexp w₀) f gs).coeff 0 ≠ 0 := by
   obtain ⟨-, he, -, hee, hpp, hdvd⟩ := normalDen_parts (.hexp w₀) f gs
-  have hdvd' : Bridge.toPolynomial (normalDen (.hexp w₀) f gs) ∣
-      Bridge.toPolynomial (normalPart (.hexp w₀) (commonDen gs)) :=
+  have hdvd' : toPolynomial (normalDen (.hexp w₀) f gs) ∣
+      toPolynomial (normalPart (.hexp w₀) (commonDen gs)) :=
     (toPolynomial_div_dvd hpp hdvd).trans (toPolynomial_gcd_dvd_left _ _)
   have hn : (normalPart (.hexp w₀) (commonDen gs)).coeff 0 ≠ 0 :=
     (normalPart_spec (.hexp w₀) (commonDen_ne_zero gs)).2
   intro h0
   apply hn
-  rw [← Bridge.coeff_toPolynomial, ← X_dvd_iff]
-  exact (X_dvd_iff.mpr (by rw [Bridge.coeff_toPolynomial]; exact h0)).trans hdvd'
+  rw [← coeff_toPolynomial, ← X_dvd_iff]
+  exact (X_dvd_iff.mpr (by rw [coeff_toPolynomial]; exact h0)).trans hdvd'
 
 /-- For `θ = exp u`, `a = d h` has a nonzero constant coefficient. -/
 theorem normalReduce_a_coeff_zero {w₀ : K (nc + n)}
@@ -1094,8 +1097,8 @@ theorem normalReduce_a_coeff_zero {w₀ : K (nc + n)}
     (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v (.hexp w₀) f gs).a.coeff 0
         ≠ 0 := by
   simp only [normalReduce]
-  rw [← Bridge.coeff_toPolynomial, Bridge.toPolynomial_mul, mul_coeff_zero,
-    Bridge.coeff_toPolynomial, Bridge.coeff_toPolynomial]
+  rw [← coeff_toPolynomial, toPolynomial_mul, mul_coeff_zero,
+    coeff_toPolynomial, coeff_toPolynomial]
   refine mul_ne_zero ?_ (normalDen_coeff_zero _ _)
   exact (normalPart_spec (.hexp w₀) (split_snd_ne_zero _)).2
 
@@ -1139,8 +1142,8 @@ theorem normalReduce_prim {w₀ : K (nc + n)}
       (normalReduce (nc := nc) v (.prim w₀) f gs).q)) * y =
         algebraMap (Model k n)[X] (Model k (n + 1)) p := by
   have hc := noNewConstants_of_admissible v (.prim w₀) k hk
-  have ht : (Bridge.toPolynomial (Monomial.prim w₀).deriv).map (K.val k) = C (K.val k w₀) := by
-    rw [Monomial.deriv, Bridge.toPolynomial_C, Polynomial.map_C]
+  have ht : (toPolynomial (Monomial.prim w₀).deriv).map (K.val k) = C (K.val k w₀) := by
+    rw [Monomial.deriv, toPolynomial_C, Polynomial.map_C]
   rw [ht] at hc
   refine exists_eq_algebraMap fun P hP => normalReduce_integralAt k v _ f gs hy hP ?_
   have := prim_normal hc (natDegree_pos_iff_degree_pos.mpr (degree_pos_of_irreducible hP))
@@ -1160,9 +1163,9 @@ theorem normalReduce_hexp {w₀ : K (nc + n)}
         algebraMap (Model k n)[X] (Model k (n + 1)) p /
           algebraMap (Model k n)[X] (Model k (n + 1)) X ^ s := by
   have hc := noNewConstants_of_admissible v (.hexp w₀) k hk
-  have ht : (Bridge.toPolynomial (Monomial.hexp w₀).deriv).map (K.val k) =
+  have ht : (toPolynomial (Monomial.hexp w₀).deriv).map (K.val k) =
       C (K.val k w₀) * X := by
-    rw [Monomial.deriv, Bridge.toPolynomial_monomial, Polynomial.map_monomial,
+    rw [Monomial.deriv, toPolynomial_monomial, Polynomial.map_monomial,
       ← C_mul_X_pow_eq_monomial, pow_one]
   rw [ht] at hc
   refine exists_eq_div_X_pow fun P hP hX => normalReduce_integralAt k v _ f gs hy hP ?_

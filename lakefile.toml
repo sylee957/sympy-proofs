@@ -6,7 +6,7 @@ leanOptions = { experimental.vcgen = true }
 [[require]]
 name = "hex"
 git = "https://github.com/leanprover/hex.git"
-rev = "v0.12.0"
+rev = "v0.14.0"
 
 # Give this project's mathlib pins precedence over the Hex release's transitive pins.
 [[require]]

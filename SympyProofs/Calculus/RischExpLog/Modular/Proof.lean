@@ -13,6 +13,8 @@ resultant. -/
 
 @[expose] public section
 
+open HexPolyTheory (natDegree_toPolynomial toPolynomial)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
@@ -42,19 +44,19 @@ theorem resultant_ne_zero_of_mod {S : Type} [CommRing S] [DecidableEq S]
     (hQ : (DensePoly.ofCoeffs (Q.toArray.map φ)).size = Q.size)
     (h : DensePoly.resultant (DensePoly.ofCoeffs (P.toArray.map φ))
       (DensePoly.ofCoeffs (Q.toArray.map φ)) ≠ 0) :
-    (Bridge.toPolynomial P).resultant (Bridge.toPolynomial Q) (Bridge.toPolynomial P).natDegree
-      (Bridge.toPolynomial Q).natDegree ≠ 0 := by
+    (toPolynomial P).resultant (toPolynomial Q) (toPolynomial P).natDegree
+      (toPolynomial Q).natDegree ≠ 0 := by
   intro h0
   apply h
   have dP : (DensePoly.ofCoeffs (P.toArray.map φ)).natDegree =
-      (Bridge.toPolynomial P).natDegree := by
-    rw [DensePoly.natDegree_eq_size_sub_one, hP, Bridge.natDegree_toPolynomial,
+      (toPolynomial P).natDegree := by
+    rw [DensePoly.natDegree_eq_size_sub_one, hP, natDegree_toPolynomial,
       DensePoly.natDegree_eq_size_sub_one]
   have dQ : (DensePoly.ofCoeffs (Q.toArray.map φ)).natDegree =
-      (Bridge.toPolynomial Q).natDegree := by
-    rw [DensePoly.natDegree_eq_size_sub_one, hQ, Bridge.natDegree_toPolynomial,
+      (toPolynomial Q).natDegree := by
+    rw [DensePoly.natDegree_eq_size_sub_one, hQ, natDegree_toPolynomial,
       DensePoly.natDegree_eq_size_sub_one]
-  rw [DensePoly.toPolynomial_resultant, dP, dQ, Bridge.toPolynomial_ofCoeffs_map,
+  rw [Hex.DensePoly.toPolynomial_resultant, dP, dQ, Bridge.toPolynomial_ofCoeffs_map,
     Bridge.toPolynomial_ofCoeffs_map, Polynomial.resultant_map_map, h0, map_zero]
   rfl
 

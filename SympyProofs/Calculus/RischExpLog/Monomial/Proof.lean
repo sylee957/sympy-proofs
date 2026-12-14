@@ -12,6 +12,8 @@ homomorphism (`Step/EvalGen.lean`), and the proof goes through the model over th
 
 @[expose] public section
 
+open HexPolyTheory (toPolynomial toPolynomial_add toPolynomial_derivative toPolynomial_mul)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex Polynomial
@@ -23,7 +25,7 @@ namespace K
 /-- The value of a polynomial in the newest generator, in the model. -/
 theorem val_evalGen (k : Type) [Field k] [Algebra (K nc) k] (p : DensePoly (K (nc + n))) :
     val k (n := n + 1) (evalGen p) =
-      algebraMap (Model k n)[X] (Model k (n + 1)) ((Bridge.toPolynomial p).map (val k)) := by
+      algebraMap (Model k n)[X] (Model k (n + 1)) ((toPolynomial p).map (val k)) := by
   rw [← stepVal_stepHom, stepHom_evalGen, stepVal_algebraMap, algebraMap_step]
 
 end K
@@ -48,7 +50,7 @@ theorem K.der_evalGen (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
   rw [K.val_der, Monomial.tower, modelDer_val_step, K.val_evalGen, K.val_evalGen,
     K.val_evalGen, stepDer_algebraMap, ← map_mul, ← map_add]
   congr 1
-  rw [polyD, Bridge.toPolynomial_add, Bridge.toPolynomial_mul, Bridge.toPolynomial_derivative,
+  rw [polyD, toPolynomial_add, toPolynomial_mul, toPolynomial_derivative,
     Polynomial.map_add, Polynomial.map_mul, Polynomial.derivative_map]
   congr 1
   ext i

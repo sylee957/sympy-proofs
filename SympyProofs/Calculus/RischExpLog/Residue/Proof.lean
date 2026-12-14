@@ -20,6 +20,9 @@ has a Liouville form, `logPart` does not answer `nonconstant`.
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial toPolynomial toPolynomial_monomial
+  toPolynomial_scale)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Polynomial
@@ -75,22 +78,24 @@ theorem closureVal_injective : Function.Injective (closureVal (nc := nc) (n := n
 /-- The resultant of `logPart` in an algebraic closure of the model:
 `r(z) = lc(d)ᴺ ∏_{d(β) = 0} (A(β) − z B(β))`, at the formal degree `N` of `A − z B`. -/
 theorem map_resultant (d A B : DensePoly (K (nc + n))) :
-    (Bridge.toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).map (closureVal k) =
-      C (((Bridge.toPolynomial d).map (closureVal k)).leadingCoeff ^ (subZMul A B).natDegree) *
-        (((Bridge.toPolynomial d).map (closureVal k)).roots.map fun β =>
-          C (((Bridge.toPolynomial A).map (closureVal k)).eval β) -
-            X * C (((Bridge.toPolynomial B).map (closureVal k)).eval β)).prod := by
+    (toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).map (closureVal k) =
+      C (((toPolynomial d).map (closureVal k)).leadingCoeff ^ (subZMul A B).natDegree) *
+        (((toPolynomial d).map (closureVal k)).roots.map fun β =>
+          C (((toPolynomial A).map (closureVal k)).eval β) -
+            X * C (((toPolynomial B).map (closureVal k)).eval β)).prod := by
   apply eq_of_infinite_eval_eq
   refine Set.Infinite.mono ?_
     (Set.infinite_range_of_injective (closureVal_injective (nc := nc) (n := n) k))
   rintro _ ⟨a, rfl⟩
   simp only [Set.mem_ofPred_eq]
-  have hbound : ((Bridge.toPolynomial A - C a * Bridge.toPolynomial B).map
+  have hbound : ((toPolynomial A - C a * toPolynomial B).map
       (closureVal k)).natDegree ≤ (subZMul A B).natDegree :=
-    natDegree_map_le.trans (specialize_subZMul A B a ▸ DensePoly.natDegree_specialize_le _ a)
-  rw [eval_map, eval₂_at_apply, ← DensePoly.eval_toPolynomial, DensePoly.eval_resultant,
-    specialize_constZ, specialize_subZMul, ← resultant_map_map, natDegree_constZ,
-    ← natDegree_map (p := Bridge.toPolynomial d) (closureVal k),
+    natDegree_map_le.trans
+      (specialize_subZMul A B a ▸ Bridge.DensePoly.natDegree_specialize_le _ a)
+  rw [eval_map, eval₂_at_apply, ← Hex.DensePoly.eval_toPolynomial,
+    Hex.DensePoly.eval_resultant, specialize_constZ, specialize_subZMul, ← resultant_map_map,
+    natDegree_constZ,
+    ← natDegree_map (p := toPolynomial d) (closureVal k),
     resultant_eq_prod_eval _ _ _ hbound (IsAlgClosed.splits _), eval_mul, eval_C,
     eval_multiset_prod, Multiset.map_map]
   congr 2
@@ -112,23 +117,23 @@ open Hex
 `D d`: `r ≠ 0`, every `(D d)(β)` is nonzero, and the monic `r` is
 `∏_{d(β) = 0} (z − a(β) / (D d)(β))`. -/
 theorem map_monic_resultant {a d : DensePoly (K (nc + n))} (hd : d ≠ 0)
-    (hcopD : IsCoprime (Bridge.toPolynomial d) (Bridge.toPolynomial (polyD w m d))) :
-    Bridge.toPolynomial (DensePoly.resultant (constZ d) (subZMul a (polyD w m d))) ≠ 0 ∧
-      (∀ β ∈ ((Bridge.toPolynomial d).map (closureVal k)).roots,
-        ((Bridge.toPolynomial (polyD w m d)).map (closureVal k)).eval β ≠ 0) ∧
-      (Bridge.toPolynomial (DensePoly.scale
+    (hcopD : IsCoprime (toPolynomial d) (toPolynomial (polyD w m d))) :
+    toPolynomial (DensePoly.resultant (constZ d) (subZMul a (polyD w m d))) ≠ 0 ∧
+      (∀ β ∈ ((toPolynomial d).map (closureVal k)).roots,
+        ((toPolynomial (polyD w m d)).map (closureVal k)).eval β ≠ 0) ∧
+      (toPolynomial (DensePoly.scale
           (DensePoly.resultant (constZ d) (subZMul a (polyD w m d))).leadingCoeff⁻¹
           (DensePoly.resultant (constZ d) (subZMul a (polyD w m d))))).map (closureVal k) =
-        (((Bridge.toPolynomial d).map (closureVal k)).roots.map fun β =>
-          X - C (((Bridge.toPolynomial a).map (closureVal k)).eval β /
-            ((Bridge.toPolynomial (polyD w m d)).map (closureVal k)).eval β)).prod := by
+        (((toPolynomial d).map (closureVal k)).roots.map fun β =>
+          X - C (((toPolynomial a).map (closureVal k)).eval β /
+            ((toPolynomial (polyD w m d)).map (closureVal k)).eval β)).prod := by
   have hres := map_resultant k d a (polyD w m d)
-  have hdΩ0 : (Bridge.toPolynomial d).map (closureVal k) ≠ 0 :=
+  have hdΩ0 : (toPolynomial d).map (closureVal k) ≠ 0 :=
     Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hd)
   have hcopΩ := (Polynomial.isCoprime_map (closureVal (nc := nc) (n := n) k)).mpr hcopD
-  generalize (Bridge.toPolynomial d).map (closureVal k) = dΩ at hres hdΩ0 hcopΩ ⊢
-  generalize (Bridge.toPolynomial a).map (closureVal k) = aΩ at hres ⊢
-  generalize (Bridge.toPolynomial (polyD w m d)).map (closureVal k) = bΩ at hres hcopΩ ⊢
+  generalize (toPolynomial d).map (closureVal k) = dΩ at hres hdΩ0 hcopΩ ⊢
+  generalize (toPolynomial a).map (closureVal k) = aΩ at hres ⊢
+  generalize (toPolynomial (polyD w m d)).map (closureVal k) = bΩ at hres hcopΩ ⊢
   have hb0 : ∀ β ∈ dΩ.roots, bΩ.eval β ≠ 0 := by
     intro β hβ h0
     obtain ⟨u, v, huv⟩ := hcopΩ
@@ -159,14 +164,14 @@ theorem map_monic_resultant {a d : DensePoly (K (nc + n))} (hd : d ≠ 0)
     rw [← hMdef]
     exact monic_multiset_prod_of_monic _ _ fun β _ => monic_X_sub_C _
   generalize DensePoly.resultant (constZ d) (subZMul a (polyD w m d)) = r at hres ⊢
-  have hr0 : Bridge.toPolynomial r ≠ 0 := fun h0 => by
+  have hr0 : toPolynomial r ≠ 0 := fun h0 => by
     rw [h0, Polynomial.map_zero] at hres
     exact mul_ne_zero (C_ne_zero.mpr hκ0) hMm.ne_zero hres.symm
   have hlc : closureVal k r.leadingCoeff = κ := by
-    rw [← Bridge.leadingCoeff_toPolynomial, ← leadingCoeff_map, hres, leadingCoeff_mul,
+    rw [← leadingCoeff_toPolynomial, ← leadingCoeff_map, hres, leadingCoeff_mul,
       leadingCoeff_C, hMm.leadingCoeff, mul_one]
   refine ⟨hr0, hb0, ?_⟩
-  rw [Bridge.toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, hres, map_inv₀, hlc,
+  rw [toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, hres, map_inv₀, hlc,
     ← mul_assoc, ← C_mul, inv_mul_cancel₀ hκ0, C_1, one_mul]
 
 /-- The residues are constants: in an admissible tower, when the integrand has a Liouville form,
@@ -175,29 +180,29 @@ theorem residue_mem_range
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
     {f : K (nc + (n + 1))} {hr : HermiteResult (nc + n)} (hh : hermiteReduce w m f = some hr)
     (hf : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower w i)) (K.val k f)) :
-    ∀ β ∈ ((Bridge.toPolynomial hr.den).map (closureVal k)).roots,
-      ((Bridge.toPolynomial hr.num).map (closureVal k)).eval β /
-          ((Bridge.toPolynomial (polyD w m hr.den)).map (closureVal k)).eval β ∈
+    ∀ β ∈ ((toPolynomial hr.den).map (closureVal k)).roots,
+      ((toPolynomial hr.num).map (closureVal k)).eval β /
+          ((toPolynomial (polyD w m hr.den)).map (closureVal k)).eval β ∈
         Set.range ((algebraMap (Model k n) (AlgebraicClosure (Model k n))).comp
           (algebraMap k (Model k n))) := by
   obtain ⟨hfeq, hden0, hsep, hcopD, -⟩ := hermiteReduce_spec w m hh
   obtain ⟨-, hb0, -⟩ := map_monic_resultant k w m (a := hr.num) hden0 hcopD
   set D := modelDer fun i => K.val k (w i) with hDdef
-  set t := (Bridge.toPolynomial m.deriv).map (K.val k) with htdef
+  set t := (toPolynomial m.deriv).map (K.val k) with htdef
   have hc := noNewConstants_of_admissible w m k hk
-  set dF := (Bridge.toPolynomial hr.den).map (K.val k) with hdFdef
-  set aF := (Bridge.toPolynomial hr.num).map (K.val k) with haFdef
-  have hδ : polyDelta D t dF = (Bridge.toPolynomial (polyD w m hr.den)).map (K.val k) :=
+  set dF := (toPolynomial hr.den).map (K.val k) with hdFdef
+  set aF := (toPolynomial hr.num).map (K.val k) with haFdef
+  have hδ : polyDelta D t dF = (toPolynomial (polyD w m hr.den)).map (K.val k) :=
     (map_val_polyD w m k hr.den).symm
   -- the Liouville form of `a / d + r` in the model
   set rL := algebraMap (Model k n)[X] (Model k (n + 1))
-      ((Bridge.toPolynomial hr.poly).map (K.val k)) +
+      ((toPolynomial hr.poly).map (K.val k)) +
     algebraMap (Model k n)[X] (Model k (n + 1))
-        ((Bridge.toPolynomial hr.special).map (K.val k)) /
+        ((toPolynomial hr.special).map (K.val k)) /
       algebraMap (Model k n)[X] (Model k (n + 1)) (X ^ hr.k) with hrLdef
-  have hmono : (Bridge.toPolynomial (DensePoly.monomial hr.k (1 : K (nc + n)))).map (K.val k) =
+  have hmono : (toPolynomial (DensePoly.monomial hr.k (1 : K (nc + n)))).map (K.val k) =
       X ^ hr.k := by
-    rw [Bridge.toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1, one_mul,
+    rw [toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1, one_mul,
       Polynomial.map_pow, Polynomial.map_X]
   have hform : HasLiouvilleForm (stepDer D (algebraMap (Model k n)[X] (Model k (n + 1)) t))
       (algebraMap (Model k n)[X] (Model k (n + 1)) aF /
@@ -211,7 +216,7 @@ theorem residue_mem_range
     ring
   -- `d` is squarefree and coprime to `D d` in the model
   have hdsq : Squarefree dF :=
-    ((show (Bridge.toPolynomial hr.den).Separable from hsep).map).squarefree
+    ((show (toPolynomial hr.den).Separable from hsep).map).squarefree
   have hcop : IsCoprime dF (polyDelta D t dF) := by
     rw [hδ, hdFdef, Polynomial.isCoprime_map]
     exact hcopD
@@ -228,7 +233,7 @@ theorem residue_mem_range
         have hXP : X ∣ P := hP.dvd_symm irreducible_X (hP.prime.dvd_of_dvd_pow hPX)
         have hXd : X ∣ dF := hXP.trans hPd
         have ht : t = C (K.val k w₀) * X := by
-          rw [htdef, Monomial.deriv, Bridge.toPolynomial_monomial, ← C_mul_X_pow_eq_monomial,
+          rw [htdef, Monomial.deriv, toPolynomial_monomial, ← C_mul_X_pow_eq_monomial,
             Polynomial.map_mul, Polynomial.map_C, Polynomial.map_pow, Polynomial.map_X, pow_one]
         have hXδ : X ∣ polyDelta D t dF := by
           obtain ⟨e, he⟩ := hXd
@@ -236,19 +241,19 @@ theorem residue_mem_range
           exact dvd_add (dvd_mul_right _ _) (dvd_mul_of_dvd_right (dvd_mul_left _ _) _)
         exact not_isUnit_X (hcop.isUnit_of_dvd' hXd hXδ)
     have h1 : IntegralAt P (algebraMap (Model k n)[X] (Model k (n + 1))
-        ((Bridge.toPolynomial hr.special).map (K.val k)) /
+        ((toPolynomial hr.special).map (K.val k)) /
           algebraMap (Model k n)[X] (Model k (n + 1)) (X ^ hr.k)) := ⟨_, _, hPX, rfl⟩
     exact (integralAt_algebraMap hP.prime _).add hP.prime h1
   -- the residue at each root
   have : CharZero (Model k n) :=
     charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
-  have hmapι : ∀ p : DensePoly (K (nc + n)), (Bridge.toPolynomial p).map (closureVal k) =
-      ((Bridge.toPolynomial p).map (K.val k)).map
+  have hmapι : ∀ p : DensePoly (K (nc + n)), (toPolynomial p).map (closureVal k) =
+      ((toPolynomial p).map (K.val k)).map
         (algebraMap (Model k n) (AlgebraicClosure (Model k n))) := fun p => by
     rw [Polynomial.map_map]
     rfl
   intro β hβ
-  have hdΩ0 : (Bridge.toPolynomial hr.den).map (closureVal k) ≠ 0 :=
+  have hdΩ0 : (toPolynomial hr.den).map (closureVal k) ≠ 0 :=
     Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hden0)
   have hroot : aeval β dF = 0 := by
     have h1 := (mem_roots hdΩ0).mp hβ
@@ -271,9 +276,9 @@ theorem logPartExact_ne_nonconstant
   obtain ⟨-, hden0, -, hcopD, -⟩ := hermiteReduce_spec w m hh
   obtain ⟨-, -, hmon⟩ := map_monic_resultant k w m (a := hr.num) hden0 hcopD
   have hρ := residue_mem_range k w m hk hh hf
-  generalize ((Bridge.toPolynomial hr.den).map (closureVal k)).roots = rs at hmon hρ
-  have hMl : (rs.map fun β => X - C (((Bridge.toPolynomial hr.num).map (closureVal k)).eval β /
-      ((Bridge.toPolynomial (polyD w m hr.den)).map (closureVal k)).eval β)).prod ∈
+  generalize ((toPolynomial hr.den).map (closureVal k)).roots = rs at hmon hρ
+  have hMl : (rs.map fun β => X - C (((toPolynomial hr.num).map (closureVal k)).eval β /
+      ((toPolynomial (polyD w m hr.den)).map (closureVal k)).eval β)).prod ∈
       Polynomial.lifts ((algebraMap (Model k n) (AlgebraicClosure (Model k n))).comp
         (algebraMap k (Model k n))) := by
     refine Subsemiring.multiset_prod_mem _ _ fun x hx => ?_
@@ -290,7 +295,7 @@ theorem logPartExact_ne_nonconstant
   have hall : ∀ j, K.der w ((DensePoly.scale r.leadingCoeff⁻¹ r).coeff j) = 0 := by
     intro j
     obtain ⟨c₀, hc₀⟩ := (lifts_iff_coeff_lifts _).mp hMl j
-    rw [Polynomial.coeff_map, Bridge.coeff_toPolynomial, closureVal, RingHom.comp_apply,
+    rw [Polynomial.coeff_map, coeff_toPolynomial, closureVal, RingHom.comp_apply,
       RingHom.comp_apply] at hc₀
     have hval := (algebraMap (Model k n) (AlgebraicClosure (Model k n))).injective hc₀
     apply K.val_injective k

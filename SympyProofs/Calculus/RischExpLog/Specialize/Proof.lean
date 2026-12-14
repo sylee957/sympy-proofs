@@ -21,6 +21,9 @@ public import SympyProofs.Calculus.RischExpLog.Euclid.Proof
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial eval_toPolynomial toPolynomial toPolynomial_C
+  toPolynomial_monomial toPolynomial_sub toPolynomial_zero)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex Polynomial
@@ -77,10 +80,10 @@ theorem size_subZMul {n : ℕ} (A B : DensePoly (K n)) :
     have h0 := DensePoly.coeff_eq_zero_of_size_le (subZMul A B)
       (i := max A.size B.size - 1) (by omega)
     rw [coeff_subZMul] at h0
-    have h1 := congrArg Bridge.toPolynomial h0
-    rw [Bridge.toPolynomial_sub, Bridge.toPolynomial_C, Bridge.toPolynomial_monomial] at h1
-    change _ = Bridge.toPolynomial 0 at h1
-    rw [Bridge.toPolynomial_zero] at h1
+    have h1 := congrArg toPolynomial h0
+    rw [toPolynomial_sub, toPolynomial_C, toPolynomial_monomial] at h1
+    change _ = toPolynomial 0 at h1
+    rw [toPolynomial_zero] at h1
     have ha := congrArg (fun p => p.coeff 0) h1
     have hb := congrArg (fun p => p.coeff 1) h1
     simp [coeff_monomial, coeff_C] at ha hb
@@ -102,22 +105,22 @@ theorem exists_lift_local {k : ℕ} {t : K k} {P : DensePoly (K (k + 1))}
     (h : ∀ j, ∃ hj : P.coeff j ∈ localSub (genEval k) t,
       localHom (genEval_injective k) ⟨_, hj⟩ = Q.coeff j) :
     ∃ P' : (localSub (genEval k) t)[X],
-      P'.map (localSub (genEval k) t).subtype = Bridge.toPolynomial P ∧
-        P'.map (localHom (genEval_injective k)) = Bridge.toPolynomial Q := by
-  have hsub : (↑(Bridge.toPolynomial P).coeffs : Set (K (k + 1))) ⊆
+      P'.map (localSub (genEval k) t).subtype = toPolynomial P ∧
+        P'.map (localHom (genEval_injective k)) = toPolynomial Q := by
+  have hsub : (↑(toPolynomial P).coeffs : Set (K (k + 1))) ⊆
       localSub (genEval k) t := by
     intro c hc
     obtain ⟨j, -, rfl⟩ := Polynomial.mem_coeffs_iff.mp hc
-    rw [Bridge.coeff_toPolynomial]
+    rw [coeff_toPolynomial]
     exact (h j).1
-  refine ⟨(Bridge.toPolynomial P).toSubring _ hsub, map_toSubring _ _ _, ?_⟩
+  refine ⟨(toPolynomial P).toSubring _ hsub, map_toSubring _ _ _, ?_⟩
   ext j
-  rw [Polynomial.coeff_map, Bridge.coeff_toPolynomial]
+  rw [Polynomial.coeff_map, coeff_toPolynomial]
   obtain ⟨hj, hv⟩ := h j
   rw [← hv]
   congr 1
   apply Subtype.ext
-  rw [coeff_toSubring, Bridge.coeff_toPolynomial]
+  rw [coeff_toSubring, coeff_toPolynomial]
 
 /-- One variable at `t`: a natural root of `res_θ(d, A − z B)` is a root of the resultant of the
 values, when the degrees in `θ` are kept. -/
@@ -130,9 +133,9 @@ theorem eval_resultant_local {k : ℕ} {t : K k} {d A B : DensePoly (K (k + 1))}
     (hB : ∀ j, ∃ hj : B.coeff j ∈ localSub (genEval k) t,
       localHom (genEval_injective k) ⟨_, hj⟩ = B'.coeff j)
     (hsd : d'.size = d.size) (hsAB : max A'.size B'.size = max A.size B.size) {c : ℕ}
-    (hc : (Bridge.toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval
+    (hc : (toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval
       (c : K (k + 1)) = 0) :
-    (Bridge.toPolynomial (DensePoly.resultant (constZ d') (subZMul A' B'))).eval
+    (toPolynomial (DensePoly.resultant (constZ d') (subZMul A' B'))).eval
       (c : K k) = 0 := by
   obtain ⟨dO, hd₁, hd₂⟩ := exists_lift_local hd
   obtain ⟨AO, hA₁, hA₂⟩ := exists_lift_local hA
@@ -143,14 +146,14 @@ theorem eval_resultant_local {k : ℕ} {t : K k} {d A B : DensePoly (K (k + 1))}
   have hN : (subZMul A' B').natDegree = (subZMul A B).natDegree := by
     rw [DensePoly.natDegree_eq_size_sub_one, DensePoly.natDegree_eq_size_sub_one, size_subZMul,
       size_subZMul, hsAB]
-  rw [Bridge.eval_toPolynomial, DensePoly.eval_resultant, specialize_constZ,
+  rw [eval_toPolynomial, Hex.DensePoly.eval_resultant, specialize_constZ,
     specialize_subZMul] at hc ⊢
   rw [hM, hN]
-  have hg : Bridge.toPolynomial A - C (c : K (k + 1)) * Bridge.toPolynomial B =
+  have hg : toPolynomial A - C (c : K (k + 1)) * toPolynomial B =
       (AO - C (c : localSub (genEval k) t) * BO).map (localSub (genEval k) t).subtype := by
     rw [Polynomial.map_sub, Polynomial.map_mul, Polynomial.map_C, hA₁, hB₁,
       map_natCast (localSub (genEval k) t).subtype]
-  have hg' : Bridge.toPolynomial A' - C (c : K k) * Bridge.toPolynomial B' =
+  have hg' : toPolynomial A' - C (c : K k) * toPolynomial B' =
       (AO - C (c : localSub (genEval k) t) * BO).map (localHom (genEval_injective k)) := by
     rw [Polynomial.map_sub, Polynomial.map_mul, Polynomial.map_C, hA₂, hB₂,
       map_natCast (localHom (genEval_injective k))]
@@ -168,8 +171,8 @@ theorem eval_resultant_valueAt (s : ℕ) : ∀ (k : ℕ) {d A B : DensePoly (K k
     (∀ j, valueAt s k (A.coeff j) = some (A'.coeff j)) →
     (∀ j, valueAt s k (B.coeff j) = some (B'.coeff j)) →
     d'.size = d.size → max A'.size B'.size = max A.size B.size → ∀ {c : ℕ},
-    (Bridge.toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval (c : K k) = 0 →
-    (Bridge.toPolynomial (DensePoly.resultant (constZ d') (subZMul A' B'))).eval
+    (toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval (c : K k) = 0 →
+    (toPolynomial (DensePoly.resultant (constZ d') (subZMul A' B'))).eval
       (c : K 0) = 0
   | 0, d, A, B, d', A', B', hd, hA, hB, _, _, c, hc => by
     have e : ∀ {P Q : DensePoly (K 0)}, (∀ j, valueAt s 0 (P.coeff j) = some (Q.coeff j)) →
@@ -231,9 +234,9 @@ theorem eval_resultant_valueAt (s : ℕ) : ∀ (k : ℕ) {d A B : DensePoly (K k
 theorem valuesAt_spec (s : ℕ) {n : ℕ} {d A B : DensePoly (K n)}
     {v : DensePoly (K 0) × DensePoly (K 0) × DensePoly (K 0)}
     (h : valuesAt s d A B = some v) {c : ℕ}
-    (hc : (Bridge.toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval
+    (hc : (toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval
       (c : K n) = 0) :
-    (Bridge.toPolynomial (DensePoly.resultant (constZ v.1) (subZMul v.2.1 v.2.2))).eval
+    (toPolynomial (DensePoly.resultant (constZ v.1) (subZMul v.2.1 v.2.2))).eval
       (c : K 0) = 0 := by
   unfold valuesAt at h
   split at h
@@ -257,18 +260,18 @@ theorem resOf_spec {v : DensePoly (K 0) × DensePoly (K 0) × DensePoly (K 0)}
 
 /-- A root of both `p` and `q` is a root of their gcd. -/
 theorem eval_gcd_eq_zero {F : Type} [Field F] [DecidableEq F]
-    {p q : DensePoly F} {a : F} (hp : (Bridge.toPolynomial p).eval a = 0)
-    (hq : (Bridge.toPolynomial q).eval a = 0) :
-    (Bridge.toPolynomial (gcdMonic p q)).eval a = 0 := by
-  have h1 : X - C a ∣ EuclideanDomain.gcd (Bridge.toPolynomial p) (Bridge.toPolynomial q) :=
+    {p q : DensePoly F} {a : F} (hp : (toPolynomial p).eval a = 0)
+    (hq : (toPolynomial q).eval a = 0) :
+    (toPolynomial (gcdMonic p q)).eval a = 0 := by
+  have h1 : X - C a ∣ EuclideanDomain.gcd (toPolynomial p) (toPolynomial q) :=
     EuclideanDomain.dvd_gcd (dvd_iff_isRoot.mpr hp) (dvd_iff_isRoot.mpr hq)
   exact dvd_iff_isRoot.mp (h1.trans (toPolynomial_gcdMonic_associated p q).symm.dvd)
 
 /-- `resAtPoints` is nonzero, and a natural root of the resultant is a root of it. -/
 theorem resAtPoints_spec {n : ℕ} {d A B : DensePoly (K n)} {g : DensePoly (K 0)}
     (h : resAtPoints d A B = some g) :
-    g ≠ 0 ∧ ∀ c : ℕ, (Bridge.toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval
-      (c : K n) = 0 → (Bridge.toPolynomial g).eval (c : K 0) = 0 := by
+    g ≠ 0 ∧ ∀ c : ℕ, (toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval
+      (c : K n) = 0 → (toPolynomial g).eval (c : K 0) = 0 := by
   unfold resAtPoints at h
   split at h
   · rename_i v₀ v₁ h₀ h₁
@@ -306,7 +309,7 @@ theorem liftConst_eq : ∀ (k : ℕ) (x : K 0), liftConst k x = liftConstHom k x
 /-- Every natural root of `res_θ(d, A − z B) ≠ 0` is among `resNatRoots d A B`. -/
 theorem resNatRoots_mem {n : ℕ} {d A B : DensePoly (K (nc + n))}
     (hr : DensePoly.resultant (constZ d) (subZMul A B) ≠ 0) {c : ℕ}
-    (hc : (Bridge.toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval
+    (hc : (toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval
       (c : K (nc + n)) = 0) :
     c ∈ resNatRoots (nc := nc) d A B := by
   have hexact : c ∈ natRootsK (nc := nc) (resZ d A B) := by
@@ -318,14 +321,14 @@ theorem resNatRoots_mem {n : ℕ} {d A B : DensePoly (K (nc + n))}
   · split
     · rename_i g hg
       obtain ⟨hg0, hgc⟩ := resAtPoints_spec hg
-      have hmap : Bridge.toPolynomial (DensePoly.ofCoeffs (g.toArray.map (liftConst nc))) =
-          (Bridge.toPolynomial g).map (liftConstHom nc) := by
+      have hmap : toPolynomial (DensePoly.ofCoeffs (g.toArray.map (liftConst nc))) =
+          (toPolynomial g).map (liftConstHom nc) := by
         rw [show (liftConst nc) = ⇑(liftConstHom nc) from funext (liftConst_eq nc),
           Bridge.toPolynomial_ofCoeffs_map]
       refine (natRootsK_mem (n := 0) ?_ c).mpr ?_
       · intro h0
-        have h1 := congrArg Bridge.toPolynomial h0
-        rw [hmap, Bridge.toPolynomial_zero] at h1
+        have h1 := congrArg toPolynomial h0
+        rw [hmap, toPolynomial_zero] at h1
         exact Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hg0) h1
       · rw [hmap, eval_natCast_map, hgc c hc, map_zero]
     · exact hexact

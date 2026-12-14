@@ -26,6 +26,9 @@ public import Mathlib.Analysis.Complex.Polynomial.Basic
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial toPolynomial
+  toPolynomial_derivative toPolynomial_mod toPolynomial_monomial toPolynomial_mul toPolynomial_one)
+
 namespace SympyProofs.Calculus.RischExpLogFrontend
 
 open SympyProofs.Calculus.RischExpLog Filter Topology
@@ -1024,26 +1027,26 @@ theorem logDerivAt_hasValue {nc n' : ℕ} (w : Fin n' → K (nc + n')) (v : Fin 
     {P S : Hex.DensePoly (K (nc + n'))} {x : K (nc + n')} (h : logDerivAt (K.der w) P S = some x)
     (hP : ∀ j, ∃ z, HasValue v (P.coeff j) z) (hS : ∀ j, ∃ z, HasValue v (S.coeff j) z)
     (hDS : ∀ j, ∃ z, HasValue v (K.der w (S.coeff j)) z)
-    (hne : ∀ α ∈ (zValue v (Bridge.toPolynomial P)).roots,
-      (zValue v (Bridge.toPolynomial S)).eval α ≠ 0) :
-    HasValue v x (((zValue v (Bridge.toPolynomial P)).roots.map fun α =>
-      α * (zValue v (Bridge.toPolynomial
+    (hne : ∀ α ∈ (zValue v (toPolynomial P)).roots,
+      (zValue v (toPolynomial S)).eval α ≠ 0) :
+    HasValue v x (((zValue v (toPolynomial P)).roots.map fun α =>
+      α * (zValue v (toPolynomial
         (Hex.DensePoly.ofCoeffs (S.toArray.map (K.der w))))).eval α /
-        (zValue v (Bridge.toPolynomial S)).eval α).sum) := by
+        (zValue v (toPolynomial S)).eval α).sum) := by
   obtain ⟨hsize, hlc, -, Sinv, hinv, rfl⟩ := logDerivAt_eq_some w h
   set ι := (valueSubring v).subtype
   set φ := valueHom v
-  set P' := Bridge.toPolynomial P with hP'
-  set S' := Bridge.toPolynomial S with hS'
-  set DS' := Bridge.toPolynomial (Hex.DensePoly.ofCoeffs (S.toArray.map (K.der w))) with hDS'
-  set Sinv' := Bridge.toPolynomial Sinv
-  have hPm : P'.Monic := by rw [Monic, hP', Bridge.leadingCoeff_toPolynomial, hlc]
+  set P' := toPolynomial P with hP'
+  set S' := toPolynomial S with hS'
+  set DS' := toPolynomial (Hex.DensePoly.ofCoeffs (S.toArray.map (K.der w))) with hDS'
+  set Sinv' := toPolynomial Sinv
+  have hPm : P'.Monic := by rw [Monic, hP', leadingCoeff_toPolynomial, hlc]
   obtain ⟨PR, hPR⟩ := exists_lift v (Q := P') fun j => by
-    rw [hP', Bridge.coeff_toPolynomial]; exact hP j
+    rw [hP', coeff_toPolynomial]; exact hP j
   obtain ⟨SR, hSR⟩ := exists_lift v (Q := S') fun j => by
-    rw [hS', Bridge.coeff_toPolynomial]; exact hS j
+    rw [hS', coeff_toPolynomial]; exact hS j
   obtain ⟨DR, hDR⟩ := exists_lift v (Q := DS') fun j => by
-    rw [hDS', Bridge.coeff_toPolynomial_ofCoeffs_map _ (K.der_zero w), Bridge.coeff_toPolynomial]
+    rw [hDS', Bridge.coeff_toPolynomial_ofCoeffs_map _ (K.der_zero w), coeff_toPolynomial]
     exact hDS j
   have hPRm : PR.Monic := lift_monic v hPR hPm
   have hzP : zValue v P' = PR.map φ := by rw [← hPR, zValue_map]
@@ -1053,8 +1056,8 @@ theorem logDerivAt_hasValue {nc n' : ℕ} (w : Fin n' → K (nc + n')) (v : Fin 
   obtain ⟨a, b, hab⟩ := isCoprime_of_roots v hPRm hne
   -- in `K[X]`, `Sinv ≡ b` modulo `P`, as both are inverses of `S`
   have hmodK : (S' * Sinv') %ₘ P' = 1 := by
-    have h1 := congrArg Bridge.toPolynomial hinv
-    rw [Bridge.toPolynomial_mod, Bridge.toPolynomial_mul, Bridge.toPolynomial_one, mod_def,
+    have h1 := congrArg toPolynomial hinv
+    rw [toPolynomial_mod, toPolynomial_mul, toPolynomial_one, mod_def,
       hPm.leadingCoeff, inv_one, C_1, mul_one] at h1
     exact h1
   have hcopK : IsCoprime P' S' := by
@@ -1072,15 +1075,15 @@ theorem logDerivAt_hasValue {nc n' : ℕ} (w : Fin n' → K (nc + n')) (v : Fin 
   have hdvd' : P' ∣ X * DS' * Sinv' * derivative P' - X * DS' * b.map ι * derivative P' := by
     obtain ⟨r, hr⟩ := hdvd
     exact ⟨X * DS' * derivative P' * r, by linear_combination (X * DS' * derivative P') * hr⟩
-  have hx : Bridge.toPolynomial ((Hex.DensePoly.monomial 1 1 *
+  have hx : toPolynomial ((Hex.DensePoly.monomial 1 1 *
       Hex.DensePoly.ofCoeffs (S.toArray.map (K.der w)) * Sinv * P.derivative) % P) =
       ((X * DR * b * derivative PR) %ₘ PR).map ι := by
-    rw [Bridge.toPolynomial_mod, Bridge.toPolynomial_mul, Bridge.toPolynomial_mul,
-      Bridge.toPolynomial_mul, Bridge.toPolynomial_monomial, Bridge.toPolynomial_derivative,
+    rw [toPolynomial_mod, toPolynomial_mul, toPolynomial_mul,
+      toPolynomial_mul, toPolynomial_monomial, toPolynomial_derivative,
       monomial_one_one_eq_X, ← hP', ← hDS', mod_def, hPm.leadingCoeff, inv_one, C_1, mul_one,
       modByMonic_eq_of_dvd_sub hPm hdvd', map_modByMonic ι hPRm, Polynomial.map_mul,
       Polynomial.map_mul, Polynomial.map_mul, Polynomial.map_X, hDR, ← derivative_map, hPR]
-  rw [← Bridge.coeff_toPolynomial, hx, coeff_map]
+  rw [← coeff_toPolynomial, hx, coeff_map]
   obtain ⟨z, hz⟩ := (((X * DR * b * derivative PR) %ₘ PR).coeff (P.size - 2)).2
   refine hz.congr ?_
   rw [← hz.valueAt_eq]
@@ -1121,8 +1124,8 @@ variable {m : ℕ}
 `ℂ`, with multiplicity. -/
 noncomputable def logTermValue (v : Fin m → ℂ)
     (p : Hex.DensePoly (K m) × Hex.DensePoly (K m)) : ℂ :=
-  ((zValue v (Bridge.toPolynomial p.1)).roots.map fun α =>
-    α * Complex.log ((zValue v (Bridge.toPolynomial p.2)).eval α)).sum
+  ((zValue v (toPolynomial p.1)).roots.map fun α =>
+    α * Complex.log ((zValue v (toPolynomial p.2)).eval α)).sum
 
 /-- The value at `v` of an answer `u + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)`. -/
 noncomputable def answerValue (v : Fin m → ℂ) (e : Elementary m) : ℂ :=
@@ -1135,8 +1138,8 @@ structure AnswerRegularAt (P : ℝ → Fin m → ℂ) (e : Elementary m) (t : �
   rational : ∃ z, HasValue (P t) e.rational z
   coeffs : ∀ p ∈ e.logs, ∀ j, (∃ z, HasValue (P t) (p.1.coeff j) z) ∧
     ∃ z, HasValue (P t) (p.2.coeff j) z
-  log : ∀ p ∈ e.logs, ∀ α ∈ (zValue (P t) (Bridge.toPolynomial p.1)).roots,
-    LogRegularAt (fun s => (zValue (P s) (Bridge.toPolynomial p.2)).eval α) t
+  log : ∀ p ∈ e.logs, ∀ α ∈ (zValue (P t) (toPolynomial p.1)).roots,
+    LogRegularAt (fun s => (zValue (P s) (toPolynomial p.2)).eval α) t
 
 theorem eval_zValue (v : Fin m → ℂ) (Q : (K m)[X]) (α : ℂ) {N : ℕ} (hN : Q.natDegree < N) :
     (zValue v Q).eval α = ∑ j ∈ Finset.range N, valueAt v (Q.coeff j) * α ^ j := by
@@ -1192,12 +1195,12 @@ theorem logsDeriv_hasValue (v : Fin (nc + n') → ℂ)
     ∀ (ts : List (Hex.DensePoly (K (nc + n')) × Hex.DensePoly (K (nc + n')))) {y : K (nc + n')},
       logsDeriv (K.der w) ts = some y →
       (∀ p ∈ ts, ∀ j, (∃ z, HasValue v (p.1.coeff j) z) ∧ ∃ z, HasValue v (p.2.coeff j) z) →
-      (∀ p ∈ ts, ∀ α ∈ (zValue v (Bridge.toPolynomial p.1)).roots,
-        (zValue v (Bridge.toPolynomial p.2)).eval α ≠ 0) →
-      HasValue v y ((ts.map fun p => ((zValue v (Bridge.toPolynomial p.1)).roots.map fun α =>
-        α * (zValue v (Bridge.toPolynomial
+      (∀ p ∈ ts, ∀ α ∈ (zValue v (toPolynomial p.1)).roots,
+        (zValue v (toPolynomial p.2)).eval α ≠ 0) →
+      HasValue v y ((ts.map fun p => ((zValue v (toPolynomial p.1)).roots.map fun α =>
+        α * (zValue v (toPolynomial
           (Hex.DensePoly.ofCoeffs (p.2.toArray.map (K.der w))))).eval α /
-          (zValue v (Bridge.toPolynomial p.2)).eval α).sum).sum)
+          (zValue v (toPolynomial p.2)).eval α).sum).sum)
   | [], y, h, _, _ => by
     simp only [logsDeriv, Option.some.injEq] at h
     subst h
@@ -1230,27 +1233,27 @@ theorem logTerm_hasDerivAt {P : ℝ → Fin (nc + n') → ℂ} {I : Set ℝ} (hI
     {R S : Hex.DensePoly (K (nc + n'))} {x : K (nc + n')} (hx : logDerivAt (K.der w) R S = some x)
     (hc : ∀ s ∈ I, ∀ j, (∃ z, HasValue (P s) (R.coeff j) z) ∧ ∃ z, HasValue (P s) (S.coeff j) z)
     {t : ℝ} (ht : t ∈ I)
-    (hlog : ∀ α ∈ (zValue (P t) (Bridge.toPolynomial R)).roots,
-      LogRegularAt (fun s => (zValue (P s) (Bridge.toPolynomial S)).eval α) t) :
+    (hlog : ∀ α ∈ (zValue (P t) (toPolynomial R)).roots,
+      LogRegularAt (fun s => (zValue (P s) (toPolynomial S)).eval α) t) :
     HasDerivAt (fun s => logTermValue (P s) (R, S))
-      (((zValue (P t) (Bridge.toPolynomial R)).roots.map fun α =>
-        α * (zValue (P t) (Bridge.toPolynomial
+      (((zValue (P t) (toPolynomial R)).roots.map fun α =>
+        α * (zValue (P t) (toPolynomial
           (Hex.DensePoly.ofCoeffs (S.toArray.map (K.der w))))).eval α /
-          (zValue (P t) (Bridge.toPolynomial S)).eval α).sum) t := by
+          (zValue (P t) (toPolynomial S)).eval α).sum) t := by
   obtain ⟨-, -, hR0, -⟩ := logDerivAt_eq_some w hx
   -- the coefficients of `R` are constant on `I`
   have hconst : ∀ s ∈ I,
-      zValue (P s) (Bridge.toPolynomial R) = zValue (P t) (Bridge.toPolynomial R) := by
+      zValue (P s) (toPolynomial R) = zValue (P t) (toPolynomial R) := by
     intro s hs
     refine zValue_congr fun j => ?_
-    rw [Bridge.coeff_toPolynomial]
+    rw [coeff_toPolynomial]
     refine eq_of_hasDerivAt_zero hIo hIc (f := fun r => valueAt (P r) (R.coeff j))
       (fun r hr => ?_) hs ht
     obtain ⟨z, hz⟩ := (hc r hr j).1
     have h1 := (hder r hr _ _ hz).2
     rwa [hR0 j, valueAt_zero] at h1
-  set S' := Bridge.toPolynomial S with hS'
-  set DS' := Bridge.toPolynomial (Hex.DensePoly.ofCoeffs (S.toArray.map (K.der w))) with hDS'
+  set S' := toPolynomial S with hS'
+  set DS' := toPolynomial (Hex.DensePoly.ofCoeffs (S.toArray.map (K.der w))) with hDS'
   -- `S` at each root, as a function of the point
   have hS : ∀ α : ℂ,
       HasDerivAt (fun s => (zValue (P s) S').eval α) ((zValue (P t) DS').eval α) t := by
@@ -1266,12 +1269,12 @@ theorem logTerm_hasDerivAt {P : ℝ → Fin (nc + n') → ℂ} {I : Set ℝ} (hI
     simp only [eval_zValue _ _ α hN, eval_zValue _ _ α hND]
     refine HasDerivAt.fun_sum fun j _ => ?_
     rw [hDS', Bridge.coeff_toPolynomial_ofCoeffs_map _ (K.der_zero w), hS',
-      Bridge.coeff_toPolynomial]
+      coeff_toPolynomial]
     obtain ⟨z, hz⟩ := (hc t ht j).2
     exact (hder t ht _ _ hz).2.mul_const _
   -- the log term near `t`, over the roots at `t`
   have hev : (fun s => logTermValue (P s) (R, S)) =ᶠ[𝓝 t] fun s =>
-      ((zValue (P t) (Bridge.toPolynomial R)).roots.map fun α =>
+      ((zValue (P t) (toPolynomial R)).roots.map fun α =>
         α * Complex.log ((zValue (P s) S').eval α)).sum := by
     filter_upwards [hIo.mem_nhds ht] with s hs
     rw [logTermValue, hconst s hs]
@@ -1299,8 +1302,8 @@ theorem answerValue_hasDerivAt {P : ℝ → Fin (nc + n') → ℂ} {I : Set ℝ}
     subst hf
     obtain ⟨z, hz⟩ := (he t ht).rational
     obtain ⟨hDv, hderv⟩ := hder t ht _ _ hz
-    have hne : ∀ p ∈ e.logs, ∀ α ∈ (zValue (P t) (Bridge.toPolynomial p.1)).roots,
-        (zValue (P t) (Bridge.toPolynomial p.2)).eval α ≠ 0 := fun p hp α hα =>
+    have hne : ∀ p ∈ e.logs, ∀ α ∈ (zValue (P t) (toPolynomial p.1)).roots,
+        (zValue (P t) (toPolynomial p.2)).eval α ≠ 0 := fun p hp α hα =>
       LogRegularAt.ne_zero ((he t ht).log p hp α hα)
     have hy' := logsDeriv_hasValue w (P t) (fun x z hz => ⟨_, (hder t ht x z hz).1⟩) e.logs hy
       (he t ht).coeffs hne

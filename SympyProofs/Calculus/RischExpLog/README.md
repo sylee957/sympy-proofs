@@ -170,9 +170,9 @@ K n   -- fractions p / q of two Hex.MvPoly n ℤ, a quotient by p * q' = p' * q
 ## Principles
 
 1. **Hex computes, Mathlib proves.** Theorems about Hex's `DensePoly` and `MvPoly` come
-   through Hex's correspondences with `Polynomial` and `MvPolynomial`. The parts of Hex's
-   theory that do not compile with this project's Mathlib are vendored in `Bridge/`. Row
-   reduction enters through `HexRowReduce`'s own contracts, read as finite sums.
+   through Hex's correspondences with `Polynomial` and `MvPolynomial`, from `HexPolyTheory`,
+   `HexMvPolyTheory` and `HexResultantTheory`. `Bridge/` adds the facts their public API lacks.
+   Row reduction enters through `HexRowReduce`'s own contracts, read as finite sums.
 2. **Mathlib's classes are the interface.** There is no class of our own: the rows of the
    constants are a function of their representation, `ratRows`.
 3. **Our data carries no proofs.** Hex's normalized representations carry Hex's own
@@ -579,11 +579,13 @@ that imports little: `Model/Proof.lean` defines `Admissible k t` for the towers 
 | `Euclid/` | none, Euclid's algorithm over `F[z]/(Q)` is in `LogPart/` | at every root `α` of the modulus in the model, each step acts on the polynomials at `z = α` as Euclid's algorithm over the model; the factors multiply to the modulus up to a unit, and at each root `α` of its factor a remainder `G` is nonzero with exactly the common divisors of the two inputs at `α` |
 | `Simple/` | none | a simple `a / d` is a polynomial plus `Σ α D G_α / G_α` when the `α` are distinct constants of `F`, each `G_α` divides `d` and `a − α D d`, and every root of `d` is a root of some `G_α`; in an admissible tower a monic resultant with constant coefficients splits over `k`, its squarefree part has the residues as simple roots, the checks of `logTerms`, `logDeriv` and `h − L` pass, and `logPart` never fails |
 
-Later stages add one directory per algorithm of the recursion, in the same shape. `Bridge/`
-holds Hex's correspondence `DensePoly ↔ Polynomial`, its Euclidean algorithm, the recursive view
-of `MvPoly` and the specialization of resultants, vendored from Hex v0.10.0 and repaired for
-Mathlib v4.36.0. `Bridge/Resultant.lean` adds the scaling of a resultant by constants, and
-`Bridge/Extra.lean` what the others lack.
+Later stages add one directory per algorithm of the recursion, in the same shape. Hex's
+correspondence `DensePoly ↔ Polynomial`, its Euclidean algorithm, the recursive view of `MvPoly`
+and the specialization of resultants come from Hex's own theory: `HexPolyTheory`,
+`HexMvPolyTheory` and `HexResultantTheory`. `Bridge/` holds, in the namespace `Bridge`, what
+their public API lacks: `Bridge/Extra.lean` coefficient maps, exact division and the equation of
+the recursive view's comparison map, and `Bridge/Resultant.lean` the outer degree of a
+specialization and the scaling of a resultant by constants.
 
 ## Plan and status
 
@@ -600,7 +602,7 @@ Mathlib v4.36.0. `Bridge/Resultant.lean` adds the scaling of a resultant by cons
 | 4e1 | `Normal/`: normal polynomials, orders at an irreducible, the poles of derivatives | at a normal `P`, a Liouville form has no pole of its potential and a constant residue | done |
 | 4e2 | `Reduced/`: Liouville forms of reduced elements, and the residue criterion | a reduced element has a Liouville form only with a reduced potential and logarithms over `F`, and its coefficient problems below are solvable | done |
 | 4e3 | `Squarefree/`, `Hermite/`: Yun's squarefree factorization correct, the Hex checks of Hermite reduction passing, normality from admissibility | in an admissible tower `hermiteReduce` never fails | done |
-| 4e4 | `Residue/`, `Bridge/Resultant.lean`: Hex's specialization of resultants vendored; `res(d, a − z Dd)` as a product over the roots of `d`; the residues constant | `nonconstant` means no Liouville form | done |
+| 4e4 | `Residue/`, `Bridge/Resultant.lean`: Hex's specialization of resultants; `res(d, a − z Dd)` as a product over the roots of `d`; the residues constant | `nonconstant` means no Liouville form | done |
 | 4e5 | `Euclid/`, `Simple/`: Euclid's algorithm over `F[z]/(Q)` correct at every root of `Q`; a simple element with constant residues as a polynomial plus its logarithmic part; the checks of `logPart` passing | in an admissible tower `logPart` never fails | done |
 | 4e6 | `Elementary/`, `Primitive/`, `Hyperexp/`: `Below.Spec`, the specification of the level below; the assembled answers passing the check; the steps complete | `nonelementary` at a step means no Liouville form | done |
 | 5a | `Solve/`: `Solution` and its specification; linear algebra over `C` by `HexRowReduce`, with certificates; limited integration and the Risch equation from `solve`; `solve` at the constants | the derived oracles meet `Below.Spec`, and `solve` at the constants is exact | done |

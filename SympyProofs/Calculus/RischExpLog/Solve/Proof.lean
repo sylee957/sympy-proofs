@@ -21,6 +21,9 @@ public import SympyProofs.Calculus.RischExpLog.Squarefree.Proof
 
 @[expose] public section
 
+open HexPolyTheory (coeff_toPolynomial eval_toPolynomial toPolynomial toPolynomial_mul
+  toPolynomial_one toPolynomial_zero)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex
@@ -620,18 +623,18 @@ theorem constRows_spec : ∀ (n : ℕ) (as : List (K (nc + n))) (cs : List k),
           fun i => constRows (nc := nc) (nc + n) (ps.map (·.coeff i)) := by
       rw [constRows_succ, hps, hL]
     rw [hrows]
-    have hprod : ∀ l : List (DensePoly (K (nc + n))), Bridge.toPolynomial (l.foldr (· * ·) 1) =
-        (l.map Bridge.toPolynomial).prod := by
+    have hprod : ∀ l : List (DensePoly (K (nc + n))), toPolynomial (l.foldr (· * ·) 1) =
+        (l.map toPolynomial).prod := by
       intro l
       induction l with
-      | nil => simp [Bridge.toPolynomial_one]
-      | cons a l ih => simp [Bridge.toPolynomial_mul, ih]
-    have hdvd : ∀ a ∈ as, Bridge.toPolynomial (K.split a).2 ∣ Bridge.toPolynomial L := by
+      | nil => simp [toPolynomial_one]
+      | cons a l ih => simp [toPolynomial_mul, ih]
+    have hdvd : ∀ a ∈ as, toPolynomial (K.split a).2 ∣ toPolynomial L := by
       intro a ha
       rw [hL, hprod]
       exact List.dvd_prod (List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨_, List.mem_map.mpr
         ⟨a, ha, rfl⟩, rfl⟩, rfl⟩)
-    have hL0 : Bridge.toPolynomial L ≠ 0 := by
+    have hL0 : toPolynomial L ≠ 0 := by
       rw [hL, hprod]
       refine List.prod_ne_zero fun h0 => ?_
       obtain ⟨_, h1, h2⟩ := List.mem_map.mp h0
@@ -646,16 +649,16 @@ theorem constRows_spec : ∀ (n : ℕ) (as : List (K (nc + n))) (cs : List k),
       refine List.map_congr_left fun a ha => ?_
       have hD0 := (K.split_snd_monic a).ne_zero
       obtain ⟨e, he⟩ := hdvd a ha
-      have hq : Bridge.toPolynomial (L / (K.split a).2) = e := by
-        have h1 : Bridge.toPolynomial (L / (K.split a).2) =
-            Bridge.toPolynomial L / Bridge.toPolynomial (K.split a).2 :=
-          Bridge.toPolynomial_div_of_dvd (fun h0 => hD0 (by rw [h0, Bridge.toPolynomial_zero]))
+      have hq : toPolynomial (L / (K.split a).2) = e := by
+        have h1 : toPolynomial (L / (K.split a).2) =
+            toPolynomial L / toPolynomial (K.split a).2 :=
+          Bridge.toPolynomial_div_of_dvd (fun h0 => hD0 (by rw [h0, toPolynomial_zero]))
             ⟨e, he⟩
         rw [h1, he, mul_div_cancel_left₀ _ hD0]
       have hLe : polyVal k L = polyVal k (K.split a).2 * polyVal k (L / (K.split a).2) := by
         rw [← polyVal_mul]
         unfold polyVal
-        rw [Bridge.toPolynomial_mul, hq, ← he]
+        rw [toPolynomial_mul, hq, ← he]
       have he0 : algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k (L / (K.split a).2)) ≠
           0 := by
         refine algebraMap_ne_zero fun h0 => hpL ?_
@@ -874,7 +877,7 @@ theorem natRoots_mem {cs : List (K nc)} (hcs : listPoly cs ≠ 0) (m : ℕ) :
     have hq0 : listPoly q ≠ 0 := listPoly_ne_zero_of_any hq1
     have hqd : Hex.DensePoly.ofCoeffs q.toArray ≠ 0 := fun h0 => hq0 (by
       rw [← toPolynomial_ofCoeffs_toArray, h0]
-      exact Bridge.toPolynomial_zero)
+      exact toPolynomial_zero)
     rw [natRootsQ_mem hqd, toPolynomial_ofCoeffs_toArray, eval_listPoly,
       ← sum_zipWith_powers, ratRows_length cs q hq]
     exact (rows_powers_iff cs m).mpr h q hq
@@ -951,9 +954,9 @@ open Polynomial
 
 /-- The coefficient list of `r` gives back `r`. -/
 theorem listPoly_coeffs {N : ℕ} (r : DensePoly (K N)) :
-    listPoly ((List.range r.size).map r.coeff) = Bridge.toPolynomial r := by
+    listPoly ((List.range r.size).map r.coeff) = toPolynomial r := by
   ext i
-  rw [coeff_listPoly, Bridge.coeff_toPolynomial]
+  rw [coeff_listPoly, coeff_toPolynomial]
   by_cases hi : i < r.size
   · simp [List.getD_eq_getElem?_getD, hi]
   · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp; omega), Option.getD_none,
@@ -975,7 +978,7 @@ theorem listDot_of_forall_zero {M : Type} [CommSemiring M] {as : List M}
 theorem constRows_powers_iff (r : DensePoly (K (nc + n))) (x : ℕ) :
     (∀ row ∈ constRows (nc := nc) (nc + n) ((List.range r.size).map r.coeff),
         listDot row (powers (x : K nc) ((List.range r.size).map r.coeff).length) = 0) ↔
-      (Bridge.toPolynomial r).eval (x : K (nc + n)) = 0 := by
+      (toPolynomial r).eval (x : K (nc + n)) = 0 := by
   set rs := (List.range r.size).map r.coeff with hrs
   have h := constRows_spec (K nc) n rs (powers (x : K nc) rs.length)
     (length_powers _ _)
@@ -988,13 +991,13 @@ theorem constRows_powers_iff (r : DensePoly (K (nc + n))) (x : ℕ) :
 
 /-- `natRootsK` finds exactly the natural roots of a nonzero `r` over `K (nc + n)`. -/
 theorem natRootsK_mem {r : DensePoly (K (nc + n))} (hr : r ≠ 0) (m : ℕ) :
-    m ∈ natRootsK (nc := nc) r ↔ (Bridge.toPolynomial r).eval (m : K (nc + n)) = 0 := by
+    m ∈ natRootsK (nc := nc) r ↔ (toPolynomial r).eval (m : K (nc + n)) = 0 := by
   unfold natRootsK
   split
   · rename_i hnone
     exfalso
-    have hT : Bridge.toPolynomial r ≠ 0 := fun h0 =>
-      hr (Bridge.toPolynomial_injective (h0.trans Bridge.toPolynomial_zero.symm))
+    have hT : toPolynomial r ≠ 0 := fun h0 =>
+      hr (Bridge.toPolynomial_injective (h0.trans toPolynomial_zero.symm))
     refine hT (eq_zero_of_infinite_isRoot _ ?_)
     refine Set.infinite_of_injective_forall_mem (f := fun x : ℕ => (x : K (nc + n)))
       Nat.cast_injective fun x => ?_
@@ -1002,7 +1005,7 @@ theorem natRootsK_mem {r : DensePoly (K (nc + n))} (hr : r ≠ 0) (m : ℕ) :
     refine (constRows_powers_iff r x).mp fun row hrow => listDot_of_forall_zero ?_ _
     simpa using List.find?_eq_none.mp hnone row hrow
   · rename_i row hfind
-    rw [List.mem_filter, beq_iff_eq, ← DensePoly.eval_eq_evalImpl, ← Bridge.eval_toPolynomial]
+    rw [List.mem_filter, beq_iff_eq, ← DensePoly.eval_eq_evalImpl, ← eval_toPolynomial]
     refine ⟨fun h => h.2, fun h => ⟨?_, h⟩⟩
     have hrow := List.mem_of_find?_eq_some hfind
     have hrow1 := List.find?_some hfind

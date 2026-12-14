@@ -19,6 +19,9 @@ public import SympyProofs.Calculus.RischExpLog.Reduced.Proof
 
 @[expose] public section
 
+open HexPolyTheory (leadingCoeff_toPolynomial toPolynomial toPolynomial_C toPolynomial_monomial
+  toPolynomial_zero)
+
 namespace SympyProofs.Calculus.RischExpLog
 
 open Hex Polynomial
@@ -362,7 +365,7 @@ theorem natOfConst_natCast (N : ℕ) : natOfConst (nc := nc) ((N : ℕ) : K (nc 
 
 theorem leadingCoeff_polyVal (p : DensePoly (K (nc + n))) :
     (polyVal k p).leadingCoeff = K.val k p.leadingCoeff := by
-  rw [polyVal, leadingCoeff_map_of_injective (K.val_injective k), Bridge.leadingCoeff_toPolynomial]
+  rw [polyVal, leadingCoeff_map_of_injective (K.val_injective k), leadingCoeff_toPolynomial]
 
 /-- The coefficient below the top of `q`, read at the degree of `p`, when the sizes agree. -/
 theorem prevCoeff_val {p q : DensePoly (K (nc + n))} (hpq : q.size = p.size) :
@@ -440,7 +443,7 @@ theorem degreeBound_spec {B : Below nc (nc + n)} (hB : B.Spec k v)
         (m : Monomial (K (nc + n)))
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
     (hw : ∀ w₀, m = .hexp w₀ → ∃ u, K.der v u = w₀)
-    {a : DensePoly (K (nc + n))} (ha : Bridge.toPolynomial a ≠ 0) (b : DensePoly (K (nc + n)))
+    {a : DensePoly (K (nc + n))} (ha : toPolynomial a ≠ 0) (b : DensePoly (K (nc + n)))
     (Gs : List (DensePoly (K (nc + n)))) {q : (Model k n)[X]} {cs : List k}
     (h : modelLA k v m a b q =
       listDot (cs.map fun c => C (algebraMap k (Model k n) c)) (Gs.map (polyVal k))) :
@@ -449,7 +452,7 @@ theorem degreeBound_spec {B : Below nc (nc + n)} (hB : B.Spec k v)
     charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
   have hA : polyVal k a ≠ 0 := Polynomial.map_ne_zero ha
   have hsa : a.size ≠ 0 := fun h0 =>
-    ha (by rw [(DensePoly.size_eq_zero_iff a).mp h0, Bridge.toPolynomial_zero])
+    ha (by rw [(DensePoly.size_eq_zero_iff a).mp h0, toPolynomial_zero])
   have hdA := natDegree_polyVal k a
   have hdB := natDegree_polyVal k b
   have hlA := leadingCoeff_polyVal k a
@@ -468,8 +471,8 @@ theorem degreeBound_spec {B : Below nc (nc + n)} (hB : B.Spec k v)
   unfold degreeBound
   cases m with
   | prim w₀ =>
-    have ht : (Bridge.toPolynomial (Monomial.prim w₀).deriv).map (K.val k) = C (K.val k w₀) := by
-      rw [Monomial.deriv, Bridge.toPolynomial_C, Polynomial.map_C]
+    have ht : (toPolynomial (Monomial.prim w₀).deriv).map (K.val k) = C (K.val k w₀) := by
+      rw [Monomial.deriv, toPolynomial_C, Polynomial.map_C]
     have hnc := noNewConstants_of_admissible v (.prim w₀) k hk
     rw [ht] at hnc
     have hnd : ∀ y, modelDer (fun i => K.val k (v i)) y ≠ K.val k w₀ := prim_not_der hnc
@@ -504,9 +507,9 @@ theorem degreeBound_spec {B : Below nc (nc + n)} (hB : B.Spec k v)
         exact le_max_of_le_right (limitedDegree_eq hB hnd (z := z)
           (by rw [map_div₀, map_sub, map_div₀, map_mul]; exact hz)).ge
   | hexp w₀ =>
-    have ht : (Bridge.toPolynomial (Monomial.hexp w₀).deriv).map (K.val k) =
+    have ht : (toPolynomial (Monomial.hexp w₀).deriv).map (K.val k) =
         C (K.val k w₀) * X := by
-      rw [Monomial.deriv, Bridge.toPolynomial_monomial, ← C_mul_X_pow_eq_monomial,
+      rw [Monomial.deriv, toPolynomial_monomial, ← C_mul_X_pow_eq_monomial,
         Polynomial.map_mul, Polynomial.map_C, Polynomial.map_pow, Polynomial.map_X, pow_one]
     have hnc := noNewConstants_of_admissible v (.hexp w₀) k hk
     rw [ht] at hnc
