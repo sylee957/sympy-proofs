@@ -1,5 +1,5 @@
 import HexPolyTheory
-import SympyProofs.RouthHurwitz.Exact.Domain
+import SympyProofs.RouthHurwitz.Coefficients.Domain
 
 /-! Exact division for coefficients that are themselves dense polynomials, by Hex's long division.
 Several parameters are nested dense polynomials. Everything here can be executed. -/

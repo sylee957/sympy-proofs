@@ -1,6 +1,6 @@
 import HexRealRoots.Isolate
 import SympyProofs.PIDStability.Inequality
-import SympyProofs.RouthHurwitz.Exact.Basic
+import SympyProofs.RouthHurwitz.Algorithms.Exact.Basic
 
 /-!
 # Exact stability regions of PID loops

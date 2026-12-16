@@ -1,5 +1,5 @@
 import SympyProofs.ComplexRouthHurwitz.FractionFree.Algebra
-import SympyProofs.RouthHurwitz.Exact.Domain
+import SympyProofs.RouthHurwitz.Coefficients.Domain
 
 /-! Coefficient arithmetic and its complex interpretation are separate.
 A ring homomorphism transports the pseudo-remainder. Division is transported only

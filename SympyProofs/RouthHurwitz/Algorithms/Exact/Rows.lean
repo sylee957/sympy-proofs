@@ -1,12 +1,12 @@
-import SympyProofs.RouthHurwitz.Table.Program
+import SympyProofs.RouthHurwitz.Algorithms.Exact.Basic
 import SympyProofs.RouthHurwitz.Table.Polynomial
 
 /-! Finite-row interpretation and the local repair correspondence. -/
-namespace RouthHurwitz.Table
+namespace RouthHurwitz.Exact
 
 variable {K : Type*} [Field K]
 
-open Bounds
+open Table.Bounds
 
 /-- Proof-only zero extension connecting finite rows to the mathematical specification.
 The executable algorithm uses bounded vector indexing instead. -/
@@ -113,4 +113,4 @@ theorem repair_function (n d : ℕ) (w : Fin (width n + 1))
 
 end Repair
 
-end RouthHurwitz.Table
+end RouthHurwitz.Exact

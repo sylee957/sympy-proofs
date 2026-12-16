@@ -1,5 +1,5 @@
 import HexPoly
-import SympyProofs.RouthHurwitz.Table.Program
+import SympyProofs.RouthHurwitz.Table.Bounds
 
 /-! One-pass polynomial inequality certificates at the input polynomial's degree.
 `A` may itself be a ring of dense polynomials in one or many parameters. -/

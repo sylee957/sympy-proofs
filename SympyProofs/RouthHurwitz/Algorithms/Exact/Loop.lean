@@ -1,9 +1,8 @@
-import SympyProofs.RouthHurwitz.Exact.Basic
-import SympyProofs.RouthHurwitz.Table.VectorRows
+import SympyProofs.RouthHurwitz.Algorithms.Exact.Rows
 
 /-! Proof-only descriptions of the mutable locals in the numeric exact loop. -/
 namespace RouthHurwitz.Exact
-open Table Table.Bounds
+open Table.Bounds
 variable {A : Type*} [CommRing A] [LinearOrder A] [Div A]
 
 namespace Proofs

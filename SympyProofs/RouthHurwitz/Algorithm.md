@@ -14,10 +14,10 @@ All Lean names below are relative to the namespace `RouthHurwitz`.
 
 | Interface | Algorithm and result | Root-count theorem | Stability theorem |
 | --- | --- | --- | --- |
-| Numeric fraction-free Routh | [`Exact.run`](Exact/Basic.lean), with [`Table.Result` and `Table.accepts`](Table/Program.lean) | [`Exact.run_signChanges_correct`](Exact/Correctness.lean) | [`Exact.accepts_run_iff_hurwitzStable`](Exact/Correctness.lean) |
+| Numeric fraction-free Routh | [`Exact.run`](Algorithms/Exact/Basic.lean), `Exact.Result`, `Exact.accepts` | [`Exact.run_signChanges_correct`](Algorithms/Exact/Correctness.lean) | [`Exact.accepts_run_iff_hurwitzStable`](Algorithms/Exact/Correctness.lean) |
 | Direct complex-coefficient Routh | [`ComplexRouth.run`](../ComplexRouthHurwitz/Reference/Basic.lean), [`Result`](../ComplexRouthHurwitz/Reference/Basic.lean) | [`ComplexRouth.run_counts_correct`](../ComplexRouthHurwitz/Reference/Correctness.lean) | [`ComplexRouth.run_stable_iff`](../ComplexRouthHurwitz/Reference/Correctness.lean) |
 | Gaussian-integer complex Routh | [`ComplexRouth.Exact.Gaussian.run`, `Result`](../ComplexRouthHurwitz/Exact/Basic.lean) | [`Gaussian.run_counts_correct`](../ComplexRouthHurwitz/Exact/Correctness.lean) | [`Gaussian.run_stable_iff`](../ComplexRouthHurwitz/Exact/Correctness.lean) |
-| Parametric fraction-free Routh | [`Parametric.run`, `Result`, `Result.Holds`](Parametric/Basic.lean) | No numeric root count is returned | [`Parametric.run_correct`](Parametric/Correctness.lean) |
+| Parametric fraction-free Routh | [`Parametric.run`, `Result`, `Result.Holds`](Algorithms/Parametric/Basic.lean) | No numeric root count is returned | [`Parametric.run_correct`](Algorithms/Parametric/Correctness.lean) |
 
 ## Conventions and meanings
 
@@ -73,7 +73,7 @@ $$
 
 ## Numeric repair
 
-Source: [`Table.repair`](Table/Program.lean). The numeric algorithm uses this repair. The parametric algorithm does not.
+Source: [`Exact.repair`](Algorithms/Exact/Basic.lean). The numeric algorithm uses this repair. The parametric algorithm does not.
 
 `previous` and `raw` have length `W`; `d` is the degree represented by `previous`; `w` is the active prefix length of `raw`. The Lean parameter types enforce `W > 0` and `0 <= w <= W`.
 
@@ -117,7 +117,7 @@ $$
 d\ne0\quad\Longrightarrow\quad (dq)/d=q.
 $$
 
-For root semantics, [`Exact.RealDomain`](Exact/Domain.lean) supplies a strictly monotone ring homomorphism
+For root semantics, [`Exact.RealDomain`](Coefficients/Domain.lean) supplies a strictly monotone ring homomorphism
 
 $$
 \iota:A\hookrightarrow\mathbb R.
@@ -189,13 +189,13 @@ The divisor registers are delayed: within a segment without repairs, the success
 
 ### Correctness statements
 
-[`Exact.run_signChanges_correct`](Exact/Correctness.lean), for $p\ne0$:
+[`Exact.run_signChanges_correct`](Algorithms/Exact/Correctness.lean), for $p\ne0$:
 
 $$
 \boxed{\mathrm{FF}(p).\mathrm{signChanges}=N_+(p_\iota).}
 $$
 
-[`Exact.accepts_run_iff_hurwitzStable`](Exact/Correctness.lean), for every $p$:
+[`Exact.accepts_run_iff_hurwitzStable`](Algorithms/Exact/Correctness.lean), for every $p$:
 
 $$
 \boxed{\operatorname{Accepts}(\mathrm{FF}(p))\iff\operatorname{Stable}(p_\iota).}
@@ -211,7 +211,7 @@ $$
 d\ne0,\qquad d\mid N,\qquad N=dq\text{ for some }q\in A.
 $$
 
-This includes steps surrounding both kinds of repair. The full-run statements are [`Exact.run_exact_division` and `Exact.run_divisor_dvd_numerator`](Exact/Integrality.lean); [`Exact/Correctness.lean`](Exact/Correctness.lean) applies them to the coefficient-domain runner. [`Exact.run_preserves_ring`](Exact/Integrality.lean) states that the field-model rows remain in the image of the coefficient ring when the input coefficients do.
+This includes steps surrounding both kinds of repair. The full-run statements are [`Exact.run_exact_division` and `Exact.run_divisor_dvd_numerator`](Algorithms/Exact/Integrality.lean); [`Algorithms/Exact/Correctness.lean`](Algorithms/Exact/Correctness.lean) applies them to the coefficient-domain runner. [`Exact.run_preserves_ring`](Algorithms/Exact/Integrality.lean) states that the field-model rows remain in the image of the coefficient ring when the input coefficients do.
 
 ## 2. Parametric fraction-free stability certificate
 
@@ -226,7 +226,7 @@ The result has named fields:
 - `rows`: the generated fixed-width symbolic rows;
 - `positive`: the expressions required to be strictly positive after specialization.
 
-[`Parametric.Result.Holds`](Parametric/Basic.lean) interprets the result as
+[`Parametric.Result.Holds`](Algorithms/Parametric/Basic.lean) interprets the result as
 
 $$
 \operatorname{Holds}(R,f)
@@ -273,11 +273,11 @@ PARAMETRIC(p):
 
 This is a single pass at the input's declared degree. It uses signed divisors and no repairs or absolute values. When a symbolic pivot becomes zero, it remains in the certificate and subsequent iterations do no arithmetic. The positivity condition then fails at every specialization.
 
-The initial rows belong to $q=a_np$, whose specialized leading coefficient is $f(a_n)^2$. This permits either sign of $f(a_n)$ without a symbolic sign decision. [`Parametric.run_positive_eq_firstColumn`](Parametric/Correctness.lean) proves that `positive` is exactly the first column of `rows`; the list is accumulated during execution.
+The initial rows belong to $q=a_np$, whose specialized leading coefficient is $f(a_n)^2$. This permits either sign of $f(a_n)$ without a symbolic sign decision. [`Parametric.run_positive_eq_firstColumn`](Algorithms/Parametric/Correctness.lean) proves that `positive` is exactly the first column of `rows`; the list is accumulated during execution.
 
 ### Correctness statement
 
-[`Parametric.run_correct`](Parametric/Correctness.lean), for every specialization $f:A\to\mathbb R$:
+[`Parametric.run_correct`](Algorithms/Parametric/Correctness.lean), for every specialization $f:A\to\mathbb R$:
 
 $$
 \boxed{
@@ -306,9 +306,9 @@ The interface returns a condition, not a Boolean stability decision or a numeric
 
 ### Supporting theorem statements
 
-[`Parametric.run_exact_division`](Parametric/Correctness.lean) states that at every taken loop branch the divisor is nonzero and divides each elimination numerator in $A$. It requires no ordering or real specialization.
+[`Parametric.run_exact_division`](Algorithms/Parametric/Correctness.lean) states that at every taken loop branch the divisor is nonzero and divides each elimination numerator in $A$. It requires no ordering or real specialization.
 
-[`Parametric.run_positive_eq_firstColumn`](Parametric/Correctness.lean) states that the returned `positive` list is exactly the first column of the returned `rows`.
+[`Parametric.run_positive_eq_firstColumn`](Algorithms/Parametric/Correctness.lean) states that the returned `positive` list is exactly the first column of the returned `rows`.
 
 For a degree-$n$ polynomial $q(s)=\sum_{i=0}^n b_i s^i$, put $b_i=0$ outside $0\le i\le n$. Define the Hurwitz matrix and its leading minors by
 
@@ -577,13 +577,14 @@ $$
 
 The real modules have this layout:
 
-- `Roots/`: root counts, reflection, and continuity of roots.
-- `Table/`: row operations and repairs, as executable vectors (`Program.lean`) and as mathematics, with the loop invariant.
+- `Algorithms/Exact/`: the numeric algorithm in `Basic.lean`, its main theorems in `Correctness.lean`, and the proofs they need.
+- `Algorithms/Parametric/`: the parametric algorithm in `Basic.lean` and its theorems in `Correctness.lean`.
+- `Coefficients/`: exact division and real interpretations of coefficient rings.
+- `Table/`: the mathematics of rows and repairs, with the loop invariant.
 - `Minors/`: Hurwitz minors, exact divisibility, and the determinant criterion for stability.
-- `Exact/`: the numeric runner, coefficient rings, and its proofs.
-- `Parametric/`: the parametric runner and its proofs.
+- `Roots/`: root counts, reflection, and continuity of roots.
 
-The exact-division polynomial instances in [`Exact/DensePoly.lean`](Exact/DensePoly.lean) are enabled with:
+The exact-division polynomial instances in [`Coefficients/DensePoly.lean`](Coefficients/DensePoly.lean) are enabled with:
 
 ```lean
 open scoped RouthHurwitz.Exact

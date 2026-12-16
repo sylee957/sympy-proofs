@@ -1,5 +1,5 @@
-import SympyProofs.RouthHurwitz.Parametric.Basic
-import SympyProofs.RouthHurwitz.Exact.Domain
+import SympyProofs.RouthHurwitz.Algorithms.Parametric.Basic
+import SympyProofs.RouthHurwitz.Coefficients.Domain
 import SympyProofs.RouthHurwitz.Dense
 import SympyProofs.RouthHurwitz.Minors.Stability
 import Std.Tactic.Do

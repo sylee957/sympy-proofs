@@ -1,5 +1,5 @@
 import SympyProofs.PIDStability.Criterion
-import SympyProofs.RouthHurwitz.Exact.Correctness
+import SympyProofs.RouthHurwitz.Algorithms.Exact.Correctness
 import HexRealRootsTheory.ChainCorrespond
 
 /-!

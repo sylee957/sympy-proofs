@@ -1,9 +1,9 @@
-import SympyProofs.RouthHurwitz.Exact.Loop
+import SympyProofs.RouthHurwitz.Algorithms.Exact.Loop
 import SympyProofs.RouthHurwitz.Minors.Determinants
 import SympyProofs.RouthHurwitz.Dense
 
 namespace RouthHurwitz.Exact.Proofs
-open Polynomial Table Table.Bounds
+open Polynomial Table.Bounds
 variable {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K]
 
 private structure Shape (n k : ℕ) (s : Locals K n) : Prop where
@@ -113,7 +113,7 @@ end RouthHurwitz.Exact.Proofs
 
 /-! Exact cancellation over coefficient rings, through regular steps and both repairs. -/
 namespace RouthHurwitz.Exact
-open Polynomial Table Table.Bounds Proofs Minors
+open Polynomial Table.Bounds Proofs Minors
 
 variable {R K : Type*} [CommRing R] [Field K] (f : R →+* K)
 

@@ -1,6 +1,6 @@
-import SympyProofs.RouthHurwitz.Exact.Correctness
-import SympyProofs.RouthHurwitz.Exact.DensePoly
-import SympyProofs.RouthHurwitz.Parametric.Correctness
+import SympyProofs.RouthHurwitz.Algorithms.Exact.Correctness
+import SympyProofs.RouthHurwitz.Coefficients.DensePoly
+import SympyProofs.RouthHurwitz.Algorithms.Parametric.Correctness
 import SympyProofs.ComplexRouthHurwitz
 
 /-!
@@ -29,13 +29,13 @@ theorems speak about the roots of `HexPolyTheory.toPolynomial p`, the same polyn
 
 `Div` supplies division; `MulDivCancelClass` certifies cancellation on exact products.
 Backends cover Euclidean domains and polynomial rings. Open scoped
-`RouthHurwitz.Exact` to enable the polynomial backend. `Exact.DensePoly` is the
+`RouthHurwitz.Exact` to enable the polynomial backend. `Coefficients.DensePoly` is the
 ring of dense polynomials with Hex's division, for parameters in executable runs;
 several parameters are nested dense polynomials.
 
 The programs need only the operations they use; laws such as `MulDivCancelClass` are assumptions of
-the theorems. `Table` contains the row operations shared by the runners, their mathematics, and the
-semantic loop invariant. `Minors` contains the Hurwitz minors that make the divisions of both
-runners exact, and the determinant criterion used by `Parametric`. `Roots` contains complex
-root-count and continuity lemmas.
+the theorems. Each folder of `Algorithms` holds one algorithm in `Basic` and its main theorems in
+`Correctness`. They share `Coefficients` (exact division and real interpretations), `Table` (row
+mathematics and the semantic loop invariant), `Minors` (the Hurwitz minors that make the divisions
+exact, and the determinant criterion), and `Roots` (complex root counts and continuity).
 -/

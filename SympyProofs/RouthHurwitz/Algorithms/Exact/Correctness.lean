@@ -1,11 +1,11 @@
-import SympyProofs.RouthHurwitz.Exact.Domain
-import SympyProofs.RouthHurwitz.Exact.Real
-import SympyProofs.RouthHurwitz.Exact.Integrality
+import SympyProofs.RouthHurwitz.Coefficients.Domain
+import SympyProofs.RouthHurwitz.Algorithms.Exact.Real
+import SympyProofs.RouthHurwitz.Algorithms.Exact.Integrality
 import SympyProofs.RouthHurwitz.Dense
 
 /-! Transport the actual coefficient-domain loop to the verified real loop. -/
 namespace RouthHurwitz.Exact
-open Polynomial Table Table.Bounds Hex HexPolyTheory
+open Polynomial Table.Bounds Hex HexPolyTheory
 variable {A : Type*} [CommRing A] [LinearOrder A]
 
 namespace Proofs
@@ -35,10 +35,10 @@ private theorem repair_map {W : ℕ} (d : ℕ) (w : Fin (W+2))
 
 private theorem initial_map (p : Polynomial ℝ) (coeff : ℕ → A)
     (hc : ∀ j, D.embed (coeff j) = p.coeff j) (parity : ℕ) :
-    (initialCoefficients p.natDegree coeff parity).map D.embed = Table.initial p parity := by
+    (initialCoefficients p.natDegree coeff parity).map D.embed = Exact.initial p parity := by
   apply Vector.ext
   intro j hj
-  simp only [Table.initial, initialCoefficients, Vector.getElem_map, Vector.getElem_ofFn]
+  simp only [Exact.initial, initialCoefficients, Vector.getElem_map, Vector.getElem_ofFn]
   split_ifs <;> simp [hc]
 
 def mapLocals {n : ℕ} (s : Locals A n) : Locals ℝ n :=

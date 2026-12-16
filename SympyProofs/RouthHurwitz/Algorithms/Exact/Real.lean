@@ -1,5 +1,5 @@
 import SympyProofs.RouthHurwitz.Dense
-import SympyProofs.RouthHurwitz.Exact.Loop
+import SympyProofs.RouthHurwitz.Algorithms.Exact.Loop
 import SympyProofs.RouthHurwitz.Table.Invariant
 import Std.Tactic.Do
 import Std.WP
@@ -7,7 +7,7 @@ import Std.WP
 /-! Root count and stability of `Exact.run` over `ℝ`, by initialization, preservation, and
 termination of its loop. `Exact.Correctness` transports them to other coefficient rings. -/
 namespace RouthHurwitz.Exact
-open Polynomial Table Table.Bounds Proofs Hex HexPolyTheory
+open Polynomial Table.Bounds Proofs Hex HexPolyTheory
 
 private def scale {W : ℕ} (c : ℝ) (row : Vector ℝ W) : Vector ℝ W := row.map (c * ·)
 

@@ -1,5 +1,5 @@
 import SympyProofs.ComplexRouthHurwitz.FractionFree.Invariant
-import SympyProofs.RouthHurwitz.Table.Program
+import SympyProofs.RouthHurwitz.Table.Bounds
 import Std.Tactic.Do
 import Std.WP
 
