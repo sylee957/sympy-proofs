@@ -117,13 +117,13 @@ $$
 d\ne0\quad\Longrightarrow\quad (dq)/d=q.
 $$
 
-For root semantics, [`Exact.RealDomain`](Coefficients/Domain.lean) supplies a strictly monotone ring homomorphism
+For root semantics, the theorems assume Mathlib's `Algebra A ℝ` and `SMulPosStrictMono A ℝ`. Together they say that `algebraMap A ℝ` is a strictly monotone ring homomorphism
 
 $$
 \iota:A\hookrightarrow\mathbb R.
 $$
 
-The embedding is used by the proof, not by the runner. Integers and rationals are provided. A field such as $\mathbb Q$ or $\mathbb R$ needs no separate algorithm: its division is always exact. Define $p_\iota$ by mapping each coefficient of $p$ through $\iota$.
+The embedding is used by the proof, not by the runner. Mathlib provides both classes for $\mathbb Z$, $\mathbb Q$ and $\mathbb R$. A field such as $\mathbb Q$ or $\mathbb R$ needs no separate algorithm: its division is always exact. Define $p_\iota$ by mapping each coefficient of $p$ through $\iota$.
 
 ### Pseudocode
 

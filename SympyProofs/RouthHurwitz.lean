@@ -10,10 +10,10 @@ The real and Gaussian-integer runners take a `Hex.DensePoly`, so they can be exe
 theorems speak about the roots of `HexPolyTheory.toPolynomial p`, the same polynomial in Mathlib.
 
 * `Exact.run`: fraction-free numeric arithmetic in a coefficient domain, using
-  exact quotients and Mathlib ordered-ring comparisons. `Exact.RealDomain`
-  supplies a compatible real embedding for correctness proofs. Integer and rational models are
-  provided; the runtime never converts its rows to real or rational coefficients. The
-  theorems count complex roots and characterize strict stability.
+  exact quotients and Mathlib ordered-ring comparisons. The
+  runtime never converts its rows to real or rational coefficients. The theorems count complex
+  roots and characterize strict stability. They read coefficients through `algebraMap A ℝ`, and
+  `SMulPosStrictMono A ℝ` makes the two orders agree.
 * `Parametric.run`: one unsigned previous-pivot pass returns the generated
   rows and a conjunction of strict inequalities. It holds exactly when the specialized leading
   coefficient is nonzero and the specialized polynomial is Hurwitz stable.
