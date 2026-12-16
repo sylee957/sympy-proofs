@@ -3,6 +3,7 @@ import SympyProofs.Binomial
 import SympyProofs.LinearAlgebra
 import SympyProofs.PythonSlice
 import SympyProofs.RouthHurwitz
+import SympyProofs.PIDStability
 import SympyProofs.LambertW
 import SympyProofs.RiemannZeta
 import SympyProofs.Geometry
