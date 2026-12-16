@@ -6,7 +6,7 @@ Import all interfaces with:
 import SympyProofs.RouthHurwitz
 ```
 
-The real-coefficient, fraction-free and parametric algorithms take a `Hex.DensePoly` and can be executed. Their theorems are stated for `toPolynomial p`, the same polynomial in Mathlib. The complex algorithms take a Mathlib `Polynomial`. The elimination loops and diagnostic updates are imperative; the proof-only descriptions of loop states are not additional algorithms evaluated at runtime.
+The real-coefficient, fraction-free, parametric and Gaussian-integer algorithms take a `Hex.DensePoly` and can be executed. Their theorems are stated for `toPolynomial p`, the same polynomial in Mathlib. The algorithms over `ℂ` take a Mathlib `Polynomial`. The elimination loops and diagnostic updates are imperative; the proof-only descriptions of loop states are not additional algorithms evaluated at runtime.
 
 ## Source pointers
 
@@ -280,7 +280,7 @@ This includes steps surrounding both kinds of repair. The full-run statements ar
 
 ### Input and interpretation
 
-Here $p\in A[s]$ and $A$ is an integral domain with decidable equality and exact division (`CommRing`, `IsDomain`, `DecidableEq`, `Div`, and `MulDivCancelClass`). Examples include $\mathbb Z[t]$ and suitable multivariate polynomial rings. No order or sign test on $A$ is required.
+Here $p\in A[s]$ and $A$ is an integral domain with decidable equality and exact division (`CommRing`, `IsDomain`, `DecidableEq`, `Div`, and `MulDivCancelClass`). Examples include $\mathbb Z[t]$ and, by nesting, polynomial rings in several parameters. No order or sign test on $A$ is required.
 
 A specialization is any ring homomorphism $f:A\to\mathbb R$. It need not be injective: a nonzero parameter expression may specialize to zero. Write $p_f$ for coefficientwise specialization.
 
@@ -609,7 +609,7 @@ These capstones cover the actual imperative loop, including both exceptional rep
 
 ### Gaussian-integer fraction-free runner
 
-[`ComplexRouth.Exact.Gaussian.run`](../ComplexRouthHurwitz/Exact/Basic.lean) takes $p\in\mathbb Z[i][s]$. Its rows are fixed-width Gaussian-integer vectors and its pivots are integers. It uses the same unit rotation, first elimination, repairs, counters, and divisor updates as the complex fraction-free variant. The elimination assignment is
+[`ComplexRouth.Exact.Gaussian.run`](../ComplexRouthHurwitz/Exact/Basic.lean) takes $p\in\mathbb Z[i][s]$ as a `DensePoly GaussianInt`. Its rows are fixed-width Gaussian-integer vectors and its pivots are integers. It uses the same unit rotation, first elimination, repairs, counters, and divisor updates as the complex fraction-free variant. The elimination assignment is
 
 ```text
 nextLower[j] = (B*B * upper[j] - gamma * lower[j]
@@ -620,7 +620,7 @@ lower = nextLower
 
 Here `/` is Mathlib's Gaussian Euclidean division, and each reached numerator is proved divisible by $D$. Every division is therefore exact; no complex conversion or root computation occurs in the loop. Repairs reset $D$ to one and begin a fresh determinant segment.
 
-Let $\llbracket p\rrbracket=p.\mathrm{map}(\mathrm{GaussianInt.toComplex})$. For every nonzero $p$, [`Gaussian.run_counts_correct`](../ComplexRouthHurwitz/Exact/Correctness.lean) states
+Let $\llbracket p\rrbracket$ be `toPolynomial p` with its coefficients mapped by `GaussianInt.toComplex`. For every nonzero $p$, [`Gaussian.run_counts_correct`](../ComplexRouthHurwitz/Exact/Correctness.lean) states
 
 $$
 \mathrm{run}(p).\mathrm{rightRoots}=N_+(\llbracket p\rrbracket),\qquad
@@ -638,13 +638,13 @@ $$
 
 ## Implementation boundaries
 
-The exact-division polynomial instances in [`Exact/DensePoly.lean`](Exact/DensePoly.lean) and [`Exact/Polynomial.lean`](Exact/Polynomial.lean) are enabled with:
+The exact-division polynomial instances in [`Exact/DensePoly.lean`](Exact/DensePoly.lean) are enabled with:
 
 ```lean
 open scoped RouthHurwitz.Exact
 ```
 
-The first makes dense polynomials a coefficient ring with Hex's operations and division, so that `Parametric.run` can be executed; several parameters are nested dense polynomials. The second is for Mathlib's polynomials. It uses leading-term cancellation and supports suitable iterated and finite multivariate polynomial rings. Mathlib field-coefficient division retains priority. Mathlib's polynomial arithmetic is noncomputable for code extraction, so the instances of the second file carry that annotation.
+They make dense polynomials a coefficient ring with Hex's operations and division, so that `Parametric.run` can be executed. Several parameters are nested dense polynomials.
 
 The complex modules can also be imported separately with `import SympyProofs.ComplexRouthHurwitz`. Their layout is:
 
@@ -653,7 +653,7 @@ The complex modules can also be imported separately with `import SympyProofs.Com
 - `FractionFree/`: ring identities, the squared-pivot field runner, its invariant, and capstones in separate files.
 - `Exact/`: the Gaussian-integer runner, coefficient-denotation lemmas, loop invariant, and capstones.
 
-For Gaussian coefficients, `Exact.Gaussian.denote p` is `p.map GaussianInt.toComplex`. This interpretation preserves nonzero input and degree. Unit rotation, first elimination, repairs, pseudo-remainders, and exact quotients agree with complex arithmetic; pivot comparisons use the integer real component. No order on Gaussian integers is imposed. The Gaussian runner performs the table arithmetic in that ring; its simultaneous counting and determinant invariant proves the result corresponds to the complex denotation through every repair.
+For Gaussian coefficients, `Exact.Gaussian.denote p` is `(toPolynomial p).map GaussianInt.toComplex`. This interpretation preserves nonzero input and degree. Unit rotation, first elimination, repairs, pseudo-remainders, and exact quotients agree with complex arithmetic; pivot comparisons use the integer real component. No order on Gaussian integers is imposed. The Gaussian runner performs the table arithmetic in that ring; its simultaneous counting and determinant invariant proves the result corresponds to the complex denotation through every repair.
 
 The complex interface uses Mathlib `ℂ` and classical real comparisons and is also `noncomputable`; its verified loop is not directly extractable as an executable numeric program.
 

@@ -1,15 +1,14 @@
 import SympyProofs.RouthHurwitz.Imperative.Correctness
 import SympyProofs.RouthHurwitz.Exact.Correctness
 import SympyProofs.RouthHurwitz.Exact.DensePoly
-import SympyProofs.RouthHurwitz.Exact.Polynomial
 import SympyProofs.RouthHurwitz.Parametric.Correctness
 import SympyProofs.ComplexRouthHurwitz
 
 /-!
 # Verified Routh–Hurwitz interfaces
 
-The real runners take a `Hex.DensePoly`, so they can be executed. Their theorems speak about the
-roots of `HexPolyTheory.toPolynomial p`, the same polynomial in Mathlib.
+The real and Gaussian-integer runners take a `Hex.DensePoly`, so they can be executed. Their
+theorems speak about the roots of `HexPolyTheory.toPolynomial p`, the same polynomial in Mathlib.
 
 * `Imperative.run`: the reference Routh table over real coefficients. Its
   correctness theorems count complex roots and characterize strict stability.
@@ -32,11 +31,9 @@ roots of `HexPolyTheory.toPolynomial p`, the same polynomial in Mathlib.
 
 `Div` supplies division; `MulDivCancelClass` certifies cancellation on exact products.
 Backends cover Euclidean domains and polynomial rings. Open scoped
-`RouthHurwitz.Exact` to enable the polynomial backends. `Exact.DensePoly` is the
+`RouthHurwitz.Exact` to enable the polynomial backend. `Exact.DensePoly` is the
 ring of dense polynomials with Hex's division, for parameters in executable runs;
-several parameters are nested dense polynomials. `Exact.Polynomial` covers Mathlib's
-`Polynomial` and finite `MvPolynomial` rings by explicit leading-term cancellation;
-their arithmetic is noncomputable, and Mathlib's field-coefficient division takes priority.
+several parameters are nested dense polynomials.
 
 `Parametric.run` contains the order-free certificate loop. `Parametric.Correctness`
 relates its rows to Hurwitz minors and proves every reached division exact. `FractionFree.Stability`

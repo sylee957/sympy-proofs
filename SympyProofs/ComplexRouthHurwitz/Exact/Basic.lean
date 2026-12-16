@@ -3,7 +3,7 @@ import SympyProofs.ComplexRouthHurwitz.Exact.Model.Basic
 /-! Compressed fraction-free complex Routh table. Loop rows store integers;
 their degree parity determines the real or imaginary interpretation. -/
 namespace RouthHurwitz.ComplexRouth.Exact.Gaussian
-open Polynomial Model
+open Model
 
 abbrev Row (N : ℕ) := Vector ℤ N
 
@@ -74,7 +74,7 @@ structure Result (N : ℕ) where
 
 /-- The table stores one integer per coordinate. For row pair k, the upper
 pattern is n-k and the lower pattern n-k-1. Constants need no table steps. -/
-def run (p : GaussianInt[X]) : Result (p.natDegree+1) := Id.run do
+def run (p : Hex.DensePoly GaussianInt) : Result (p.natDegree+1) := Id.run do
   let n := p.natDegree
   let coefficients := Vector.ofFn (fun j : Fin (n+1) => phase p.leadingCoeff * p.coeff j.val)
   if n=0 then

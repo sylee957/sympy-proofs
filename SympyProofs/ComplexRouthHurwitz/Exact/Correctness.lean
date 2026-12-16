@@ -2,17 +2,17 @@ import SympyProofs.ComplexRouthHurwitz.Exact.Invariant
 
 /-! Root counts, strict stability, and exact integer division for the compressed runner. -/
 namespace RouthHurwitz.ComplexRouth.Exact.Gaussian
-open Polynomial Model
+open Polynomial Model Hex
 
 /-- Exact right-half-plane and imaginary-axis root counts, with multiplicity. -/
-theorem run_counts_correct (p : GaussianInt[X]) (hp : p≠0) :
+theorem run_counts_correct (p : DensePoly GaussianInt) (hp : p≠0) :
     (run p).rightRoots=rightCount (denote p) ∧ (run p).axisRoots=axisCount (denote p) := by
   classical
   by_cases hn : p.natDegree=0
-  · have he := eq_C_of_natDegree_eq_zero hn
+  · have he := eq_C_of_natDegree_eq_zero ((denote_natDegree p).trans hn)
     simp only [run, ite_eq_left hn]
     rw [he]
-    simp [denote, rightCount, axisCount, regionCount]
+    simp [rightCount, axisCount, regionCount]
   · obtain ⟨hc,hd,hq⟩ := Proofs.input_spec p hp
     obtain ⟨t,ht,hr⟩ := Proofs.loop_valid (Proofs.rotated p) p.natDegree (Proofs.input p)
       (by omega) hd hq hc p.natDegree le_rfl
@@ -32,7 +32,7 @@ theorem run_counts_correct (p : GaussianInt[X]) (hp : p≠0) :
       initialDivisor, Rows.entry, dite_eq_left hnlt, hz, ↓reduceIte, pure_bind, Id.run_pure] using hout
 
 /-- Acceptance is equivalent to strict Hurwitz stability of the complex denotation. -/
-theorem run_stable_iff (p : GaussianInt[X]) (hp : p≠0) :
+theorem run_stable_iff (p : DensePoly GaussianInt) (hp : p≠0) :
     (run p).stable=true ↔ ComplexStable (denote p) := by
   classical
   have hs := run_counts_correct p hp
@@ -48,7 +48,7 @@ theorem run_stable_iff (p : GaussianInt[X]) (hp : p≠0) :
 
 
 /-- Every integer division performed by the compressed loop is exact. -/
-theorem run_divisions_exact (p : GaussianInt[X]) (hp : p≠0) (k : ℕ)
+theorem run_divisions_exact (p : DensePoly GaussianInt) (hp : p≠0) (k : ℕ)
     (hk : k < p.natDegree) (hd : p.natDegree-(k+1)≠0) :
     let n := p.natDegree
     let s := (List.range k).foldl (fun s j => Proofs.step n j s) (Proofs.initial (Proofs.input p) n)
