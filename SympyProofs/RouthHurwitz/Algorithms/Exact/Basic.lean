@@ -4,16 +4,17 @@ import SympyProofs.RouthHurwitz.Table.Row
 All arithmetic is in the coefficient ring, and every division is exact. -/
 namespace RouthHurwitz.Exact
 open Hex
+universe u
 
-/-- The rows, the number of sign changes in the first column, and whether a row was zero before
-its repair. The zero polynomial also counts as degenerate. -/
-structure Result (A : Type*) [Zero A] [DecidableEq A] where
-  rows : List (DensePoly A)
+/-- The number of sign changes in the first column, and whether a row was zero before its repair.
+The zero polynomial also counts as degenerate. The universe is that of the coefficients, as the
+loop in `run` requires. -/
+structure Result : Type u where
   signChanges : ℕ
   degenerate : Bool
-  deriving Repr
+  deriving Repr, DecidableEq
 
-variable {A : Type*} [CommRing A]
+variable {A : Type u} [CommRing A]
 
 /-- Make the first entry of `raw` nonzero, where `upper` is the row above it and has degree `d`.
 A zero row becomes the derivative of `upper`. Otherwise the first nonzero entry is added in front,
@@ -36,11 +37,10 @@ def eliminate (d : ℕ) (upper lower : DensePoly A) (divisor : A) : DensePoly A 
 
 /-- Each pass repairs the row below `upper`, counts a sign change, and eliminates. The divisors
 are earlier pivots, and start again at one after a repair. -/
-def run (p : DensePoly A) : Result A := Id.run do
+def run (p : DensePoly A) : Result.{u} := Id.run do
   let n := p.natDegree
   let mut upper := row n fun j => p.coeff (n - 2*j)
   let mut raw := row (n - 1) fun j => p.coeff (n - 1 - 2*j)
-  let mut rows := [upper]
   let mut signChanges : ℕ := 0
   let mut degenerate := decide (p = 0)
   let mut divisor := 1
@@ -48,7 +48,6 @@ def run (p : DensePoly A) : Result A := Id.run do
   for k in List.range n do
     let d := n - k
     let lower := repair d upper raw
-    rows := rows ++ [lower]
     signChanges := signChanges + if upper.coeff 0 * lower.coeff 0 < 0 then 1 else 0
     degenerate := degenerate || decide (raw = 0)
     divisor := if raw.coeff 0 = 0 then 1 else divisor
@@ -57,10 +56,10 @@ def run (p : DensePoly A) : Result A := Id.run do
     divisor := nextDivisor
     nextDivisor := |lower.coeff 0|
     upper := lower
-  return { rows, signChanges, degenerate }
+  return { signChanges, degenerate }
 
 /-- The stability test: no row was zero and the first column has no sign change. -/
-def accepts (result : Result A) : Bool :=
+def accepts (result : Result.{u}) : Bool :=
   !result.degenerate && decide (result.signChanges = 0)
 
 end RouthHurwitz.Exact

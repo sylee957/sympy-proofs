@@ -37,7 +37,7 @@ Pseudocode conventions:
 - `indicator(P)` is `1` when `P` holds and `0` otherwise.
 - Natural-number subtraction is truncated at zero.
 - `row(d, entry)` is the row with entries `entry(j)` for `2*j <= d`. Reading a row past its end gives zero.
-- `append` preserves the order of generated rows.
+- `append` preserves the order of generated entries.
 - `/` denotes the coefficient ring's exact-quotient operation in the numeric and parametric algorithms, and field division in the complex table.
 - Assignments follow the displayed order.
 
@@ -59,7 +59,7 @@ $$
 
 Nonzero constants are stable because they have no roots. The zero polynomial is not stable.
 
-The numeric result has named fields `rows`, `signChanges`, and `degenerate`. Acceptance is
+The numeric result has named fields `signChanges` and `degenerate`. Acceptance is
 
 $$
 \operatorname{Accepts}(R)
@@ -121,7 +121,6 @@ FF(p):
     n = natDegree(p)
     upper = row(n, j -> coefficient(p, n - 2*j))
     raw = row(n - 1, j -> coefficient(p, n - 1 - 2*j))
-    rows = [upper]
     count = 0
     degenerate = (p == 0)
     divisor = 1
@@ -130,7 +129,6 @@ FF(p):
     for k in range(n):
         d = n - k
         lower = REPAIR(d, upper, raw)
-        rows.append(lower)
         count = count + indicator(upper[0] * lower[0] < 0)
         degenerate = degenerate or raw == 0
         if raw[0] == 0:
@@ -141,7 +139,7 @@ FF(p):
         nextDivisor = abs(lower[0])
         upper = lower
 
-    return Result(rows = rows, signChanges = count, degenerate = degenerate)
+    return Result(signChanges = count, degenerate = degenerate)
 
 ACCEPTS(result):
     return not result.degenerate and result.signChanges == 0
@@ -185,7 +183,7 @@ Here $p\in A[s]$ and $A$ is an integral domain with decidable equality and exact
 
 A specialization is any ring homomorphism $f:A\to\mathbb R$. It need not be injective: a nonzero parameter expression may specialize to zero. Write $p_f$ for coefficientwise specialization.
 
-The result holds the symbolic `rows`. Its `positive` list is the first column of the table: the expressions required to be strictly positive after specialization.
+The result holds the list `positive`, the first column of the table: the expressions required to be strictly positive after specialization.
 
 [`Parametric.Result.Holds`](Algorithms/Parametric/Basic.lean) interprets the result as
 
@@ -202,12 +200,12 @@ PARAMETRIC(p):
     a = leadingCoefficient(p)
     upper = row(n, j -> a * coefficient(p, n - 2*j))
     lower = row(n - 1, j -> a * coefficient(p, n - 1 - 2*j))
-    rows = [upper]
+    positive = [upper[0]]
     divisor = 1
     nextDivisor = 1
 
     for k in range(n):
-        rows.append(lower)
+        positive.append(lower[0])
         if lower[0] == 0:
             break
         next = row(n - k - 2, j ->
@@ -217,10 +215,10 @@ PARAMETRIC(p):
         upper = lower
         lower = next
 
-    return Result(rows = rows)       # positive = first entries of rows
+    return Result(positive = positive)
 ```
 
-This is a single pass at the input's declared degree. It uses signed divisors and no repairs or absolute values. The table ends at the first zero pivot. That zero is in the first column, so the positivity condition fails at every specialization.
+This is a single pass at the input's declared degree. It uses signed divisors and no repairs or absolute values. The table ends at the first zero pivot. That zero is in the list, so the positivity condition fails at every specialization.
 
 The initial rows belong to $q=a_np$, whose specialized leading coefficient is $f(a_n)^2$. This permits either sign of $f(a_n)$ without a symbolic sign decision.
 

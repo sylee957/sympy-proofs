@@ -24,7 +24,7 @@ variable [DecidableEq A] {K : Type*} [Field K]
 /-- The state after `k` eliminations from the starting rows `u` and `l`, all with nonzero pivots.
 The scales are products of earlier pivots. -/
 structure Regular (f : A →+* K) (u l : ℕ → A) (first : A) (n k : ℕ) (upper lower : DensePoly A)
-    (rows : List (DensePoly A)) (divisor nextDivisor : A) : Prop where
+    (positive : List A) (divisor nextDivisor : A) : Prop where
   regular : Minors.Regular (fun j => f (u j)) (fun j => f (l j)) k
   divisor_ne : divisor ≠ 0
   upper_eq : ∀ j, f (upper.coeff j) =
@@ -34,31 +34,32 @@ structure Regular (f : A →+* K) (u l : ℕ → A) (first : A) (n k : ℕ) (upp
   delayed : f nextDivisor = weight (fun j => f (u j)) (fun j => f (l j)) k
   upper_support : ∀ j, n - k < 2*j → upper.coeff j = 0
   lower_support : ∀ j, n - k < 2*j+1 → lower.coeff j = 0
-  column : rows.map (·.coeff 0) = first :: (List.range k).map (minor u l)
+  column : positive = first :: (List.range k).map (minor u l)
 
 variable {f : A →+* K} {u l : ℕ → A} {first : A} {n k : ℕ} {upper lower : DensePoly A}
-  {rows : List (DensePoly A)} {divisor nextDivisor : A}
+  {positive : List A} {divisor nextDivisor : A}
 
 theorem Regular.start [Nontrivial A] (f : A →+* K) (n : ℕ) (upper lower : DensePoly A)
     (hu : ∀ j, n < 2*j → upper.coeff j = 0) (hl : ∀ j, n < 2*j+1 → lower.coeff j = 0) :
-    Regular f upper.coeff lower.coeff (upper.coeff 0) n 0 upper lower [upper] 1 1 :=
+    Regular f upper.coeff lower.coeff (upper.coeff 0) n 0 upper lower [upper.coeff 0] 1 1 :=
   ⟨trivial, one_ne_zero, by simp [pair], by simp [pair, weight], by simp [weight], hu, hl,
     by simp⟩
 
 /-- The current pivot is the next leading minor. -/
 theorem Regular.pivot (hf : Function.Injective f)
-    (h : Regular f u l first n k upper lower rows divisor nextDivisor) :
+    (h : Regular f u l first n k upper lower positive divisor nextDivisor) :
     lower.coeff 0 = minor u l k := by
   apply hf
   rw [h.lower_eq 0, ← minor_map, det_pair _ _ k 0 h.regular]
 
 theorem Regular.column_append (hf : Function.Injective f)
-    (h : Regular f u l first n k upper lower rows divisor nextDivisor) :
-    (rows ++ [lower]).map (·.coeff 0) = first :: (List.range (k+1)).map (minor u l) := by
-  rw [List.map_append, h.column, List.range_succ, List.map_append]
-  simp [h.pivot hf]
+    (h : Regular f u l first n k upper lower positive divisor nextDivisor) :
+    positive ++ [lower.coeff 0] = first :: (List.range (k+1)).map (minor u l) := by
+  rw [h.column, h.pivot hf, List.range_succ, List.map_append]
+  rfl
 
-private theorem Regular.pair_ne (h : Regular f u l first n k upper lower rows divisor nextDivisor)
+private theorem Regular.pair_ne
+    (h : Regular f u l first n k upper lower positive divisor nextDivisor)
     (hf : Function.Injective f) (hl : lower.coeff 0 ≠ 0) :
     (pair (fun j => f (u j)) (fun j => f (l j)) k).2 0 ≠ 0 := by
   intro hz
@@ -67,7 +68,7 @@ private theorem Regular.pair_ne (h : Regular f u l first n k upper lower rows di
 
 /-- The divisor divides every numerator in the coefficient ring. -/
 theorem Regular.divides (hf : Function.Injective f)
-    (h : Regular f u l first n k upper lower rows divisor nextDivisor)
+    (h : Regular f u l first n k upper lower positive divisor nextDivisor)
     (hl : lower.coeff 0 ≠ 0) (j : ℕ) :
     divisor ∣ lower.coeff 0 * upper.coeff (j+1) - upper.coeff 0 * lower.coeff (j+1) :=
   bareiss_divisor_dvd f hf _ _ (fun j => ⟨u j, rfl⟩) (fun j => ⟨l j, rfl⟩) k
@@ -79,10 +80,10 @@ private theorem cancel_divisor (w d a b x y : K) (hd : d ≠ 0) (hb : b ≠ 0) :
   field_simp
 
 theorem Regular.step [Div A] [MulDivCancelClass A] (hf : Function.Injective f)
-    (h : Regular f u l first n k upper lower rows divisor nextDivisor) (hk : k < n)
+    (h : Regular f u l first n k upper lower positive divisor nextDivisor) (hk : k < n)
     (hl : lower.coeff 0 ≠ 0) :
-    Regular f u l first n (k+1) lower (eliminate (n-k) upper lower divisor) (rows ++ [lower])
-      nextDivisor (lower.coeff 0) := by
+    Regular f u l first n (k+1) lower (eliminate (n-k) upper lower divisor)
+      (positive ++ [lower.coeff 0]) nextDivisor (lower.coeff 0) := by
   let U := fun j => f (u j)
   let L := fun j => f (l j)
   have hp : (pair U L k).2 0 ≠ 0 := h.pair_ne hf hl

@@ -99,8 +99,8 @@ theorem val_eliminate [Div A] [MulDivCancelClass A] (hf : StrictMono f) (d : ℕ
 structure Inv (f : A →+* ℝ) (p : Polynomial ℝ) (d : ℕ) (s : Locals A) : Prop where
   table : ∃ u r : Row ℝ, ∃ a b : ℝ, 0 < a ∧ 0 < b ∧
     val f s.1 = (fun j => a * u j) ∧ val f s.2.1 = (fun j => b * r j) ∧
-    LoopInvariant p d u r s.2.2.2.1 s.2.2.2.2.1
-  segment : Segment f s.1 s.2.1 s.2.2.2.2.2.1 s.2.2.2.2.2.2
+    LoopInvariant p d u r s.2.2.1 s.2.2.2.1
+  segment : Segment f s.1 s.2.1 s.2.2.2.2.1 s.2.2.2.2.2
 
 private theorem scaled_next (u v : Row ℝ) (a c D : ℝ) (hc : c ≠ 0) (hD : D ≠ 0)
     (hv : v 0 ≠ 0) (j : ℕ) :
@@ -119,7 +119,7 @@ theorem Inv.start (f : A →+* ℝ) (p : DensePoly A) (hn : 0 < p.natDegree)
     Inv f ((HexPolyTheory.toPolynomial p).map f) p.natDegree (start p) := by
   have hp : p ≠ 0 := by rintro rfl; simp at hn
   have h := LoopInvariant.start ((HexPolyTheory.toPolynomial p).map f) (by omega)
-  rw [hd, show false = (Proofs.start p).2.2.2.2.1 by simp [Proofs.start, hp]] at h
+  rw [hd, show false = (Proofs.start p).2.2.2.1 by simp [Proofs.start, hp]] at h
   refine ⟨⟨_, _, 1, 1, one_pos, one_pos, ?_, ?_, h⟩, Segment.start f _ _⟩
   · funext j
     simp only [Proofs.start, val, coeff_row, initialRow, descendingCoefficients, hd, one_mul,
@@ -139,7 +139,7 @@ private theorem Inv.pass (hf : StrictMono f) {p : Polynomial ℝ} {d : ℕ} {s :
     (passDivisor s ≠ 0 ∧
       ∀ j, passDivisor s ∣ numerator s.1 (repair (d+1) s.1 s.2.1) j) ∧
     Inv f p d (step (d+1) s) := by
-  obtain ⟨upper, raw, rows, count, deg, divisor, nextDivisor⟩ := s
+  obtain ⟨upper, raw, count, deg, divisor, nextDivisor⟩ := s
   obtain ⟨⟨u, r, a, b, ha, hb, hu, hr, hm⟩, hs⟩ := h
   dsimp only at hu hr hm hs
   have hfz (x : A) : f x = 0 ↔ x = 0 := map_eq_zero_iff f hf.injective

@@ -36,7 +36,7 @@ variable [IsDomain A]
 
 private theorem start (p : DensePoly A) (hn : 0 < p.natDegree) :
     Regular (algebraMap A (FractionRing A)) (firstRow p).coeff (secondRow p).coeff
-      ((firstRow p).coeff 0) p.natDegree 0 (firstRow p) (secondRow p) [firstRow p] 1 1 :=
+      ((firstRow p).coeff 0) p.natDegree 0 (firstRow p) (secondRow p) [(firstRow p).coeff 0] 1 1 :=
   Regular.start _ _ _ _ (fun j hj => by rw [coeff_row, ite_eq_right (by omega)])
     (fun j hj => by rw [coeff_row, ite_eq_right (by omega)])
 
@@ -59,27 +59,27 @@ private theorem run_column [Div A] [MulDivCancelClass A] (p : DensePoly A)
   generalize h : run p = result
   apply Std.WP.Id.of_run_eq_wp h
   vcgen invariants
-  · fun pref suff ⟨upper, lower, rows, divisor, nextDivisor⟩ =>
+  · fun pref suff ⟨upper, lower, positive, divisor, nextDivisor⟩ =>
       Regular (algebraMap A (FractionRing A)) (firstRow p).coeff (secondRow p).coeff
-        ((firstRow p).coeff 0) p.natDegree pref.length upper lower rows divisor nextDivisor ∨
-      (suff = [] ∧ 0 ∈ rows.map (·.coeff 0) ∧
+        ((firstRow p).coeff 0) p.natDegree pref.length upper lower positive divisor nextDivisor ∨
+      (suff = [] ∧ 0 ∈ positive ∧
         ∃ j < p.natDegree, minor (firstRow p).coeff (secondRow p).coeff j = 0)
   case vc1 => exact Or.inl (start p hn)
   case vc2 =>
     rcases ‹_ ∨ _› with h | ⟨_, h⟩
     · left
-      simpa only [Result.positive, List.length_range] using h.column
+      simpa only [List.length_range] using h.column
     · exact Or.inr h
   case vc3 =>
-    rename_i pref k suff hsplit upper lower rows divisor nextDivisor hi hz
+    rename_i pref k suff hsplit upper lower positive divisor nextDivisor hi hz
     obtain ⟨hk, hlt⟩ := Table.Bounds.range_split hsplit
     rcases hi with h | ⟨h, _⟩
     · refine Or.inr ⟨rfl, ?_, k, hlt, ?_⟩
-      · exact List.mem_map.mpr ⟨lower, List.mem_append_right _ (List.mem_singleton_self _), hz⟩
+      · exact List.mem_append_right _ (List.mem_singleton.mpr hz.symm)
       · rw [hk, ← h.pivot hf, hz]
     · simp at h
   case vc4 =>
-    rename_i pref k suff hsplit upper lower rows divisor nextDivisor hi hl
+    rename_i pref k suff hsplit upper lower positive divisor nextDivisor hi hl
     obtain ⟨hk, hlt⟩ := Table.Bounds.range_split hsplit
     rcases hi with h | ⟨h, _⟩
     · left
@@ -103,7 +103,7 @@ theorem run_correct (p : DensePoly A) (f : A →+* ℝ) :
     by_cases hn : p.natDegree = 0
     · have he : (run p).positive = [p.leadingCoeff * p.leadingCoeff] := by
         rw [← hfirst]
-        simp [run, hn, Result.positive, coeff_row]
+        simp [run, hn, coeff_row]
       simp [Result.Holds, he, hn]
     · rcases Proofs.run_column p (by omega) with h | ⟨h, j, hj, hz⟩
       · simp [Result.Holds, h, hfirst]
@@ -146,16 +146,16 @@ theorem run_exact_division (p : DensePoly A) (k : ℕ) (hk : k < p.natDegree)
     divisor ≠ 0 ∧ ∀ j,
       divisor ∣ lower.coeff 0 * upper.coeff (j+1) - upper.coeff 0 * lower.coeff (j+1) := by
   have hf := IsFractionRing.injective A (FractionRing A)
-  have h (i : ℕ) (hi : i ≤ k) : ∃ rows, Proofs.Regular (algebraMap A (FractionRing A))
+  have h (i : ℕ) (hi : i ≤ k) : ∃ positive, Proofs.Regular (algebraMap A (FractionRing A))
       (Proofs.firstRow p).coeff (Proofs.secondRow p).coeff ((Proofs.firstRow p).coeff 0)
-      p.natDegree i (Proofs.loop p i).1 (Proofs.loop p i).2.1 rows (Proofs.loop p i).2.2.1
+      p.natDegree i (Proofs.loop p i).1 (Proofs.loop p i).2.1 positive (Proofs.loop p i).2.2.1
       (Proofs.loop p i).2.2.2 := by
     induction i with
     | zero => exact ⟨_, Proofs.start p (by omega)⟩
     | succ i ih =>
-      obtain ⟨rows, h⟩ := ih (by omega)
+      obtain ⟨positive, h⟩ := ih (by omega)
       exact ⟨_, h.step hf (by omega) (hl i (by omega))⟩
-  obtain ⟨rows, h⟩ := h k le_rfl
+  obtain ⟨positive, h⟩ := h k le_rfl
   exact ⟨h.divisor_ne, h.divides hf (hl k le_rfl)⟩
 
 end RouthHurwitz.Parametric

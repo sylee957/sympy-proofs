@@ -14,7 +14,7 @@ theorems speak about the roots of `HexPolyTheory.toPolynomial p`, the same polyn
   runtime never converts its rows to real or rational coefficients. The theorems count complex
   roots and characterize strict stability. They read coefficients through `algebraMap A ℝ`, and
   `SMulPosStrictMono A ℝ` makes the two orders agree.
-* `Parametric.run`: one unsigned previous-pivot pass returns the table, whose first column is a
+* `Parametric.run`: one unsigned previous-pivot pass returns the first column of the table, a
   conjunction of strict inequalities. It holds exactly when the specialized leading
   coefficient is nonzero and the specialized polynomial is Hurwitz stable.
 
