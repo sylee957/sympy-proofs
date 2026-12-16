@@ -27,7 +27,7 @@ structure Isolates (c : ZPoly) (l : List DyadicInterval) : Prop where
 
 theorem isolate_sound {c : ZPoly} (h0 : c ≠ 0) (hc : ZPoly.SquareFreeRat c) :
     Isolates c (isolate c) := by
-  obtain ⟨out, hout⟩ := Option.isSome_iff_exists.mp (isolateRealRoots?_isSome c h0 hc)
+  obtain ⟨out, hout⟩ := Option.isSome_iff_exists.mp (isolateSturm?_isSome c h0 hc)
   rw [isolate, hout]
   refine ⟨?_, fun I hI => ?_, fun x hx => ?_⟩
   · rw [List.pairwise_map, List.pairwise_iff_getElem]
@@ -125,24 +125,58 @@ theorem gaps_gapSigns {c r : ZPoly} {l : List DyadicInterval}
     · rw [gapSigns, hsign t hlt (htb.trans_le (min_le_left _ _))]
     · exact ih (fun J hJ => hspec J (by simp [hJ])) hs.2 I.upper hs.1 _ hI.2
 
+theorem isRoot_squareFreeCore {r : ZPoly} (hr : toPolyℝ r ≠ 0) (x : ℝ) :
+    (toPolyℝ (ZPoly.squareFreeCore r)).IsRoot x ↔ (toPolyℝ r).eval x = 0 := by
+  have h := aevalIff_squareFreeCore (fun h => hr (toPolyℝ_eq_zero_iff.mpr h)) x
+  rwa [aeval_eq_eval_toPolyℝ, aeval_eq_eval_toPolyℝ] at h
+
+theorem isRoot_withZero (c : ZPoly) (x : ℝ) :
+    (toPolyℝ (withZero c)).IsRoot x ↔ x = 0 ∨ (toPolyℝ c).IsRoot x := by
+  rw [withZero]
+  split_ifs with h
+  · refine ⟨Or.inr, ?_⟩
+    rintro (rfl | hx)
+    · rw [IsRoot, ← coeff_zero_eq_eval_zero, coeff_toPolyℝ, h, Int.cast_zero]
+    · exact hx
+  · rw [toPolyℝ_shift, pow_one, IsRoot, eval_mul, eval_X, mul_eq_zero, IsRoot]
+
+theorem withZero_squarefree {c : ZPoly} (h0 : c ≠ 0) (hc : ZPoly.SquareFreeRat c) :
+    withZero c ≠ 0 ∧ ZPoly.SquareFreeRat (withZero c) := by
+  rw [withZero]
+  split_ifs with h
+  · exact ⟨h0, hc⟩
+  have hne : DensePoly.shift 1 c ≠ 0 := by
+    rw [Ne, ← toPolyℝ_eq_zero_iff, toPolyℝ_shift, pow_one]
+    exact mul_ne_zero X_ne_zero fun h' => h0 (toPolyℝ_eq_zero_iff.mp h')
+  refine ⟨hne, (squareFreeRat_iff _ hne).mpr ?_⟩
+  have hX : toPolyℚ (DensePoly.shift 1 c) = X * toPolyℚ c := by
+    ext k
+    rw [coeff_toPolyℚ, DensePoly.coeff_shift]
+    cases k with
+    | zero =>
+      rw [mul_coeff_zero, coeff_X_zero, zero_mul]
+      exact Int.cast_zero
+    | succ k => simp [coeff_X_mul]
+  rw [hX, squarefree_mul_iff]
+  refine ⟨irreducible_X.isRelPrime_iff_not_dvd.mpr fun hd => h ?_, irreducible_X.squarefree,
+    (squareFreeRat_iff c h0).mp hc⟩
+  simpa using X_dvd_iff.mp hd
+
 /-- The intervals to the right of zero name the positive roots of `r`. -/
 theorem positive_roots {r : ZPoly} (hr : toPolyℝ r ≠ 0) :
-    let c := ZPoly.squareFreeCore (DensePoly.shift 1 r)
+    let c := withZero (ZPoly.squareFreeCore r)
     let pos := (isolate c).filter fun I => 0 ≤ I.lower
     Isolates c (isolate c) ∧ (0 :: pos.map (rootIn c)).Pairwise (· < ·) ∧
       (∀ u ∈ pos.map (rootIn c), (toPolyℝ r).eval u = 0) ∧
       (∀ x, 0 < x → (toPolyℝ r).eval x = 0 → x ∈ pos.map (rootIn c)) ∧
       Gaps (toPolyℝ r) 0 (pos.map (rootIn c)) (gapSigns r 0 pos) := by
   intro c pos
-  have hshift : toPolyℝ (DensePoly.shift 1 r) = X * toPolyℝ r := by rw [toPolyℝ_shift, pow_one]
-  have hne : DensePoly.shift 1 r ≠ 0 := fun h =>
-    mul_ne_zero X_ne_zero hr (hshift ▸ toPolyℝ_eq_zero_iff.mpr h)
-  have H : Isolates c (isolate c) :=
-    isolate_sound (ZPoly.squareFreeCore_ne_zero _ hne) (ZPoly.squareFreeRat_squareFreeCore _ hne)
+  have hne : r ≠ 0 := fun h => hr (toPolyℝ_eq_zero_iff.mpr h)
+  have hc := withZero_squarefree (ZPoly.squareFreeCore_ne_zero r hne)
+    (ZPoly.squareFreeRat_squareFreeCore r hne)
+  have H : Isolates c (isolate c) := isolate_sound hc.1 hc.2
   have hroot (x : ℝ) : (toPolyℝ c).IsRoot x ↔ x = 0 ∨ (toPolyℝ r).eval x = 0 := by
-    have h := aevalIff_squareFreeCore hne x
-    rw [aeval_eq_eval_toPolyℝ, aeval_eq_eval_toPolyℝ, hshift, eval_mul, eval_X, mul_eq_zero] at h
-    exact h
+    rw [isRoot_withZero, isRoot_squareFreeCore hr]
   have hpos {I : DyadicInterval} : I ∈ pos ↔ I ∈ isolate c ∧ 0 ≤ I.lower := by simp [pos]
   have hlow {I : DyadicInterval} (h : 0 ≤ I.lower) : 0 ≤ Dyadic.toReal I.lower := by
     simpa using toReal_le_toReal h

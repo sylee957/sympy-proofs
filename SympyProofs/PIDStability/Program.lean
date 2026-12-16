@@ -1,4 +1,4 @@
-import HexRealRoots.Isolate
+import HexRealRoots.IsolateSturm
 import SympyProofs.PIDStability.Inequality
 import SympyProofs.RouthHurwitz.Algorithms.Exact.Basic
 
@@ -50,10 +50,13 @@ def multiplier (N : ZPoly) : ZPoly :=
   let g := DensePoly.gcd (ZPoly.toRatPoly N) (ZPoly.toRatPoly M)
   ZPoly.ratPolyPrimitivePart (ZPoly.toRatPoly M / g)
 
+/-- A squarefree polynomial with the roots of the squarefree polynomial `core`, and zero. -/
+def withZero (core : ZPoly) : ZPoly := if core.coeff 0 = 0 then core else DensePoly.shift 1 core
+
 /-- Isolating intervals `(lower, upper]` for all real roots of a squarefree polynomial, in
 increasing order. Neighbours may share an endpoint. -/
 def isolate (c : ZPoly) : List DyadicInterval :=
-  match ZPoly.isolateRealRoots? c with
+  match ZPoly.isolateSturm? c with
   | some out => out.isolations.toList.map (·.interval)
   | none => []
 
@@ -103,9 +106,10 @@ def positiveAt (constant gain core : ZPoly) (order : ℕ) (p : Point) : Inequali
 /-- All ways to give signs to the inequalities that produce the target index. -/
 def admissible (gaps : List ℤ) (positive : List Inequality) (even : Bool) (target : ℤ) :
     List (List Inequality) :=
+  let signed := positive.map fun i => (i, i.scale (-1))
   ((signVectors positive.length).filter fun v =>
     index gaps (if even then v else v ++ [0]) == target).map fun v =>
-      List.zipWith Inequality.scale v positive
+      List.zipWith (fun e i => if e = 1 then i.1 else i.2) v signed
 
 /-- The degree of the characteristic polynomial for generic gains. -/
 def order (N D : ZPoly) : ℕ := max (D.natDegree + 1) (N.natDegree + 2)
@@ -120,10 +124,11 @@ def regions (N D : ZPoly) (kp : ℚ) : List (List Inequality) :=
   let degree := order N D + C.natDegree
   if N.coeff 0 = 0 ∨ r.isZero ∨ (degree % 2 = 1 ∧ r.coeff (degree / 2) = 0) then []
   else
-    let roots := (isolate (ZPoly.squareFreeCore (DensePoly.shift 1 r))).filter fun I => 0 ≤ I.lower
+    let core := ZPoly.squareFreeCore r
+    let roots := (isolate (withZero core)).filter fun I => 0 ≤ I.lower
     let even := degree % 2 == 0
     let positive := (points roots even).map
-      (positiveAt (axisRe T) gain (ZPoly.squareFreeCore r) (degree / 2))
+      (positiveAt (axisRe T) gain core (degree / 2))
     admissible (gapSigns r 0 roots) positive even (degree - 2 * rightRoots C)
 
 end PIDStability

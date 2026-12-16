@@ -16,6 +16,32 @@ open Hex HexRealRootsTheory Polynomial RouthHurwitz
 
 /-! ### Sign vectors -/
 
+theorem eq_one_or_neg_one {n : ℕ} {v : List ℤ} (hv : v ∈ signVectors n) :
+    ∀ e ∈ v, e = 1 ∨ e = -1 := by
+  induction n generalizing v with
+  | zero => simp_all [signVectors]
+  | succ n ih =>
+    simp only [signVectors, List.mem_flatMap, List.mem_cons, List.not_mem_nil, or_false] at hv
+    obtain ⟨w, hw, rfl | rfl⟩ := hv <;> simpa using ih hw
+
+theorem Inequality.scale_one (i : Inequality) : i.scale 1 = i := by
+  cases i <;> simp [Inequality.scale, DensePoly.scale_one]
+
+/-- The result of `admissible`, with every inequality multiplied by its sign. -/
+theorem admissible_eq (gaps : List ℤ) (positive : List Inequality) (even : Bool) (target : ℤ) :
+    admissible gaps positive even target =
+      ((signVectors positive.length).filter fun v =>
+        index gaps (if even then v else v ++ [0]) == target).map fun v =>
+          List.zipWith Inequality.scale v positive := by
+  refine List.map_congr_left fun v hv => ?_
+  have hsign := eq_one_or_neg_one (List.mem_filter.mp hv).1
+  rw [List.zipWith_map_right]
+  refine List.ext_getElem (by simp) fun k hk _ => ?_
+  rw [List.getElem_zipWith, List.getElem_zipWith]
+  rw [List.length_zipWith] at hk
+  rcases hsign _ (List.getElem_mem (hk.trans_le (min_le_left _ _))) with h | h <;>
+    simp [h, Inequality.scale_one]
+
 private theorem pos_mul_iff {e : ℤ} (he : e = 1 ∨ e = -1) (x : ℝ) :
     0 < e * x ↔ x ≠ 0 ∧ e = sgn x := by
   rcases lt_trichotomy x 0 with h | h | h <;> rcases he with rfl | rfl
@@ -75,7 +101,7 @@ theorem admissible_iff {α : Type*} {ki kd : ℝ} {ineq : α → Inequality} {w 
       (∀ p ∈ ps, w p ≠ 0) ∧
         index gaps (if even then ps.map (fun p => sgn (w p))
           else ps.map (fun p => sgn (w p)) ++ [0]) = target := by
-  simp only [Holds, admissible, List.mem_map, List.mem_filter, beq_iff_eq,
+  simp only [Holds, admissible_eq, List.mem_map, List.mem_filter, beq_iff_eq,
     List.length_map]
   constructor
   · rintro ⟨_, ⟨v, ⟨hv, hi⟩, rfl⟩, hq⟩
@@ -147,7 +173,7 @@ private theorem not_stable_of_empty (hc0 : toPolyℝ c ≠ 0)
 private theorem holds_iff_stable (hc0 : toPolyℝ c ≠ 0)
     (hcax : ∀ z ∈ (toComplex (toPolyℝ c)).roots, z.re ≠ 0) (hM0 : toPolyℝ (axisIm (N * c)) = 0)
     {T r carrier : ZPoly} (hT : T = DensePoly.shift 1 (D * c)) (hr : r = imagPart T (N * c) kp)
-    (hcarrier : carrier = ZPoly.squareFreeCore (DensePoly.shift 1 r))
+    (hcarrier : carrier = withZero (ZPoly.squareFreeCore r))
     {pos : List DyadicInterval} (hpos : pos = (isolate carrier).filter fun I => 0 ≤ I.lower)
     {n : ℕ} (hn : n = order N D + c.natDegree) (hrz : ¬r.isZero)
     (hodd : ¬(n % 2 = 1 ∧ r.coeff (n / 2) = 0)) (ki kd : ℝ) :
@@ -198,7 +224,8 @@ private theorem holds_iff_stable (hc0 : toPolyℝ c ≠ 0)
     hsort hroot hall hg
   rw [key, hcn, ← rightRoots_eq c fun h => hc0 (toPolyℝ_eq_zero_iff.mpr h)]
   have hcore (I : DyadicInterval) (hI : I ∈ pos) :=
-    named_core hr0 (by rwa [← hcarrier]) (I := I) (by rwa [← hcarrier, ← hpos])
+    named_core (c := ZPoly.squareFreeCore r) (by rwa [← hcarrier]) (I := I)
+      (by rwa [← hcarrier, ← hpos])
   have hmap : pos.map (rootIn (ZPoly.squareFreeCore r)) = pos.map (rootIn carrier) :=
     List.map_congr_left fun I hI => by rw [(hcore I hI).2, hcarrier]
   rw [holds_iff (fun I hI => (hcore I hI).1) hL, hmap, hn]
@@ -234,12 +261,12 @@ theorem regions_named {N D : ZPoly} {kp : ℚ} {region : List Inequality}
   obtain ⟨-, hrz, -⟩ := not_or.mp hempty |>.imp_right not_or.mp
   have hr0 := fun h => hrz ((isZero_iff _).mpr h)
   have H := (positive_roots hr0).1
-  simp only [admissible, List.mem_map] at hregion
+  simp only [admissible_eq, List.mem_map] at hregion
   obtain ⟨v, -, rfl⟩ := hregion
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hi
   simp only [List.getElem_zipWith, List.getElem_map]
   refine Inequality.Named.scale (positiveAt_named _ _ _ _ fun I h => ?_) _
-  exact (named_core hr0 H (mem_points (h ▸ List.getElem_mem _))).1
+  exact (named_core H (mem_points (h ▸ List.getElem_mem _))).1
 
 /-- With at least two more poles than zeros, the inequalities hold exactly for the
 stabilizing gains. -/

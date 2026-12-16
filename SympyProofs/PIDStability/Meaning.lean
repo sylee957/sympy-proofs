@@ -157,34 +157,19 @@ theorem positiveAt_holds (constant gain core : ZPoly) (order : ℕ) (ki kd : ℝ
     simp only [eval_add, eval_mul, eval_C]
 
 /-- On the intervals to the right of zero, the squarefree part of `r` names the same roots. -/
-theorem named_core {r : ZPoly} (hr : toPolyℝ r ≠ 0) (H : Isolates
-      (ZPoly.squareFreeCore (DensePoly.shift 1 r))
-      (isolate (ZPoly.squareFreeCore (DensePoly.shift 1 r)))) {I : DyadicInterval}
-    (hI : I ∈ (isolate (ZPoly.squareFreeCore (DensePoly.shift 1 r))).filter fun I => 0 ≤ I.lower) :
-    RealRoot.Named ⟨ZPoly.squareFreeCore r, I⟩ ∧ rootIn (ZPoly.squareFreeCore r) I =
-      rootIn (ZPoly.squareFreeCore (DensePoly.shift 1 r)) I := by
-  have hroot {p : ZPoly} (hp : toPolyℝ p ≠ 0) (x : ℝ) :
-      (toPolyℝ (ZPoly.squareFreeCore p)).IsRoot x ↔ (toPolyℝ p).eval x = 0 := by
-    have h := aevalIff_squareFreeCore (fun h => hp (toPolyℝ_eq_zero_iff.mpr h)) x
-    rwa [aeval_eq_eval_toPolyℝ, aeval_eq_eval_toPolyℝ] at h
-  have hshift : toPolyℝ (DensePoly.shift 1 r) = X * toPolyℝ r := by rw [toPolyℝ_shift, pow_one]
-  have hs0 : toPolyℝ (DensePoly.shift 1 r) ≠ 0 := by
-    rw [hshift]
-    exact mul_ne_zero X_ne_zero hr
+theorem named_core {c : ZPoly} (H : Isolates (withZero c) (isolate (withZero c)))
+    {I : DyadicInterval} (hI : I ∈ (isolate (withZero c)).filter fun I => 0 ≤ I.lower) :
+    RealRoot.Named ⟨c, I⟩ ∧ rootIn c I = rootIn (withZero c) I := by
   simp only [List.mem_filter, decide_eq_true_eq] at hI
   have hspec := H.rootIn_spec hI.1
-  set x := rootIn (ZPoly.squareFreeCore (DensePoly.shift 1 r)) I
+  set x := rootIn (withZero c) I
   have hx : 0 < x := by
     have h0 : 0 ≤ Dyadic.toReal I.lower := by simpa using toReal_le_toReal hI.2
     exact h0.trans_lt hspec.2.1
-  have hrx : (toPolyℝ (ZPoly.squareFreeCore r)).IsRoot x := by
-    have h := (hroot hs0 x).mp hspec.1
-    rw [hshift, eval_mul, eval_X] at h
-    exact (hroot hr x).mpr ((mul_eq_zero.mp h).resolve_left hx.ne')
-  have hnamed : RealRoot.Named ⟨ZPoly.squareFreeCore r, I⟩ := by
-    refine ⟨x, ⟨hrx, hspec.2⟩, fun y hy => H.eq_rootIn hI.1 ?_ hy.2⟩
-    rw [hroot hs0, hshift, eval_mul, (hroot hr y).mp hy.1, mul_zero]
-  exact ⟨hnamed, (RealRoot.eq_rootIn hnamed hrx hspec.2).symm⟩
+  have hcx : (toPolyℝ c).IsRoot x := ((isRoot_withZero c x).mp hspec.1).resolve_left hx.ne'
+  have hnamed : RealRoot.Named ⟨c, I⟩ :=
+    ⟨x, ⟨hcx, hspec.2⟩, fun y hy => H.eq_rootIn hI.1 ((isRoot_withZero c y).mpr (.inr hy.1)) hy.2⟩
+  exact ⟨hnamed, (RealRoot.eq_rootIn hnamed hcx hspec.2).symm⟩
 
 theorem positiveAt_named (constant gain core : ZPoly) (order : ℕ) {p : Point}
     (hp : ∀ I, p = .root I → RealRoot.Named ⟨core, I⟩) :
