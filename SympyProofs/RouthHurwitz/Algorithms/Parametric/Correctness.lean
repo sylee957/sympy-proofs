@@ -1,306 +1,161 @@
-import SympyProofs.RouthHurwitz.Algorithms.Parametric.Basic
-import SympyProofs.RouthHurwitz.Coefficients.Domain
+import SympyProofs.RouthHurwitz.Algorithms.Parametric.Invariant
 import SympyProofs.RouthHurwitz.Dense
 import SympyProofs.RouthHurwitz.Minors.Stability
+import SympyProofs.RouthHurwitz.Table.Bounds
 import Std.Tactic.Do
 import Std.WP
 
-/-! Direct loop invariant for unsigned elimination and its specialization-safe certificate. -/
+/-! The inequalities of `Parametric.run` are exactly the condition for stability. -/
 namespace RouthHurwitz.Parametric
-open Hex HexPolyTheory Exact Minors
-variable {A : Type*} [CommRing A]
+open Hex HexPolyTheory Minors
+variable {A : Type*} [CommRing A] [DecidableEq A]
 
 namespace Proofs
-abbrev Locals (A : Type*) (W : ℕ) :=
-  Vector A (W+1) × Vector A (W+1) × List A × A × A × List (Vector A (W+1))
 
-def start {W : ℕ} (first second : Vector A (W+1)) : Locals A W :=
-  (first, second, [second[0]], 1, 1, [first, second])
+/-- The first two rows of the table. -/
+abbrev firstRow (p : DensePoly A) : DensePoly A :=
+  row p.natDegree fun j => p.leadingCoeff * p.coeff (p.natDegree - 2*j)
 
-def extend {B : Type*} [Zero B] {W : ℕ} (r : Vector B (W+1)) (j : ℕ) : B :=
-  if h : j < W+1 then r[j] else 0
+abbrev secondRow (p : DensePoly A) : DensePoly A :=
+  row (p.natDegree - 1) fun j => p.leadingCoeff * p.coeff (p.natDegree - 1 - 2*j)
 
-@[simp] theorem extend_zero {B : Type*} [Zero B] {W : ℕ} (r : Vector B (W+1)) :
-    extend r 0 = r[0] := rfl
+/-- The leading minors of the first two rows are the Hurwitz minors. -/
+private theorem minor_eq (p : DensePoly A) (hn : 0 < p.natDegree) (k : ℕ) :
+    minor (firstRow p).coeff (secondRow p).coeff k =
+      hurwitzMinor (Polynomial.C p.leadingCoeff * toPolynomial p) p.natDegree (k+1) := by
+  unfold minor hurwitzMinor
+  congr 2 <;> funext j
+  · simp only [coeff_row, Polynomial.coeff_C_mul, coeff_toPolynomial]
+  · simp only [coeff_row, Polynomial.coeff_C_mul, coeff_toPolynomial]
+    congr 1
+    · exact propext (by omega)
+    · congr 2
+      omega
 
-/-- Ring-valued minor; it remains meaningful at every real specialization. -/
-def minor {W : ℕ} (first second : Vector A (W+1)) (k : ℕ) : A :=
-  (hMatrix (extend first) (extend second) (k+1) 0).det
+variable [IsDomain A]
 
-variable {K : Type*} [Field K] (f : A →+* K)
+private theorem start (p : DensePoly A) (hn : 0 < p.natDegree) :
+    Regular (algebraMap A (FractionRing A)) (firstRow p).coeff (secondRow p).coeff
+      ((firstRow p).coeff 0) p.natDegree 0 (firstRow p) (secondRow p) [firstRow p] 1 1 :=
+  Regular.start _ _ _ _ (fun j hj => by rw [coeff_row, ite_eq_right (by omega)])
+    (fun j hj => by rw [coeff_row, ite_eq_right (by omega)])
 
-def seed {W : ℕ} (r : Vector A (W+1)) : ℕ → K := fun j => f (extend r j)
+/-- The variables `upper`, `lower`, `divisor` and `nextDivisor` after `k` passes without a zero
+pivot. -/
+def loop [Div A] (p : DensePoly A) : ℕ → DensePoly A × DensePoly A × A × A
+  | 0 => (firstRow p, secondRow p, 1, 1)
+  | k+1 =>
+    let (upper, lower, divisor, nextDivisor) := loop p k
+    (lower, eliminate (p.natDegree - k) upper lower divisor, nextDivisor, lower.coeff 0)
 
-theorem minor_map {W : ℕ} (first second : Vector A (W+1)) (k j : ℕ) :
-    (hMatrix (seed f first) (seed f second) k j).det =
-      f ((hMatrix (extend first) (extend second) k j).det) := by
-  rw [RingHom.map_det]
-  congr 1
-  ext r c
-  simp only [RingHom.mapMatrix_apply, Matrix.map_apply, hMatrix, hEntry]
-  split_ifs <;> simp only [seed, map_zero]
-
-/-- The row scales are signed products of ordinary pivots, with no absolute values. -/
-structure RegularState {W : ℕ} (first second : Vector A (W+1))
-    (k : ℕ) (s : Locals A W) : Prop where
-  regular : Regular (seed f first) (seed f second) k
-  divisor_ne : s.2.2.2.1 ≠ 0
-  upper : ∀ j, f (extend s.1 j) = f s.2.2.2.1 * (pair (seed f first) (seed f second) k).1 j
-  lower : ∀ j, f (extend s.2.1 j) = weight (seed f first) (seed f second) k *
-    (pair (seed f first) (seed f second) k).2 j
-  delayed : f s.2.2.2.2.1 = weight (seed f first) (seed f second) k
-  pivots : s.2.2.1 = (List.range (k+1)).map (minor first second)
-
-theorem initial_regular [Nontrivial A] {W : ℕ} (first second : Vector A (W+1)) :
-    RegularState f first second 0 (start first second) := by
-  refine ⟨trivial, one_ne_zero, ?_, ?_, ?_, ?_⟩
-  · intro j; simp [start, seed, pair]
-  · intro j; simp [start, seed, pair, weight]
-  · simp [start, weight]
-  · simp [start, minor, hMatrix, hEntry, Matrix.det_unique]
-
-/-- Every performed division is exact in the source ring. -/
-theorem RegularState.divides (hf : Function.Injective f) {W : ℕ} {first second : Vector A (W+1)}
-    {k : ℕ} {s : Locals A W} (h : RegularState f first second k s)
-    (hl : s.2.1[0] ≠ 0) (j : ℕ) :
-    s.2.2.2.1 ∣ s.2.1[0] * extend s.1 (j+1) - s.1[0] * extend s.2.1 (j+1) := by
-  have hp : (pair (seed f first) (seed f second) k).2 0 ≠ 0 := by
-    intro hz
-    have he := h.lower 0
-    rw [hz, mul_zero] at he
-    exact hl (hf (he.trans (map_zero f).symm))
-  exact bareiss_divisor_dvd f hf _ _ (fun j => ⟨extend first j, rfl⟩) (fun j => ⟨extend second j, rfl⟩) k
-    ((regular_step _ _ k).mpr ⟨h.regular, hp⟩) (extend s.1) (extend s.2.1)
-    s.2.2.2.1 h.upper h.lower j
-
-/-- If elimination stopped, its certificate contains zero and a genuine
-Hurwitz minor is zero. Otherwise the full regular invariant is retained. -/
-def Inv {W : ℕ} (first second : Vector A (W+1)) (k : ℕ) (s : Locals A W) : Prop :=
-  RegularState f first second k s ∨
-    (s.2.1[0] = 0 ∧ 0 ∈ s.2.2.1 ∧ ∃ j, j ≤ k ∧ minor first second j = 0)
-
-section Step
-variable [DecidableEq A] [Div A]
-
-def step {W : ℕ} (s : Locals A W) : Locals A W :=
-  if s.2.1[0] ≠ 0 then
-    let row := Vector.ofFn (fun j : Fin (W+1) =>
-      if h : j.val+1 < W+1 then
-        (s.2.1[0] * s.1[j.val+1] - s.1[0] * s.2.1[j.val+1]) / s.2.2.2.1
-      else 0)
-    (s.2.1, row, s.2.2.1 ++ [row[0]], s.2.2.2.2.1, s.2.1[0], s.2.2.2.2.2 ++ [row])
-  else s
-
-theorem Inv.advance [MulDivCancelClass A] (hf : Function.Injective f) {W : ℕ} {first second : Vector A (W+1)} {k : ℕ}
-    {s : Locals A W} (hi : Inv f first second k s) :
-    Inv f first second (k+1) (step s) := by
-  rcases hi with h | ⟨hz, hmem, j, hj, he⟩
-  · by_cases hl : s.2.1[0] = 0
-    · right
-      rw [step, ite_eq_right (not_not.mpr hl)]
-      have he : minor first second k = 0 := by
-        apply hf
-        have hm := det_pair (seed f first) (seed f second) k 0 h.regular
-        rw [minor_map f] at hm
-        exact hm.trans ((h.lower 0).symm.trans (by simp [hl]))
-      refine ⟨hl, ?_, k, by omega, he⟩
-      rw [h.pivots]
-      exact List.mem_map.mpr ⟨k, List.mem_range.mpr (by omega), he⟩
+open scoped Std.WP in
+private theorem run_column [Div A] [MulDivCancelClass A] (p : DensePoly A)
+    (hn : 0 < p.natDegree) :
+    (run p).positive = (firstRow p).coeff 0 ::
+        (List.range p.natDegree).map (minor (firstRow p).coeff (secondRow p).coeff) ∨
+      (0 ∈ (run p).positive ∧
+        ∃ j < p.natDegree, minor (firstRow p).coeff (secondRow p).coeff j = 0) := by
+  have hf := IsFractionRing.injective A (FractionRing A)
+  generalize h : run p = result
+  apply Std.WP.Id.of_run_eq_wp h
+  vcgen invariants
+  · fun pref suff ⟨upper, lower, rows, divisor, nextDivisor⟩ =>
+      Regular (algebraMap A (FractionRing A)) (firstRow p).coeff (secondRow p).coeff
+        ((firstRow p).coeff 0) p.natDegree pref.length upper lower rows divisor nextDivisor ∨
+      (suff = [] ∧ 0 ∈ rows.map (·.coeff 0) ∧
+        ∃ j < p.natDegree, minor (firstRow p).coeff (secondRow p).coeff j = 0)
+  case vc1 => exact Or.inl (start p hn)
+  case vc2 =>
+    rcases ‹_ ∨ _› with h | ⟨_, h⟩
     · left
-      let u := seed f first
-      let v := seed f second
-      let r := pair u v k
-      have hp : r.2 0 ≠ 0 := by
-        intro hz
-        have he := h.lower 0
-        change f s.2.1[0] = weight u v k * r.2 0 at he
-        rw [hz, mul_zero] at he
-        exact hl (hf (he.trans (map_zero f).symm))
-      have hreg : Regular u v (k+1) := (regular_step u v k).mpr ⟨h.regular, hp⟩
-      have hd : f s.2.2.2.1 ≠ 0 := fun hz => h.divisor_ne (hf (hz.trans (map_zero f).symm))
-      have he : s.2.2.2.2.1 ≠ 0 := by
-        intro hz
-        have hh := h.delayed
-        rw [hz, map_zero] at hh
-        exact weight_ne_zero u v k h.regular hh.symm
-      let row := Vector.ofFn (fun j : Fin (W+1) =>
-        if hj : j.val+1 < W+1 then
-          (s.2.1[0] * s.1[j.val+1] - s.1[0] * s.2.1[j.val+1]) / s.2.2.2.1
-        else 0)
-      have hrow (j : ℕ) : f (extend row j) = weight u v (k+1) * (pair u v (k+1)).2 j := by
-        have hn : f (s.2.1[0] * extend s.1 (j+1) - s.1[0] * extend s.2.1 (j+1)) /
-            f s.2.2.2.1 = weight u v (k+1) * (pair u v (k+1)).2 j := by
-          rw [map_sub, map_mul, map_mul, ← extend_zero s.2.1, ← extend_zero s.1,
-            h.lower, h.upper, h.upper, h.lower, weight_step, pair_step]
-          dsimp only
-          unfold next
-          dsimp [u, v, r] at hp ⊢
-          field_simp [hp, hd]
-        rw [← hn]
-        by_cases hj : j+1 < W+1
-        · rw [show extend row j =
-              (s.2.1[0] * extend s.1 (j+1) - s.1[0] * extend s.2.1 (j+1)) / s.2.2.2.1 by
-            simp only [extend, row, Vector.getElem_ofFn, dite_eq_left hj, dite_eq_left (show j < W+1 by omega)]]
-          exact map_quotient f hf _ _ h.divisor_ne (h.divides f hf hl j)
-        · have hz : extend row j = 0 := by
-            simp only [extend, row, Vector.getElem_ofFn]
-            split_ifs <;> simp_all
-          rw [hz]
-          simp only [extend, dite_eq_right hj, mul_zero, sub_self, map_zero, zero_div]
-      have hpivot : row[0] = minor first second (k+1) := by
-        apply hf
-        have hh := det_pair u v (k+1) 0 hreg
-        rw [minor_map f] at hh
-        exact (hrow 0).trans hh.symm
-      rw [step, ite_eq_left hl]
-      change RegularState f first second (k+1)
-        (s.2.1, row, s.2.2.1 ++ [row[0]], s.2.2.2.2.1, s.2.1[0], s.2.2.2.2.2 ++ [row])
-      refine ⟨hreg, he, ?_, hrow, ?_, ?_⟩
-      · intro j
-        rw [h.lower, h.delayed, pair_step]
-      · rw [← extend_zero s.2.1, h.lower, weight_step]
-      · change s.2.2.1 ++ [row[0]] = _
-        rw [h.pivots, hpivot, List.range_succ (n := k+1), List.map_append]
-        rfl
-  · right
-    rw [step, ite_eq_right (not_not.mpr hz)]
-    exact ⟨hz, hmem, j, by omega, he⟩
-end Step
+      simpa only [Result.positive, List.length_range] using h.column
+    · exact Or.inr h
+  case vc3 =>
+    rename_i pref k suff hsplit upper lower rows divisor nextDivisor hi hz
+    obtain ⟨hk, hlt⟩ := Table.Bounds.range_split hsplit
+    rcases hi with h | ⟨h, _⟩
+    · refine Or.inr ⟨rfl, ?_, k, hlt, ?_⟩
+      · exact List.mem_map.mpr ⟨lower, List.mem_append_right _ (List.mem_singleton_self _), hz⟩
+      · rw [hk, ← h.pivot hf, hz]
+    · simp at h
+  case vc4 =>
+    rename_i pref k suff hsplit upper lower rows divisor nextDivisor hi hl
+    obtain ⟨hk, hlt⟩ := Table.Bounds.range_split hsplit
+    rcases hi with h | ⟨h, _⟩
+    · left
+      subst hk
+      simpa using h.step hf hlt hl
+    · simp at h
 
 end Proofs
 
-variable [DecidableEq A] [Div A]
+variable [Div A] [IsDomain A] [MulDivCancelClass A]
 
-open scoped Std.WP in
-/-- The stability inequalities are precisely the first column of the returned table. -/
-theorem run_positive_eq_firstColumn (p : DensePoly A) :
-    (run p).positive = (run p).rows.map (fun row => row[0]'(Table.Bounds.width_pos _)) := by
-  have hfirst : (initial p p.natDegree 0)[0]'(Table.Bounds.width_pos _) =
-      p.leadingCoeff * p.leadingCoeff := by
-    simp only [initial, Vector.getElem_ofFn, Nat.mul_zero, Nat.add_zero, Nat.zero_le,
-      ite_true, Nat.sub_zero, coeff_natDegree_eq]
-  generalize h : run p = result
-  apply Std.WP.Id.of_run_eq_wp h
-  vcgen invariants
-  · fun _ _ ⟨_, _, pivots, _, _, rows⟩ =>
-      rows.map (fun row => row[0]) =
-        DensePoly.leadingCoeff p * DensePoly.leadingCoeff p :: pivots
-  all_goals simp_all +zetaDelta only [List.map_append, List.map_cons, List.map_nil,
-    List.cons_append]
-
-variable [IsDomain A] [MulDivCancelClass A]
-
-open scoped Std.WP in
-/-- Direct verification of the imperative certificate against the Hurwitz minors. -/
-theorem run_certificate_iff (p : DensePoly A) (g : A →+* ℝ) :
-    (run p).Holds g ↔ 0 < g (p.leadingCoeff * p.leadingCoeff) ∧
-      ∀ j, j < p.natDegree →
-        0 < g (Proofs.minor (initial p p.natDegree 0) (initial p p.natDegree 1) j) := by
-  generalize h : run p = result
-  apply Std.WP.Id.of_run_eq_wp h
-  vcgen invariants
-  · fun pref _ s => Proofs.Inv (algebraMap A (FractionRing A))
-      (initial p (DensePoly.natDegree p) 0) (initial p (DensePoly.natDegree p) 1) pref.length s
-  case vc1 => simp_all +zetaDelta [Result.Holds]
-  case vc2 => exact Or.inl (Proofs.initial_regular _ _ _)
-  case vc3 =>
-    simp only [Result.Holds, List.mem_cons, forall_eq_or_imp]
-    apply and_congr_right
-    intro _
-    rcases ‹Proofs.Inv _ _ _ _ _› with hs | ⟨_, hz, j, hj, hm⟩
-    · have hpivots := hs.pivots
-      dsimp only at hpivots
-      rw [hpivots]
-      simp only [List.length_range]
-      constructor
-      · intro hh j hj
-        exact hh _ (List.mem_map.mpr ⟨j, List.mem_range.mpr (by omega), rfl⟩)
-      · intro hh a ha
-        obtain ⟨j, hj, rfl⟩ := List.mem_map.mp ha
-        exact hh j (by have := List.mem_range.mp hj; omega)
-    · constructor
-      · intro hh
-        have := hh 0 hz
-        simp at this
-      · intro hh
-        have := hh j (by simp only [List.length_range] at hj; omega)
-        simp [hm] at this
-  case vc4 | vc5 =>
-    have hi := (‹Proofs.Inv _ _ _ _ _›).advance _
-      (IsFractionRing.injective A (FractionRing A))
-    simp_all +zetaDelta [Proofs.step]
-
-/-- Every division reached by `Parametric.run` has a nonzero exact divisor.
-The bounded index selects an iteration of the actual inline loop; no order or
-regularity assumption is imposed on the input polynomial. -/
-theorem run_exact_division (p : DensePoly A) (k : Fin (p.natDegree-1)) :
-    let s := (List.range k.val).foldl (fun s _ => Proofs.step s)
-      (Proofs.start (initial p p.natDegree 0) (initial p p.natDegree 1))
-    s.2.1[0] ≠ 0 → s.2.2.2.1 ≠ 0 ∧ ∀ j : ℕ,
-      s.2.2.2.1 ∣ s.2.1[0] * Proofs.extend s.1 (j+1) - s.1[0] * Proofs.extend s.2.1 (j+1) := by
-  intro s hl
-  have hi (steps : ℕ) : Proofs.Inv (algebraMap A (FractionRing A))
-      (initial p p.natDegree 0) (initial p p.natDegree 1) steps
-      ((List.range steps).foldl (fun s _ => Proofs.step s)
-        (Proofs.start (initial p p.natDegree 0) (initial p p.natDegree 1))) := by
-    induction steps with
-    | zero => exact Or.inl (Proofs.initial_regular _ _ _)
-    | succ steps ih =>
-      simpa only [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
-        using ih.advance _ (IsFractionRing.injective A (FractionRing A))
-  rcases hi k.val with h | ⟨hz, _⟩
-  · exact ⟨h.divisor_ne, h.divides _ (IsFractionRing.injective A (FractionRing A)) hl⟩
-  · exact (hl hz).elim
-
-open Polynomial in
-/-- The generated inequalities hold exactly when the leading coefficient survives
-specialization and the resulting real polynomial is Hurwitz stable. -/
+/-- The inequalities hold for the parameter values `f` exactly when the leading coefficient is
+nonzero there and the polynomial is stable. -/
 theorem run_correct (p : DensePoly A) (f : A →+* ℝ) :
     (run p).Holds f ↔ f p.leadingCoeff ≠ 0 ∧ HurwitzStable ((toPolynomial p).map f) := by
+  have hfirst : (Proofs.firstRow p).coeff 0 = p.leadingCoeff * p.leadingCoeff := by
+    simp [coeff_row, coeff_natDegree_eq]
+  have hcolumn : (run p).Holds f ↔ 0 < f (p.leadingCoeff * p.leadingCoeff) ∧
+      ∀ j < p.natDegree,
+        0 < f (Proofs.minor (Proofs.firstRow p).coeff (Proofs.secondRow p).coeff j) := by
+    by_cases hn : p.natDegree = 0
+    · have he : (run p).positive = [p.leadingCoeff * p.leadingCoeff] := by
+        rw [← hfirst]
+        simp [run, hn, Result.positive, coeff_row]
+      simp [Result.Holds, he, hn]
+    · rcases Proofs.run_column p (by omega) with h | ⟨h, j, hj, hz⟩
+      · simp [Result.Holds, h, hfirst]
+      · constructor
+        · intro hh
+          simpa using hh 0 h
+        · intro hh
+          simpa [hz] using hh.2 j hj
+  rw [hcolumn]
   by_cases hl : f p.leadingCoeff = 0
-  · simp [run_certificate_iff, map_mul, hl]
-  rw [and_iff_right hl]
-  have hd : ((toPolynomial p).map f).natDegree = p.natDegree := by
-    rw [natDegree_map_of_leadingCoeff_ne_zero f (by rwa [leadingCoeff_toPolynomial]),
-      natDegree_toPolynomial]
-  let q := C p.leadingCoeff * toPolynomial p
-  have hqd : (q.map f).natDegree = p.natDegree := by
-    simpa only [q, Polynomial.map_mul, Polynomial.map_C, natDegree_C_mul hl] using hd
-  have hql : 0 < (q.map f).coeff p.natDegree := by
-    simp only [q, Polynomial.map_mul, Polynomial.map_C, coeff_C_mul, coeff_map,
-      coeff_toPolynomial, coeff_natDegree_eq]
-    exact mul_self_pos.mpr hl
-  have hscale : HurwitzStable (C (f p.leadingCoeff) * (toPolynomial p).map f) ↔
-      HurwitzStable ((toPolynomial p).map f) := by
-    simp only [HurwitzStable, Polynomial.map_mul, Polynomial.map_C, eval_mul, eval_C,
-      mul_eq_zero, Complex.ofRealHom_eq_coe, Complex.ofReal_eq_zero, hl, false_or]
-  rw [← hscale]
-  rw [show C (f p.leadingCoeff) * (toPolynomial p).map f = q.map f by simp [q]]
-  rw [hurwitzStable_iff_minors _ p.natDegree hqd hql]
-  rw [run_certificate_iff]
+  · simp [hl]
   have hsquare : 0 < f (p.leadingCoeff * p.leadingCoeff) := by
     simpa only [map_mul] using mul_self_pos.mpr hl
-  rw [and_iff_right hsquare]
-  have hminor (k : ℕ) :
-      Proofs.minor (initial p p.natDegree 0) (initial p p.natDegree 1) k =
-        hurwitzMinor q p.natDegree (k+1) := by
-    have hext (parity j : ℕ) : Proofs.extend (initial p p.natDegree parity) j =
-        if 2*j+parity ≤ p.natDegree then
-          p.coeff p.natDegree * p.coeff (p.natDegree-(2*j+parity)) else 0 := by
-      change (if h : j < p.natDegree/2+1 then (initial p p.natDegree parity)[j] else 0) = _
-      by_cases hj : j < p.natDegree/2+1
-      · simp only [dite_eq_left hj, initial, Vector.getElem_ofFn]
-      · have hh : ¬ 2*j+parity ≤ p.natDegree := by omega
-        simp only [dite_eq_right hj, ite_eq_right hh]
-    unfold Proofs.minor hurwitzMinor
-    congr 2 <;> funext j <;> simp only [hext, q, coeff_C_mul,
-      coeff_toPolynomial, coeff_natDegree_eq, Nat.add_zero]
-  simp_rw [hminor, hurwitzMinor_map]
+  rw [and_iff_right hl, and_iff_right hsquare]
+  let q := Polynomial.C p.leadingCoeff * toPolynomial p
+  have hq : q.map f = Polynomial.C (f p.leadingCoeff) * (toPolynomial p).map f := by simp [q]
+  have hqd : (q.map f).natDegree = p.natDegree := by
+    rw [hq, Polynomial.natDegree_C_mul hl, Polynomial.natDegree_map_of_leadingCoeff_ne_zero f
+      (by rwa [leadingCoeff_toPolynomial]), natDegree_toPolynomial]
+  have hql : 0 < (q.map f).coeff p.natDegree := by
+    simpa [q, coeff_toPolynomial, coeff_natDegree_eq] using hsquare
+  have hscale : HurwitzStable (q.map f) ↔ HurwitzStable ((toPolynomial p).map f) := by
+    simp [hq, HurwitzStable, hl]
+  rw [← hscale, hurwitzStable_iff_minors _ p.natDegree hqd hql]
+  simp_rw [hurwitzMinor_map]
   constructor
   · intro h k hk hkn
     obtain ⟨j, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : k ≠ 0)
-    exact h j (by omega)
+    have := h j (by omega)
+    rwa [Proofs.minor_eq p (by omega)] at this
   · intro h k hk
+    rw [Proofs.minor_eq p (by omega)]
     exact h (k+1) (by omega) (by omega)
+
+/-- As long as no pivot is zero, the divisor is nonzero and divides each numerator in the
+coefficient ring. -/
+theorem run_exact_division (p : DensePoly A) (k : ℕ) (hk : k < p.natDegree)
+    (hl : ∀ i ≤ k, (Proofs.loop p i).2.1.coeff 0 ≠ 0) :
+    let (upper, lower, divisor, _) := Proofs.loop p k
+    divisor ≠ 0 ∧ ∀ j,
+      divisor ∣ lower.coeff 0 * upper.coeff (j+1) - upper.coeff 0 * lower.coeff (j+1) := by
+  have hf := IsFractionRing.injective A (FractionRing A)
+  have h (i : ℕ) (hi : i ≤ k) : ∃ rows, Proofs.Regular (algebraMap A (FractionRing A))
+      (Proofs.firstRow p).coeff (Proofs.secondRow p).coeff ((Proofs.firstRow p).coeff 0)
+      p.natDegree i (Proofs.loop p i).1 (Proofs.loop p i).2.1 rows (Proofs.loop p i).2.2.1
+      (Proofs.loop p i).2.2.2 := by
+    induction i with
+    | zero => exact ⟨_, Proofs.start p (by omega)⟩
+    | succ i ih =>
+      obtain ⟨rows, h⟩ := ih (by omega)
+      exact ⟨_, h.step hf (by omega) (hl i (by omega))⟩
+  obtain ⟨rows, h⟩ := h k le_rfl
+  exact ⟨h.divisor_ne, h.divides hf (hl k le_rfl)⟩
 
 end RouthHurwitz.Parametric

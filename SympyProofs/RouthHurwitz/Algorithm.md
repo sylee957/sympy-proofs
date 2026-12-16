@@ -27,22 +27,19 @@ $$
 p(s)=a_n s^n+a_{n-1}s^{n-1}+\cdots+a_0,\qquad a_n\ne0.
 $$
 
-The numeric and parametric implementations use `n = p.natDegree` and row width
+The numeric and parametric algorithms store a row as a `DensePoly`. The row of a part of degree $d$ is `row d entry` in [`Table/Row.lean`](Table/Row.lean), and its entry $j$ is the coefficient of $s^{d-2j}$ for $2j\le d$. The function `coeff` is defined at every index and is zero past the end, so reading an entry needs no bounds proof. Trailing zeros are not stored.
 
-$$
-W=\left\lfloor\frac n2\right\rfloor+1.
-$$
-
-The zero polynomial also has `natDegree = 0` in Lean and is handled explicitly. In those interfaces, rows are fixed-length, array-backed `Vector` values. The direct complex table instead stores each row as `Polynomial ℂ`. The code uses proved bounds for direct indexing. Initial coefficient reads beyond the declared degree are explicitly padded with zero.
+The zero polynomial has `natDegree = 0` in Lean. The complex tables use fixed-width coefficient vectors, padded with zeros.
 
 Pseudocode conventions:
 
 - `range(a, b)` excludes `b`; `range(b)` means `range(0, b)`.
 - `indicator(P)` is `1` when `P` holds and `0` otherwise.
-- Natural-number subtraction is truncated at zero. Subscripts of `coefficient` are used only after their bounds checks.
+- Natural-number subtraction is truncated at zero.
+- `row(d, entry)` is the row with entries `entry(j)` for `2*j <= d`. Reading a row past its end gives zero.
 - `append` preserves the order of generated rows.
 - `/` denotes the coefficient ring's exact-quotient operation in the numeric and parametric algorithms, and field division in the complex table.
-- Assignments follow the displayed order. `oldLowerPivot` refers to the pivot before replacing the current row pair.
+- Assignments follow the displayed order.
 
 For a nonzero polynomial, let
 
@@ -75,35 +72,22 @@ $$
 
 Source: [`Exact.repair`](Algorithms/Exact/Basic.lean). The numeric algorithm uses this repair. The parametric algorithm does not.
 
-`previous` and `raw` have length `W`; `d` is the degree represented by `previous`; `w` is the active prefix length of `raw`. The Lean parameter types enforce `W > 0` and `0 <= w <= W`.
+`raw` is the row below `upper`, and `d` is the degree represented by `upper`.
 
 ```text
-REPAIR(previous, raw, d, w):
-    k = 0
-    while k < w and raw[k] == 0:
-        k = k + 1
-
-    if k == w:
-        row = zeros(W)
-        for j in range(W):
-            row[j] = previous[j] * max(d - 2*j, 0)
-        return (row, false)
-
-    if raw[0] != 0:
-        return (raw, true)
-
-    row = zeros(W)
-    for j in range(W):
-        row[j] = raw[j]
-        if j + k < w:
-            row[j] = row[j] + (-1)^k * raw[j + k]
-    return (row, true)
+REPAIR(d, upper, raw):
+    if raw == 0:
+        return row(d - 1, j -> upper[j] * (d - 2*j))
+    if raw[0] == 0:
+        k = index of the first nonzero entry of raw
+        return row(d - 1, j -> raw[j] + (-1)^k * raw[j + k])
+    return raw
 ```
 
 There are two exceptional cases:
 
 1. **Zero pivot, nonzero row:** if the first nonzero entry is at index $k$, add a signed shift so that the new pivot is $(-1)^k\mathrm{raw}[k]\ne0$.
-2. **Entirely zero active row:** replace it by the coefficients of the derivative of the polynomial represented by `previous`. This sets the degeneracy flag.
+2. **Entirely zero row:** replace it by the coefficients of the derivative of the polynomial represented by `upper`. The main loop then sets the degeneracy flag.
 
 These are exact algebraic repairs. No infinitesimal symbol or floating-point perturbation is used. Their root-count effects are proved in [`Table/RootCount.lean`](Table/RootCount.lean); imaginary-axis multiplicity identities are proved in [`Table/Repairs.lean`](Table/Repairs.lean).
 
@@ -128,54 +112,34 @@ The embedding is used by the proof, not by the runner. Mathlib provides both cla
 ### Pseudocode
 
 ```text
+ELIMINATE(d, upper, lower, divisor):
+    sign = -1 if lower[0] < 0 else 1
+    return row(d - 2, j ->
+        sign * (lower[0] * upper[j + 1] - upper[0] * lower[j + 1]) / divisor)
+
 FF(p):
     n = natDegree(p)
-    W = n // 2 + 1
-    upper = zeros(W)
-    for j in range(W):
-        if 2*j <= n:
-            upper[j] = coefficient(p, n - 2*j)
-
-    if n == 0:
-        return Result(
-            rows = [upper],
-            signChanges = 0,
-            degenerate = (coefficient(p, 0) == 0))
-
-    raw = zeros(W)
-    for j in range(W):
-        if 2*j + 1 <= n:
-            raw[j] = coefficient(p, n - (2*j + 1))
-    (lower, valid) = REPAIR(upper, raw, n, W)
-    rows = [upper, lower]
-    count = indicator(upper[0] * lower[0] < 0)
-    degenerate = not valid
+    upper = row(n, j -> coefficient(p, n - 2*j))
+    raw = row(n - 1, j -> coefficient(p, n - 1 - 2*j))
+    rows = [upper]
+    count = 0
+    degenerate = (p == 0)
     divisor = 1
     nextDivisor = 1
 
-    for i in range(2, n + 1):
-        w = W - i // 2
-        oldLowerPivot = lower[0]
-        pivotSign = -1 if oldLowerPivot < 0 else 1
-        raw = zeros(W)
-        for j in range(w):
-            numerator = pivotSign * (
-                lower[0] * upper[j + 1] - upper[0] * lower[j + 1])
-            raw[j] = numerator / divisor
-        (row, valid) = REPAIR(lower, raw, n + 1 - i, w)
-
+    for k in range(n):
+        d = n - k
+        lower = REPAIR(d, upper, raw)
+        rows.append(lower)
+        count = count + indicator(upper[0] * lower[0] < 0)
+        degenerate = degenerate or raw == 0
         if raw[0] == 0:
             divisor = 1
             nextDivisor = 1
-        else:
-            divisor = nextDivisor
-            nextDivisor = abs(oldLowerPivot)
-
-        rows.append(row)
-        count = count + indicator(oldLowerPivot * row[0] < 0)
-        degenerate = degenerate or not valid
+        raw = ELIMINATE(d, upper, lower, divisor)
+        divisor = nextDivisor
+        nextDivisor = abs(lower[0])
         upper = lower
-        lower = row
 
     return Result(rows = rows, signChanges = count, degenerate = degenerate)
 
@@ -183,7 +147,7 @@ ACCEPTS(result):
     return not result.degenerate and result.signChanges == 0
 ```
 
-The counter and degeneracy flag are accumulated while producing rows. No final traversal computes acceptance or the root count.
+Each pass repairs the row below `upper`, counts a sign change, and eliminates. A polynomial of degree zero needs no pass. The last elimination gives the zero row.
 
 The divisor registers are delayed: within a segment without repairs, the successive divisors start with $1,1$, followed by previous pivot magnitudes. Either repair resets both registers. Every division that the runner performs is proved exact; no GCD reduction is needed.
 
@@ -211,7 +175,7 @@ $$
 d\ne0,\qquad d\mid N,\qquad N=dq\text{ for some }q\in A.
 $$
 
-This includes steps surrounding both kinds of repair. The full-run statements are [`Exact.run_exact_division` and `Exact.run_divisor_dvd_numerator`](Algorithms/Exact/Integrality.lean); [`Algorithms/Exact/Correctness.lean`](Algorithms/Exact/Correctness.lean) applies them to the coefficient-domain runner. [`Exact.run_preserves_ring`](Algorithms/Exact/Integrality.lean) states that the field-model rows remain in the image of the coefficient ring when the input coefficients do.
+This includes steps surrounding both kinds of repair. The statement is [`Exact.run_exact_division`](Algorithms/Exact/Correctness.lean). One loop invariant, in [`Algorithms/Exact/Invariant.lean`](Algorithms/Exact/Invariant.lean), gives it together with the root count: the rows are positive multiples of the real Routh rows, and they are Hurwitz minors times earlier pivots.
 
 ## 2. Parametric fraction-free stability certificate
 
@@ -221,10 +185,7 @@ Here $p\in A[s]$ and $A$ is an integral domain with decidable equality and exact
 
 A specialization is any ring homomorphism $f:A\to\mathbb R$. It need not be injective: a nonzero parameter expression may specialize to zero. Write $p_f$ for coefficientwise specialization.
 
-The result has named fields:
-
-- `rows`: the generated fixed-width symbolic rows;
-- `positive`: the expressions required to be strictly positive after specialization.
+The result holds the symbolic `rows`. Its `positive` list is the first column of the table: the expressions required to be strictly positive after specialization.
 
 [`Parametric.Result.Holds`](Algorithms/Parametric/Basic.lean) interprets the result as
 
@@ -239,41 +200,29 @@ $$
 PARAMETRIC(p):
     n = natDegree(p)
     a = leadingCoefficient(p)
-    W = n // 2 + 1
-    if n == 0:
-        return Result(rows = [[a*a]], positive = [a*a])
-
-    upper = zeros(W)
-    lower = zeros(W)
-    for j in range(W):
-        if 2*j <= n:
-            upper[j] = a * coefficient(p, n - 2*j)
-        if 2*j + 1 <= n:
-            lower[j] = a * coefficient(p, n - (2*j + 1))
-
-    pivots = [lower[0]]
-    rows = [upper, lower]
+    upper = row(n, j -> a * coefficient(p, n - 2*j))
+    lower = row(n - 1, j -> a * coefficient(p, n - 1 - 2*j))
+    rows = [upper]
     divisor = 1
     nextDivisor = 1
-    for _ in range(n - 1):
-        if lower[0] != 0:
-            row = zeros(W)
-            for j in range(W - 1):
-                row[j] = (lower[0] * upper[j + 1]
-                          - upper[0] * lower[j + 1]) / divisor
-            divisor = nextDivisor
-            nextDivisor = lower[0]
-            pivots.append(row[0])
-            rows.append(row)
-            upper = lower
-            lower = row
 
-    return Result(rows = rows, positive = [a*a] + pivots)
+    for k in range(n):
+        rows.append(lower)
+        if lower[0] == 0:
+            break
+        next = row(n - k - 2, j ->
+            (lower[0] * upper[j + 1] - upper[0] * lower[j + 1]) / divisor)
+        divisor = nextDivisor
+        nextDivisor = lower[0]
+        upper = lower
+        lower = next
+
+    return Result(rows = rows)       # positive = first entries of rows
 ```
 
-This is a single pass at the input's declared degree. It uses signed divisors and no repairs or absolute values. When a symbolic pivot becomes zero, it remains in the certificate and subsequent iterations do no arithmetic. The positivity condition then fails at every specialization.
+This is a single pass at the input's declared degree. It uses signed divisors and no repairs or absolute values. The table ends at the first zero pivot. That zero is in the first column, so the positivity condition fails at every specialization.
 
-The initial rows belong to $q=a_np$, whose specialized leading coefficient is $f(a_n)^2$. This permits either sign of $f(a_n)$ without a symbolic sign decision. [`Parametric.run_positive_eq_firstColumn`](Algorithms/Parametric/Correctness.lean) proves that `positive` is exactly the first column of `rows`; the list is accumulated during execution.
+The initial rows belong to $q=a_np$, whose specialized leading coefficient is $f(a_n)^2$. This permits either sign of $f(a_n)$ without a symbolic sign decision.
 
 ### Correctness statement
 
@@ -306,9 +255,7 @@ The interface returns a condition, not a Boolean stability decision or a numeric
 
 ### Supporting theorem statements
 
-[`Parametric.run_exact_division`](Algorithms/Parametric/Correctness.lean) states that at every taken loop branch the divisor is nonzero and divides each elimination numerator in $A$. It requires no ordering or real specialization.
-
-[`Parametric.run_positive_eq_firstColumn`](Algorithms/Parametric/Correctness.lean) states that the returned `positive` list is exactly the first column of the returned `rows`.
+[`Parametric.run_exact_division`](Algorithms/Parametric/Correctness.lean) states that, as long as no pivot is zero, the divisor is nonzero and divides each elimination numerator in $A$. It requires no ordering or real specialization.
 
 For a degree-$n$ polynomial $q(s)=\sum_{i=0}^n b_i s^i$, put $b_i=0$ outside $0\le i\le n$. Define the Hurwitz matrix and its leading minors by
 
@@ -577,10 +524,10 @@ $$
 
 The real modules have this layout:
 
-- `Algorithms/Exact/`: the numeric algorithm in `Basic.lean`, its main theorems in `Correctness.lean`, and the proofs they need.
-- `Algorithms/Parametric/`: the parametric algorithm in `Basic.lean` and its theorems in `Correctness.lean`.
+- `Algorithms/Exact/`: the numeric algorithm in `Basic.lean`, its main theorems in `Correctness.lean`, and the loop invariant they follow from.
+- `Algorithms/Parametric/`: the parametric algorithm in `Basic.lean`, its theorems in `Correctness.lean`, and its loop invariant.
 - `Coefficients/`: exact division and real interpretations of coefficient rings.
-- `Table/`: the mathematics of rows and repairs, with the loop invariant.
+- `Table/`: the rows that the algorithms compute with (`Row.lean`), and the mathematics of rows and repairs.
 - `Minors/`: Hurwitz minors, exact divisibility, and the determinant criterion for stability.
 - `Roots/`: root counts, reflection, and continuity of roots.
 

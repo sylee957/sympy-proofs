@@ -1,17 +1,7 @@
-import SympyProofs.RouthHurwitz.Table.Basic
+import Mathlib.Tactic
 
-/-! Index bounds shared by the executable table loops and their proofs. -/
-namespace RouthHurwitz.Table
-
-namespace Bounds
-
-theorem width_pos (n : ℕ) : 0 < width n := by simp [width]
-theorem activeWidth_le (n i : ℕ) : activeWidth n i ≤ width n := Nat.sub_le _ _
-theorem next_index_lt (n k j : ℕ) (h : j < activeWidth n (k + 2)) :
-    j + 1 < width n := by
-  dsimp [activeWidth] at h
-  have : 0 < (k + 2) / 2 := by omega
-  omega
+/-! The index of a `for` loop over a range. -/
+namespace RouthHurwitz.Table.Bounds
 
 /-- Identify the current index from the processed prefix of a range loop. -/
 theorem range_split {n k : ℕ} {pref suff : List ℕ}
@@ -24,6 +14,4 @@ theorem range_split {n k : ℕ} {pref suff : List ℕ}
     simpa [List.getElem?_range hi, List.getElem?_append_right] using he.symm
   exact ⟨hk, hk ▸ hi⟩
 
-end Bounds
-
-end RouthHurwitz.Table
+end RouthHurwitz.Table.Bounds

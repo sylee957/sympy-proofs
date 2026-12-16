@@ -238,33 +238,16 @@ theorem elimination_rightCount (P Q : ℂ[X]) (σ : ℂ) (hσ : σ ≠ 0)
     rightCount_reflect E (m + 1) (by omega)] at hh
   exact hh
 
-/-- One complete computed elimination-and-repair step counts the pivot sign
-change, including both exceptional repair branches. -/
-theorem eliminationRepair_rightCount (d w : ℕ) (upper lower : Row ℝ)
-    (hu0 : upper 0 ≠ 0) (hv0 : lower 0 ≠ 0) (hw : d / 2 < w)
-    (hu : ∀ j, d + 2 < 2 * j → upper j = 0)
-    (hv : ∀ j, d + 1 < 2 * j → lower j = 0) :
-    let raw := boundedNextRow w upper lower
+/-- Elimination of a row pair counts the pivot sign change. -/
+theorem nextRow_rightCount (d : ℕ) (upper lower : Row ℝ)
+    (hu0 : upper 0 ≠ 0) (hv0 : lower 0 ≠ 0) (hv : ∀ j, d + 1 < 2 * j → lower j = 0) :
     rightCount ((encodeRow (d + 2) upper + encodeRow (d + 1) lower).map Complex.ofRealHom) =
-      rightCount ((encodeRow (d + 1) lower + encodeRow d (repairRow (d + 1) w lower raw)).map
+      rightCount ((encodeRow (d + 1) lower + encodeRow d (nextRow upper lower)).map
         Complex.ofRealHom) + if upper 0 / lower 0 < 0 then 1 else 0 := by
-  dsimp only
-  let raw := boundedNextRow w upper lower
-  have hr : ∀ j, d < 2 * j → raw j = 0 := by
-    intro j hj
-    dsimp [raw, boundedNextRow]
-    split
-    · exact nextRow_zero upper lower j (hu (j + 1) (by omega)) (hv (j + 1) (by omega))
-    · rfl
   have hrec := encodeRow_recurrence d upper lower hv0 hv
-  have he : encodeRow d (nextRow upper lower) = encodeRow d raw := by
-    apply encodeRow_congr
-    intro j hj
-    simp [raw, boundedNextRow, show j < w by omega]
-  rw [he] at hrec
   let U := (encodeRow (d + 2) upper).map Complex.ofRealHom
   let V := (encodeRow (d + 1) lower).map Complex.ofRealHom
-  let W := (encodeRow d raw).map Complex.ofRealHom
+  let W := (encodeRow d (nextRow upper lower)).map Complex.ofRealHom
   let c := upper 0 / lower 0
   have hU : axisReflect U = C ((-1 : ℂ) ^ (d + 2)) * U := encodeRow_axisReflect _ _
   have hV : axisReflect V = -(C ((-1 : ℂ) ^ (d + 2)) * V) := by
@@ -275,12 +258,11 @@ theorem eliminationRepair_rightCount (d w : ℕ) (upper lower : Row ℝ)
     simpa [U, V, W, c] using congrArg (Polynomial.map Complex.ofRealHom) hrec
   have hrem : U - C (c : ℂ) * X * V = W := by rw [hrec']; ring
   have hVd : V.natDegree = d + 1 := by simpa [V] using encodeRow_natDegree (d + 1) lower hv0
-  have hWd : W.natDegree ≤ d := by simpa [W] using encodeRow_natDegree_le d raw
+  have hWd : W.natDegree ≤ d := by
+    simpa [W] using encodeRow_natDegree_le d (nextRow upper lower)
   have h := elimination_rightCount U V _ (pow_ne_zero _ (by norm_num)) hU hV c
     (div_ne_zero hu0 hv0) (d + 1) hVd (by rw [hrem]; omega)
   rw [hrem, add_comm W V] at h
-  have hh := repairRow_rightCount d w lower raw hv0 hw hr
-  simp only [Polynomial.map_add] at hh ⊢
-  exact h.trans (congrArg (fun k => k + if c < 0 then 1 else 0) hh.symm)
+  simpa only [Polynomial.map_add] using h
 
 end RouthHurwitz

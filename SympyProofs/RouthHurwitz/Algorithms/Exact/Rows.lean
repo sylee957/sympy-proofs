@@ -1,116 +1,100 @@
 import SympyProofs.RouthHurwitz.Algorithms.Exact.Basic
+import SympyProofs.RouthHurwitz.Coefficients.Domain
 import SympyProofs.RouthHurwitz.Table.Polynomial
 
-/-! Finite-row interpretation and the local repair correspondence. -/
-namespace RouthHurwitz.Exact
+/-! The real values of repaired and eliminated rows. -/
+namespace RouthHurwitz.Exact.Proofs
+open Hex
 
-variable {K : Type*} [Field K]
-
-open Table.Bounds
-
-/-- Proof-only zero extension connecting finite rows to the mathematical specification.
-The executable algorithm uses bounded vector indexing instead. -/
-def rowFunction {W : ℕ} (row : Vector K W) (j : ℕ) : K :=
-  if h : j < W then row[j] else 0
-
-/-- Sample a mathematical row at its fixed finite width. -/
-def tabulate (W : ℕ) (f : ℕ → K) : Vector K W := Vector.ofFn (fun j => f j)
-
-theorem rowFunction_tabulate (W : ℕ) (f : ℕ → K) (h : ∀ j, W ≤ j → f j = 0) :
-    rowFunction (tabulate W f) = f := by
-  funext j
-  unfold rowFunction
-  split_ifs with hj
-  · simp [tabulate]
-  · exact (h j (by omega)).symm
-
-/-- The first two rows of a Mathlib polynomial, used by the proofs. -/
-def initial (p : Polynomial K) (parity : ℕ) : Vector K (width p.natDegree) :=
-  initialCoefficients p.natDegree p.coeff parity
-
-private theorem initial_eq (p : Polynomial K) (parity : ℕ) :
-    initial p parity = tabulate (width p.natDegree) (initialRow p.natDegree (descendingCoefficients p) parity) := by
-  rfl
-
-theorem rowFunction_initial (p : Polynomial K) (parity : ℕ) :
-    rowFunction (initial p parity) = initialRow p.natDegree (descendingCoefficients p) parity := by
-  rw [initial_eq]
-  apply rowFunction_tabulate
-  intro j hj
-  have hh : ¬ 2 * j + parity ≤ p.natDegree := by dsimp [width] at hj; omega
-  simp [initialRow, hh]
-
-/-- Zero extension recovers a degree-padded mathematical row. -/
-theorem rowFunction_tabulate_degree (n d : ℕ) (u : Row K) (hd : d ≤ n)
-    (hu : ∀ j, d < 2*j → u j = 0) :
-    rowFunction (tabulate (width n) u) = u := by
-  apply rowFunction_tabulate
-  intro j hj
-  apply hu
-  dsimp [width] at hj
-  omega
+/-- The real values of a row, under a coefficient map. -/
+def val {A : Type*} [CommRing A] [DecidableEq A] (f : A →+* ℝ) (u : DensePoly A) : Row ℝ :=
+  fun j => f (u.coeff j)
 
 section Repair
-variable [DecidableEq K]
+variable {A : Type*} [CommRing A] [DecidableEq A] {f : A →+* ℝ}
 
-private theorem scan_found {W : ℕ} (w : Fin (W + 1)) (raw : Vector K W)
-    (h : (nonzeroIndices w (rowFunction raw)).Nonempty) :
-    scan w raw = firstNonzero w (rowFunction raw) := by
-  have hk := firstNonzero_spec w (rowFunction raw) h
-  apply (List.findIdx_eq (by simpa using hk.1)).mpr
+theorem nonempty_iff (hf : Function.Injective f) {w : ℕ} {r : DensePoly A}
+    (hr : ∀ j, w ≤ j → r.coeff j = 0) : (nonzeroIndices w (val f r)).Nonempty ↔ r ≠ 0 := by
   constructor
-  · simpa [rowFunction, show firstNonzero w (rowFunction raw) < W by omega] using hk.2
-  · intro j hj
-    have hz := before_firstNonzero w (rowFunction raw) h j hj
-    simpa [rowFunction, show j < W by omega] using hz
+  · rintro ⟨j, hj⟩ rfl
+    simp [nonzeroIndices, val] at hj
+  · intro h
+    by_contra hn
+    apply h
+    apply DensePoly.ext_coeff
+    intro j
+    rw [DensePoly.coeff_zero]
+    by_cases hj : j < w
+    · by_contra hh
+      exact hn ⟨j, by simpa [nonzeroIndices, val, hj, map_eq_zero_iff f hf] using hh⟩
+    · exact hr j (by omega)
 
-private theorem scan_missing {W : ℕ} (w : Fin (W + 1)) (raw : Vector K W)
-    (h : ¬ (nonzeroIndices w (rowFunction raw)).Nonempty) : scan w raw = w.val := by
-  have hh : ∀ j ∈ List.finRange w.val, decide (raw[j.val]'(by omega) ≠ 0) = false := by
-    intro j hj
-    have hz : raw[j.val]'(by omega) = 0 := by
-      by_contra hn
-      apply h
-      exact ⟨j.val, by simp [nonzeroIndices, rowFunction, j.isLt,
-        show j.val < W by omega, hn]⟩
-    simp [hz]
-  simpa [scan] using List.findIdx_eq_length.mpr hh
+private theorem findIdx_eq (hf : Function.Injective f) {w : ℕ} {r : DensePoly A}
+    (hn : (nonzeroIndices w (val f r)).Nonempty) :
+    ((List.range r.size).findIdx fun j => decide (r.coeff j ≠ 0)) = firstNonzero w (val f r) := by
+  have h := firstNonzero_spec w (val f r) hn
+  have h0 : r.coeff (firstNonzero w (val f r)) ≠ 0 := fun hz => h.2 (by simp [val, hz])
+  have hs : firstNonzero w (val f r) < r.size := by
+    by_contra hh
+    exact h0 (DensePoly.coeff_eq_zero_of_size_le r (by omega))
+  apply (List.findIdx_eq (by simpa using hs)).mpr
+  refine ⟨by simpa using h0, fun j hj => ?_⟩
+  have hz := before_firstNonzero w (val f r) hn j hj
+  simpa [val, map_eq_zero_iff f hf] using hz
 
-theorem repair_eq {W : ℕ} (d : ℕ) (w : Fin (W + 2)) (previous raw : Vector K (W + 1)) :
-    repair d w previous raw =
-      (tabulate (W + 1) (repairRow d w (rowFunction previous) (rowFunction raw)),
-       decide (nonzeroIndices w (rowFunction raw)).Nonempty) := by
-  by_cases hn : (nonzeroIndices w (rowFunction raw)).Nonempty
-  · have hk := firstNonzero_spec w (rowFunction raw) hn
-    by_cases hz : raw[0] = 0
-    · simp only [repair, scan_found w raw hn, ite_eq_left hk.1, Id.run_pure,
-        repairRow, ite_eq_left hn, rowFunction, dite_eq_left (Nat.zero_lt_succ W), ite_eq_left hz, decide_eq_true hn, Prod.mk.injEq,
-        and_true]
-      apply Vector.ext
-      intro j hj
-      simp [tabulate, shiftRow, rowFunction]
-      split_ifs <;> simp_all
-      all_goals omega
-    · simp only [repair, scan_found w raw hn, ite_eq_left hk.1, Id.run_pure,
-        repairRow, ite_eq_left hn, rowFunction, dite_eq_left (Nat.zero_lt_succ W), ite_eq_right hz, decide_eq_true hn, Prod.mk.injEq,
-        and_true]
-      apply Vector.ext
-      intro j hj
-      simp only [tabulate, Vector.getElem_ofFn, rowFunction, dite_eq_left hj]
-  · simp only [repair, scan_missing w raw hn, lt_self_iff_false, ite_false, Id.run_pure,
-      repairRow, ite_eq_right hn, decide_eq_false hn, Prod.mk.injEq, and_true]
-    apply Vector.ext
-    intro j hj
-    simp only [tabulate, Vector.getElem_ofFn, derivativeRow, rowFunction, dite_eq_left hj]
-
-/-- Zero extension of a repaired finite row agrees with the mathematical repair. -/
-theorem repair_function (n d : ℕ) (w : Fin (width n + 1))
-    (upper raw : Vector K (width n)) (hd : d-1 ≤ n)
-    (hr : ∀ j, d-1 < 2*j → rowFunction raw j = 0) :
-    rowFunction (repair d w upper raw).1 = repairRow d w (rowFunction upper) (rowFunction raw) := by
-  rw [repair_eq]
-  exact rowFunction_tabulate_degree n (d-1) _ hd (repairRow_support d w _ _ hr)
+/-- The executable repair computes the mathematical one. -/
+theorem val_repair (hf : Function.Injective f) (d : ℕ) (u r : DensePoly A)
+    (hr : ∀ j, d < 2*j → r.coeff j = 0) :
+    val f (repair (d+1) u r) = repairRow (d+1) (d/2+1) (val f u) (val f r) := by
+  have hn := nonempty_iff hf (w := d/2+1) (r := r) fun j hj => hr j (by omega)
+  funext j
+  by_cases hz : r = 0
+  · rw [repair, ite_eq_left hz, repairRow, ite_eq_right (fun h => hn.mp h hz)]
+    simp only [val, coeff_row, Nat.add_sub_cancel, derivativeRow]
+    split_ifs with hj
+    · simp
+    · simp [show d + 1 - 2*j = 0 by omega]
+  · have hn' := hn.mpr hz
+    rw [repair, ite_eq_right hz, repairRow, ite_eq_left hn']
+    by_cases h0 : r.coeff 0 = 0
+    · rw [ite_eq_left h0, ite_eq_left (show val f r 0 = 0 by simp [val, h0])]
+      simp only [val, coeff_row, Nat.add_sub_cancel, shiftRow]
+      rw [findIdx_eq hf hn']
+      change f _ = if j + firstNonzero (d/2+1) (val f r) < d/2+1 then _ else _
+      split_ifs with hj hk hk
+      · simp
+      · simp [hr (j + firstNonzero (d/2+1) (val f r)) (by omega)]
+      · omega
+      · simp [hr j (by omega)]
+    · rw [ite_eq_right h0, ite_eq_right (by simpa [val, map_eq_zero_iff f hf] using h0)]
 
 end Repair
 
-end RouthHurwitz.Exact
+section Scale
+
+private theorem nonzeroIndices_scale (w : ℕ) (b : ℝ) (hb : b ≠ 0) (r : Row ℝ) :
+    nonzeroIndices w (fun j => b * r j) = nonzeroIndices w r := by
+  simp [nonzeroIndices, hb]
+
+/-- Repairs commute with positive scaling of the two rows. -/
+theorem repairRow_scale (d w : ℕ) (a b : ℝ) (ha : 0 < a) (hb : 0 < b) (u r : Row ℝ) :
+    ∃ c : ℝ, 0 < c ∧ repairRow d w (fun j => a * u j) (fun j => b * r j) =
+      fun j => c * repairRow d w u r j := by
+  simp only [repairRow, firstNonzero, nonzeroIndices_scale w b (ne_of_gt hb),
+    mul_eq_zero, ne_of_gt hb, false_or]
+  split_ifs
+  · refine ⟨b, hb, funext fun j => ?_⟩
+    simp only [shiftRow]
+    split_ifs <;> ring
+  · exact ⟨b, hb, rfl⟩
+  · refine ⟨a, ha, funext fun j => ?_⟩
+    simp only [derivativeRow]
+    ring
+
+theorem nonempty_scale (w : ℕ) (b : ℝ) (hb : 0 < b) (r : Row ℝ) :
+    (nonzeroIndices w (fun j => b * r j)).Nonempty ↔ (nonzeroIndices w r).Nonempty := by
+  rw [nonzeroIndices_scale w b (ne_of_gt hb)]
+
+end Scale
+
+end RouthHurwitz.Exact.Proofs

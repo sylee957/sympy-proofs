@@ -401,38 +401,18 @@ theorem elimination_axis_rootMultiplicity (p q : ℂ[X]) (σ : ℂ) (hσ : σ �
     exact (elimination_axis_power_dvd_iff p q σ hσ hp hq η z hz _).mpr
       (pow_rootMultiplicity_dvd _ z)
 
-/-- One complete elimination-and-repair step, including exceptional rows,
-tracks imaginary-axis multiplicities without a regular-table hypothesis. -/
-theorem eliminationRepair_axis_rootMultiplicity (d w : ℕ) (upper lower : Row ℝ)
-    (hu0 : upper 0 ≠ 0) (hv0 : lower 0 ≠ 0) (hw : d / 2 < w)
-    (hu : ∀ j, d + 2 < 2 * j → upper j = 0)
+/-- Elimination of a row pair preserves every imaginary-axis multiplicity. -/
+theorem nextRow_axis_rootMultiplicity (d : ℕ) (upper lower : Row ℝ)
+    (hu0 : upper 0 ≠ 0) (hv0 : lower 0 ≠ 0)
     (hv : ∀ j, d + 1 < 2 * j → lower j = 0) (ω : ℝ) :
-    let raw := boundedNextRow w upper lower
-    ((encodeRow (d + 1) lower + encodeRow d (repairRow (d + 1) w lower raw)).map
+    ((encodeRow (d + 1) lower + encodeRow d (nextRow upper lower)).map
       Complex.ofRealHom).rootMultiplicity (ω * Complex.I) =
-      if (nonzeroIndices w raw).Nonempty then
-        ((encodeRow (d + 2) upper + encodeRow (d + 1) lower).map
-          Complex.ofRealHom).rootMultiplicity (ω * Complex.I)
-      else
-        ((encodeRow (d + 2) upper + encodeRow (d + 1) lower).map
-          Complex.ofRealHom).rootMultiplicity (ω * Complex.I) - 1 := by
-  dsimp only
-  let raw := boundedNextRow w upper lower
-  have hr : ∀ j, d < 2 * j → raw j = 0 := by
-    intro j hj
-    dsimp [raw, boundedNextRow]
-    split
-    · exact nextRow_zero upper lower j (hu (j + 1) (by omega)) (hv (j + 1) (by omega))
-    · rfl
+      ((encodeRow (d + 2) upper + encodeRow (d + 1) lower).map
+        Complex.ofRealHom).rootMultiplicity (ω * Complex.I) := by
   have hrec := encodeRow_recurrence d upper lower hv0 hv
-  have he : encodeRow d (nextRow upper lower) = encodeRow d raw := by
-    apply encodeRow_congr
-    intro j hj
-    simp [raw, boundedNextRow, show j < w by omega]
-  rw [he] at hrec
   let U := (encodeRow (d + 2) upper).map Complex.ofRealHom
   let V := (encodeRow (d + 1) lower).map Complex.ofRealHom
-  let W := (encodeRow d raw).map Complex.ofRealHom
+  let W := (encodeRow d (nextRow upper lower)).map Complex.ofRealHom
   let c := upper 0 / lower 0
   have hU : axisReflect U = C ((-1 : ℂ) ^ (d + 2)) * U := encodeRow_axisReflect _ _
   have hV : axisReflect V = -(C ((-1 : ℂ) ^ (d + 2)) * V) := by
@@ -456,12 +436,6 @@ theorem eliminationRepair_axis_rootMultiplicity (d w : ℕ) (upper lower : Row �
   have hm := elimination_axis_rootMultiplicity U V _ (pow_ne_zero _ (by norm_num)) hU hV
     c huv (hred.symm ▸ hvw) (ω * Complex.I) (by simp)
   rw [hred] at hm
-  have hrepair := repairRow_axis_rootMultiplicity d w lower raw hv0 hw hr ω
-  simp only [Polynomial.map_add] at hrepair ⊢
-  change _ = if (nonzeroIndices w raw).Nonempty then (U + V).rootMultiplicity (ω * Complex.I)
-    else (U + V).rootMultiplicity (ω * Complex.I) - 1
-  change _ = if (nonzeroIndices w raw).Nonempty then (V + W).rootMultiplicity (ω * Complex.I)
-    else (V + W).rootMultiplicity (ω * Complex.I) - 1 at hrepair
-  simpa only [hm] using hrepair
+  simpa only [Polynomial.map_add] using hm
 
 end RouthHurwitz

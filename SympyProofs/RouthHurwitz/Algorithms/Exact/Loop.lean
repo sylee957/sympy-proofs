@@ -1,66 +1,42 @@
-import SympyProofs.RouthHurwitz.Algorithms.Exact.Rows
+import SympyProofs.RouthHurwitz.Algorithms.Exact.Basic
 
-/-! Proof-only descriptions of the mutable locals in the numeric exact loop. -/
-namespace RouthHurwitz.Exact
-open Table.Bounds
+/-! The loop of `Exact.run` as a fold, for the proofs. -/
+namespace RouthHurwitz.Exact.Proofs
+open Hex
 variable {A : Type*} [CommRing A] [LinearOrder A] [Div A]
 
-namespace Proofs
-abbrev Locals (A : Type*) (n : ℕ) := Vector A (width n) × Vector A (width n) ×
-  List (Vector A (width n)) × ℕ × Bool × A × A
+/-- The variables of the loop: `upper`, `raw`, `rows`, `signChanges`, `degenerate`, `divisor`,
+and `nextDivisor`. -/
+abbrev Locals (A : Type*) [CommRing A] [LinearOrder A] :=
+  DensePoly A × DensePoly A × List (DensePoly A) × ℕ × Bool × A × A
 
-def start (n : ℕ) (coeff : ℕ → A) : Locals A n :=
-  let upper := initialCoefficients n coeff 0
-  let (lower, valid) := repair n ⟨width n, Nat.lt_succ_self _⟩ upper (initialCoefficients n coeff 1)
-  (upper, lower, [upper, lower],
-    if (upper[0]'(width_pos _) * lower[0]'(width_pos _)) < 0 then 1 else 0, !valid, 1, 1)
+def start (p : DensePoly A) : Locals A :=
+  let upper := row p.natDegree fun j => p.coeff (p.natDegree - 2*j)
+  (upper, row (p.natDegree - 1) fun j => p.coeff (p.natDegree - 1 - 2*j),
+    [upper], 0, decide (p = 0), 1, 1)
 
-def step (n k : ℕ) (s : Locals A n) : Locals A n :=
-  let (upper, lower, rows, count, deg, divisor, nextDivisor) := s
-  let w : Fin (width n+1) := ⟨activeWidth n (k+2), Nat.lt_succ_of_le (activeWidth_le n _)⟩
-  let raw := Vector.ofFn (fun j : Fin (width n) =>
-    if hj : j.val < w then
-      ((if (lower[0]'(width_pos _)) < 0 then (-1 : A) else 1) *
-        (lower[0]'(width_pos _) * upper[j.val+1]'(next_index_lt n k j.val hj) -
-          upper[0]'(width_pos _) * lower[j.val+1]'(next_index_lt n k j.val hj))) / divisor
-    else 0)
-  let (row, valid) := repair (n+1-(k+2)) w lower raw
-  (lower, row, List.append rows [row],
-    count + if (lower[0]'(width_pos _) * row[0]'(width_pos _)) < 0 then 1 else 0,
-    deg || !valid,
-    if raw[0]'(width_pos _) = 0 then 1 else nextDivisor,
-    if raw[0]'(width_pos _) = 0 then 1 else
-      |lower[0]'(width_pos _)|)
+/-- The divisor used by the elimination of one pass. -/
+def passDivisor (s : Locals A) : A := if s.2.1.coeff 0 = 0 then 1 else s.2.2.2.2.2.1
 
-/-- Expose the inline runner as a fold for loop-invariant proofs. -/
-theorem run_eq (p : Hex.DensePoly A) :
-    run p = if p.natDegree = 0 then
-      { rows := [initialCoefficients p.natDegree p.coeff 0], signChanges := 0,
-        degenerate := decide (p.coeff 0 = 0) }
-    else
-      let s := (List.range (p.natDegree-1)).foldl (fun s j => step p.natDegree j s)
-        (start p.natDegree p.coeff)
-      { rows := s.2.2.1, signChanges := s.2.2.2.1, degenerate := s.2.2.2.2.1 } := by
+def step (d : ℕ) (s : Locals A) : Locals A :=
+  let lower := repair d s.1 s.2.1
+  (lower, eliminate d s.1 lower (passDivisor s), s.2.2.1 ++ [lower],
+    s.2.2.2.1 + if s.1.coeff 0 * lower.coeff 0 < 0 then 1 else 0,
+    s.2.2.2.2.1 || decide (s.2.1 = 0),
+    if s.2.1.coeff 0 = 0 then 1 else s.2.2.2.2.2.2, |lower.coeff 0|)
+
+/-- The state after `k` passes. -/
+def loop (p : DensePoly A) (k : ℕ) : Locals A :=
+  (List.range k).foldl (fun s k => step (p.natDegree - k) s) (start p)
+
+theorem loop_succ (p : DensePoly A) (k : ℕ) :
+    loop p (k+1) = step (p.natDegree - k) (loop p k) := by
+  simp [loop, List.range_succ]
+
+theorem run_eq (p : DensePoly A) :
+    run p = { rows := (loop p p.natDegree).2.2.1, signChanges := (loop p p.natDegree).2.2.2.1,
+              degenerate := (loop p p.natDegree).2.2.2.2.1 } := by
   simp only [run, List.forIn_pure_yield_eq_foldl]
   rfl
 
-section Field
-variable {K : Type*} [Field K] [LinearOrder K]
-
-/-- The first loop state for a Mathlib polynomial. -/
-abbrev initialLocals (p : Polynomial K) : Locals K p.natDegree := start p.natDegree p.coeff
-
-theorem initialLocals_eq (p : Polynomial K) :
-    initialLocals p = Id.run (do
-      let upper := initial p 0
-      let (lower, valid) : Vector K (width p.natDegree) × Bool :=
-        repair p.natDegree ⟨width p.natDegree, Nat.lt_succ_self _⟩ upper (initial p 1)
-      return (upper, lower, [upper, lower],
-        if upper[0]'(width_pos _) * lower[0]'(width_pos _) < 0 then 1 else 0,
-        !valid, (1 : K), (1 : K))) := by
-  rfl
-
-end Field
-
-end Proofs
-end RouthHurwitz.Exact
+end RouthHurwitz.Exact.Proofs

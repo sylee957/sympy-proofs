@@ -8,9 +8,9 @@ import Mathlib.Tactic
 This models the arithmetic in `sympy/physics/control/routh_table.py`, including
 the derivative replacement for a zero row and the signed shift for a zero
 first column. Coefficients are supplied in descending order, with an explicit
-degree bound. The imperative runner supplies a polynomial’s actual degree and coefficients.
+degree bound. The algorithm supplies a polynomial’s actual degree and coefficients.
 
-This file contains only local row operations, widths, and initialization.
+This file contains only local row operations and initialization.
 `Invariant.lean` proves correctness by initialization, preservation, and
 termination of a mathematical loop invariant. The executable loops are in
 `Algorithms`. A Python implementation refinement is outside this model.
@@ -119,16 +119,6 @@ theorem repairRow_pivot_ne_zero_of_previous [CharZero K]
 `a k` is the coefficient of degree `n-k`, not the coefficient of degree `k`. -/
 def initialRow (n : ℕ) (a : ℕ → K) (parity : ℕ) : Row K :=
   fun j => if 2 * j + parity ≤ n then a (2 * j + parity) else 0
-
-/-- Number of columns allocated by SymPy. -/
-abbrev width (n : ℕ) : ℕ := n / 2 + 1
-
-/-- The active prefix for row `i`, matching `_calculate_row`. -/
-def activeWidth (n i : ℕ) : ℕ := width n - i / 2
-
-/-- Restrict an ordinary elimination step to its active prefix. -/
-def boundedNextRow (w : ℕ) (upper lower : Row K) : Row K :=
-  fun j => if j < w then nextRow upper lower j else 0
 
 end Field
 

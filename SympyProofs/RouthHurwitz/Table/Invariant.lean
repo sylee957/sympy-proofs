@@ -1,6 +1,6 @@
 import SympyProofs.RouthHurwitz.Table.RootCount
 
-/-! Mathematical invariants of a current row pair, independent of any recursive table. -/
+/-! The loop invariant of a Routh table, for a current pair of mathematical rows. -/
 namespace RouthHurwitz
 open Polynomial
 open scoped ComplexConjugate
@@ -89,39 +89,6 @@ private theorem encode_zero_of_empty (d w : ℕ) (r : Row ℝ) (hw : d / 2 < w)
   ext j
   simp [coeff_encodeRow, hz]
 
-private theorem next_nonempty_of_stable (d w : ℕ) (upper lower : Row ℝ)
-    (hv0 : lower 0 ≠ 0) (hw : d / 2 < w)
-    (hu : ∀ j, d + 2 < 2 * j → upper j = 0)
-    (hv : ∀ j, d + 1 < 2 * j → lower j = 0)
-    (hs : ComplexStable ((encodeRow (d + 2) upper + encodeRow (d + 1) lower).map
-      Complex.ofRealHom)) : (nonzeroIndices w (boundedNextRow w upper lower)).Nonempty := by
-  by_contra hn
-  let raw := boundedNextRow w upper lower
-  have hr : ∀ j, d < 2 * j → raw j = 0 := by
-    intro j hj
-    dsimp [raw, boundedNextRow]
-    split
-    · exact nextRow_zero upper lower j (hu (j + 1) (by omega)) (hv (j + 1) (by omega))
-    · rfl
-  have hz := encode_zero_of_empty d w raw hw hr hn
-  have he : encodeRow d (nextRow upper lower) = encodeRow d raw := by
-    apply encodeRow_congr
-    intro j hj
-    simp [raw, boundedNextRow, show j < w by omega]
-  have hrec := encodeRow_recurrence d upper lower hv0 hv
-  rw [he, hz, add_zero] at hrec
-  let V := (encodeRow (d + 1) lower).map Complex.ofRealHom
-  have hdeg : V.natDegree = d + 1 := by simpa [V] using encodeRow_natDegree (d + 1) lower hv0
-  apply parity_not_stable V ((-1 : ℂ) ^ (d + 1)) (pow_ne_zero _ (by norm_num))
-    (encodeRow_axisReflect _ _) (by omega)
-  intro z hz
-  apply hs z
-  rw [hrec]
-  simp only [Polynomial.map_add, Polynomial.map_mul, Polynomial.map_C, Polynomial.map_X,
-    IsRoot, eval_add, eval_mul, eval_C, eval_X]
-  change _ * z * V.eval z + V.eval z = 0
-  rw [hz, mul_zero, add_zero]
-
 private theorem linear_rightCount (a b : ℝ) (ha : a ≠ 0) :
     rightCount ((C a * X + C b).map Complex.ofRealHom) =
       if a / b < 0 then 1 else 0 := by
@@ -142,135 +109,126 @@ private theorem linear_rightCount (a b : ℝ) (ha : a ≠ 0) :
     tauto
   simp only [hsign]
 
+/-- The polynomial of degree `d` represented by a row of degree `d` and the row below it. -/
+noncomputable def pairPolynomial (d : ℕ) (u r : Row ℝ) : ℂ[X] :=
+  (encodeRow d u + encodeRow (d - 1) r).map Complex.ofRealHom
 
-noncomputable def pairPolynomial (d : ℕ) (u v : Row ℝ) : ℂ[X] :=
-  (encodeRow (d+1) u + encodeRow d v).map Complex.ofRealHom
+private theorem pairPolynomial_zero (u r : Row ℝ) (hr : r 0 = 0) :
+    pairPolynomial 0 u r = C (u 0 : ℂ) := by
+  simp [pairPolynomial, encodeRow, hr]
 
-/-- The counter already includes the crossing of the current pair. The axis
-invariant applies precisely while the accumulated degeneracy flag is false. -/
-structure LoopInvariant (p : ℝ[X]) (d : ℕ) (u v : Row ℝ) (count : ℕ) (deg : Bool) : Prop where
+/-- Elimination moves one root out of the count exactly when the pivots have opposite signs,
+and keeps the roots on the imaginary axis. -/
+private theorem eliminate_pair (d : ℕ) (u v : Row ℝ) (hu0 : u 0 ≠ 0) (hv0 : v 0 ≠ 0)
+    (hu : ∀ j, d + 1 < 2 * j → u j = 0) (hv : ∀ j, d < 2 * j → v j = 0) :
+    pairPolynomial d v (nextRow u v) ≠ 0 ∧
+    rightCount (pairPolynomial (d + 1) u v) =
+      rightCount (pairPolynomial d v (nextRow u v)) + (if u 0 / v 0 < 0 then 1 else 0) ∧
+    ∀ ω : ℝ, (pairPolynomial d v (nextRow u v)).rootMultiplicity (ω * Complex.I) =
+      (pairPolynomial (d + 1) u v).rootMultiplicity (ω * Complex.I) := by
+  cases d with
+  | succ d =>
+    exact ⟨encoded_pair_ne_zero d v _ hv0, nextRow_rightCount d u v hu0 hv0 hv,
+      nextRow_axis_rootMultiplicity d u v hu0 hv0 hv⟩
+  | zero =>
+    have hn : nextRow u v 0 = 0 := nextRow_zero u v 0 (hu 1 (by omega)) (hv 1 (by omega))
+    have hc : (v 0 : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hv0
+    rw [pairPolynomial_zero v _ hn]
+    refine ⟨C_ne_zero.mpr hc, ?_, ?_⟩
+    · rw [rightCount_C]
+      exact (linear_rightCount (u 0) (v 0) hu0).trans (Nat.zero_add _).symm
+    · intro ω
+      rw [rootMultiplicity_eq_zero (by simpa using hc), rootMultiplicity_eq_zero]
+      intro h
+      have h := congrArg Complex.re h
+      simp [pairPolynomial, encodeRow, eval_add, eval_mul, eval_C, eval_X, Complex.mul_re] at h
+      exact hv0 h
+
+/-- `u` has degree `d`, and `r` is the row below it before any repair. The pair accounts for the
+roots of `p` that have not been counted yet. The axis invariant applies while no row was zero. -/
+structure LoopInvariant (p : ℝ[X]) (d : ℕ) (u r : Row ℝ) (count : ℕ) (deg : Bool) : Prop where
   upper_nonzero : u 0 ≠ 0
-  lower_nonzero : v 0 ≠ 0
-  upper_support : ∀ j, d+1 < 2*j → u j = 0
-  lower_support : ∀ j, d < 2*j → v j = 0
-  counted : rightCount (p.map Complex.ofRealHom) + (if u 0 / v 0 < 0 then 1 else 0) =
-    count + rightCount (pairPolynomial d u v)
+  upper_support : ∀ j, d < 2*j → u j = 0
+  raw_support : ∀ j, d < 2*j+1 → r j = 0
+  counted : rightCount (p.map Complex.ofRealHom) = count + rightCount (pairPolynomial d u r)
   axis : deg = false → ∀ ω : ℝ,
-    (pairPolynomial d u v).rootMultiplicity (ω * Complex.I) =
+    (pairPolynomial d u r).rootMultiplicity (ω * Complex.I) =
       (p.map Complex.ofRealHom).rootMultiplicity (ω * Complex.I)
-  stable : HurwitzStable p → deg = false ∧ ComplexStable (pairPolynomial d u v)
+  stable : HurwitzStable p → deg = false ∧ ComplexStable (pairPolynomial d u r)
 
-theorem LoopInvariant.advance {p : ℝ[X]} {d w count : ℕ} {deg : Bool} {u v : Row ℝ}
-    (h : LoopInvariant p (d+1) u v count deg) (hw : d/2 < w) :
-    let raw := boundedNextRow w u v
-    let row := repairRow (d+1) w v raw
-    LoopInvariant p d v row (count + if v 0 / row 0 < 0 then 1 else 0)
-      (deg || !decide (nonzeroIndices w raw).Nonempty) := by
-  dsimp only
-  let raw := boundedNextRow w u v
-  let row := repairRow (d+1) w v raw
-  have hr : ∀ j, d < 2*j → raw j = 0 := by
-    intro j hj
-    dsimp [raw, boundedNextRow]
-    split
-    · exact nextRow_zero u v j (h.upper_support (j+1) (by omega)) (h.lower_support (j+1) (by omega))
-    · rfl
-  have hn : row 0 ≠ 0 := repairRow_pivot_ne_zero_of_previous (d+1) w v raw (by omega) h.lower_nonzero
-  have hc := eliminationRepair_rightCount d w u v h.upper_nonzero h.lower_nonzero hw
-    h.upper_support h.lower_support
-  have hm := eliminationRepair_axis_rootMultiplicity d w u v h.upper_nonzero h.lower_nonzero hw
-    h.upper_support h.lower_support
-  change ∀ ω : ℝ, (pairPolynomial d v row).rootMultiplicity (ω * Complex.I) =
-    if (nonzeroIndices w raw).Nonempty then
-      (pairPolynomial (d+1) u v).rootMultiplicity (ω * Complex.I)
-    else (pairPolynomial (d+1) u v).rootMultiplicity (ω * Complex.I) - 1 at hm
-  change rightCount (pairPolynomial (d+1) u v) =
-    rightCount (pairPolynomial d v row) + _ at hc
-  change LoopInvariant p d v row (count + if v 0 / row 0 < 0 then 1 else 0)
-    (deg || !decide (nonzeroIndices w raw).Nonempty)
-  refine ⟨h.lower_nonzero, hn, h.lower_support, ?_, ?_, ?_, ?_⟩
+theorem LoopInvariant.start (p : ℝ[X]) (hn : 0 < p.natDegree) :
+    LoopInvariant p p.natDegree (initialRow p.natDegree (descendingCoefficients p) 0)
+      (initialRow p.natDegree (descendingCoefficients p) 1) 0 false := by
+  have he : pairPolynomial p.natDegree (initialRow p.natDegree (descendingCoefficients p) 0)
+      (initialRow p.natDegree (descendingCoefficients p) 1) = p.map Complex.ofRealHom :=
+    congrArg (Polynomial.map Complex.ofRealHom) (initial_polynomials p hn)
+  refine ⟨?_, ?_, ?_, by rw [he, zero_add], fun _ _ => by rw [he], ?_⟩
+  · simpa [initialRow, descendingCoefficients] using
+      leadingCoeff_ne_zero.mpr (ne_zero_of_natDegree_gt hn)
   · intro j hj
-    exact repairRow_support (d+1) w v raw (by simpa using hr) j (by omega)
+    simp [initialRow, show ¬ 2*j ≤ p.natDegree by omega]
+  · intro j hj
+    simp [initialRow, show ¬ 2*j+1 ≤ p.natDegree by omega]
+  · rw [he]
+    refine fun hs => ⟨rfl, fun z hz => hs z hz⟩
+
+/-- One pass of the loop: repair the row below `u`, count the sign change, and eliminate. -/
+theorem LoopInvariant.advance {p : ℝ[X]} {d w count : ℕ} {deg : Bool} {u r : Row ℝ}
+    (h : LoopInvariant p (d+1) u r count deg) (hw : d/2 < w) :
+    let v := repairRow (d+1) w u r
+    LoopInvariant p d v (nextRow u v) (count + if u 0 / v 0 < 0 then 1 else 0)
+      (deg || !decide (nonzeroIndices w r).Nonempty) := by
+  intro v
+  have hr : ∀ j, d < 2*j → r j = 0 := fun j hj => h.raw_support j (by omega)
+  have hv0 : v 0 ≠ 0 :=
+    repairRow_pivot_ne_zero_of_previous (d+1) w u r (by omega) h.upper_nonzero
+  have hv : ∀ j, d < 2*j → v j = 0 := repairRow_support (d+1) w u r hr
+  have hc : rightCount (pairPolynomial (d+1) u v) = rightCount (pairPolynomial (d+1) u r) :=
+    repairRow_rightCount d w u r h.upper_nonzero hw hr
+  have hm : ∀ ω : ℝ, (pairPolynomial (d+1) u v).rootMultiplicity (ω * Complex.I) =
+      if (nonzeroIndices w r).Nonempty then
+        (pairPolynomial (d+1) u r).rootMultiplicity (ω * Complex.I)
+      else (pairPolynomial (d+1) u r).rootMultiplicity (ω * Complex.I) - 1 :=
+    repairRow_axis_rootMultiplicity d w u r h.upper_nonzero hw hr
+  obtain ⟨hne, hc', hm'⟩ := eliminate_pair d u v h.upper_nonzero hv0 h.upper_support hv
+  have hq (s : Row ℝ) : pairPolynomial (d+1) u s ≠ 0 :=
+    encoded_pair_ne_zero d u s h.upper_nonzero
+  refine ⟨hv0, hv, ?_, ?_, ?_, ?_⟩
+  · intro j hj
+    exact nextRow_zero u v j (h.upper_support (j+1) (by omega)) (hv (j+1) (by omega))
   · have := h.counted
     omega
   · intro hg ω
-    have hg' : deg = false ∧ (nonzeroIndices w raw).Nonempty := by simpa using hg
-    have hm' : (pairPolynomial d v row).rootMultiplicity (ω * Complex.I) =
-        (pairPolynomial (d+1) u v).rootMultiplicity (ω * Complex.I) := by
-      simpa only [ite_eq_left hg'.2] using hm ω
-    exact hm'.trans (h.axis hg'.1 ω)
+    obtain ⟨hg, hn⟩ : deg = false ∧ (nonzeroIndices w r).Nonempty := by simpa using hg
+    rw [hm', hm, ite_eq_left hn, h.axis hg]
   · intro hp
     obtain ⟨hg, hs⟩ := h.stable hp
-    have hraw := next_nonempty_of_stable d w u v h.lower_nonzero hw h.upper_support h.lower_support hs
-    change (nonzeroIndices w raw).Nonempty at hraw
-    refine ⟨by simp [hg, hraw], ?_⟩
-    apply stable_of_count_le (pairPolynomial (d+1) u v) (pairPolynomial d v row)
-      (encoded_pair_ne_zero _ _ _ h.upper_nonzero) (encoded_pair_ne_zero d v row h.lower_nonzero) hs (by omega)
+    have hn : (nonzeroIndices w r).Nonempty := by
+      by_contra hn
+      have he : pairPolynomial (d+1) u r = (encodeRow (d+1) u).map Complex.ofRealHom := by
+        simp only [pairPolynomial, Nat.add_sub_cancel, encode_zero_of_empty d w r hw hr hn, add_zero]
+      have hd : ((encodeRow (d+1) u).map Complex.ofRealHom).natDegree = d+1 := by
+        simpa using encodeRow_natDegree (d+1) u h.upper_nonzero
+      exact parity_not_stable _ _ (pow_ne_zero _ (by norm_num)) (encodeRow_axisReflect _ _)
+        (by omega) (he ▸ hs)
+    refine ⟨by simp [hg, hn], ?_⟩
+    have hs' : ComplexStable (pairPolynomial (d+1) u v) := by
+      apply stable_of_count_le _ _ (hq r) (hq v) hs hc.le
+      intro z hz
+      rw [axis_eq_mul_I z hz]
+      exact le_of_repair_multiplicity _ (hm z.im)
+    apply stable_of_count_le _ _ (hq v) hne hs' (by omega)
     intro z hz
     rw [axis_eq_mul_I z hz]
-    exact le_of_repair_multiplicity _ (hm z.im)
+    exact (hm' z.im).le
 
-theorem LoopInvariant.start (p : ℝ[X]) (hp : p ≠ 0) (hn : 0 < p.natDegree) :
-    let n := p.natDegree
-    let u := initialRow n (descendingCoefficients p) 0
-    let raw := initialRow n (descendingCoefficients p) 1
-    let v := repairRow n (width n) u raw
-    LoopInvariant p (n-1) u v (if u 0 / v 0 < 0 then 1 else 0)
-      (!decide (nonzeroIndices (width n) raw).Nonempty) := by
-  dsimp only
-  let n := p.natDegree
-  let u := initialRow n (descendingCoefficients p) 0
-  let raw := initialRow n (descendingCoefficients p) 1
-  let v := repairRow n (width n) u raw
-  have hd : n-1+1 = n := by dsimp [n]; omega
-  have hu : u 0 ≠ 0 := by simpa [u, initialRow, descendingCoefficients, n] using leadingCoeff_ne_zero.mpr hp
-  have hr : ∀ j, n-1 < 2*j → raw j = 0 := by
-    intro j hj
-    simp [raw, initialRow, show ¬ 2*j+1 ≤ n by omega]
-  have hw : (n-1)/2 < width n := by dsimp [width]; omega
-  have hc := repairRow_rightCount (n-1) (width n) u raw hu hw hr
-  have hm := repairRow_axis_rootMultiplicity (n-1) (width n) u raw hu hw hr
-  have he : encodeRow n u + encodeRow (n-1) raw = p := initial_polynomials p hn
-  rw [hd, he] at hc
-  have hm' (ω : ℝ) := hm ω
-  simp only [hd, he] at hm'
-  have hv : v 0 ≠ 0 := repairRow_pivot_ne_zero_of_previous n (width n) u raw (ne_of_gt hn) hu
-  have hpC := (Polynomial.map_ne_zero_iff Complex.ofRealHom.injective).mpr hp
-  change LoopInvariant p (n-1) u v (if u 0 / v 0 < 0 then 1 else 0)
-    (!decide (nonzeroIndices (width n) raw).Nonempty)
-  refine ⟨hu, hv, ?_, ?_, ?_, ?_, ?_⟩
-  · intro j hj
-    simp [u, initialRow, show ¬ 2*j ≤ n by omega]
-  · exact repairRow_support n (width n) u raw hr
-  · have hc' : rightCount (pairPolynomial (n-1) u v) = rightCount (p.map Complex.ofRealHom) := by
-      simpa only [pairPolynomial, hd] using hc
-    rw [hc']; omega
-  · intro hg ω
-    have hraw : (nonzeroIndices (width n) raw).Nonempty := by simpa using hg
-    simpa only [pairPolynomial, hd, ite_eq_left hraw] using hm' ω
-  · intro hs
-    have hraw : (nonzeroIndices (width n) raw).Nonempty := by
-      by_contra hz
-      have hzero := encode_zero_of_empty (n-1) (width n) raw hw hr hz
-      rw [hzero, add_zero] at he
-      have hpar : axisReflect (p.map Complex.ofRealHom) = C ((-1 : ℂ)^n) * p.map Complex.ofRealHom := by
-        rw [← he]; exact encodeRow_axisReflect _ _
-      exact parity_not_stable _ _ (pow_ne_zero _ (by norm_num)) hpar (by simpa [n] using hn) hs
-    refine ⟨by simp [hraw], ?_⟩
-    apply stable_of_count_le (p.map Complex.ofRealHom) _ hpC
-      (encoded_pair_ne_zero _ _ _ hu) hs
-    · simpa only [pairPolynomial, hd] using hc.le
-    · intro z hz
-      rw [axis_eq_mul_I z hz]
-      simpa only [pairPolynomial, hd, ite_eq_left hraw] using (hm' z.im).le
-
-theorem LoopInvariant.finish {p : ℝ[X]} (hp : p ≠ 0) {u v : Row ℝ} {count : ℕ} {deg : Bool}
-    (h : LoopInvariant p 0 u v count deg) :
+theorem LoopInvariant.finish {p : ℝ[X]} {u r : Row ℝ} {count : ℕ} {deg : Bool}
+    (hp : p ≠ 0) (h : LoopInvariant p 0 u r count deg) :
     count = rightCount (p.map Complex.ofRealHom) ∧
       ((deg = false ∧ count = 0) ↔ HurwitzStable p) := by
-  have hc : rightCount (pairPolynomial 0 u v) = if u 0 / v 0 < 0 then 1 else 0 := by
-    simpa [pairPolynomial, encodeRow] using linear_rightCount (u 0) (v 0) h.upper_nonzero
-  have hcount : count = rightCount (p.map Complex.ofRealHom) := by have := h.counted; omega
+  have he := pairPolynomial_zero u r (h.raw_support 0 (by omega))
+  have hcount : count = rightCount (p.map Complex.ofRealHom) := by
+    rw [h.counted, he, rightCount_C, add_zero]
   refine ⟨hcount, ?_⟩
   have hpC := (Polynomial.map_ne_zero_iff Complex.ofRealHom.injective).mpr hp
   constructor
@@ -279,13 +237,9 @@ theorem LoopInvariant.finish {p : ℝ[X]} (hp : p ≠ 0) {u v : Row ℝ} {count 
     refine ⟨hcount ▸ hz, ?_⟩
     apply (regionCount_zero_iff _ hpC (fun z => z.re = 0)).mpr
     intro z hz hzre
-    have hnot : ¬ (pairPolynomial 0 u v).IsRoot z := by
-      intro hh
-      have hh := congrArg Complex.re hh
-      simp [pairPolynomial, encodeRow, eval_add, eval_mul, eval_C, eval_X, Complex.mul_re, hzre] at hh
-      exact h.lower_nonzero hh
     have hm := h.axis hg z.im
-    rw [← axis_eq_mul_I z hzre, rootMultiplicity_eq_zero hnot] at hm
+    rw [← axis_eq_mul_I z hzre, he, rootMultiplicity_eq_zero
+      (by simpa using Complex.ofReal_ne_zero.mpr h.upper_nonzero)] at hm
     have := (rootMultiplicity_pos hpC).mpr hz
     omega
   · intro hs

@@ -1,60 +1,49 @@
-import HexPoly
-import SympyProofs.RouthHurwitz.Table.Bounds
+import SympyProofs.RouthHurwitz.Table.Row
 
-/-! One-pass polynomial inequality certificates at the input polynomial's degree.
-`A` may itself be a ring of dense polynomials in one or many parameters. -/
+/-! The parametric algorithm: inequalities in the parameters that hold exactly when the polynomial
+is stable. `A` may itself be a ring of dense polynomials in one or many parameters. -/
 namespace RouthHurwitz.Parametric
-open Hex Table.Bounds
+open Hex
 
-/-- The generated fraction-free rows and the expressions required to be positive.
-Rows are scaled by the input leading coefficient before elimination. If a symbolic
-pivot is zero, the returned table ends at that row. -/
-structure Result (A : Type*) (W : ℕ) where
-  rows : List (Vector A W)
-  positive : List A
-  deriving Repr, DecidableEq
+/-- The rows of the table. They end at the first row whose first entry is zero. -/
+structure Result (A : Type*) [Zero A] [DecidableEq A] where
+  rows : List (DensePoly A)
+  deriving Repr
 
-/-- Interpret the inequalities at a parameter assignment; injectivity is not required. -/
-def Result.Holds {A : Type*} [CommRing A] {W : ℕ} (result : Result A W)
+/-- The expressions that must be positive: the first column of the table. -/
+def Result.positive {A : Type*} [Zero A] [DecidableEq A] (result : Result A) : List A :=
+  result.rows.map (·.coeff 0)
+
+/-- The inequalities hold for the parameter values given by `f`, which need not be injective. -/
+def Result.Holds {A : Type*} [CommRing A] [DecidableEq A] (result : Result A)
     (f : A →+* ℝ) : Prop :=
   ∀ a ∈ result.positive, 0 < f a
 
 variable {A : Type*} [CommRing A] [DecidableEq A] [Div A]
 
-/-- Rows for the polynomial multiplied by its coefficient of degree `n`.
-At a specialization of actual degree `n`, its leading coefficient is a square. -/
-def initial (p : DensePoly A) (n parity : ℕ) : Vector A (width n) :=
-  Vector.ofFn (fun j => if 2*j.val+parity ≤ n then
-    p.coeff n * p.coeff (n-(2*j.val+parity)) else 0)
+/-- The row below `upper` and `lower`, where `upper` has degree `d`. -/
+def eliminate (d : ℕ) (upper lower : DensePoly A) (divisor : A) : DensePoly A :=
+  row (d - 2) fun j =>
+    (lower.coeff 0 * upper.coeff (j+1) - upper.coeff 0 * lower.coeff (j+1)) / divisor
 
-/-- Generate the declared-degree stability condition with one unsigned table pass.
-The positive leading-coefficient square excludes degree drops and the zero polynomial. -/
-def run (p : DensePoly A) : Result A (width p.natDegree) := Id.run do
+/-- The polynomial is first multiplied by its leading coefficient `a`. The first inequality is then
+`0 < a²`, which excludes parameter values where the degree drops. -/
+def run (p : DensePoly A) : Result A := Id.run do
   let n := p.natDegree
-  let leadingSquare := p.leadingCoeff * p.leadingCoeff
-  if n = 0 then
-    return { rows := [initial p n 0], positive := [leadingSquare] }
-  else
-    let W := width n
-    have hW : 0 < W := width_pos n
-    let mut upper := initial p n 0
-    let mut lower := initial p n 1
-    let mut pivots := [lower[0]]
-    let mut divisor := 1
-    let mut nextDivisor := 1
-    let mut rows := [upper, lower]
-    for _ in List.range (n-1) do
-      if lower[0] ≠ 0 then
-        let row := Vector.ofFn (fun j : Fin W =>
-          if h : j.val+1 < W then
-            (lower[0] * upper[j.val+1] - upper[0] * lower[j.val+1]) / divisor
-          else 0)
-        divisor := nextDivisor
-        nextDivisor := lower[0]
-        pivots := pivots ++ [row[0]]
-        rows := rows ++ [row]
-        upper := lower
-        lower := row
-    return { rows := rows, positive := leadingSquare :: pivots }
+  let a := p.leadingCoeff
+  let mut upper := row n fun j => a * p.coeff (n - 2*j)
+  let mut lower := row (n - 1) fun j => a * p.coeff (n - 1 - 2*j)
+  let mut rows := [upper]
+  let mut divisor := 1
+  let mut nextDivisor := 1
+  for k in List.range n do
+    rows := rows ++ [lower]
+    if lower.coeff 0 = 0 then break
+    let next := eliminate (n - k) upper lower divisor
+    divisor := nextDivisor
+    nextDivisor := lower.coeff 0
+    upper := lower
+    lower := next
+  return { rows }
 
 end RouthHurwitz.Parametric
