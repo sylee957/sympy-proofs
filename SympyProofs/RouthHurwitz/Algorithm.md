@@ -6,7 +6,7 @@ Import all interfaces with:
 import SympyProofs.RouthHurwitz
 ```
 
-The algorithms take `Polynomial` directly. Their elimination loops and diagnostic updates are imperative; the proof-only descriptions of loop states are not additional algorithms evaluated at runtime.
+The real-coefficient, fraction-free and parametric algorithms take a `Hex.DensePoly` and can be executed. Their theorems are stated for `toPolynomial p`, the same polynomial in Mathlib. The complex algorithms take a Mathlib `Polynomial`. The elimination loops and diagnostic updates are imperative; the proof-only descriptions of loop states are not additional algorithms evaluated at runtime.
 
 ## Source pointers
 
@@ -112,7 +112,7 @@ These are exact algebraic repairs. No infinitesimal symbol or floating-point per
 
 ### Input, output, and pseudocode
 
-The reference correctness theorems use $p\in\mathbb R[s]$. The generic definition can run with other field arithmetic and comparisons, but the real theorems below specify its root interpretation.
+The reference correctness theorems use $p\in\mathbb R[s]$, given as a `DensePoly ℝ`. The generic definition can run with other field arithmetic and comparisons, but the real theorems below specify its root interpretation.
 
 ```text
 BASE(p):
@@ -638,13 +638,13 @@ $$
 
 ## Implementation boundaries
 
-The exact-division polynomial instances in [`Exact/Polynomial.lean`](Exact/Polynomial.lean) are enabled with:
+The exact-division polynomial instances in [`Exact/DensePoly.lean`](Exact/DensePoly.lean) and [`Exact/Polynomial.lean`](Exact/Polynomial.lean) are enabled with:
 
 ```lean
 open scoped RouthHurwitz.Exact
 ```
 
-They use leading-term cancellation and support suitable iterated and finite multivariate polynomial rings. Mathlib field-coefficient division retains priority. Mathlib's polynomial arithmetic is noncomputable for code extraction, so these instances carry that annotation; the generic runners can execute when supplied with executable coefficient arithmetic.
+The first makes dense polynomials a coefficient ring with Hex's operations and division, so that `Parametric.run` can be executed; several parameters are nested dense polynomials. The second is for Mathlib's polynomials. It uses leading-term cancellation and supports suitable iterated and finite multivariate polynomial rings. Mathlib field-coefficient division retains priority. Mathlib's polynomial arithmetic is noncomputable for code extraction, so the instances of the second file carry that annotation.
 
 The complex modules can also be imported separately with `import SympyProofs.ComplexRouthHurwitz`. Their layout is:
 

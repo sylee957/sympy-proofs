@@ -108,13 +108,8 @@ theorem onAxis (p : ZPoly) : OnAxis (toPolyℝ p) (toPolyℝ (axisRe p)) (toPoly
 
 /-- The Routh table counts the roots in the open right half-plane. -/
 theorem rightRoots_eq (p : ZPoly) (hp : p ≠ 0) :
-    rightRoots p = rightCount (toComplex (toPolyℝ p)) := by
-  have hne : HexPolyZTheory.toPolynomial p ≠ 0 := fun h => hp (toPolyℝ_eq_zero_iff.mp (by
-    rw [toPolyℝ, h, Polynomial.map_zero]))
-  have hcoeff : (HexPolyZTheory.toPolynomial p).coeff = p.coeff :=
-    funext fun n => HexPolyTheory.coeff_toPolynomial p n
-  rw [rightRoots, ← hcoeff, ← HexPolyTheory.natDegree_toPolynomial p]
-  exact RouthHurwitz.Exact.run_signChanges_correct RouthHurwitz.Exact.integers _ hne
+    rightRoots p = rightCount (toComplex (toPolyℝ p)) :=
+  RouthHurwitz.Exact.run_signChanges_correct RouthHurwitz.Exact.integers p hp
 
 theorem toPolyℝ_mirror (p : ZPoly) : toPolyℝ (mirror p) = (toPolyℝ p).comp (-X) := by
   ext n

@@ -75,6 +75,10 @@ theorem repair_eq {W : ℕ} (d : ℕ) (w : Fin (W + 2)) (previous raw : Vector K
     intro j hj
     simp only [tabulate, Vector.getElem_ofFn, derivativeRow, rowFunction, dite_eq_left hj]
 
+/-- The first two rows of a Mathlib polynomial, used by the proofs. -/
+def initial (p : Polynomial K) (parity : ℕ) : Vector K (width p.natDegree) :=
+  initialCoefficients p.natDegree p.coeff parity
+
 omit [DecidableEq K] in
 private theorem initial_eq (p : Polynomial K) (parity : ℕ) :
     initial p parity = tabulate (width p.natDegree) (initialRow p.natDegree (descendingCoefficients p) parity) := by

@@ -1,3 +1,4 @@
+import SympyProofs.RouthHurwitz.Dense
 import SympyProofs.RouthHurwitz.FractionFree.Loop
 import SympyProofs.RouthHurwitz.Table.Invariant
 import Std.Tactic.Do
@@ -6,7 +7,7 @@ import Std.WP
 /-! Root-count and stability correctness obtained from initialization,
 preservation, and termination of the actual imperative loop. -/
 namespace RouthHurwitz.FractionFree
-open Polynomial Imperative Imperative.Bounds Proofs
+open Polynomial Imperative Imperative.Bounds Proofs Hex HexPolyTheory
 
 private def scale {W : ℕ} (c : ℝ) (row : Vector ℝ W) : Vector ℝ W := row.map (c * ·)
 
@@ -81,56 +82,67 @@ private theorem elimination_scaled (n k : ℕ) (upper lower : Vector ℝ (width 
   · simp
 
 open scoped Std.WP in
-private theorem run_outcome (p : Polynomial ℝ) (hp : p ≠ 0) :
-    (Exact.run p).signChanges = rightCount (p.map Complex.ofRealHom) ∧
-      (((Exact.run p).degenerate = false ∧ (Exact.run p).signChanges = 0) ↔ HurwitzStable p) := by
-  by_cases hn : p.natDegree = 0
-  · have he := eq_C_of_natDegree_eq_zero hn
-    have hc : p.coeff 0 ≠ 0 := by
-      simpa [Polynomial.leadingCoeff, hn] using leadingCoeff_ne_zero.mpr hp
+private theorem run_outcome (q : DensePoly ℝ) (hq : q ≠ 0) :
+    (Exact.run q).signChanges = rightCount ((toPolynomial q).map Complex.ofRealHom) ∧
+      (((Exact.run q).degenerate = false ∧ (Exact.run q).signChanges = 0) ↔
+        HurwitzStable (toPolynomial q)) := by
+  have hdeg := natDegree_toPolynomial q
+  have hco := coeff_toPolynomial_eq q
+  have hp := toPolynomial_ne_zero hq
+  generalize toPolynomial q = p at hdeg hco hp ⊢
+  have hrow (parity : ℕ) : rowFunction (initialCoefficients q.natDegree q.coeff parity) =
+      initialRow q.natDegree (descendingCoefficients p) parity := by
+    have h := rowFunction_initial p parity
+    unfold initial at h
+    rwa [hdeg, hco] at h
+  by_cases hn : q.natDegree = 0
+  · have he := eq_C_of_natDegree_eq_zero (hdeg.trans hn)
+    have hc : p.coeff 0 ≠ 0 := fun h => hp (by rw [he, h, C_0])
+    rw [hco] at he hc
     rw [he]
-    simp [Exact.run, Exact.runCoeffs, hc, HurwitzStable]
-  · generalize h : Exact.run p = result
-    unfold Exact.run Exact.runCoeffs at h
+    simp [Exact.run, hn, hc, HurwitzStable]
+  · generalize h : Exact.run q = result
     apply Std.WP.Id.of_run_eq_wp h
     vcgen invariants
     · fun pref _ ⟨upper, lower, _, count, degenerate, divisor, nextDivisor⟩ =>
         ∃ u v : Row ℝ,
-          Scaled upper (tabulate (width (natDegree p)) u) ∧
-          Scaled lower (tabulate (width (natDegree p)) v) ∧
-          LoopInvariant p (natDegree p-(pref.length+1)) u v count degenerate ∧
+          Scaled upper (tabulate (width (q.natDegree)) u) ∧
+          Scaled lower (tabulate (width (q.natDegree)) v) ∧
+          LoopInvariant p (q.natDegree-(pref.length+1)) u v count degenerate ∧
           0 < divisor ∧ 0 < nextDivisor
     case vc1 => exact (hn ‹_ = 0›).elim
-    case vc2 => exact (hn ‹_ = 0›).elim
-    case vc3 =>
-      have h0 := rowFunction_initial p 0
-      have h1 := rowFunction_initial p 1
-      dsimp only [width, initial] at h0 h1
+    case vc2 =>
+      have h0 := hrow 0
+      have h1 := hrow 1
+      dsimp only [width] at h0 h1
       simp +zetaDelta only [repair_eq, h0, h1]
-      let u := initialRow (natDegree p) (descendingCoefficients p) 0
-      let v := repairRow (natDegree p) (width (natDegree p)) u
-        (initialRow (natDegree p) (descendingCoefficients p) 1)
-      refine ⟨u, v, scaled_refl _, scaled_refl _, ?_, zero_lt_one, zero_lt_one⟩
+      let u := initialRow (q.natDegree) (descendingCoefficients p) 0
+      let v := repairRow (q.natDegree) (width (q.natDegree)) u
+        (initialRow (q.natDegree) (descendingCoefficients p) 1)
+      have hu : initialCoefficients q.natDegree q.coeff 0 = tabulate (width q.natDegree) u := by
+        simp only [initialCoefficients, tabulate, u, initialRow, descendingCoefficients, hdeg, hco]
+      have hupper : Scaled (initialCoefficients q.natDegree q.coeff 0)
+          (tabulate (width q.natDegree) u) := by
+        rw [hu]
+        exact scaled_refl _
+      refine ⟨u, v, hupper, scaled_refl _, ?_, zero_lt_one, zero_lt_one⟩
       have h := LoopInvariant.start p hp (by omega)
-      simpa [u, v, initial, initialCoefficients, initialRow, descendingCoefficients, tabulate,
+      simp only [hdeg] at h
+      simpa [u, v, initialCoefficients, initialRow, descendingCoefficients, tabulate, hdeg, hco,
         mul_neg_iff, div_neg_iff] using h
+    case vc3 =>
+      obtain ⟨u, v, _, _, hm, _, _⟩ := ‹∃ u v : Row ℝ, _›
+      simp only [List.length_range] at hm
+      rw [show q.natDegree - (q.natDegree - 1 + 1) = 0 by omega] at hm
+      exact hm.finish hp
     case vc4 =>
-      obtain ⟨u, v, _, _, hm, _, _⟩ := ‹∃ u v : Row ℝ, _›
-      simp only [List.length_range] at hm
-      rw [show natDegree p - (natDegree p - 1 + 1) = 0 by omega] at hm
-      exact (hm.finish hp).1
-    case vc5 =>
-      obtain ⟨u, v, _, _, hm, _, _⟩ := ‹∃ u v : Row ℝ, _›
-      simp only [List.length_range] at hm
-      rw [show natDegree p - (natDegree p - 1 + 1) = 0 by omega] at hm
-      exact (hm.finish hp).2
-    case vc6 =>
       rename_i pref k suff hsplit up lo rs cnt dg dv nd hi
       obtain ⟨hkpos, hlt⟩ := range_split hsplit
-      have hk : k+2 ≤ natDegree p := by omega
+      change k < q.natDegree - 1 at hlt
+      have hk : k+2 ≤ q.natDegree := by omega
       simp only [← hkpos] at hi
       simp only [List.length_append, List.length_singleton, ← hkpos]
-      let n := natDegree p
+      let n := q.natDegree
       obtain ⟨u, v, hu, hl, hm, hd, hnext⟩ := hi
       let w : Fin (width n + 1) := ⟨activeWidth n (k+2), Nat.lt_succ_of_le (activeWidth_le n _)⟩
       let raw := Vector.ofFn (fun j : Fin (width n) =>
@@ -186,13 +198,13 @@ private theorem run_outcome (p : Polynomial ℝ) (hp : p ≠ 0) :
         · exact ⟨hnext, abs_pos.mpr hl0⟩
 
 /-- The stored counter counts open-right-half-plane roots with multiplicity. -/
-theorem real_run_signChanges_correct (p : Polynomial ℝ) (hp : p ≠ 0) :
-    (Exact.run p).signChanges = rightCount (p.map Complex.ofRealHom) :=
+theorem real_run_signChanges_correct (p : DensePoly ℝ) (hp : p ≠ 0) :
+    (Exact.run p).signChanges = rightCount ((toPolynomial p).map Complex.ofRealHom) :=
   (run_outcome p hp).1
 
 /-- Acceptance is equivalent to strict stability, including rejection of zero. -/
-theorem accepts_real_run_iff_hurwitzStable (p : Polynomial ℝ) :
-    accepts (Exact.run p) = true ↔ HurwitzStable p := by
+theorem accepts_real_run_iff_hurwitzStable (p : DensePoly ℝ) :
+    accepts (Exact.run p) = true ↔ HurwitzStable (toPolynomial p) := by
   by_cases hp : p = 0
   · subst p
     simp [Exact.Proofs.run_eq, accepts, HurwitzStable]

@@ -41,7 +41,7 @@ def mirror (p : ZPoly) : ZPoly := tabulate p.size fun k => alternate k * p.coeff
 
 /-- The number of roots in the open right half-plane, by the fraction-free Routh table. -/
 def rightRoots (p : ZPoly) : ℕ :=
-  (RouthHurwitz.Exact.runCoeffs p.natDegree p.coeff).signChanges
+  (RouthHurwitz.Exact.run p).signChanges
 
 /-- `N(-s)` without the factor it shares with `N(s)`. When `N(0) ≠ 0`, the product with `N` is even
 and there are no roots on the imaginary axis. -/

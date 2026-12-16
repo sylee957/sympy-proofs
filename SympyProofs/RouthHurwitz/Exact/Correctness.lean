@@ -1,9 +1,10 @@
 import SympyProofs.RouthHurwitz.FractionFree.Correctness
 import SympyProofs.RouthHurwitz.FractionFree.Integrality
+import SympyProofs.RouthHurwitz.Dense
 
 /-! Transport the actual coefficient-domain loop to the verified real loop. -/
 namespace RouthHurwitz.Exact
-open Polynomial Imperative Imperative.Bounds
+open Polynomial Imperative Imperative.Bounds Hex HexPolyTheory
 variable {A : Type*} [CommRing A] [LinearOrder A] [Div A] [MulDivCancelClass A] [IsStrictOrderedRing A]
 
 namespace Proofs
@@ -120,9 +121,9 @@ private theorem step_map (n k : ℕ) (s : Locals A n)
   all_goals simp only [and_true]
   all_goals repeat' constructor
 
-private theorem outcome_map (p : Polynomial A) :
-    ((run p).signChanges, (run p).degenerate) =
-      ((run (p.map D.embed)).signChanges, (run (p.map D.embed)).degenerate) := by
+private theorem outcome_map (p : DensePoly A) (q : DensePoly ℝ)
+    (hq : toPolynomial q = (toPolynomial p).map D.embed) :
+    ((run p).signChanges, (run p).degenerate) = ((run q).signChanges, (run q).degenerate) := by
   have loop_map (p : Polynomial ℝ) (coeff : ℕ → A)
       (hc : ∀ j, D.embed (coeff j) = p.coeff j) (k : ℕ) (hk : k+1 ≤ p.natDegree) :
       mapLocals D ((List.range k).foldl (fun s j => step p.natDegree j s)
@@ -149,42 +150,55 @@ private theorem outcome_map (p : Polynomial A) :
       rw [step_map D _ _ _ (by
         rw [hi]
         exact FractionFree.run_exact_division D.embed p (fun j => ⟨coeff j, (hc j).symm⟩) k (by omega)), hi]
-  have hd : (p.map D.embed).natDegree = p.natDegree := natDegree_map_eq_of_injective D.injective p
-  have hc : ∀ j, D.embed (p.coeff j) = (p.map D.embed).coeff j :=
-    fun j => (coeff_map _ _).symm
-  by_cases hn : (p.map D.embed).natDegree = 0
-  · simp only [run, runCoeffs, ← hd, ite_eq_left hn, Id.run_pure, coeff_map, embed_eq_zero]
-  · have hi := loop_map (p.map D.embed) p.coeff hc ((p.map D.embed).natDegree-1) (by omega)
-    have hh := congrArg (fun s : FractionFree.Proofs.Locals (K := ℝ) (p.map D.embed).natDegree =>
+  have hd : p.natDegree = (toPolynomial q).natDegree := by
+    rw [hq, natDegree_map_eq_of_injective D.injective, natDegree_toPolynomial]
+  have hc (j : ℕ) : D.embed (p.coeff j) = (toPolynomial q).coeff j := by
+    rw [hq, coeff_map, coeff_toPolynomial]
+  have hd' := natDegree_toPolynomial q
+  have hc' := coeff_toPolynomial_eq q
+  simp only [run_eq]
+  generalize toPolynomial q = r at hd hc hd' hc'
+  generalize p.natDegree = n at hd ⊢
+  generalize p.coeff = coeff at hc ⊢
+  generalize q.natDegree = m at hd' ⊢
+  generalize q.coeff = coeff' at hc' ⊢
+  subst hd hd' hc'
+  by_cases hn : r.natDegree = 0
+  · simp only [ite_eq_left hn, ← hc, embed_eq_zero]
+  · have hi := loop_map r coeff hc (r.natDegree-1) (by omega)
+    have hh := congrArg (fun s : FractionFree.Proofs.Locals (K := ℝ) r.natDegree =>
       (s.2.2.2.1, s.2.2.2.2.1)) hi
-    have he := congrArg (fun n =>
-      let s := (List.range (n-1)).foldl (fun s j => step n j s) (start n p.coeff)
-      (s.2.2.2.1, s.2.2.2.2.1)) hd.symm
-    have hn' : p.natDegree ≠ 0 := by simpa only [hd] using hn
-    simp only [run_eq, ite_eq_right hn, ite_eq_right hn']
-    exact he.trans hh
+    simp only [ite_eq_right hn]
+    exact hh
 
 end Proofs
 
 /-- The domain-valued loop counts complex right-half-plane roots of the real
 interpretation, including multiplicities and both exceptional repairs. -/
-theorem run_signChanges_correct (D : RealDomain A) (p : Polynomial A) (hp : p ≠ 0) :
+theorem run_signChanges_correct (D : RealDomain A) (p : DensePoly A) (hp : p ≠ 0) :
     (run p).signChanges =
-      Polynomial.rightCount ((p.map D.embed).map Complex.ofRealHom) := by
-  have h := congrArg Prod.fst (Proofs.outcome_map D p)
-  exact h.trans (FractionFree.real_run_signChanges_correct _
-    ((Polynomial.map_ne_zero_iff D.injective).mpr hp))
+      Polynomial.rightCount (((toPolynomial p).map D.embed).map Complex.ofRealHom) := by
+  have hq := toPolynomial_ofPolynomial ((toPolynomial p).map D.embed)
+  have h0 : ofPolynomial ((toPolynomial p).map D.embed) ≠ 0 := by
+    intro h
+    rw [h, toPolynomial_zero] at hq
+    exact (Polynomial.map_ne_zero_iff D.injective).mpr (toPolynomial_ne_zero hp) hq.symm
+  have h := FractionFree.real_run_signChanges_correct _ h0
+  rw [hq] at h
+  exact (congrArg Prod.fst (Proofs.outcome_map D p _ hq)).trans h
 
 /-- Exact coefficient arithmetic decides strict stability through its specified
 real embedding. No field division is performed by `run`. -/
-theorem accepts_run_iff_hurwitzStable (D : RealDomain A) (p : Polynomial A) :
-    accepts (run p) = true ↔ HurwitzStable (p.map D.embed) := by
-  have h := Proofs.outcome_map D p
-  have he : accepts (run p) = accepts (run (p.map D.embed)) := by
-    unfold accepts
-    rw [show (run p).signChanges = (run (p.map D.embed)).signChanges from congrArg Prod.fst h,
-      show (run p).degenerate = (run (p.map D.embed)).degenerate from congrArg Prod.snd h]
-  rw [he]
-  exact FractionFree.accepts_real_run_iff_hurwitzStable _
+theorem accepts_run_iff_hurwitzStable (D : RealDomain A) (p : DensePoly A) :
+    accepts (run p) = true ↔ HurwitzStable ((toPolynomial p).map D.embed) := by
+  have hq := toPolynomial_ofPolynomial ((toPolynomial p).map D.embed)
+  have h := Proofs.outcome_map D p _ hq
+  have h1 := congrArg Prod.fst h
+  have h2 := congrArg Prod.snd h
+  dsimp only at h1 h2
+  have he := FractionFree.accepts_real_run_iff_hurwitzStable
+    (ofPolynomial ((toPolynomial p).map D.embed))
+  rw [hq] at he
+  rwa [accepts, h1, h2]
 
 end RouthHurwitz.Exact

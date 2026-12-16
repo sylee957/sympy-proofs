@@ -1,4 +1,5 @@
 import SympyProofs.RouthHurwitz.Parametric.Basic
+import SympyProofs.RouthHurwitz.Dense
 import SympyProofs.RouthHurwitz.FractionFree.Determinants
 import Std.Tactic.Do
 import Std.WP
@@ -6,7 +7,7 @@ import SympyProofs.RouthHurwitz.FractionFree.Stability
 
 /-! Direct loop invariant for unsigned elimination and its specialization-safe certificate. -/
 namespace RouthHurwitz.Parametric
-open Exact FractionFree.Arithmetic
+open Hex HexPolyTheory Exact FractionFree.Arithmetic
 variable {A : Type*} [CommRing A] [IsDomain A] [DecidableEq A] [Div A] [MulDivCancelClass A]
 
 namespace Proofs
@@ -170,9 +171,15 @@ theorem Inv.advance {W : ℕ} {first second : Vector A (W+1)} {k : ℕ}
 
 
 end Proofs
+
+omit [IsDomain A] [Div A] [MulDivCancelClass A] in
+theorem coeff_natDegree (p : DensePoly A) : p.coeff p.natDegree = p.leadingCoeff := by
+  rw [← coeff_toPolynomial, ← natDegree_toPolynomial, Polynomial.coeff_natDegree,
+    leadingCoeff_toPolynomial]
+
 open scoped Std.WP in
 /-- Direct verification of the imperative certificate against the Hurwitz minors. -/
-theorem run_certificate_iff (p : Polynomial A) (g : A →+* ℝ) :
+theorem run_certificate_iff (p : DensePoly A) (g : A →+* ℝ) :
     (run p).Holds g ↔ 0 < g (p.leadingCoeff * p.leadingCoeff) ∧
       ∀ j, j < p.natDegree →
         0 < g (Proofs.minor (initial p p.natDegree 0) (initial p p.natDegree 1) j) := by
@@ -180,7 +187,7 @@ theorem run_certificate_iff (p : Polynomial A) (g : A →+* ℝ) :
   apply Std.WP.Id.of_run_eq_wp h
   vcgen invariants
   · fun pref _ s => Proofs.Inv (algebraMap A (FractionRing A))
-      (initial p (Polynomial.natDegree p) 0) (initial p (Polynomial.natDegree p) 1) pref.length s
+      (initial p (DensePoly.natDegree p) 0) (initial p (DensePoly.natDegree p) 1) pref.length s
   case vc1 => simp_all +zetaDelta [Result.Holds]
   case vc2 => exact Or.inl (Proofs.initial_regular _ _ _)
   case vc3 =>
@@ -213,25 +220,25 @@ theorem run_certificate_iff (p : Polynomial A) (g : A →+* ℝ) :
 open scoped Std.WP in
 omit [IsDomain A] [MulDivCancelClass A] in
 /-- The stability inequalities are precisely the first column of the returned table. -/
-theorem run_positive_eq_firstColumn (p : Polynomial A) :
+theorem run_positive_eq_firstColumn (p : DensePoly A) :
     (run p).positive = (run p).rows.map (fun row => row[0]'(Imperative.Bounds.width_pos _)) := by
   have hfirst : (initial p p.natDegree 0)[0]'(Imperative.Bounds.width_pos _) =
       p.leadingCoeff * p.leadingCoeff := by
     simp only [initial, Vector.getElem_ofFn, Nat.mul_zero, Nat.add_zero, Nat.zero_le,
-      ite_true, Nat.sub_zero, Polynomial.coeff_natDegree]
+      ite_true, Nat.sub_zero, coeff_natDegree]
   generalize h : run p = result
   apply Std.WP.Id.of_run_eq_wp h
   vcgen invariants
   · fun _ _ ⟨_, _, pivots, _, _, rows⟩ =>
       rows.map (fun row => row[0]) =
-        Polynomial.leadingCoeff p * Polynomial.leadingCoeff p :: pivots
+        DensePoly.leadingCoeff p * DensePoly.leadingCoeff p :: pivots
   all_goals simp_all +zetaDelta only [List.map_append, List.map_cons, List.map_nil,
     List.cons_append]
 
 /-- Every division reached by `Parametric.run` has a nonzero exact divisor.
 The bounded index selects an iteration of the actual inline loop; no order or
 regularity assumption is imposed on the input polynomial. -/
-theorem run_exact_division (p : Polynomial A) (k : Fin (p.natDegree-1)) :
+theorem run_exact_division (p : DensePoly A) (k : Fin (p.natDegree-1)) :
     let s := (List.range k.val).foldl (fun s _ => Proofs.step s)
       (Proofs.start (initial p p.natDegree 0) (initial p p.natDegree 1))
     s.2.1[0] ≠ 0 → s.2.2.2.1 ≠ 0 ∧ ∀ j : ℕ,
@@ -254,29 +261,32 @@ end RouthHurwitz.Parametric
 
 /-! Pointwise correctness of the generated polynomial inequalities. -/
 namespace RouthHurwitz.Parametric
-open Polynomial Exact FractionFree FractionFree.Arithmetic
+open Polynomial Hex HexPolyTheory Exact FractionFree FractionFree.Arithmetic
 variable {A : Type*} [CommRing A] [IsDomain A] [DecidableEq A] [Div A] [MulDivCancelClass A]
 
 /-- The generated inequalities hold exactly when the leading coefficient survives
 specialization and the resulting real polynomial is Hurwitz stable. -/
-theorem run_correct (p : Polynomial A) (f : A →+* ℝ) :
-    (run p).Holds f ↔ f p.leadingCoeff ≠ 0 ∧ HurwitzStable (p.map f) := by
+theorem run_correct (p : DensePoly A) (f : A →+* ℝ) :
+    (run p).Holds f ↔ f p.leadingCoeff ≠ 0 ∧ HurwitzStable ((toPolynomial p).map f) := by
   by_cases hl : f p.leadingCoeff = 0
   · simp [run_certificate_iff, map_mul, hl]
   rw [and_iff_right hl]
-  have hd : (p.map f).natDegree = p.natDegree := natDegree_map_of_leadingCoeff_ne_zero f hl
-  let q := C p.leadingCoeff * p
+  have hd : ((toPolynomial p).map f).natDegree = p.natDegree := by
+    rw [natDegree_map_of_leadingCoeff_ne_zero f (by rwa [leadingCoeff_toPolynomial]),
+      natDegree_toPolynomial]
+  let q := C p.leadingCoeff * toPolynomial p
   have hqd : (q.map f).natDegree = p.natDegree := by
     simpa only [q, Polynomial.map_mul, Polynomial.map_C, natDegree_C_mul hl] using hd
   have hql : 0 < (q.map f).coeff p.natDegree := by
-    simp only [q, Polynomial.map_mul, Polynomial.map_C, coeff_C_mul, coeff_map, coeff_natDegree]
+    simp only [q, Polynomial.map_mul, Polynomial.map_C, coeff_C_mul, coeff_map,
+      coeff_toPolynomial, Parametric.coeff_natDegree]
     exact mul_self_pos.mpr hl
-  have hscale : HurwitzStable (C (f p.leadingCoeff) * p.map f) ↔
-      HurwitzStable (p.map f) := by
+  have hscale : HurwitzStable (C (f p.leadingCoeff) * (toPolynomial p).map f) ↔
+      HurwitzStable ((toPolynomial p).map f) := by
     simp only [HurwitzStable, Polynomial.map_mul, Polynomial.map_C, eval_mul, eval_C,
       mul_eq_zero, Complex.ofRealHom_eq_coe, Complex.ofReal_eq_zero, hl, false_or]
   rw [← hscale]
-  rw [show C (f p.leadingCoeff) * p.map f = q.map f by simp [q]]
+  rw [show C (f p.leadingCoeff) * (toPolynomial p).map f = q.map f by simp [q]]
   rw [hurwitzStable_iff_minors _ p.natDegree hqd hql]
   rw [run_certificate_iff]
   have hsquare : 0 < f (p.leadingCoeff * p.leadingCoeff) := by
@@ -294,7 +304,8 @@ theorem run_correct (p : Polynomial A) (f : A →+* ℝ) :
       · have hh : ¬ 2*j+parity ≤ p.natDegree := by omega
         simp only [dite_eq_right hj, ite_eq_right hh]
     unfold Proofs.minor hurwitzMinor
-    congr 2 <;> funext j <;> simp only [hext, q, coeff_C_mul, coeff_natDegree, Nat.add_zero]
+    congr 2 <;> funext j <;> simp only [hext, q, coeff_C_mul,
+      coeff_toPolynomial, Parametric.coeff_natDegree, Nat.add_zero]
   simp_rw [hminor, hurwitzMinor_map]
   constructor
   · intro h k hk hkn

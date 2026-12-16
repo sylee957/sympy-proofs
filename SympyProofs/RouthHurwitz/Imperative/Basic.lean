@@ -1,7 +1,9 @@
+import HexPoly
 import SympyProofs.RouthHurwitz.Table.Basic
 
 /-! Executable fixed-width Routh runner, repairs, and result. -/
 namespace RouthHurwitz.Imperative
+open Hex
 
 variable {K : Type*}
 
@@ -39,10 +41,6 @@ structure Result (K : Type*) (W : ℕ) where
 def initialCoefficients (n : ℕ) (coeff : ℕ → K) (parity : ℕ) : Vector K (width n) :=
   Vector.ofFn (fun j => if 2*j.val+parity ≤ n then coeff (n-(2*j.val+parity)) else 0)
 
-/-- Read a polynomial at its actual degree. -/
-def initial (p : Polynomial K) (parity : ℕ) : Vector K (width p.natDegree) :=
-  initialCoefficients p.natDegree p.coeff parity
-
 end Rows
 
 namespace Bounds
@@ -74,15 +72,16 @@ variable [Field K] [LinearOrder K]
 
 /-- Executable imperative table builder. Initialization, elimination, and
 online diagnostic updates are written directly in this runner. -/
-def run (p : Polynomial K) : Result K (width p.natDegree) := Id.run do
+def run (p : DensePoly K) : Result K (width p.natDegree) := Id.run do
   let n := p.natDegree
+  let coeff := p.coeff
   let W := width n
   have hW : 0 < W := width_pos n
-  let mut upper := initial p 0
+  let mut upper := initialCoefficients n coeff 0
   if n = 0 then
-    return { rows := [upper], signChanges := 0, degenerate := decide (p.coeff 0 = 0) }
+    return { rows := [upper], signChanges := 0, degenerate := decide (coeff 0 = 0) }
   else
-    let raw := initial p 1
+    let raw := initialCoefficients n coeff 1
     let (firstLower, valid) : Vector K W × Bool := repair n ⟨W, Nat.lt_succ_self W⟩ upper raw
     let mut lower := firstLower
     let mut rows := [upper, lower]

@@ -34,14 +34,15 @@ def step (n k : ℕ) (s : Locals A n) : Locals A n :=
 
 omit [MulDivCancelClass A] in
 /-- Expose the inline runner as a fold for loop-invariant proofs. -/
-theorem run_eq [IsStrictOrderedRing A] (p : Polynomial A) :
+theorem run_eq [IsStrictOrderedRing A] (p : Hex.DensePoly A) :
     run p = if p.natDegree = 0 then
-      { rows := [initial p 0], signChanges := 0, degenerate := decide (p.coeff 0 = 0) }
+      { rows := [initialCoefficients p.natDegree p.coeff 0], signChanges := 0,
+        degenerate := decide (p.coeff 0 = 0) }
     else
       let s := (List.range (p.natDegree-1)).foldl (fun s j => step p.natDegree j s)
         (start p.natDegree p.coeff)
       { rows := s.2.2.1, signChanges := s.2.2.2.1, degenerate := s.2.2.2.2.1 } := by
-  simp only [run, runCoeffs, List.forIn_pure_yield_eq_foldl]
+  simp only [run, List.forIn_pure_yield_eq_foldl]
   rfl
 
 end Proofs

@@ -2,9 +2,9 @@ import SympyProofs.RouthHurwitz.Exact.Domain
 import SympyProofs.RouthHurwitz.Imperative.Basic
 
 /-! One-pass polynomial inequality certificates at the input polynomial's degree.
-`A` may itself be a polynomial ring in one or many parameters. -/
+`A` may itself be a ring of dense polynomials in one or many parameters. -/
 namespace RouthHurwitz.Parametric
-open Exact Imperative.Bounds
+open Hex Exact Imperative.Bounds
 
 /-- The generated fraction-free rows and the expressions required to be positive.
 Rows are scaled by the input leading coefficient before elimination. If a symbolic
@@ -23,13 +23,13 @@ variable {A : Type*} [CommRing A] [IsDomain A] [DecidableEq A] [Div A] [MulDivCa
 
 /-- Rows for the polynomial multiplied by its coefficient of degree `n`.
 At a specialization of actual degree `n`, its leading coefficient is a square. -/
-def initial (p : Polynomial A) (n parity : ℕ) : Vector A (width n) :=
+def initial (p : DensePoly A) (n parity : ℕ) : Vector A (width n) :=
   Vector.ofFn (fun j => if 2*j.val+parity ≤ n then
     p.coeff n * p.coeff (n-(2*j.val+parity)) else 0)
 
 /-- Generate the declared-degree stability condition with one unsigned table pass.
 The positive leading-coefficient square excludes degree drops and the zero polynomial. -/
-def run (p : Polynomial A) : Result A (width p.natDegree) := Id.run do
+def run (p : DensePoly A) : Result A (width p.natDegree) := Id.run do
   let n := p.natDegree
   let leadingSquare := p.leadingCoeff * p.leadingCoeff
   if n = 0 then

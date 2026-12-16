@@ -1,5 +1,6 @@
 import SympyProofs.RouthHurwitz.FractionFree.Loop
 import SympyProofs.RouthHurwitz.FractionFree.Determinants
+import SympyProofs.RouthHurwitz.Dense
 
 namespace RouthHurwitz.FractionFree.Proofs
 open Polynomial Imperative Imperative.Bounds
@@ -365,19 +366,26 @@ private theorem loop_mapped (p : Polynomial K) (hp : p ≠ 0)
       subst row
       exact hs.2.1
 
+open Hex HexPolyTheory in
 /-- A coefficient ring is preserved by the entire runner, including both
 repairs. No divisibility or regularity hypothesis is imposed on the input. -/
-theorem run_preserves_ring (p : Polynomial K)
-    (hc : ∀ j, ∃ z : R, p.coeff j = f z) :
-    ∀ row ∈ (Exact.run p).rows, ∀ j (hj : j < width p.natDegree), ∃ z : R, row[j] = f z := by
+theorem run_preserves_ring (q : DensePoly K) (hc : ∀ j, ∃ z : R, q.coeff j = f z) :
+    ∀ row ∈ (Exact.run q).rows, ∀ j (hj : j < width q.natDegree), ∃ z : R, row[j] = f z := by
+  have hd := natDegree_toPolynomial q
+  have he := coeff_toPolynomial_eq q
+  generalize toPolynomial q = p at hd he
+  rw [Exact.Proofs.run_eq]
+  generalize q.natDegree = n at hd ⊢
+  generalize q.coeff = coeff at he hc ⊢
+  subst hd he
   by_cases hn : p.natDegree = 0
   · intro row hr
-    simp only [Exact.Proofs.run_eq, ite_eq_left hn, List.mem_singleton] at hr
+    simp only [ite_eq_left hn, List.mem_singleton] at hr
     subst row
     exact (mapped_rowFunction f _).mp (mapped_initial f p hc 0)
   · have hp : p ≠ 0 := by intro hz; subst p; simp at hn
     have hi := (loop_mapped f p hp hc (p.natDegree-1) (by omega)).2
-    simp only [Exact.Proofs.run_eq, ite_eq_right hn]
+    simp only [ite_eq_right hn]
     change ∀ row ∈ ((List.range (p.natDegree-1)).foldl
       (fun s j => step p.natDegree j s) (initialLocals p)).2.2.1, _
     intro row hr
