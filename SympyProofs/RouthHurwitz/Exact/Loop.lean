@@ -41,7 +41,7 @@ theorem run_eq [IsStrictOrderedRing A] (p : Polynomial A) :
       let s := (List.range (p.natDegree-1)).foldl (fun s j => step p.natDegree j s)
         (start p.natDegree p.coeff)
       { rows := s.2.2.1, signChanges := s.2.2.2.1, degenerate := s.2.2.2.2.1 } := by
-  simp only [run, List.forIn_pure_yield_eq_foldl]
+  simp only [run, runCoeffs, List.forIn_pure_yield_eq_foldl]
   rfl
 
 end Proofs

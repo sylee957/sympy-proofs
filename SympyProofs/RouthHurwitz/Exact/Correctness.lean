@@ -153,7 +153,7 @@ private theorem outcome_map (p : Polynomial A) :
   have hc : ∀ j, D.embed (p.coeff j) = (p.map D.embed).coeff j :=
     fun j => (coeff_map _ _).symm
   by_cases hn : (p.map D.embed).natDegree = 0
-  · simp only [run, ← hd, ite_eq_left hn, Id.run_pure, coeff_map, embed_eq_zero]
+  · simp only [run, runCoeffs, ← hd, ite_eq_left hn, Id.run_pure, coeff_map, embed_eq_zero]
   · have hi := loop_map (p.map D.embed) p.coeff hc ((p.map D.embed).natDegree-1) (by omega)
     have hh := congrArg (fun s : FractionFree.Proofs.Locals (K := ℝ) (p.map D.embed).natDegree =>
       (s.2.2.2.1, s.2.2.2.2.1)) hi

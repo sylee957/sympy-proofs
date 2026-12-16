@@ -89,8 +89,9 @@ private theorem run_outcome (p : Polynomial ℝ) (hp : p ≠ 0) :
     have hc : p.coeff 0 ≠ 0 := by
       simpa [Polynomial.leadingCoeff, hn] using leadingCoeff_ne_zero.mpr hp
     rw [he]
-    simp [Exact.run, hc, HurwitzStable]
+    simp [Exact.run, Exact.runCoeffs, hc, HurwitzStable]
   · generalize h : Exact.run p = result
+    unfold Exact.run Exact.runCoeffs at h
     apply Std.WP.Id.of_run_eq_wp h
     vcgen invariants
     · fun pref _ ⟨upper, lower, _, count, degenerate, divisor, nextDivisor⟩ =>

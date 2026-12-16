@@ -7,12 +7,13 @@ namespace RouthHurwitz.Exact
 open Imperative Imperative.Bounds
 variable {A : Type*} [CommRing A] [LinearOrder A] [Div A] [MulDivCancelClass A]
 
-/-- Comparisons use the coefficient domain's linear order. Its real interpretation
+/-- The table of the polynomial with degree `n` and the given coefficients. This form can be
+executed, since it takes no `Polynomial`.
+
+Comparisons use the coefficient domain's linear order. Its real interpretation
 is needed only by correctness proofs. All arithmetic, including quotients and
 repairs, stays in `A`. -/
-def run [IsStrictOrderedRing A] (p : Polynomial A) : Result A (width p.natDegree) := Id.run do
-  let n := p.natDegree
-  let coeff := p.coeff
+def runCoeffs [IsStrictOrderedRing A] (n : ℕ) (coeff : ℕ → A) : Result A (width n) := Id.run do
   let W := width n
   have hW : 0 < W := width_pos n
   let mut upper := initialCoefficients n coeff 0
@@ -44,5 +45,9 @@ def run [IsStrictOrderedRing A] (p : Polynomial A) : Result A (width p.natDegree
       upper := lower
       lower := row
     return { rows := rows, signChanges := count, degenerate := degenerate }
+
+/-- The table of a polynomial. -/
+def run [IsStrictOrderedRing A] (p : Polynomial A) : Result A (width p.natDegree) :=
+  runCoeffs p.natDegree p.coeff
 
 end RouthHurwitz.Exact
