@@ -1,16 +1,16 @@
-import SympyProofs.RouthHurwitz.Exact.Domain
-import SympyProofs.RouthHurwitz.Imperative.Basic
+import HexPoly
+import SympyProofs.RouthHurwitz.Table.Program
 
 /-! Fraction-free arithmetic performed in the coefficient domain itself.
 Sign normalization belongs to this numeric interface, not the unsigned core. -/
 namespace RouthHurwitz.Exact
-open Hex Imperative Imperative.Bounds
-variable {A : Type*} [CommRing A] [LinearOrder A] [Div A] [MulDivCancelClass A]
+open Hex Table Table.Bounds
+variable {A : Type*} [CommRing A] [LinearOrder A] [Div A]
 
 /-- Comparisons use the coefficient domain's linear order. Its real interpretation
 is needed only by correctness proofs. All arithmetic, including quotients and
 repairs, stays in `A`. -/
-def run [IsStrictOrderedRing A] (p : DensePoly A) : Result A (width p.natDegree) := Id.run do
+def run (p : DensePoly A) : Result A (width p.natDegree) := Id.run do
   let n := p.natDegree
   let coeff := p.coeff
   let W := width n

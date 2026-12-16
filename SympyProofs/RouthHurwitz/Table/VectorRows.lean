@@ -1,10 +1,10 @@
-import SympyProofs.RouthHurwitz.Imperative.Basic
+import SympyProofs.RouthHurwitz.Table.Program
 import SympyProofs.RouthHurwitz.Table.Polynomial
 
 /-! Finite-row interpretation and the local repair correspondence. -/
-namespace RouthHurwitz.Imperative
+namespace RouthHurwitz.Table
 
-variable {K : Type*} [Field K] [DecidableEq K]
+variable {K : Type*} [Field K]
 
 open Bounds
 
@@ -16,7 +16,6 @@ def rowFunction {W : ℕ} (row : Vector K W) (j : ℕ) : K :=
 /-- Sample a mathematical row at its fixed finite width. -/
 def tabulate (W : ℕ) (f : ℕ → K) : Vector K W := Vector.ofFn (fun j => f j)
 
-omit [DecidableEq K] in
 theorem rowFunction_tabulate (W : ℕ) (f : ℕ → K) (h : ∀ j, W ≤ j → f j = 0) :
     rowFunction (tabulate W f) = f := by
   funext j
@@ -24,6 +23,35 @@ theorem rowFunction_tabulate (W : ℕ) (f : ℕ → K) (h : ∀ j, W ≤ j → f
   split_ifs with hj
   · simp [tabulate]
   · exact (h j (by omega)).symm
+
+/-- The first two rows of a Mathlib polynomial, used by the proofs. -/
+def initial (p : Polynomial K) (parity : ℕ) : Vector K (width p.natDegree) :=
+  initialCoefficients p.natDegree p.coeff parity
+
+private theorem initial_eq (p : Polynomial K) (parity : ℕ) :
+    initial p parity = tabulate (width p.natDegree) (initialRow p.natDegree (descendingCoefficients p) parity) := by
+  rfl
+
+theorem rowFunction_initial (p : Polynomial K) (parity : ℕ) :
+    rowFunction (initial p parity) = initialRow p.natDegree (descendingCoefficients p) parity := by
+  rw [initial_eq]
+  apply rowFunction_tabulate
+  intro j hj
+  have hh : ¬ 2 * j + parity ≤ p.natDegree := by dsimp [width] at hj; omega
+  simp [initialRow, hh]
+
+/-- Zero extension recovers a degree-padded mathematical row. -/
+theorem rowFunction_tabulate_degree (n d : ℕ) (u : Row K) (hd : d ≤ n)
+    (hu : ∀ j, d < 2*j → u j = 0) :
+    rowFunction (tabulate (width n) u) = u := by
+  apply rowFunction_tabulate
+  intro j hj
+  apply hu
+  dsimp [width] at hj
+  omega
+
+section Repair
+variable [DecidableEq K]
 
 private theorem scan_found {W : ℕ} (w : Fin (W + 1)) (raw : Vector K W)
     (h : (nonzeroIndices w (rowFunction raw)).Nonempty) :
@@ -75,35 +103,6 @@ theorem repair_eq {W : ℕ} (d : ℕ) (w : Fin (W + 2)) (previous raw : Vector K
     intro j hj
     simp only [tabulate, Vector.getElem_ofFn, derivativeRow, rowFunction, dite_eq_left hj]
 
-/-- The first two rows of a Mathlib polynomial, used by the proofs. -/
-def initial (p : Polynomial K) (parity : ℕ) : Vector K (width p.natDegree) :=
-  initialCoefficients p.natDegree p.coeff parity
-
-omit [DecidableEq K] in
-private theorem initial_eq (p : Polynomial K) (parity : ℕ) :
-    initial p parity = tabulate (width p.natDegree) (initialRow p.natDegree (descendingCoefficients p) parity) := by
-  rfl
-
-omit [DecidableEq K] in
-theorem rowFunction_initial (p : Polynomial K) (parity : ℕ) :
-    rowFunction (initial p parity) = initialRow p.natDegree (descendingCoefficients p) parity := by
-  rw [initial_eq]
-  apply rowFunction_tabulate
-  intro j hj
-  have hh : ¬ 2 * j + parity ≤ p.natDegree := by dsimp [width] at hj; omega
-  simp [initialRow, hh]
-
-omit [DecidableEq K] in
-/-- Zero extension recovers a degree-padded mathematical row. -/
-theorem rowFunction_tabulate_degree (n d : ℕ) (u : Row K) (hd : d ≤ n)
-    (hu : ∀ j, d < 2*j → u j = 0) :
-    rowFunction (tabulate (width n) u) = u := by
-  apply rowFunction_tabulate
-  intro j hj
-  apply hu
-  dsimp [width] at hj
-  omega
-
 /-- Zero extension of a repaired finite row agrees with the mathematical repair. -/
 theorem repair_function (n d : ℕ) (w : Fin (width n + 1))
     (upper raw : Vector K (width n)) (hd : d-1 ≤ n)
@@ -112,4 +111,6 @@ theorem repair_function (n d : ℕ) (w : Fin (width n + 1))
   rw [repair_eq]
   exact rowFunction_tabulate_degree n (d-1) _ hd (repairRow_support d w _ _ hr)
 
-end RouthHurwitz.Imperative
+end Repair
+
+end RouthHurwitz.Table

@@ -13,8 +13,7 @@ degree bound. The imperative runner supplies a polynomial’s actual degree and 
 This file contains only local row operations, widths, and initialization.
 `Invariant.lean` proves correctness by initialization, preservation, and
 termination of a mathematical loop invariant. The executable loops are in
-`Imperative.Basic`, `Exact.Basic`, and `Parametric.Basic`. A Python implementation refinement
-is outside this model.
+`Exact.Basic` and `Parametric.Basic`. A Python implementation refinement is outside this model.
 -/
 
 namespace RouthHurwitz

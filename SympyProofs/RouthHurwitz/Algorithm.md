@@ -6,7 +6,7 @@ Import all interfaces with:
 import SympyProofs.RouthHurwitz
 ```
 
-The real-coefficient, fraction-free, parametric and Gaussian-integer algorithms take a `Hex.DensePoly` and can be executed. Their theorems are stated for `toPolynomial p`, the same polynomial in Mathlib. The algorithms over `ℂ` take a Mathlib `Polynomial`. The elimination loops and diagnostic updates are imperative; the proof-only descriptions of loop states are not additional algorithms evaluated at runtime.
+The numeric, parametric and Gaussian-integer algorithms take a `Hex.DensePoly` and can be executed. Their theorems are stated for `toPolynomial p`, the same polynomial in Mathlib. The algorithms over `ℂ` take a Mathlib `Polynomial`. The elimination loops and diagnostic updates are imperative; the proof-only descriptions of loop states are not additional algorithms evaluated at runtime.
 
 ## Source pointers
 
@@ -14,8 +14,7 @@ All Lean names below are relative to the namespace `RouthHurwitz`.
 
 | Interface | Algorithm and result | Root-count theorem | Stability theorem |
 | --- | --- | --- | --- |
-| Base real-coefficient Routh | [`Imperative.run`, `Result`, `accepts`](Imperative/Basic.lean) | [`Imperative.run_signChanges_correct`](Imperative/Correctness.lean) | [`Imperative.accepts_iff_hurwitzStable`](Imperative/Correctness.lean) |
-| Numeric fraction-free Routh | [`Exact.run`](Exact/Basic.lean), with the same `Imperative.Result` and `accepts` | [`Exact.run_signChanges_correct`](Exact/Correctness.lean) | [`Exact.accepts_run_iff_hurwitzStable`](Exact/Correctness.lean) |
+| Numeric fraction-free Routh | [`Exact.run`](Exact/Basic.lean), with [`Table.Result` and `Table.accepts`](Table/Program.lean) | [`Exact.run_signChanges_correct`](Exact/Correctness.lean) | [`Exact.accepts_run_iff_hurwitzStable`](Exact/Correctness.lean) |
 | Direct complex-coefficient Routh | [`ComplexRouth.run`](../ComplexRouthHurwitz/Reference/Basic.lean), [`Result`](../ComplexRouthHurwitz/Reference/Basic.lean) | [`ComplexRouth.run_counts_correct`](../ComplexRouthHurwitz/Reference/Correctness.lean) | [`ComplexRouth.run_stable_iff`](../ComplexRouthHurwitz/Reference/Correctness.lean) |
 | Gaussian-integer complex Routh | [`ComplexRouth.Exact.Gaussian.run`, `Result`](../ComplexRouthHurwitz/Exact/Basic.lean) | [`Gaussian.run_counts_correct`](../ComplexRouthHurwitz/Exact/Correctness.lean) | [`Gaussian.run_stable_iff`](../ComplexRouthHurwitz/Exact/Correctness.lean) |
 | Parametric fraction-free Routh | [`Parametric.run`, `Result`, `Result.Holds`](Parametric/Basic.lean) | No numeric root count is returned | [`Parametric.run_correct`](Parametric/Correctness.lean) |
@@ -28,7 +27,7 @@ $$
 p(s)=a_n s^n+a_{n-1}s^{n-1}+\cdots+a_0,\qquad a_n\ne0.
 $$
 
-The real-coefficient and fraction-free implementations use `n = p.natDegree` and row width
+The numeric and parametric implementations use `n = p.natDegree` and row width
 
 $$
 W=\left\lfloor\frac n2\right\rfloor+1.
@@ -42,7 +41,7 @@ Pseudocode conventions:
 - `indicator(P)` is `1` when `P` holds and `0` otherwise.
 - Natural-number subtraction is truncated at zero. Subscripts of `coefficient` are used only after their bounds checks.
 - `append` preserves the order of generated rows.
-- `/` denotes field division in the base algorithm and the domain's exact-quotient operation in the FF algorithms.
+- `/` denotes the coefficient ring's exact-quotient operation in the numeric and parametric algorithms, and field division in the complex table.
 - Assignments follow the displayed order. `oldLowerPivot` refers to the pivot before replacing the current row pair.
 
 For a nonzero polynomial, let
@@ -72,9 +71,9 @@ $$
 
 `degenerate` records an entirely zero raw row, or the zero input. It is **not** an imaginary-axis root count and does not mean that imaginary-axis roots necessarily exist. For example, both $s^2+1$ and $s^2-1$ start with a zero odd-coefficient row; the latter has roots $\pm1$.
 
-## Shared numeric repair
+## Numeric repair
 
-Source: [`Imperative.repair`](Imperative/Basic.lean). Both numeric algorithms use this repair. The parametric algorithm does not.
+Source: [`Table.repair`](Table/Program.lean). The numeric algorithm uses this repair. The parametric algorithm does not.
 
 `previous` and `raw` have length `W`; `d` is the degree represented by `previous`; `w` is the active prefix length of `raw`. The Lean parameter types enforce `W > 0` and `0 <= w <= W`.
 
@@ -108,78 +107,11 @@ There are two exceptional cases:
 
 These are exact algebraic repairs. No infinitesimal symbol or floating-point perturbation is used. Their root-count effects are proved in [`Table/RootCount.lean`](Table/RootCount.lean); imaginary-axis multiplicity identities are proved in [`Table/Repairs.lean`](Table/Repairs.lean).
 
-## 1. Base Routh algorithm
-
-### Input, output, and pseudocode
-
-The reference correctness theorems use $p\in\mathbb R[s]$, given as a `DensePoly ℝ`. The generic definition can run with other field arithmetic and comparisons, but the real theorems below specify its root interpretation.
-
-```text
-BASE(p):
-    n = natDegree(p)
-    W = n // 2 + 1
-    upper = zeros(W)
-    for j in range(W):
-        if 2*j <= n:
-            upper[j] = coefficient(p, n - 2*j)
-
-    if n == 0:
-        return Result(
-            rows = [upper],
-            signChanges = 0,
-            degenerate = (coefficient(p, 0) == 0))
-
-    raw = zeros(W)
-    for j in range(W):
-        if 2*j + 1 <= n:
-            raw[j] = coefficient(p, n - (2*j + 1))
-    (lower, valid) = REPAIR(upper, raw, n, W)
-    rows = [upper, lower]
-    count = indicator(upper[0] / lower[0] < 0)
-    degenerate = not valid
-
-    for i in range(2, n + 1):
-        w = W - i // 2
-        raw = zeros(W)
-        for j in range(w):
-            raw[j] = (lower[0] * upper[j + 1]
-                      - upper[0] * lower[j + 1]) / lower[0]
-        (row, valid) = REPAIR(lower, raw, n + 1 - i, w)
-        rows.append(row)
-        count = count + indicator(lower[0] / row[0] < 0)
-        degenerate = degenerate or not valid
-        upper = lower
-        lower = row
-
-    return Result(rows = rows, signChanges = count, degenerate = degenerate)
-
-ACCEPTS(result):
-    return not result.degenerate and result.signChanges == 0
-```
-
-The counter and degeneracy flag are accumulated while producing rows. No final traversal computes acceptance or the root count.
-
-### Correctness statements
-
-[`Imperative.run_signChanges_correct`](Imperative/Correctness.lean), for $p\ne0$:
-
-$$
-\boxed{\mathrm{BASE}(p).\mathrm{signChanges}=N_+(p).}
-$$
-
-[`Imperative.accepts_iff_hurwitzStable`](Imperative/Correctness.lean), for every $p$:
-
-$$
-\boxed{\operatorname{Accepts}(\mathrm{BASE}(p))\iff\operatorname{Stable}(p).}
-$$
-
-The second statement includes rejection of the zero polynomial. The first deliberately assumes a nonzero polynomial.
-
-## 2. Numeric fraction-free Routh algorithm
+## 1. Numeric fraction-free Routh algorithm
 
 ### Coefficient domain
 
-`Exact.run` performs arithmetic in an ordered coefficient ring $A$. Its interface uses `CommRing`, `LinearOrder`, `IsStrictOrderedRing`, `Div`, and `MulDivCancelClass`. The last class supplies the exact-product cancellation law
+`Exact.run` performs arithmetic in a coefficient ring $A$ with a linear order and a division (`CommRing`, `LinearOrder`, `Div`). Its theorems also assume `IsStrictOrderedRing` and `MulDivCancelClass`. The last class supplies the exact-product cancellation law
 
 $$
 d\ne0\quad\Longrightarrow\quad (dq)/d=q.
@@ -191,7 +123,7 @@ $$
 \iota:A\hookrightarrow\mathbb R.
 $$
 
-The embedding is used by the proof, not by the runner. Integers are an example; other exact ordered domains may supply the same interface. Define $p_\iota$ by mapping each coefficient of $p$ through $\iota$.
+The embedding is used by the proof, not by the runner. Integers and rationals are provided. A field such as $\mathbb Q$ or $\mathbb R$ needs no separate algorithm: its division is always exact. Define $p_\iota$ by mapping each coefficient of $p$ through $\iota$.
 
 ### Pseudocode
 
@@ -246,9 +178,14 @@ FF(p):
         lower = row
 
     return Result(rows = rows, signChanges = count, degenerate = degenerate)
+
+ACCEPTS(result):
+    return not result.degenerate and result.signChanges == 0
 ```
 
-Acceptance uses the same `ACCEPTS` predicate as the base algorithm. The divisor registers are delayed: within a segment without repairs, the successive divisors start with $1,1$, followed by previous pivot magnitudes. Either repair resets both registers. Every division that the runner performs is proved exact; no GCD reduction is needed.
+The counter and degeneracy flag are accumulated while producing rows. No final traversal computes acceptance or the root count.
+
+The divisor registers are delayed: within a segment without repairs, the successive divisors start with $1,1$, followed by previous pivot magnitudes. Either repair resets both registers. Every division that the runner performs is proved exact; no GCD reduction is needed.
 
 ### Correctness statements
 
@@ -264,7 +201,7 @@ $$
 \boxed{\operatorname{Accepts}(\mathrm{FF}(p))\iff\operatorname{Stable}(p_\iota).}
 $$
 
-Both include the exceptional repairs. They do not assume the input has only nonzero unrepaired pivots.
+Both include the exceptional repairs. They do not assume the input has only nonzero unrepaired pivots. The second statement includes rejection of the zero polynomial; the first assumes a nonzero polynomial.
 
 ### Exact-division statements
 
@@ -274,13 +211,13 @@ $$
 d\ne0,\qquad d\mid N,\qquad N=dq\text{ for some }q\in A.
 $$
 
-This includes steps surrounding both kinds of repair. The full-run statements are [`FractionFree.run_exact_division` and `run_divisor_dvd_numerator`](FractionFree/Integrality.lean); [`Exact/Correctness.lean`](Exact/Correctness.lean) applies them to the coefficient-domain runner. [`FractionFree.run_preserves_ring`](FractionFree/Integrality.lean) states that the field-model rows remain in the image of the coefficient ring when the input coefficients do.
+This includes steps surrounding both kinds of repair. The full-run statements are [`Exact.run_exact_division` and `Exact.run_divisor_dvd_numerator`](Exact/Integrality.lean); [`Exact/Correctness.lean`](Exact/Correctness.lean) applies them to the coefficient-domain runner. [`Exact.run_preserves_ring`](Exact/Integrality.lean) states that the field-model rows remain in the image of the coefficient ring when the input coefficients do.
 
-## 3. Parametric fraction-free stability certificate
+## 2. Parametric fraction-free stability certificate
 
 ### Input and interpretation
 
-Here $p\in A[s]$ and $A$ is an integral domain with decidable equality and exact division (`CommRing`, `IsDomain`, `DecidableEq`, `Div`, and `MulDivCancelClass`). Examples include $\mathbb Z[t]$ and, by nesting, polynomial rings in several parameters. No order or sign test on $A$ is required.
+Here $p\in A[s]$ and $A$ is an integral domain with decidable equality and exact division. `Parametric.run` uses `CommRing`, `DecidableEq` and `Div`; the correctness theorems also assume `IsDomain` and `MulDivCancelClass`. Examples include $\mathbb Z[t]$ and, by nesting, polynomial rings in several parameters. No order or sign test on $A$ is required.
 
 A specialization is any ring homomorphism $f:A\to\mathbb R$. It need not be injective: a nonzero parameter expression may specialize to zero. Write $p_f$ for coefficientwise specialization.
 
@@ -381,14 +318,14 @@ H(q)_{ij}=b_{n+i-2j}\quad(1\le i,j\le n),
 \Delta_k(q)=\det H(q)_{1\le i,j\le k}.
 $$
 
-[`Arithmetic.hurwitzStable_iff_minors`](FractionFree/Stability.lean) states that, when $\deg q=n$ and $b_n>0$,
+[`Minors.hurwitzStable_iff_minors`](Minors/Stability.lean) states that, when $\deg q=n$ and $b_n>0$,
 
 $$
 \boxed{\operatorname{Stable}(q)
 \iff \bigwedge_{k=1}^{n}\Delta_k(q)>0.}
 $$
 
-The formal definition `hurwitzMinor q n k` keeps the declared degree $n$ explicit. [`Arithmetic.hurwitzMinor_map`](FractionFree/Stability.lean) states that for any coefficient ring homomorphism $f$, with the same declared degree on both sides,
+The formal definition `hurwitzMinor q n k` keeps the declared degree $n$ explicit. [`Minors.hurwitzMinor_map`](Minors/Stability.lean) states that for any coefficient ring homomorphism $f$, with the same declared degree on both sides,
 
 $$
 f(\Delta_k(q))=\Delta_k(q_f).
@@ -396,7 +333,7 @@ $$
 
 No injectivity or nonzero-pivot assumption is required for this specialization identity.
 
-## 4. Direct complex-coefficient root-counting table
+## 3. Direct complex-coefficient root-counting table
 
 ### Input and output
 
@@ -637,6 +574,14 @@ $$
 [`Gaussian.run_divisions_exact`](../ComplexRouthHurwitz/Exact/Correctness.lean) states that, at every reached iteration that performs elimination, its integer divisor is positive and divides every cell numerator in $\mathbb Z[i]$. There is no regularity assumption on the input. The terminal iteration performs no division.
 
 ## Implementation boundaries
+
+The real modules have this layout:
+
+- `Roots/`: root counts, reflection, and continuity of roots.
+- `Table/`: row operations and repairs, as executable vectors (`Program.lean`) and as mathematics, with the loop invariant.
+- `Minors/`: Hurwitz minors, exact divisibility, and the determinant criterion for stability.
+- `Exact/`: the numeric runner, coefficient rings, and its proofs.
+- `Parametric/`: the parametric runner and its proofs.
 
 The exact-division polynomial instances in [`Exact/DensePoly.lean`](Exact/DensePoly.lean) are enabled with:
 

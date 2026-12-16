@@ -4,7 +4,7 @@ import Mathlib
 The unsigned divisibility theorem uses an injective ring map into a field and
 requires no order. Absolute-value normalization is handled separately. -/
 open Matrix Finset
-namespace RouthHurwitz.FractionFree.Arithmetic
+namespace RouthHurwitz.Minors
 variable {K : Type*} [Field K]
 
 def hEntry {K : Type*} [Zero K] (u l : ℕ → K) (r c : ℕ) : K :=
@@ -221,4 +221,4 @@ theorem mapped_abs_weighted_pair [LinearOrder K] [IsStrictOrderedRing K]
   · exact ⟨-a, by rw [abs_of_neg hw, neg_mul, ha, map_neg]⟩
   · exact ⟨a, by rwa [abs_of_nonneg (le_of_not_gt hw)]⟩
 
-end RouthHurwitz.FractionFree.Arithmetic
+end RouthHurwitz.Minors

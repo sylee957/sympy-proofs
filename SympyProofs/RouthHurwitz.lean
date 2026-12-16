@@ -1,4 +1,3 @@
-import SympyProofs.RouthHurwitz.Imperative.Correctness
 import SympyProofs.RouthHurwitz.Exact.Correctness
 import SympyProofs.RouthHurwitz.Exact.DensePoly
 import SympyProofs.RouthHurwitz.Parametric.Correctness
@@ -10,12 +9,11 @@ import SympyProofs.ComplexRouthHurwitz
 The real and Gaussian-integer runners take a `Hex.DensePoly`, so they can be executed. Their
 theorems speak about the roots of `HexPolyTheory.toPolynomial p`, the same polynomial in Mathlib.
 
-* `Imperative.run`: the reference Routh table over real coefficients. Its
-  correctness theorems count complex roots and characterize strict stability.
 * `Exact.run`: fraction-free numeric arithmetic in a coefficient domain, using
   exact quotients and Mathlib ordered-ring comparisons. `Exact.RealDomain`
   supplies a compatible real embedding for correctness proofs. Integer and rational models are
-  provided; the runtime never converts its rows to real or rational coefficients.
+  provided; the runtime never converts its rows to real or rational coefficients. The
+  theorems count complex roots and characterize strict stability.
 * `Parametric.run`: one unsigned previous-pivot pass returns the generated
   rows and a conjunction of strict inequalities. It holds exactly when the specialized leading
   coefficient is nonzero and the specialized polynomial is Hurwitz stable.
@@ -35,10 +33,9 @@ Backends cover Euclidean domains and polynomial rings. Open scoped
 ring of dense polynomials with Hex's division, for parameters in executable runs;
 several parameters are nested dense polynomials.
 
-`Parametric.run` contains the order-free certificate loop. `Parametric.Correctness`
-relates its rows to Hurwitz minors and proves every reached division exact. `FractionFree.Stability`
-connects those minors to the shared root mathematics. The other `FractionFree`
-modules provide the verified real model used to transport numeric correctness.
-`Table` contains local row mathematics and the semantic loop invariant; `Roots`
-contains complex root-count and continuity lemmas.
+The programs need only the operations they use; laws such as `MulDivCancelClass` are assumptions of
+the theorems. `Table` contains the row operations shared by the runners, their mathematics, and the
+semantic loop invariant. `Minors` contains the Hurwitz minors that make the divisions of both
+runners exact, and the determinant criterion used by `Parametric`. `Roots` contains complex
+root-count and continuity lemmas.
 -/

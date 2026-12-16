@@ -1,5 +1,5 @@
 import SympyProofs.ComplexRouthHurwitz.Reference.Invariant
-import SympyProofs.RouthHurwitz.Imperative.Basic
+import SympyProofs.RouthHurwitz.Table.Program
 import Std.Tactic.Do
 import Std.WP
 
@@ -57,7 +57,7 @@ theorem run_counts_correct (p : ℂ[X]) (hp : p ≠ 0) :
       exact ⟨hc.trans (hf.1.trans hs.1), ha.trans (hf.2.trans hs.2)⟩
     case vc4 | vc5 =>
       rename_i pref k suff hsplit u v rs ps c aux hi hbranch
-      obtain ⟨hk, hlt⟩ := Imperative.Bounds.range_split hsplit
+      obtain ⟨hk, hlt⟩ := Table.Bounds.range_split hsplit
       obtain ⟨t, ht, he⟩ := hi
       rw [← hk] at ht
       have heq : Proofs.vectorStep (natDegree p) k (u, v, rs, ps, c, aux) =

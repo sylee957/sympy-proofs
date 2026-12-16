@@ -1,10 +1,10 @@
-import SympyProofs.RouthHurwitz.Exact.Domain
-import SympyProofs.RouthHurwitz.Imperative.Basic
+import HexPoly
+import SympyProofs.RouthHurwitz.Table.Program
 
 /-! One-pass polynomial inequality certificates at the input polynomial's degree.
 `A` may itself be a ring of dense polynomials in one or many parameters. -/
 namespace RouthHurwitz.Parametric
-open Hex Exact Imperative.Bounds
+open Hex Table.Bounds
 
 /-- The generated fraction-free rows and the expressions required to be positive.
 Rows are scaled by the input leading coefficient before elimination. If a symbolic
@@ -19,7 +19,7 @@ def Result.Holds {A : Type*} [CommRing A] {W : ℕ} (result : Result A W)
     (f : A →+* ℝ) : Prop :=
   ∀ a ∈ result.positive, 0 < f a
 
-variable {A : Type*} [CommRing A] [IsDomain A] [DecidableEq A] [Div A] [MulDivCancelClass A]
+variable {A : Type*} [CommRing A] [DecidableEq A] [Div A]
 
 /-- Rows for the polynomial multiplied by its coefficient of degree `n`.
 At a specialization of actual degree `n`, its leading coefficient is a square. -/

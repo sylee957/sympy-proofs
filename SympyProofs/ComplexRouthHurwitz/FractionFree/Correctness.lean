@@ -1,5 +1,5 @@
 import SympyProofs.ComplexRouthHurwitz.FractionFree.Invariant
-import SympyProofs.RouthHurwitz.Imperative.Basic
+import SympyProofs.RouthHurwitz.Table.Program
 import Std.Tactic.Do
 import Std.WP
 
@@ -45,7 +45,7 @@ theorem runFF_counts_correct (p : ℂ[X]) (hp : p ≠ 0) :
       simpa only [hs.1, hs.2] using ProofsFF.finish hi
     case vc4 | vc5 =>
       rename_i pref k suff hsplit u v rs ps c aux div hi _ hbranch
-      obtain ⟨hk, hlt⟩ := Imperative.Bounds.range_split hsplit
+      obtain ⟨hk, hlt⟩ := Table.Bounds.range_split hsplit
       have hnext := ProofsFF.step_valid q (natDegree p) k hlt (u, v, rs, ps, c, aux, div)
         (hk.symm ▸ hi)
       dsimp only [d, n] at hbranch

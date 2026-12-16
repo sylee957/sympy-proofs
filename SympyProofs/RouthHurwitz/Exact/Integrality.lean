@@ -1,12 +1,12 @@
-import SympyProofs.RouthHurwitz.FractionFree.Loop
-import SympyProofs.RouthHurwitz.FractionFree.Determinants
+import SympyProofs.RouthHurwitz.Exact.Loop
+import SympyProofs.RouthHurwitz.Minors.Determinants
 import SympyProofs.RouthHurwitz.Dense
 
-namespace RouthHurwitz.FractionFree.Proofs
-open Polynomial Imperative Imperative.Bounds
+namespace RouthHurwitz.Exact.Proofs
+open Polynomial Table Table.Bounds
 variable {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K]
 
-private structure Shape (n k : ℕ) (s : Locals (K := K) n) : Prop where
+private structure Shape (n k : ℕ) (s : Locals K n) : Prop where
   upper_nonzero : s.1[0]'(width_pos n) ≠ 0
   lower_nonzero : s.2.1[0]'(width_pos n) ≠ 0
   upper_support : ∀ j, n < k + 2*j → rowFunction s.1 j = 0
@@ -109,19 +109,14 @@ private theorem loop_shape (p : Polynomial K) (hp : p ≠ 0) (k : ℕ) (hk : k+1
       · exact zero_lt_one
       · exact abs_pos.mpr hl0
 
-end RouthHurwitz.FractionFree.Proofs
+end RouthHurwitz.Exact.Proofs
 
 /-! Exact cancellation over coefficient rings, through regular steps and both repairs. -/
-namespace RouthHurwitz.FractionFree
-open Polynomial Imperative Imperative.Bounds Proofs
+namespace RouthHurwitz.Exact
+open Polynomial Table Table.Bounds Proofs Minors
 
-open Arithmetic
+variable {R K : Type*} [CommRing R] [Field K] (f : R →+* K)
 
-variable {R K : Type*} [CommRing R] [Field K]
-  [LinearOrder K] [IsStrictOrderedRing K]
-variable (f : R →+* K)
-
-omit [LinearOrder K] [IsStrictOrderedRing K] in
 private theorem mapped_rowFunction {W : ℕ} (row : Vector K W) :
     MappedRow f (rowFunction row) ↔ ∀ j (hj : j < W), ∃ z : R, row[j] = f z := by
   constructor
@@ -132,7 +127,19 @@ private theorem mapped_rowFunction {W : ℕ} (row : Vector K W) :
     · simpa [rowFunction, hj] using h j hj
     · exact ⟨0, by simp [rowFunction, hj]⟩
 
-omit [IsStrictOrderedRing K] in
+private theorem mapped_initial (p : Polynomial K)
+    (hc : ∀ j, ∃ z : R, p.coeff j = f z) (parity : ℕ) :
+    MappedRow f (rowFunction (initial p parity)) := by
+  rw [rowFunction_initial]
+  intro j
+  simp only [initialRow]
+  split_ifs
+  · exact hc _
+  · exact ⟨0, by simp⟩
+
+section Repair
+variable [DecidableEq K]
+
 private theorem mapped_repair {W : ℕ} (d : ℕ) (w : Fin (W+2))
     (upper raw : Vector K (W+1)) (hu : MappedRow f (rowFunction upper))
     (hr : MappedRow f (rowFunction raw)) : MappedRow f (rowFunction (repair d w upper raw).1) := by
@@ -154,7 +161,6 @@ private theorem mapped_repair {W : ℕ} (d : ℕ) (w : Fin (W+2))
     obtain ⟨a, ha⟩ := hu j hj
     exact ⟨a * ((d - 2*j : ℕ) : R), by simp [ha]⟩
 
-omit [IsStrictOrderedRing K] in
 private theorem repair_of_pivot {W : ℕ} (d : ℕ) (w : Fin (W+2))
     (upper raw : Vector K (W+1)) (hw : 0 < w.val) (hr : raw[0] ≠ 0) :
     (repair d w upper raw).1 = raw := by
@@ -166,7 +172,10 @@ private theorem repair_of_pivot {W : ℕ} (d : ℕ) (w : Fin (W+2))
   intro j hj
   simp only [tabulate, Vector.getElem_ofFn, rowFunction, dite_eq_left hj]
 
-omit [IsStrictOrderedRing K] in
+end Repair
+
+variable [LinearOrder K]
+
 private theorem raw_function (n k : ℕ) (upper lower : Vector K (width n))
     (d : K) (ht : ∀ j, activeWidth n (k+2) ≤ j →
       rowFunction upper (j+1) = 0 ∧ rowFunction lower (j+1) = 0) :
@@ -190,21 +199,27 @@ private theorem raw_function (n k : ℕ) (upper lower : Vector K (width n))
     split_ifs <;> simp [hj]
 
 /-- The signed numerator of an active cell in the actual inline loop.
-This proof-only expression uses the same bounded indexing as `Exact.run`. -/
-def cellNumerator (n k : ℕ) (s : Locals (K := K) n)
+This proof-only expression uses the same bounded indexing as `run`. -/
+def cellNumerator (n k : ℕ) (s : Locals K n)
     (j : Fin (activeWidth n (k+2))) : K :=
   (if s.2.1[0]'(width_pos n) < 0 then (-1 : K) else 1) *
     (s.2.1[0]'(width_pos n) * s.1[j.val+1]'(next_index_lt n k j.val j.isLt) -
       s.1[0]'(width_pos n) * s.2.1[j.val+1]'(next_index_lt n k j.val j.isLt))
 
 /-- Every active numerator is its nonzero loop divisor times a coefficient-ring value. -/
-def ExactDivision (n k : ℕ) (s : Locals (K := K) n) : Prop :=
+def ExactDivision (n k : ℕ) (s : Locals K n) : Prop :=
   s.2.2.2.2.2.1 ≠ 0 ∧ (∃ d : R, f d = s.2.2.2.2.2.1) ∧
     ∀ j, ∃ q : R, cellNumerator n k s j = s.2.2.2.2.2.1 * f q
 
+private theorem step_rows (n k : ℕ) (s : Locals K n) :
+    (step n k s).2.2.1 = List.append s.2.2.1 [(step n k s).2.1] := by
+  rfl
+
+variable [IsStrictOrderedRing K]
+
 /-- The arithmetic invariant for the current uninterrupted segment. The
 segment's seed rows and index exist only in the proof. -/
-private def Segment (n : ℕ) (s : Locals (K := K) n) : Prop :=
+private def Segment (n : ℕ) (s : Locals K n) : Prop :=
   ∃ u l : ℕ → K, ∃ k : ℕ,
     MappedRow f u ∧ MappedRow f l ∧ Regular u l k ∧
     rowFunction s.1 = (fun j => s.2.2.2.2.2.1 * (pair u l k).1 j) ∧
@@ -216,8 +231,8 @@ private theorem bareiss_scaled (u l : ℕ → K) (d e : K) (hd : d ≠ 0) (hl : 
     (j : ℕ) :
     (if e*l 0 < 0 then (-1 : K) else 1) *
       (e*l 0 * (d*u (j+1)) - d*u 0 * (e*l (j+1))) / d =
-      |e*l 0| * Arithmetic.next u l j := by
-  unfold Arithmetic.next
+      |e*l 0| * Minors.next u l j := by
+  unfold Minors.next
   split_ifs with h
   · rw [abs_of_neg h]
     field_simp
@@ -225,7 +240,7 @@ private theorem bareiss_scaled (u l : ℕ → K) (d e : K) (hd : d ≠ 0) (hl : 
     field_simp
 
 private theorem step_segment (p : Polynomial K)
-    (k : ℕ) (hk : k+2 ≤ p.natDegree) (s : Locals (K := K) p.natDegree) (hi : Shape p.natDegree k s)
+    (k : ℕ) (hk : k+2 ≤ p.natDegree) (s : Locals K p.natDegree) (hi : Shape p.natDegree k s)
     (hs : Segment f p.natDegree s) :
     Segment f p.natDegree (step p.natDegree k s) ∧
       MappedRow f (rowFunction (step p.natDegree k s).2.1) ∧ ExactDivision f p.natDegree k s := by
@@ -308,17 +323,6 @@ private theorem step_segment (p : Polynomial K)
       · exact ⟨-a, by rw [map_neg, ← ha, abs_of_neg hneg]⟩
       · exact ⟨a, by rw [← ha, abs_of_nonneg (le_of_not_gt hneg)]⟩
 
-omit [LinearOrder K] [IsStrictOrderedRing K] in
-private theorem mapped_initial (p : Polynomial K)
-    (hc : ∀ j, ∃ z : R, p.coeff j = f z) (parity : ℕ) :
-    MappedRow f (rowFunction (initial p parity)) := by
-  rw [rowFunction_initial]
-  intro j
-  simp only [initialRow]
-  split_ifs
-  · exact hc _
-  · exact ⟨0, by simp⟩
-
 private theorem initial_segment (p : Polynomial K)
     (hc : ∀ j, ∃ z : R, p.coeff j = f z) :
     Segment f p.natDegree (initialLocals p) ∧
@@ -340,11 +344,6 @@ private theorem initial_segment (p : Polynomial K)
     · have hr := List.mem_singleton.mp hr
       subst row
       exact hl
-
-omit [IsStrictOrderedRing K] in
-private theorem step_rows (n k : ℕ) (s : Locals (K := K) n) :
-    (step n k s).2.2.1 = List.append s.2.2.1 [(step n k s).2.1] := by
-  rfl
 
 private theorem loop_mapped (p : Polynomial K) (hp : p ≠ 0)
     (hc : ∀ j, ∃ z : R, p.coeff j = f z) (k : ℕ) (hk : k+1 ≤ p.natDegree) :
@@ -370,11 +369,11 @@ open Hex HexPolyTheory in
 /-- A coefficient ring is preserved by the entire runner, including both
 repairs. No divisibility or regularity hypothesis is imposed on the input. -/
 theorem run_preserves_ring (q : DensePoly K) (hc : ∀ j, ∃ z : R, q.coeff j = f z) :
-    ∀ row ∈ (Exact.run q).rows, ∀ j (hj : j < width q.natDegree), ∃ z : R, row[j] = f z := by
+    ∀ row ∈ (run q).rows, ∀ j (hj : j < width q.natDegree), ∃ z : R, row[j] = f z := by
   have hd := natDegree_toPolynomial q
   have he := coeff_toPolynomial_eq q
   generalize toPolynomial q = p at hd he
-  rw [Exact.Proofs.run_eq]
+  rw [Proofs.run_eq]
   generalize q.natDegree = n at hd ⊢
   generalize q.coeff = coeff at he hc ⊢
   subst hd he
@@ -391,7 +390,7 @@ theorem run_preserves_ring (q : DensePoly K) (hc : ∀ j, ∃ z : R, q.coeff j =
     intro row hr
     exact (mapped_rowFunction f _).mp (hi row hr)
 
-/-- Every division performed by `Exact.run` is exact over the coefficient ring,
+/-- Every division performed by `run` is exact over the coefficient ring,
 including after either repair. The index identifies an iteration of its loop. -/
 theorem run_exact_division (p : Polynomial K)
     (hc : ∀ j, ∃ a : R, p.coeff j = f a) (k : ℕ) (hk : k+2 ≤ p.natDegree) :
@@ -415,4 +414,4 @@ theorem run_divisor_dvd_numerator (hf : Function.Injective f) (p : Polynomial K)
   rw [map_mul, hd, hn]
   exact hq
 
-end RouthHurwitz.FractionFree
+end RouthHurwitz.Exact

@@ -1,9 +1,8 @@
-import HexPoly
 import SympyProofs.RouthHurwitz.Table.Basic
 
-/-! Executable fixed-width Routh runner, repairs, and result. -/
-namespace RouthHurwitz.Imperative
-open Hex
+/-! Executable row operations on fixed-width vectors: initial rows, repairs, the numeric result
+and its acceptance test. The loops that use them are in `Exact.Basic` and `Parametric.Basic`. -/
+namespace RouthHurwitz.Table
 
 variable {K : Type*}
 
@@ -66,44 +65,8 @@ theorem range_split {n k : ℕ} {pref suff : List ℕ}
 
 end Bounds
 
-open Bounds
-
-variable [Field K] [LinearOrder K]
-
-/-- Executable imperative table builder. Initialization, elimination, and
-online diagnostic updates are written directly in this runner. -/
-def run (p : DensePoly K) : Result K (width p.natDegree) := Id.run do
-  let n := p.natDegree
-  let coeff := p.coeff
-  let W := width n
-  have hW : 0 < W := width_pos n
-  let mut upper := initialCoefficients n coeff 0
-  if n = 0 then
-    return { rows := [upper], signChanges := 0, degenerate := decide (coeff 0 = 0) }
-  else
-    let raw := initialCoefficients n coeff 1
-    let (firstLower, valid) : Vector K W × Bool := repair n ⟨W, Nat.lt_succ_self W⟩ upper raw
-    let mut lower := firstLower
-    let mut rows := [upper, lower]
-    let mut count : ℕ := if upper[0] / lower[0] < 0 then 1 else 0
-    let mut degenerate := !valid
-    for k in List.range (n - 1) do
-      let w : Fin (width n + 1) := ⟨activeWidth n (k + 2), Nat.lt_succ_of_le (activeWidth_le n _)⟩
-      let raw := Vector.ofFn (fun j : Fin W =>
-        if hj : j.val < w then
-          (lower[0] * upper[j.val + 1]'(next_index_lt n k j.val hj) -
-            upper[0] * lower[j.val + 1]'(next_index_lt n k j.val hj)) / lower[0]
-        else 0)
-      let (row, valid) : Vector K W × Bool := repair (n + 1 - (k + 2)) w lower raw
-      rows := List.append rows [row]
-      count := count + if lower[0] / row[0] < 0 then 1 else 0
-      degenerate := degenerate || !valid
-      upper := lower
-      lower := row
-    return { rows := rows, signChanges := count, degenerate := degenerate }
-
 /-- Constant-time acceptance check using the accumulated state. -/
 def accepts {W : ℕ} (result : Result K W) : Bool :=
   !result.degenerate && decide (result.signChanges = 0)
 
-end RouthHurwitz.Imperative
+end RouthHurwitz.Table

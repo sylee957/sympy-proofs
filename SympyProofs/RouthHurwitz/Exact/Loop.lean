@@ -1,9 +1,10 @@
 import SympyProofs.RouthHurwitz.Exact.Basic
+import SympyProofs.RouthHurwitz.Table.VectorRows
 
 /-! Proof-only descriptions of the mutable locals in the numeric exact loop. -/
 namespace RouthHurwitz.Exact
-open Imperative Imperative.Bounds
-variable {A : Type*} [CommRing A] [LinearOrder A] [Div A] [MulDivCancelClass A]
+open Table Table.Bounds
+variable {A : Type*} [CommRing A] [LinearOrder A] [Div A]
 
 namespace Proofs
 abbrev Locals (A : Type*) (n : ℕ) := Vector A (width n) × Vector A (width n) ×
@@ -32,9 +33,8 @@ def step (n k : ℕ) (s : Locals A n) : Locals A n :=
     if raw[0]'(width_pos _) = 0 then 1 else
       |lower[0]'(width_pos _)|)
 
-omit [MulDivCancelClass A] in
 /-- Expose the inline runner as a fold for loop-invariant proofs. -/
-theorem run_eq [IsStrictOrderedRing A] (p : Hex.DensePoly A) :
+theorem run_eq (p : Hex.DensePoly A) :
     run p = if p.natDegree = 0 then
       { rows := [initialCoefficients p.natDegree p.coeff 0], signChanges := 0,
         degenerate := decide (p.coeff 0 = 0) }
@@ -44,6 +44,24 @@ theorem run_eq [IsStrictOrderedRing A] (p : Hex.DensePoly A) :
       { rows := s.2.2.1, signChanges := s.2.2.2.1, degenerate := s.2.2.2.2.1 } := by
   simp only [run, List.forIn_pure_yield_eq_foldl]
   rfl
+
+section Field
+variable {K : Type*} [Field K] [LinearOrder K]
+
+/-- The first loop state for a Mathlib polynomial. -/
+abbrev initialLocals (p : Polynomial K) : Locals K p.natDegree := start p.natDegree p.coeff
+
+theorem initialLocals_eq (p : Polynomial K) :
+    initialLocals p = Id.run (do
+      let upper := initial p 0
+      let (lower, valid) : Vector K (width p.natDegree) × Bool :=
+        repair p.natDegree ⟨width p.natDegree, Nat.lt_succ_self _⟩ upper (initial p 1)
+      return (upper, lower, [upper, lower],
+        if upper[0]'(width_pos _) * lower[0]'(width_pos _) < 0 then 1 else 0,
+        !valid, (1 : K), (1 : K))) := by
+  rfl
+
+end Field
 
 end Proofs
 end RouthHurwitz.Exact

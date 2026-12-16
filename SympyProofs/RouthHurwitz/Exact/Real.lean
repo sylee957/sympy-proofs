@@ -1,13 +1,13 @@
 import SympyProofs.RouthHurwitz.Dense
-import SympyProofs.RouthHurwitz.FractionFree.Loop
+import SympyProofs.RouthHurwitz.Exact.Loop
 import SympyProofs.RouthHurwitz.Table.Invariant
 import Std.Tactic.Do
 import Std.WP
 
-/-! Root-count and stability correctness obtained from initialization,
-preservation, and termination of the actual imperative loop. -/
-namespace RouthHurwitz.FractionFree
-open Polynomial Imperative Imperative.Bounds Proofs Hex HexPolyTheory
+/-! Root count and stability of `Exact.run` over `ℝ`, by initialization, preservation, and
+termination of its loop. `Exact.Correctness` transports them to other coefficient rings. -/
+namespace RouthHurwitz.Exact
+open Polynomial Table Table.Bounds Proofs Hex HexPolyTheory
 
 private def scale {W : ℕ} (c : ℝ) (row : Vector ℝ W) : Vector ℝ W := row.map (c * ·)
 
@@ -83,8 +83,8 @@ private theorem elimination_scaled (n k : ℕ) (upper lower : Vector ℝ (width 
 
 open scoped Std.WP in
 private theorem run_outcome (q : DensePoly ℝ) (hq : q ≠ 0) :
-    (Exact.run q).signChanges = rightCount ((toPolynomial q).map Complex.ofRealHom) ∧
-      (((Exact.run q).degenerate = false ∧ (Exact.run q).signChanges = 0) ↔
+    (run q).signChanges = rightCount ((toPolynomial q).map Complex.ofRealHom) ∧
+      (((run q).degenerate = false ∧ (run q).signChanges = 0) ↔
         HurwitzStable (toPolynomial q)) := by
   have hdeg := natDegree_toPolynomial q
   have hco := coeff_toPolynomial_eq q
@@ -100,8 +100,8 @@ private theorem run_outcome (q : DensePoly ℝ) (hq : q ≠ 0) :
     have hc : p.coeff 0 ≠ 0 := fun h => hp (by rw [he, h, C_0])
     rw [hco] at he hc
     rw [he]
-    simp [Exact.run, hn, hc, HurwitzStable]
-  · generalize h : Exact.run q = result
+    simp [run, hn, hc, HurwitzStable]
+  · generalize h : run q = result
     apply Std.WP.Id.of_run_eq_wp h
     vcgen invariants
     · fun pref _ ⟨upper, lower, _, count, degenerate, divisor, nextDivisor⟩ =>
@@ -199,17 +199,17 @@ private theorem run_outcome (q : DensePoly ℝ) (hq : q ≠ 0) :
 
 /-- The stored counter counts open-right-half-plane roots with multiplicity. -/
 theorem real_run_signChanges_correct (p : DensePoly ℝ) (hp : p ≠ 0) :
-    (Exact.run p).signChanges = rightCount ((toPolynomial p).map Complex.ofRealHom) :=
+    (run p).signChanges = rightCount ((toPolynomial p).map Complex.ofRealHom) :=
   (run_outcome p hp).1
 
 /-- Acceptance is equivalent to strict stability, including rejection of zero. -/
 theorem accepts_real_run_iff_hurwitzStable (p : DensePoly ℝ) :
-    accepts (Exact.run p) = true ↔ HurwitzStable (toPolynomial p) := by
+    accepts (run p) = true ↔ HurwitzStable (toPolynomial p) := by
   by_cases hp : p = 0
   · subst p
-    simp [Exact.Proofs.run_eq, accepts, HurwitzStable]
+    simp [Proofs.run_eq, accepts, HurwitzStable]
     exact ⟨0, by simp⟩
   · simpa only [accepts, Bool.and_eq_true, Bool.not_eq_true_eq_eq_false, decide_eq_true_eq]
       using (run_outcome p hp).2
 
-end RouthHurwitz.FractionFree
+end RouthHurwitz.Exact

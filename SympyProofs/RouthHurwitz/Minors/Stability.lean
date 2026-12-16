@@ -1,8 +1,8 @@
-import SympyProofs.RouthHurwitz.FractionFree.Determinants
+import SympyProofs.RouthHurwitz.Minors.Determinants
 import SympyProofs.RouthHurwitz.Table.Stability
 
 /-! The determinant criterion connects unsigned algebra to strict stability. -/
-namespace RouthHurwitz.FractionFree.Arithmetic
+namespace RouthHurwitz.Minors
 open Polynomial
 
 private theorem linear_stable (u v : Row ℝ) (hu : 0 < u 0) :
@@ -110,4 +110,4 @@ theorem hurwitzStable_iff_minors (p : Polynomial ℝ) (n : ℕ)
     · intro h k hk
       exact h (k+1) (by omega) (by omega)
 
-end RouthHurwitz.FractionFree.Arithmetic
+end RouthHurwitz.Minors

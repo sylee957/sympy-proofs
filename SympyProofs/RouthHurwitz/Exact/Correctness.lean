@@ -1,24 +1,22 @@
-import SympyProofs.RouthHurwitz.FractionFree.Correctness
-import SympyProofs.RouthHurwitz.FractionFree.Integrality
+import SympyProofs.RouthHurwitz.Exact.Domain
+import SympyProofs.RouthHurwitz.Exact.Real
+import SympyProofs.RouthHurwitz.Exact.Integrality
 import SympyProofs.RouthHurwitz.Dense
 
 /-! Transport the actual coefficient-domain loop to the verified real loop. -/
 namespace RouthHurwitz.Exact
-open Polynomial Imperative Imperative.Bounds Hex HexPolyTheory
-variable {A : Type*} [CommRing A] [LinearOrder A] [Div A] [MulDivCancelClass A] [IsStrictOrderedRing A]
+open Polynomial Table Table.Bounds Hex HexPolyTheory
+variable {A : Type*} [CommRing A] [LinearOrder A]
 
 namespace Proofs
 variable (D : RealDomain A)
 
-omit [Div A] [MulDivCancelClass A] [IsStrictOrderedRing A] in
 @[simp] theorem embed_eq_zero (a : A) : D.embed a = 0 ↔ a = 0 := by
   rw [← map_zero D.embed, D.injective.eq_iff]
 
-omit [Div A] [MulDivCancelClass A] [IsStrictOrderedRing A] in
 theorem lt_zero_iff_embed (a : A) : a < 0 ↔ D.embed a < 0 := by
   simpa only [map_zero] using (D.strictMono.lt_iff_lt (a := a) (b := 0)).symm
 
-omit [Div A] [MulDivCancelClass A] [IsStrictOrderedRing A] in
 private theorem repair_map {W : ℕ} (d : ℕ) (w : Fin (W+2))
     (u r : Vector A (W+1)) :
     repair d w (u.map D.embed) (r.map D.embed) =
@@ -35,22 +33,23 @@ private theorem repair_map {W : ℕ} (d : ℕ) (w : Fin (W+2))
     intro j hj
     simp [Vector.getElem_ofFn]
 
-omit [Div A] [MulDivCancelClass A] [IsStrictOrderedRing A] in
 private theorem initial_map (p : Polynomial ℝ) (coeff : ℕ → A)
     (hc : ∀ j, D.embed (coeff j) = p.coeff j) (parity : ℕ) :
-    (initialCoefficients p.natDegree coeff parity).map D.embed = Imperative.initial p parity := by
+    (initialCoefficients p.natDegree coeff parity).map D.embed = Table.initial p parity := by
   apply Vector.ext
   intro j hj
-  simp only [Imperative.initial, initialCoefficients, Vector.getElem_map, Vector.getElem_ofFn]
+  simp only [Table.initial, initialCoefficients, Vector.getElem_map, Vector.getElem_ofFn]
   split_ifs <;> simp [hc]
 
-def mapLocals {n : ℕ} (s : Locals A n) : FractionFree.Proofs.Locals (K := ℝ) n :=
+def mapLocals {n : ℕ} (s : Locals A n) : Locals ℝ n :=
   (s.1.map D.embed, s.2.1.map D.embed, s.2.2.1.map (Vector.map D.embed),
     s.2.2.2.1, s.2.2.2.2.1, D.embed s.2.2.2.2.2.1, D.embed s.2.2.2.2.2.2)
 
+variable [Div A] [MulDivCancelClass A] [IsStrictOrderedRing A]
+
 private theorem step_map (n k : ℕ) (s : Locals A n)
-    (hex : FractionFree.ExactDivision D.embed n k (mapLocals D s)) :
-    mapLocals D (step n k s) = FractionFree.Proofs.step n k (mapLocals D s) := by
+    (hex : ExactDivision D.embed n k (mapLocals D s)) :
+    mapLocals D (step n k s) = step n k (mapLocals D s) := by
   obtain ⟨upper, lower, rows, count, deg, divisor, nextDivisor⟩ := s
   let w : Fin (width n+1) := ⟨activeWidth n (k+2), Nat.lt_succ_of_le (activeWidth_le n _)⟩
   let raw := Vector.ofFn (fun j : Fin (width n) =>
@@ -79,10 +78,10 @@ private theorem step_map (n k : ℕ) (s : Locals A n)
       let numerator := (if (lower[0]'(width_pos _)) < 0 then (-1 : A) else 1) *
         (lower[0]'(width_pos _) * upper[j+1]'(next_index_lt n k j ha) -
           upper[0]'(width_pos _) * lower[j+1]'(next_index_lt n k j ha))
-      have hn : FractionFree.cellNumerator n k (mapLocals D
+      have hn : cellNumerator n k (mapLocals D
           (upper, lower, rows, count, deg, divisor, nextDivisor)) ⟨j, ha⟩ = D.embed numerator := by
         by_cases hsign : D.embed (lower[0]'(width_pos n)) < 0 <;>
-          simp [FractionFree.cellNumerator, mapLocals, numerator, lt_zero_iff_embed D, hsign]
+          simp [cellNumerator, mapLocals, numerator, lt_zero_iff_embed D, hsign]
       obtain ⟨q, hq⟩ := hex.2.2 ⟨j, ha⟩
       rw [hn] at hq
       have hdiv : divisor ∣ numerator := ⟨q, D.injective (by simpa [mapLocals] using hq)⟩
@@ -92,7 +91,7 @@ private theorem step_map (n k : ℕ) (s : Locals A n)
   have hr := repair_map D (n+1-(k+2)) w lower raw
   dsimp only [width] at hr hraw ⊢
   rw [hraw] at hr
-  simp only [step, mapLocals, FractionFree.Proofs.step]
+  simp only [step, mapLocals, step]
   change ( (lower.map D.embed), (repair (n+1-(k+2)) w lower raw).1.map D.embed,
     (List.append rows [(repair (n+1-(k+2)) w lower raw).1]).map (Vector.map D.embed),
     count + (if (lower[0]'(width_pos n) * (repair (n+1-(k+2)) w lower raw).1[0]) < 0 then 1 else 0),
@@ -128,8 +127,8 @@ private theorem outcome_map (p : DensePoly A) (q : DensePoly ℝ)
       (hc : ∀ j, D.embed (coeff j) = p.coeff j) (k : ℕ) (hk : k+1 ≤ p.natDegree) :
       mapLocals D ((List.range k).foldl (fun s j => step p.natDegree j s)
         (start p.natDegree coeff)) =
-        (List.range k).foldl (fun s j => FractionFree.Proofs.step p.natDegree j s)
-          (FractionFree.Proofs.initialLocals p) := by
+        (List.range k).foldl (fun s j => step p.natDegree j s)
+          (initialLocals p) := by
     induction k with
     | zero =>
       simp only [List.range_zero, List.foldl_nil]
@@ -139,7 +138,7 @@ private theorem outcome_map (p : DensePoly A) (q : DensePoly ℝ)
         (initialCoefficients p.natDegree coeff 0) (initialCoefficients p.natDegree coeff 1)
       dsimp only [width] at hu hl hr ⊢
       simp only [hu, hl] at hr
-      simp only [start, mapLocals, FractionFree.Proofs.initialLocals_eq, Id.run_pure]
+      simp only [start, mapLocals, initialLocals_eq, Id.run_pure]
       dsimp only [width] at ⊢
       simp only [← hu, ← hl, repair_map, Vector.getElem_map, List.map_cons, List.map_nil,
         map_one, lt_zero_iff_embed D, map_mul]
@@ -149,7 +148,7 @@ private theorem outcome_map (p : DensePoly A) (q : DensePoly ℝ)
       have hi := ih (by omega)
       rw [step_map D _ _ _ (by
         rw [hi]
-        exact FractionFree.run_exact_division D.embed p (fun j => ⟨coeff j, (hc j).symm⟩) k (by omega)), hi]
+        exact run_exact_division D.embed p (fun j => ⟨coeff j, (hc j).symm⟩) k (by omega)), hi]
   have hd : p.natDegree = (toPolynomial q).natDegree := by
     rw [hq, natDegree_map_eq_of_injective D.injective, natDegree_toPolynomial]
   have hc (j : ℕ) : D.embed (p.coeff j) = (toPolynomial q).coeff j := by
@@ -166,12 +165,14 @@ private theorem outcome_map (p : DensePoly A) (q : DensePoly ℝ)
   by_cases hn : r.natDegree = 0
   · simp only [ite_eq_left hn, ← hc, embed_eq_zero]
   · have hi := loop_map r coeff hc (r.natDegree-1) (by omega)
-    have hh := congrArg (fun s : FractionFree.Proofs.Locals (K := ℝ) r.natDegree =>
+    have hh := congrArg (fun s : Locals ℝ r.natDegree =>
       (s.2.2.2.1, s.2.2.2.2.1)) hi
     simp only [ite_eq_right hn]
     exact hh
 
 end Proofs
+
+variable [Div A] [MulDivCancelClass A] [IsStrictOrderedRing A]
 
 /-- The domain-valued loop counts complex right-half-plane roots of the real
 interpretation, including multiplicities and both exceptional repairs. -/
@@ -183,7 +184,7 @@ theorem run_signChanges_correct (D : RealDomain A) (p : DensePoly A) (hp : p ≠
     intro h
     rw [h, toPolynomial_zero] at hq
     exact (Polynomial.map_ne_zero_iff D.injective).mpr (toPolynomial_ne_zero hp) hq.symm
-  have h := FractionFree.real_run_signChanges_correct _ h0
+  have h := real_run_signChanges_correct _ h0
   rw [hq] at h
   exact (congrArg Prod.fst (Proofs.outcome_map D p _ hq)).trans h
 
@@ -196,7 +197,7 @@ theorem accepts_run_iff_hurwitzStable (D : RealDomain A) (p : DensePoly A) :
   have h1 := congrArg Prod.fst h
   have h2 := congrArg Prod.snd h
   dsimp only at h1 h2
-  have he := FractionFree.accepts_real_run_iff_hurwitzStable
+  have he := accepts_real_run_iff_hurwitzStable
     (ofPolynomial ((toPolynomial p).map D.embed))
   rw [hq] at he
   rwa [accepts, h1, h2]
