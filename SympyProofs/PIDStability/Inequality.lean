@@ -1,6 +1,6 @@
 import HexPolyZ.IntegerPolynomial
 import HexRealRootsTheory.LiteralChain
-import Mathlib.Data.Rat.Defs
+import SympyProofs.PIDStability.Evaluate
 
 /-!
 # Linear inequalities with exact coefficients
@@ -71,34 +71,43 @@ def firstInt (test : ℤ → Bool) : ℕ → ℤ → ℤ → ℤ
     else firstInt test n ((lo + hi) / 2) hi
 
 /-- The only rational number that can be the root. A rational root is a multiple of the inverse of
-the leading coefficient, and the polynomial changes sign there. -/
+the leading coefficient, and the polynomial changes sign there. The search is for an integer root of
+`monicScale`. -/
 def RealRoot.candidate (a : RealRoot) : ℚ :=
-  let p := ZPoly.toRatPoly a.poly
-  let d : ℚ := a.poly.leadingCoeff.natAbs
-  let last := p.eval a.interval.upper.toRat
-  if last = 0 then a.interval.upper.toRat else
+  let d := a.poly.leadingCoeff.natAbs
+  let scaled := monicScale a.poly
+  let upper := a.interval.upper.toRat
+  let last := signAt a.poly upper
+  if last = 0 then upper else
     let lo := (a.interval.lower.toRat * d).floor
-    let hi := (a.interval.upper.toRat * d).floor
-    firstInt (fun m => 0 ≤ last * p.eval (m / d)) ((hi - lo).toNat.log2 + 2) lo hi / d
+    let hi := (upper * d).floor
+    firstInt (fun m => 0 ≤ last * scaled.eval m) ((hi - lo).toNat.log2 + 2) lo hi / d
 
 /-- The root as a rational number, if it is found to be one. -/
 def RealRoot.rational? (a : RealRoot) : Option ℚ :=
   let q := a.candidate
-  if a.interval.lower.toRat < q ∧ q ≤ a.interval.upper.toRat ∧ (ZPoly.toRatPoly a.poly).eval q = 0
-  then some q else none
+  if a.interval.lower.toRat < q ∧ q ≤ a.interval.upper.toRat ∧ signAt a.poly q = 0 then some q
+  else none
+
+/-- The three polynomials of an inequality modulo `poly`, which has the same values at its roots.
+They are computed at most once, and only if some root is not found to be rational. -/
+def remainders (poly constant ki kd : ZPoly) :
+    Thunk (DensePoly ℚ × DensePoly ℚ × DensePoly ℚ) :=
+  .mk fun _ =>
+    let m := ZPoly.toRatPoly poly
+    (ZPoly.toRatPoly constant % m, ZPoly.toRatPoly ki % m, ZPoly.toRatPoly kd % m)
 
 /-- The inequality `0 < constant(u) + ki(u) * k_i + kd(u) * k_d` at the root `u`. It is rational if
-the root is found to be, or if the polynomials are constant modulo the polynomial of the root. -/
-def atRoot (root : RealRoot) (constant ki kd : ZPoly) : Inequality :=
+the root is found to be, or if the polynomials are constant modulo the polynomial of the root. Their
+remainders `reduced` are an argument because all roots of one polynomial share them. -/
+def atRoot (root : RealRoot) (constant ki kd : ZPoly)
+    (reduced : Thunk (DensePoly ℚ × DensePoly ℚ × DensePoly ℚ)) : Inequality :=
   match root.rational? with
   | some q =>
     let value (p : ZPoly) : ℚ := (ZPoly.toRatPoly p).eval q
     .rational (value constant) (value ki) (value kd)
   | none =>
-    let reduce (p : ZPoly) : DensePoly ℚ := ZPoly.toRatPoly p % ZPoly.toRatPoly root.poly
-    let c := reduce constant
-    let a := reduce ki
-    let b := reduce kd
+    let (c, a, b) := reduced.get
     if c.size ≤ 1 ∧ a.size ≤ 1 ∧ b.size ≤ 1 then .rational (c.coeff 0) (a.coeff 0) (b.coeff 0)
     else .algebraic c a b root
 

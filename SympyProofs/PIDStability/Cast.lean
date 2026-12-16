@@ -42,6 +42,21 @@ theorem coeff_mirror (p : ZPoly) (k : ℕ) : (mirror p).coeff k = alternate k * 
   · rfl
   · rw [coeff_eq_zero p (by omega), mul_zero]
 
+/-- The primitive part with positive leading coefficient differs from `p` by an integer factor. -/
+theorem exists_scale_primitivePart (p : ZPoly) : ∃ e : ℤ,
+    p = DensePoly.scale e (ZPoly.normalizePrimitiveSign (ZPoly.primitivePart p)) := by
+  have h := ZPoly.content_mul_primitivePart p
+  rw [ZPoly.normalizePrimitiveSign]
+  split_ifs
+  · refine ⟨-ZPoly.content p, ?_⟩
+    conv_lhs => rw [← h]
+    apply DensePoly.ext_coeff
+    intro n
+    rw [DensePoly.coeff_scale _ _ _ (mul_zero _), DensePoly.coeff_scale _ _ _ (mul_zero _),
+      DensePoly.coeff_scale _ _ _ (mul_zero _)]
+    ring
+  · exact ⟨_, h.symm⟩
+
 theorem isZero_iff (p : ZPoly) : p.isZero = true ↔ toPolyℝ p = 0 := by
   rw [DensePoly.isZero_eq_true_iff, toPolyℝ_eq_zero_iff]
   constructor
@@ -119,5 +134,78 @@ theorem toPolyℝ_mirror (p : ZPoly) : toPolyℝ (mirror p) = (toPolyℝ p).comp
   ring
 
 theorem natDegree_cast (p : ZPoly) : (toPolyℝ p).natDegree = p.natDegree := natDegree_toPolyℝ p
+
+/-- Horner's rule on integers, as a sum. -/
+private theorem foldr_horner (a : ℤ) {d : ℕ} (hd : d ≠ 0) (l : List ℤ) :
+    let s := l.foldr (fun c s => (s.1 * a + c * s.2, s.2 * d)) ((0 : ℤ), (1 : ℤ))
+    (s.2 : ℝ) = d ^ l.length ∧
+      (s.1 : ℝ) * d =
+        d ^ l.length * ∑ i ∈ Finset.range l.length, (l.getD i 0 : ℝ) * (a / d) ^ i := by
+  induction l with
+  | nil => simp
+  | cons c l ih =>
+    obtain ⟨h2, h1⟩ := ih
+    have hd' : (d : ℝ) ≠ 0 := by exact_mod_cast hd
+    simp only [List.foldr_cons, List.length_cons, Finset.sum_range_succ', List.getD_cons_succ,
+      List.getD_cons_zero]
+    push_cast
+    rw [h2]
+    refine ⟨(pow_succ _ _).symm, ?_⟩
+    simp only [pow_succ, ← mul_assoc, ← Finset.sum_mul]
+    rw [add_mul, mul_right_comm, h1]
+    field_simp
+
+theorem scaledEval_eq (p : ZPoly) (a : ℤ) {d : ℕ} (hd : d ≠ 0) :
+    (scaledEval p a d : ℝ) * d = d ^ p.size * (toPolyℝ p).eval (a / d : ℝ) := by
+  have hlen : p.toArray.toList.length = p.size := DensePoly.length_toList p
+  have h := (foldr_horner a hd p.toArray.toList).2
+  rw [Array.foldr_toList, hlen] at h
+  rw [scaledEval]
+  split_ifs with h1
+  · rw [h1, Nat.cast_one, one_pow, mul_one, one_mul, div_one, ← HexPolyTheory.eval_toPolynomial,
+      toPolyℝ, ← eq_intCast (algebraMap ℤ ℝ), ← eq_intCast (algebraMap ℤ ℝ) a]
+    exact (eval_map_algebraMap _ _ |>.trans (aeval_algebraMap_apply_eq_algebraMap_eval _ _)).symm
+  rw [h, eval_eq_sum_range' (n := p.size + 1)
+    (Nat.lt_succ_of_le ((natDegree_le_iff_coeff_eq_zero).mpr fun k hk => by
+      rw [coeff_toPolyℝ, coeff_eq_zero p hk.le, Int.cast_zero])), Finset.sum_range_succ,
+    coeff_toPolyℝ, coeff_eq_zero p le_rfl, Int.cast_zero, zero_mul, add_zero]
+  congr 1
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [coeff_toPolyℝ, ← DensePoly.toArray_getD, Array.getD_eq_getD_getElem?,
+    List.getD_eq_getElem?_getD, Array.getElem?_toList]
+  rfl
+
+/-- `signAt` is the sign of the value. -/
+theorem signAt_eq (p : ZPoly) (x : ℚ) : signAt p x = sgn ((toPolyℝ p).eval (x : ℝ)) := by
+  have hd : (0 : ℝ) < x.den := by exact_mod_cast x.den_pos
+  have h := congrArg sgn (scaledEval_eq p x.num x.den_nz)
+  rw [← Rat.cast_def, sgn_mul, sgn_mul, sgn_pos hd, sgn_pos (pow_pos hd _), mul_one, one_mul] at h
+  rw [← h, signAt, sgn]
+  rcases lt_trichotomy (scaledEval p x.num x.den) 0 with h | h | h
+  · rw [Int.sign_eq_neg_one_of_neg h, sign_neg (by exact_mod_cast h)]
+    rfl
+  · simp [h]
+  · rw [Int.sign_eq_one_of_pos h, sign_pos (by exact_mod_cast h)]
+    rfl
+
+theorem signAt_toRat (p : ZPoly) (x : Dyadic) :
+    signAt p x.toRat = sgn ((toPolyℝ p).eval (Dyadic.toReal x)) := by
+  rw [signAt_eq, toReal_eq_cast_toRat]
+
+theorem sgn_evalDyadic (r : ZPoly) (x : Dyadic) :
+    dyadicSign (r.evalDyadic x) = sgn ((toPolyℝ r).eval (Dyadic.toReal x)) := by
+  have h := sign_dyadicSign (r.evalDyadic x)
+  rw [toReal_evalDyadic] at h
+  rw [sgn, ← h]
+  cases r.evalDyadic x with
+  | zero => simp [dyadicSign]
+  | ofOdd n k hn =>
+    simp only [dyadicSign]
+    split_ifs <;> simp
+
+/-- The sign changes are those that the theory of Sturm chains counts. -/
+theorem variationsAt_eq (chain : Array ZPoly) (x : Dyadic) :
+    variationsAt chain x = sturmVarAt chain x := by
+  simp only [variationsAt, sturmVarAt, signAt_toRat, sgn_evalDyadic]
 
 end PIDStability

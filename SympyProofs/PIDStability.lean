@@ -12,6 +12,7 @@ root of an integer polynomial, which is named by an isolating interval. A list m
 For the plant `1/(s + 1)³` and `kp = 1` the result is
 `[[ki > 0, 14/9 - ki + 2/3*kd > 0, 1 > 0]]`.
 
+* `Evaluate`: signs of integer polynomials at rational points, computed on integers.
 * `Inequality`: inequalities with exact coefficients, their meaning `Holds`, and how they are
   printed.
 * `Program`: the algorithm, on plain data.

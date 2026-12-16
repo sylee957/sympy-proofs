@@ -222,6 +222,18 @@ theorem LoopInvariant.advance {p : ℝ[X]} {d w count : ℕ} {deg : Bool} {u r :
     rw [axis_eq_mul_I z hz]
     exact (hm' z.im).le
 
+/-- If no row was zero, `p` has no roots on the imaginary axis. -/
+theorem LoopInvariant.re_ne_zero {p : ℝ[X]} {u r : Row ℝ} {count : ℕ} {deg : Bool}
+    (hp : p ≠ 0) (h : LoopInvariant p 0 u r count deg) (hg : deg = false) :
+    ∀ z, (p.map Complex.ofRealHom).IsRoot z → z.re ≠ 0 := by
+  have hpC := (Polynomial.map_ne_zero_iff Complex.ofRealHom.injective).mpr hp
+  intro z hz hzre
+  have hm := h.axis hg z.im
+  rw [← axis_eq_mul_I z hzre, pairPolynomial_zero u r (h.raw_support 0 (by omega)),
+    rootMultiplicity_eq_zero (by simpa using Complex.ofReal_ne_zero.mpr h.upper_nonzero)] at hm
+  have := (rootMultiplicity_pos hpC).mpr hz
+  omega
+
 theorem LoopInvariant.finish {p : ℝ[X]} {u r : Row ℝ} {count : ℕ} {deg : Bool}
     (hp : p ≠ 0) (h : LoopInvariant p 0 u r count deg) :
     count = rightCount (p.map Complex.ofRealHom) ∧
@@ -235,13 +247,7 @@ theorem LoopInvariant.finish {p : ℝ[X]} {u r : Row ℝ} {count : ℕ} {deg : B
   · rintro ⟨hg, hz⟩
     apply (complexStable_iff_counts _ hpC).mpr
     refine ⟨hcount ▸ hz, ?_⟩
-    apply (regionCount_zero_iff _ hpC (fun z => z.re = 0)).mpr
-    intro z hz hzre
-    have hm := h.axis hg z.im
-    rw [← axis_eq_mul_I z hzre, he, rootMultiplicity_eq_zero
-      (by simpa using Complex.ofReal_ne_zero.mpr h.upper_nonzero)] at hm
-    have := (rootMultiplicity_pos hpC).mpr hz
-    omega
+    exact (regionCount_zero_iff _ hpC (fun z => z.re = 0)).mpr (h.re_ne_zero hp hg)
   · intro hs
     exact ⟨(h.stable hs).1, hcount.trans ((complexStable_iff_counts _ hpC).mp hs).1⟩
 

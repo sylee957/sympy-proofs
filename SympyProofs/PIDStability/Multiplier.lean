@@ -1,15 +1,17 @@
 import SympyProofs.PIDStability.Cast
+import SympyProofs.ComplexRouthHurwitz.Table.Counts
 import HexRealRootsTheory.SquareFreeCore
 
 /-!
 # The multiplier that makes the numerator even
 
-With `N(0) ≠ 0`, the polynomial `multiplier N` has no roots on the imaginary axis, its product with
-`N` is even, and its degree is at most that of `N`.
+With `N(0) ≠ 0`, the polynomial of `multiplier N` has no roots on the imaginary axis, its product
+with `N` is even, and its degree is at most that of `N`. The number is that of its roots in the open
+right half-plane.
 -/
 
 namespace PIDStability
-open Hex HexRealRootsTheory Polynomial
+open Hex HexRealRootsTheory Polynomial RouthHurwitz.ComplexRouth
 
 private theorem comp_neg_neg {K : Type*} [Field K] (p : K[X]) : (p.comp (-X)).comp (-X) = p := by
   simp [comp_assoc]
@@ -109,9 +111,9 @@ private theorem axisIm_eq_zero {p : ZPoly}
   rw [coeff_toPolyℝ, coeff_axisIm, show p.coeff (2 * k + 1) = 0 by omega]
   simp
 
-private theorem rational_multiplier {N : ZPoly} (h0 : N.coeff 0 ≠ 0) :
+private theorem rational_reducedMirror {N : ZPoly} (h0 : N.coeff 0 ≠ 0) :
     let n := HexPolyZTheory.toPolyℚ N
-    let c := HexPolyZTheory.toPolyℚ (multiplier N)
+    let c := HexPolyZTheory.toPolyℚ (reducedMirror N)
     IsCoprime (c.comp (-X)) c ∧ (n * c).comp (-X) = n * c ∧ c ≠ 0 ∧
       c.natDegree ≤ n.natDegree := by
   have hassoc := HexPolyTheory.toPolynomial_gcd_associated (ZPoly.toRatPoly N)
@@ -129,23 +131,128 @@ private theorem rational_multiplier {N : ZPoly} (h0 : N.coeff 0 ≠ 0) :
     HexPolyZTheory.toPolynomial_toRatPoly, toPolyℚ_mirror] at hc
   exact cofactor (by simpa [HexPolyZTheory.toPolyℚ] using h0) hassoc hc.symm
 
-theorem multiplier_spec {N : ZPoly} (h0 : N.coeff 0 ≠ 0) :
-    toPolyℝ (multiplier N) ≠ 0 ∧ (∀ z ∈ (toComplex (toPolyℝ (multiplier N))).roots, z.re ≠ 0) ∧
-      toPolyℝ (axisIm (N * multiplier N)) = 0 ∧ (multiplier N).natDegree ≤ N.natDegree := by
-  obtain ⟨hcop, heven, hc0, hdeg⟩ := rational_multiplier h0
-  have hnat (p : ZPoly) : (HexPolyZTheory.toPolyℚ p).natDegree = p.natDegree := by
-    rw [← natDegree_cast, toPolyℝ_eq_map_toPolyℚ]
-    exact (natDegree_map _).symm
-  refine ⟨?_, re_ne_zero_of_isCoprime ?_, axisIm_eq_zero ?_, ?_⟩
+private theorem natDegree_toPolyℚ (p : ZPoly) :
+    (HexPolyZTheory.toPolyℚ p).natDegree = p.natDegree := by
+  rw [← natDegree_cast, toPolyℝ_eq_map_toPolyℚ]
+  exact (natDegree_map _).symm
+
+private theorem axisIm_mul_eq_zero {N c : ZPoly}
+    (h : (HexPolyZTheory.toPolyℚ N * HexPolyZTheory.toPolyℚ c).comp (-X) =
+      HexPolyZTheory.toPolyℚ N * HexPolyZTheory.toPolyℚ c) : toPolyℝ (axisIm (N * c)) = 0 := by
+  have hmul : HexPolyZTheory.toPolyℚ (N * c) =
+      HexPolyZTheory.toPolyℚ N * HexPolyZTheory.toPolyℚ c := by
+    simp [HexPolyZTheory.toPolyℚ]
+  exact axisIm_eq_zero (by rw [hmul, h])
+
+/-- What the program needs of a multiplier `c` for the numerator `N`. -/
+def Good (N c : ZPoly) : Prop :=
+  toPolyℝ c ≠ 0 ∧ (∀ z ∈ (toComplex (toPolyℝ c)).roots, z.re ≠ 0) ∧
+    toPolyℝ (axisIm (N * c)) = 0 ∧ c.natDegree ≤ N.natDegree
+
+private theorem Good.with_rightRoots {N c : ZPoly} (h : Good N c) :
+    Good N c ∧ rightRoots c = rightCount (toComplex (toPolyℝ c)) :=
+  ⟨h, rightRoots_eq c fun h0 => h.1 (toPolyℝ_eq_zero_iff.mpr h0)⟩
+
+private theorem good_reducedMirror {N : ZPoly} (h0 : N.coeff 0 ≠ 0) : Good N (reducedMirror N) := by
+  obtain ⟨hcop, heven, hc0, hdeg⟩ := rational_reducedMirror h0
+  refine ⟨?_, re_ne_zero_of_isCoprime ?_, axisIm_mul_eq_zero heven, ?_⟩
   · rw [toPolyℝ_eq_map_toPolyℚ]
     exact (Polynomial.map_ne_zero_iff (algebraMap ℚ ℝ).injective).mpr hc0
   · have h := hcop.map (mapRingHom (algebraMap ℚ ℝ))
     rw [coe_mapRingHom, map_comp, Polynomial.map_neg, map_X] at h
     rwa [toPolyℝ_eq_map_toPolyℚ]
-  · have hmul : HexPolyZTheory.toPolyℚ (N * multiplier N) =
-        HexPolyZTheory.toPolyℚ N * HexPolyZTheory.toPolyℚ (multiplier N) := by
-      simp [HexPolyZTheory.toPolyℚ]
-    rw [hmul, heven]
-  · rwa [hnat, hnat] at hdeg
+  · rwa [natDegree_toPolyℚ, natDegree_toPolyℚ] at hdeg
+
+/-- Without roots on the imaginary axis, the whole mirror image is a multiplier. -/
+private theorem good_mirror {N : ZPoly} (hN : toPolyℝ N ≠ 0)
+    (h : ∀ z, (toComplex (toPolyℝ N)).IsRoot z → z.re ≠ 0) :
+    Good N (ZPoly.normalizePrimitiveSign (ZPoly.primitivePart (mirror N))) := by
+  obtain ⟨e, he⟩ := exists_scale_primitivePart (mirror N)
+  set c := ZPoly.normalizePrimitiveSign (ZPoly.primitivePart (mirror N))
+  have hq : (HexPolyZTheory.toPolyℚ N).comp (-X) = C (e : ℚ) * HexPolyZTheory.toPolyℚ c := by
+    rw [← toPolyℚ_mirror, he]
+    simp [HexPolyZTheory.toPolyℚ, HexPolyTheory.toPolynomial_scale]
+  have hr : (toPolyℝ N).comp (-X) = C (e : ℝ) * toPolyℝ c := by
+    rw [← toPolyℝ_mirror, he, toPolyℝ_scale]
+  have hr0 : (toPolyℝ N).comp (-X) ≠ 0 := fun h' => hN (by rw [← comp_neg_neg (toPolyℝ N), h',
+    zero_comp])
+  have he0 : (e : ℚ) ≠ 0 := by
+    intro h'
+    rw [hr, Int.cast_eq_zero.mp h'] at hr0
+    simp at hr0
+  refine ⟨?_, fun z hz hre => ?_, axisIm_mul_eq_zero ?_, ?_⟩
+  · rw [hr] at hr0
+    exact right_ne_zero_of_mul hr0
+  · have hroot : aeval z (toPolyℝ c) = 0 := by
+      have := isRoot_of_mem_roots hz
+      rwa [IsRoot, toComplex, eval_map] at this
+    refine h (-z) ?_ (by simp [hre])
+    have hz := congrArg (aeval z) hr
+    rw [aeval_comp, map_mul, hroot, mul_zero] at hz
+    rw [IsRoot, toComplex, eval_map]
+    change eval₂ (algebraMap ℝ ℂ) (-z) _ = 0
+    simpa [aeval_def] using hz
+  · have hn : HexPolyZTheory.toPolyℚ N = C (e : ℚ) * (HexPolyZTheory.toPolyℚ c).comp (-X) := by
+      conv_lhs => rw [← comp_neg_neg (HexPolyZTheory.toPolyℚ N), hq]
+      simp [mul_comp]
+    rw [mul_comp, hq]
+    conv_rhs => rw [hn]
+    ring
+  · have hd := congrArg natDegree hq
+    rw [natDegree_comp, natDegree_neg, natDegree_X, mul_one, natDegree_C_mul he0,
+      natDegree_toPolyℚ, natDegree_toPolyℚ] at hd
+    exact hd.ge
+
+/-- Without roots on the imaginary axis, the right roots of the mirror image are the roots that are
+not right roots. -/
+private theorem rightCount_mirror {N : ZPoly} (hN : N ≠ 0)
+    (h : ∀ z, (toComplex (toPolyℝ N)).IsRoot z → z.re ≠ 0) :
+    rightCount (toComplex (toPolyℝ
+        (ZPoly.normalizePrimitiveSign (ZPoly.primitivePart (mirror N))))) =
+      N.natDegree - rightRoots N := by
+  obtain ⟨e, he⟩ := exists_scale_primitivePart (mirror N)
+  set c := ZPoly.normalizePrimitiveSign (ZPoly.primitivePart (mirror N))
+  have hN' : toPolyℝ N ≠ 0 := fun h => hN (toPolyℝ_eq_zero_iff.mp h)
+  have hr : (toPolyℝ N).comp (-X) = C (e : ℝ) * toPolyℝ c := by
+    rw [← toPolyℝ_mirror, he, toPolyℝ_scale]
+  have he0 : (e : ℂ) ≠ 0 := by
+    intro h'
+    rw [Int.cast_eq_zero.mp h', Int.cast_zero, C_0, zero_mul] at hr
+    exact hN' (by rw [← comp_neg_neg (toPolyℝ N), hr, zero_comp])
+  have hmap : (toComplex (toPolyℝ N)).comp (-X) = C (e : ℂ) * toComplex (toPolyℝ c) := by
+    have := congrArg toComplex hr
+    simpa [toComplex, map_comp] using this
+  have hleft : leftCount (toComplex (toPolyℝ N)) = rightCount (toComplex (toPolyℝ c)) := by
+    rw [leftCount_eq_right_neg, hmap, (counts_C_mul _ _ he0).1]
+  have haxis : axisCount (toComplex (toPolyℝ N)) = 0 := by
+    rw [axisCount, regionCount, Multiset.card_eq_zero, Multiset.filter_eq_nil]
+    exact fun z hz => h z (isRoot_of_mem_roots hz)
+  have hsum := counts_partition (toComplex (toPolyℝ N))
+  have hdeg : (toComplex (toPolyℝ N)).natDegree = N.natDegree :=
+    (natDegree_map _).trans (natDegree_cast N)
+  rw [hleft, haxis, hdeg] at hsum
+  rw [rightRoots_eq N hN]
+  omega
+
+theorem multiplier_spec {N : ZPoly} (h0 : N.coeff 0 ≠ 0) :
+    Good N (multiplier N).1 ∧
+      (multiplier N).2 = rightCount (toComplex (toPolyℝ (multiplier N).1)) := by
+  by_cases h : (RouthHurwitz.Exact.run N).degenerate = true
+  · have hm : multiplier N = (reducedMirror N, rightRoots (reducedMirror N)) := by
+      rw [multiplier, ite_eq_left h]
+    have hgood := good_reducedMirror h0
+    generalize reducedMirror N = c at hm hgood
+    rw [hm]
+    exact hgood.with_rightRoots
+  · have hm : multiplier N = (ZPoly.normalizePrimitiveSign (ZPoly.primitivePart (mirror N)),
+        N.natDegree - rightRoots N) := by
+      rw [multiplier, ite_eq_right h, rightRoots]
+    have hN : N ≠ 0 := by
+      rintro rfl
+      exact h0 (DensePoly.coeff_zero 0)
+    have hax := RouthHurwitz.Exact.re_ne_zero_of_not_degenerate N hN (by simpa using h)
+    rw [hm]
+    exact ⟨good_mirror (fun h => hN (toPolyℝ_eq_zero_iff.mp h)) hax,
+      (rightCount_mirror hN hax).symm⟩
 
 end PIDStability

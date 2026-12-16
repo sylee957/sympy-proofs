@@ -43,6 +43,24 @@ theorem run_signChanges_correct (p : DensePoly A) (hp : p ≠ 0) :
       Polynomial.rightCount (((toPolynomial p).map (algebraMap A ℝ)).map Complex.ofRealHom) :=
   (run_outcome p hp).1
 
+/-- If no row was zero before its repair, there are no roots on the imaginary axis. -/
+theorem re_ne_zero_of_not_degenerate (p : DensePoly A) (hp : p ≠ 0)
+    (h : (run p).degenerate = false) :
+    ∀ z, (((toPolynomial p).map (algebraMap A ℝ)).map Complex.ofRealHom).IsRoot z → z.re ≠ 0 := by
+  rw [Proofs.run_eq] at h
+  by_cases hn : p.natDegree = 0
+  · intro z hz
+    have he := Polynomial.eq_C_of_natDegree_eq_zero ((natDegree_map p).trans hn)
+    have hc := map_ne_zero hp
+    rw [he] at hc hz
+    rw [Polynomial.map_C, Polynomial.IsRoot, Polynomial.eval_C] at hz
+    exact absurd (Complex.ofReal_eq_zero.mp hz) (Polynomial.C_ne_zero.mp hc)
+  · have hinv := Proofs.Inv.loop (algebraMap_strictMono ℝ) p (natDegree_map p) p.natDegree
+      (by omega) le_rfl
+    rw [Nat.sub_self] at hinv
+    obtain ⟨u, r, _, _, _, _, _, _, hm⟩ := hinv.table
+    exact hm.re_ne_zero (map_ne_zero hp) h
+
 /-- The test accepts exactly the stable polynomials. It rejects the zero polynomial. -/
 theorem accepts_run_iff_hurwitzStable (p : DensePoly A) :
     accepts (run p) = true ↔ HurwitzStable ((toPolynomial p).map (algebraMap A ℝ)) := by
