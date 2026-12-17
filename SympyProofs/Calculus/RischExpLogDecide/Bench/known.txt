@@ -1,0 +1,24 @@
+# integrand | point | the known answer
+# classical
+exp(x**2) | 1 | nonelementary
+exp(x)/x | 1 | nonelementary
+1/log(x) | 2 | nonelementary
+sin(x)/x | 1 | nonelementary
+x**x | 1 | nonelementary
+exp(exp(x)) | 1 | nonelementary
+# answers that depend on the constants
+exp(pi*x**2) | 1 | nonelementary
+exp(x**2*log(2) - x**2*log(4)/2) | 1 | elementary
+# answers that depend on the point
+exp(x**2*log(x**2) - 2*x**2*log(x)) | 1 | elementary
+exp(x**2*log(x**2) - 2*x**2*log(x)) | -1 | nonelementary
+# points that are not regular
+1/log(x) | 1 | not regular
+log(x**2 - 1) | -1 | not regular
+1/(exp(2*x) - exp(x)**2) | 1 | not regular
+1/(log(-x) - log(x) - log(-1)) | 2 | not regular
+# logarithms on the cut
+log(-x) | 1 | elementary
+log(-1 + (x - 1)**2) | 1 | elementary
+log(-1 + (log(-x) - log(x) - log(-1))*(x - 1)) | 1 | elementary
+log(-1 + log(-1)*(x - 1)) | 1 | not regular

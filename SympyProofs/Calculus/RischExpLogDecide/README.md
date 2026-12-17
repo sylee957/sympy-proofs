@@ -1,0 +1,281 @@
+# RischExpLogDecide
+
+Given an exp-log expression `e` in a real variable `x` and a rational point `x₀`,
+`rischexplog-decide` decides whether `e` has an elementary antiderivative on the interval around
+`x₀`, or shows that `e` is not regular at `x₀`. It is a frontend of
+[`RischExpLog`](../RischExpLog/README.md): it parses the input, decides every constant exactly,
+builds a tower of exponentials and logarithms, and runs the core's verified integration in it.
+
+```
+$ .lake/build/bin/rischexplog-decide 'exp(x**2*log(x**2) - 2*x**2*log(x))' --at -1
+rewrite: log(x) = (((1/2) * log(x**(2))) + log((-1)))
+...
+atom: log((-1))
+...
+nonelementary
+```
+
+Constants and branches can change the answer. `exp(x² log 2 − x² log(4)/2)` is just `1`, because
+`log 4 = 2 log 2`. And `exp(x² log(x²) − 2x² log x)` is `1` for `x > 0` but `exp(−2πi x²)` for
+`x < 0`, since there `log(x²) = 2 log x − 2πi`. So relations among constants are found by exact
+checks, and branches are fixed by certified enclosures at `x₀`. No answer has a free constant or
+an assumed atom.
+
+It imports `RischExpLog/` only. Code from [`RischExpLogFrontend/`](../RischExpLogFrontend/README.md)
+may be copied and adapted, but not imported, so either can be removed alone.
+
+## What is proved
+
+The answer is `elementary A`, `nonelementary`, `not regular`, or a refusal with a reason. Nothing
+is claimed about refusals. Write `F` for the field of the last tower over an algebraically closed
+`k` that contains the constants, `[e] ∈ F` for the integrand in it, and `I₀` for the interval
+around `x₀` on which the integrand and every rewrite stay regular.
+
+* `decide_sound`: after `elementary A`, the symbolic derivative of `A` is `[e]`. For functions,
+  `decide_sound_val`: with `SchanuelConjecture`, the value of `A`, with principal logarithms, is
+  an antiderivative of `e` on every open subinterval of `I₀` where `A` is regular.
+* `decide_complete`: after `nonelementary`, no elementary term has the symbolic derivative `[e]`
+  in any differential field over `F` with no new constants. `decide_iff` puts the two together.
+* `decide_complete_functions`: with `SchanuelConjecture`, after `nonelementary`, no elementary
+  term, with any choice of branches, denotes an antiderivative of `e` on any nonempty open subset
+  of `I₀`.
+* `decide_notRegular`: with `SchanuelConjecture`, after `not regular`, `e` is not regular at
+  `x₀`. `decide_notRegular_zero`: after `not regular` at a zero, without it.
+
+Schanuel's conjecture makes the constant atoms, such as `π` or `log 2`, algebraically
+independent at their values. The theorems about values need it three times: a check of
+regularity at `x₀` that the enclosures leave open is decided in the constant field, whether an
+argument of a logarithm is real near `x₀` is decided in a tower, and the last tower is mapped into
+functions near a point of `I₀`. The theorems about `F` and `decide_notRegular_zero` do not use
+it.
+`SchanuelConjecture` is a statement in `Prop`, worded as in OpenAI's `schanuel`, and the theorems
+take it as a hypothesis.
+
+The parser is not covered by any theorem: it defines what the input means.
+
+## Input
+
+SymPy's `str` syntax:
+
+```
+c ::= q | I | pi | E | c + c | c - c | c*c | c/c | c**c | sqrt(c) | exp(c) | log(c)
+f ::= x | c | f + f | f - f | f*f | f/f | f**g | sqrt(f) | exp(f) | log(f)
+    | sin | cos | tan | cot | sec | csc | sinh | cosh | tanh | coth | sech | csch (f)
+    | atan | acot | atanh | acoth | asin | acos | asinh | acosh (f)
+```
+
+The parser writes everything in `x`, rationals, `I`, `π`, `+`, `*`, `−`, `⁻¹`, integer powers,
+`exp` and `log`. `E` is `exp 1`, `sqrt(f)` is `f**(1/2)`, and `f**g` is `exp(g log f)` unless `g`
+has an integer value. The named functions take their exp/log forms, as SymPy's `rewrite(exp)`
+gives them, for example `sin f = (exp(I f) − exp(−I f)) / (2I)`. Floats and other names are parse
+errors.
+
+Values are complex, with `Complex.exp` and the principal `Complex.log`. `e` is regular at `x` when
+no divisor vanishes there and every `log a` has the derivative `a′/a`, that is, `a(x)` lies off
+`(−∞, 0]`, or `a` is real and negative near `x`.
+
+## How it decides
+
+**The point.** `x₀` is given, and its regularity is decided one check at a time: each divisor and
+base of a negative power is nonzero at `x₀`, and each argument of a logarithm lies off `(−∞, 0]`
+there or is real and negative near `x₀`. A check is first tried with boxes in `ℂ`, rounded outward:
+`exp` by Taylor series, `log` from `|z|` and the argument, `π` by Machin's formula. Each question is
+asked again at higher precision until the boxes settle it, up to fuel.
+
+The endpoints of a box are floating-point numbers `m · 2ᵉ` with integers `m` and `e` of any size, or
+infinite. So `exp(-exp(8))` keeps its leading bits, the exponent of `exp(exp(exp(5)))` is a number
+of 215 bits, and `exp(exp(exp(exp(5))))`, whose exponent could not be written, is still known to be
+positive and large. Every expression has a box, at worst all of `ℂ`.
+
+When the boxes leave a check open, the decider puts `x₀` in for `x` and decides the constant exactly
+with the constants pass below. A zero answers `not regular`: `1/log(x)` at `1`, `log(x**2 - 1)` at
+`−1`, and `1/(log(-x) - log(x) - log(-1))` at `2`, where the divisor is `(log 2 + iπ) − log 2 − iπ`.
+A nonzero element of the constant field has a nonzero value, by Schanuel's conjecture, so a divisor
+or a base passes its check. An argument of a logarithm that is not `0` but that the boxes do not
+place is not decided, and the decider tries 64, 512 and 4096 bits before it refuses.
+
+**The cut.** An argument `a` of a logarithm that is negative at `x₀` must be real near `x₀`. The
+decider writes the conjugate `ā` as an expression: `I` becomes `−I`, and `log b` becomes
+`log b − 2 log(−1)` when `b` is negative at `x₀`. Then `a − ā` is `0` near `x₀` exactly when
+`a` is real there. It is decided regular at `x₀` and its tower is built, and in the last tower
+its integrand is `0` exactly when `a − ā` is `0` near `x₀`. The checks of `a − ā` use the same
+test, at most three deep. So `log(-1 + (log(-x) - log(x) - log(-1))*(x - 1))` at `1` is regular,
+since its argument is `−1` for `x > 0`, and `log(-1 + log(-1)*(x - 1))` at `1` is not: the answer
+is `not regular` with the argument on the cut.
+
+**Constants.** The constant field is `ℚ(γ₁, …, γₘ)`, with the atoms `γᵢ` as indeterminates. The
+candidates are `π`, and `exp c` and `log c` for constants `c`, innermost first. Each is checked
+against the atoms before it:
+
+* `exp c` is a new atom when `c` is not a rational combination of the earlier exponents and
+  logarithms;
+* `log c` is a new atom when no power of `c` is a rational times a product of powers of the
+  earlier exponentials and the arguments of the earlier logarithms;
+* the logarithm of a rational is written over the bases of the earlier atoms `log b`, which are
+  pairwise coprime naturals: `log q = Σ k_b log b + log n − log d`, with the rests `n` and `d`
+  coprime to the bases, and `log(−1) = iπ` for the sign. A rest that shares a factor `g` with a
+  base `b` splits that atom as `log g + log(b/g)` instead. Nothing is factored: `log 12` stays an
+  atom until `log 2` or `log 3` appears.
+
+A candidate that fails its check gives a law, checked exactly, such as `log 4 = 2 log 2` or
+`exp(2π) = exp(π)²`. The law rewrites the integrand and the pass starts again. Where a law needs a
+branch, as in `log((iπ)³) = 3 log(iπ) − 2 log(−1)`, the multiple of `2πi` is read from an
+enclosure.
+
+The checks are complete. With Schanuel's conjecture, atoms that pass them are algebraically
+independent. Each atom has a logarithm `z`: `c` for `exp c`, `log c` itself for a logarithm, and
+`iπ` for `π`. By induction the `z` stay linearly independent over `ℚ`, and Schanuel's conjecture
+then gives the transcendence degree. The logarithms of naturals and `iπ` are told apart by their
+imaginary parts, and coprime naturals by the `p`-adic valuation at a prime factor of one of
+them.
+
+**The tower.** The exponentials and logarithms in `x`, innermost first, become generators, each
+added only after the core checks that it brings no new constant. A generator that fails is related
+to those below it by the structure theorem, and the relation rewrites the integrand:
+
+* a dependent logarithm is `log a = Σⱼ cⱼ ηⱼ + κ`, with the constant `κ` read at `x₀` from an
+  enclosure. This is where the two answers for `exp(x² log(x²) − 2x² log x)` come from;
+* a dependent exponential is `exp u = e^κ Πⱼ θⱼ^{cⱼ}`, with fractional exponents handled by a
+  lattice basis;
+* in a dependent exponential, a logarithm `log a` with a fractional coefficient gives a radical
+  of `a`. It is factored in the tower and taken out when it can be: `√(x²)` is `x` from `x₀ = 1`
+  and `−x` from `x₀ = −1`.
+
+Every tower built is admissible, so the core's integration is sound and complete in it, and every
+answer is checked again by differentiating in the tower.
+
+**What is refused.**
+
+* Algebraic constants, such as `√2` and `I` on its own. `I` and `π` in one product pair up as
+  `log(−1) = iπ`, so `I π x` is fine, but the trigonometric functions bring a lone `I`, and
+  `sin(x)/x` is refused. `Algebraic/` builds the number field of a case's algebraic constants with
+  Hex's canonical numbers, but the decision does not use it.
+* Radicals that do not come out of the tower, such as `√x`, and so `asin`, `acos`, `asinh` and
+  `acosh` unless the square root is a perfect square.
+* Points that are neither decided regular nor shown not regular: a check with a lone `I`, as
+  `1/sin(x)` at `0` or `log(-1 + I*(x - 1))` at `1`; a check whose constant the constants pass
+  refuses; and an argument on the cut whose conjugate test does not end in a tower.
+* Logarithms of algebraic numbers, a branch or sign the enclosures do not settle, and exhausted
+  fuel.
+
+## How the proofs go
+
+**Elementary terms.** Theorems speak of terms
+
+```
+G ::= x | c | G + G | G * G | −G | G⁻¹ | exp G | log G | root(G₀, …, G_d)
+```
+
+with constants `c ∈ k`. `root(G₀, …, G_d)` is a root of `G₀ + G₁ r + ⋯ + G_d rᵈ`, so the terms
+cover every algebraic function, every power and every trigonometric function and its inverse.
+`Elem.deriv` is the symbolic derivative. A term gets values in a differential field `E` over `F`
+from a valuation of its exponentials, logarithms and roots, one value per subterm. An exponential
+is fixed only up to a constant factor and a logarithm up to a constant, which is the algebraic form
+of a choice of branch. One value per subterm matters: if the two `exp x` in the derivative of
+`exp(x) log(x)` could take the values `eˣ` and `2eˣ`, the derivative would be `eˣ(log x + 2/x)`,
+which has no elementary integral.
+
+**Soundness.** The answer `A` is read back as a term, and its exponentials and logarithms take the
+values of the generators they match. Its new logarithms are adjoined to `F`, which adds no
+constants. Under that valuation, the check in the tower says that the symbolic derivative of `A`
+is `[e]`. For functions, the coefficients and roots in `A` are constants of the tower, so they are
+constant on each interval where `A` is regular, and the derivative of the value of `A` is the
+value of `e`.
+
+**Completeness in fields.** The values of the subterms of a term, adjoined innermost first, form an
+elementary extension of `F` in the core's sense, adding no constants. So an elementary integral as
+a term is an elementary integral for the core, and the core's completeness excludes it after
+`nonelementary`.
+
+**Completeness for functions.** Two steps take this to an arbitrary antiderivative with arbitrary
+branches.
+
+* `interp_val`: on `I₀`, `[e]` has the values of `e`. A rule's constant `κ` has derivative `0` on
+  `I₀`, so it keeps the value it had at `x₀`, where the enclosure fixed it.
+* Germs: for `y ∈ I₀`, `𝓜 y` is the field of germs at `y` of functions meromorphic at `y`, with
+  `d/dx` and constants `ℂ`. Once the atoms are independent, the last tower maps into `𝓜 y`. Each
+  generator's germ is transcendental over the field below, because otherwise its minimal
+  polynomial would give the tower a new constant, which admissibility excludes. A term that
+  denotes an antiderivative on an open set around `y` gives a valid valuation in `𝓜 y`, so it
+  would be an elementary integral there, which `decide_complete` excludes.
+
+**Regular.** A check that the boxes settle holds by the enclosures. For one they leave open, the
+constant at `x₀` is regular everywhere, and the constants pass keeps its value. With Schanuel's
+conjecture the atoms of the pass are algebraically independent at their values, so evaluation at
+them embeds the constant field in `ℂ`, and the image of a nonzero element is nonzero.
+
+**Real near `x₀`.** Where a check holds, the conjugate the decider writes has the conjugate
+values near `x₀`; at a logarithm on the cut, `log b̄ = log b − 2πi` for `b` negative. For `a − ā`
+decided regular at `x₀`, the integrand of its last tower has its values on a neighborhood of
+`x₀`. So `0` in the tower gives `0` near `x₀`. The other way, as in completeness for functions,
+the last tower maps into `𝓜 x₀`, injectively, with the integrand going to the germ of `a − ā`.
+By induction on the depth, the test is right (`realNear_ok`).
+
+**Not regular.** At a regular point, the divisor, base of a negative power or argument of a
+logarithm where a check fails is regular and nonzero, and with `x₀` put in for `x` it is a
+constant that is regular everywhere. The constants pass keeps the values of a regular constant,
+and `0` in the constant field has the value `0`, so the zero found contradicts regularity. No
+conjecture is needed for a zero. An argument on the cut is negative at `x₀` and, by the test
+above, not real near `x₀`, so its logarithm is not regular there.
+
+## Layout
+
+A directory with code keeps it in `Program.lean` and its theorems in `Proof.lean` and the files
+beside it. `Elem/`, `Semantics/`, `Independence/` and `Germs/` hold proofs only.
+
+| Directory | Contents |
+| --- | --- |
+| `Expr/` | expressions, the parser, values, regular points and derivatives |
+| `BigFloat/` | binary floating-point numbers with integers of any size, rounded down |
+| `Interval/` | boxes in `ℂ` with certified `exp`, `log`, `arg` and `π`, and refinement |
+| `Algebraic/` | number fields of algebraic constants by Hex's canonical numbers |
+| `Constants/` | atoms, their checks and laws, and the constant pass |
+| `Point/` | regularity at `x₀` by enclosures and exact zero tests, and `κ` at `x₀` |
+| `Tower/` | generators, their rules, factorization in the tower, and building the tower |
+| `Driver/` | `decide`, realness near `x₀`, and the main theorems |
+| `Elem/` | elementary terms, their derivative, values, and elementary extensions |
+| `Semantics/` | values of the tower, the rules on `I₀`, and answers as terms and functions |
+| `Independence/` | `SchanuelConjecture` and independence of the atoms |
+| `Germs/` | the field `𝓜 y`, denotation, and the tower in `𝓜 y` |
+| `Bench/` | the executable `rischexplog-decide`, `suite.py` and `known.txt` |
+
+## Benchmark
+
+```
+lake build rischexplog-decide
+B=SympyProofs/Calculus/RischExpLogDecide/Bench
+python3 $B/suite.py hebisch.jsonl --jobs 4 --all-elementary
+python3 $B/suite.py $B/known.txt
+```
+
+The executable takes an integrand and `--at q`. It prints the rewrites, the atoms, the generators
+and the answer, ending with `elementary`, `nonelementary`, `wrong derivative`, `not regular` with
+the zero or the argument on the cut, or `refused` with the reason. `suite.py` runs one process per
+case with deadlines of 1 s to build the tower, 1 s to integrate and 10 s to check, prints a JSON
+line per case, and prints the totals at the end. A case without a point, as in the Hebisch suite, is
+tried at `1, 2, 1/2, 3, 1/3, −1, −2, −1/2, −3, −1/3` in turn, or at the points of `--at`, moving on
+after `not regular` or a refusal for the point.
+
+The Hebisch suite, `data/hebisch/hebisch.jsonl` in
+[`sympy/integration-test-suites`](https://github.com/sympy/integration-test-suites), has 10,335
+integrands, all with elementary antiderivatives, so any `nonelementary` there is a bug. With 4
+jobs it runs in about 80 seconds, 24 ms per case at the median for the run at the point used:
+
+| Result | Cases |
+| --- | --- |
+| elementary | 10,304 |
+| refused: radical of `x` | 14 |
+| refused: other radical | 9 |
+| refused: algebraic constant | 8 |
+| nonelementary, or wrong derivative | 0 |
+
+`known.txt` holds integrands with known answers at given points: classical ones such as `exp(x**2)`,
+`x**x` and `sin(x)/x`, the examples above whose answers depend on the constants or on the point,
+points that are not regular, and logarithms on the cut. Every answer agrees with the known one, and
+`sin(x)/x` is refused.
+
+## Conventions
+
+Those of [the core](../RischExpLog/README.md#conventions): the module system; no `sorry`,
+`axiom`, `native_decide` or `set_option`; no warnings; programs on plain data with propositions
+only in theorems; small tests with a hard time limit; modules built by name.

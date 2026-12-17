@@ -22,3 +22,7 @@ allowNonModules = true
 [[lean_exe]]
 name = "rischexplog-integral"
 root = "SympyProofs.Calculus.RischExpLogFrontend.Bench.Integral"
+
+[[lean_exe]]
+name = "rischexplog-decide"
+root = "SympyProofs.Calculus.RischExpLogDecide.Bench.Decide"
