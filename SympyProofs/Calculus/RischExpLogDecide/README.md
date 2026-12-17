@@ -21,8 +21,7 @@ Constants and branches can change the answer. `exp(x² log 2 − x² log(4)/2)` 
 checks, and branches are fixed by certified enclosures at `x₀`. No answer has a free constant or
 an assumed atom.
 
-It imports `RischExpLog/` only. Code from [`RischExpLogFrontend/`](../RischExpLogFrontend/README.md)
-may be copied and adapted, but not imported, so either can be removed alone.
+It imports `RischExpLog/` only.
 
 ## What is proved
 
