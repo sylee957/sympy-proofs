@@ -8,6 +8,7 @@ public import Mathlib.FieldTheory.IntermediateField.Adjoin.Algebra
 public import Mathlib.RingTheory.Algebraic.Integral
 public import Mathlib.NumberTheory.Padics.PadicVal.Basic
 public import Mathlib.RingTheory.AlgebraicIndependent.AlgebraicClosure
+public import SympyProofs.Calculus.RischExpLogFrontend.Constants.Alpha
 
 /-! Schanuel's conjecture gives the algebraic independence over `ℚ` of the values of the atoms that
 pass their checks, where the free constants have `exp(d cₖ) = λ`.
@@ -52,7 +53,7 @@ noncomputable def polyK : MvPolynomial (Fin m) ℤ →+* K m :=
 
 theorem polyK_injective : Function.Injective (polyK (m := m)) := fun _ _ h =>
   (HexMvPolyTheory.equiv : Poly m ≃+* MvPolynomial (Fin m) ℤ).symm.injective
-    (K.ofPoly_injective h)
+    (K.ofPoly_injective_of_alphaDeg alphaDeg_none h)
 
 theorem polyK_X (i : Fin m) : polyK (MvPolynomial.X i) = K.gen i := by
   have h : (HexMvPolyTheory.equiv : Poly m ≃+* MvPolynomial (Fin m) ℤ).symm
@@ -65,7 +66,7 @@ theorem polyK_X (i : Fin m) : polyK (MvPolynomial.X i) = K.gen i := by
 /-- A polynomial has, in `K`, its value at `v`. -/
 theorem hasValue_polyK (v : Fin m → ℂ) (P : MvPolynomial (Fin m) ℤ) :
     HasValue v (polyK P) (MvPolynomial.aeval v P) := by
-  have h := hasValue_ofPoly (v := v)
+  have h := hasValue_ofPoly (alphaAt_none v)
     ((HexMvPolyTheory.equiv : Poly m ≃+* MvPolynomial (Fin m) ℤ).symm P)
   simpa [polyAt, polyK] using h
 
@@ -546,7 +547,7 @@ theorem HasValue.prod {v : Fin m → ℂ} {ι : Type} (s : Finset ι) {f : ι �
     (h : ∀ i ∈ s, HasValue v (f i) (g i)) : HasValue v (∏ i ∈ s, f i) (∏ i ∈ s, g i) := by
   classical
   induction s using Finset.induction_on with
-  | empty => simpa using hasValue_one
+  | empty => simpa using hasValue_one (alphaAt_none _)
   | insert i s hi ih =>
     rw [Finset.prod_insert hi, Finset.prod_insert hi]
     exact (h i (Finset.mem_insert_self i s)).mul
@@ -569,7 +570,7 @@ variable {α : Fin m → ℂ} {g : Fin n → Fin m} {az : Fin n → AtomZ m} {ζ
   {kind : Fin n → AtomKind}
 
 theorem ez_ne_zero (hf : SchanuelFacts α g az ζ kind) (t : Fin n) : (az t).ez ≠ 0 := fun h0 =>
-  Complex.exp_ne_zero _ ((hf.ez t).unique (by rw [h0]; exact hasValue_zero))
+  Complex.exp_ne_zero _ ((hf.ez t).unique (by rw [h0]; exact hasValue_zero (alphaAt_none _)))
 
 theorem ratE_ne_zero (hf : SchanuelFacts α g az ζ kind) (t : Fin n) : (kind t).ratE ≠ 0 := by
   cases hk : kind t with
@@ -694,8 +695,9 @@ theorem not_mem_span (hf : SchanuelFacts α g az ζ kind) (hg : Function.Injecti
       (hf.zBelow_le hk le_rfl hkt).sub
         (Below.sum _ fun u _ => (Below.ratCast (c u)).mul (hf.z_below hk u.isLt))
     have hv : HasValue α ((az t).z - ∑ u, (c u : K m) * (az (before t u)).z) 0 :=
-      ((hf.z t).sub (HasValue.sum _ fun u _ =>
-        (hasValue_ratCast (c u)).mul (hf.z (before t u)))).congr (by rw [← hc]; exact sub_self _)
+      ((hf.z t).sub (HasValue.sum (alphaAt_none _) _ fun u _ =>
+        (hasValue_ratCast (alphaAt_none _) (c u)).mul (hf.z (before t u)))).congr
+          (by rw [← hc]; exact sub_self _)
     exact sub_eq_zero.mp (Below.eq_zero hg' hai' hx hv)
   · have hexp : Complex.exp (ζ t) ^ D = ∏ u, Complex.exp (ζ (before t u)) ^ kn u := by
       rw [← Complex.exp_nat_mul, hrelD, Complex.exp_sum]
@@ -812,14 +814,14 @@ theorem adjoin_le (hf : SchanuelFacts α g az ζ kind) (hg : Function.Injective 
       obtain ⟨r, hr⟩ := hf.zGen _ hkw
       rw [hr] at h1
       simp only [Function.comp_apply]
-      rw [h1.unique ((hasValue_ratCast r).mul (hasValue_gen _))]
+      rw [h1.unique ((hasValue_ratCast (alphaAt_none _) r).mul (hasValue_gen (alphaAt_none _) _))]
       exact mul_mem (SubfieldClass.ratCast_mem _ r) (hgen w)
   · have hw : (Fin.castLE hk1 w).val ≤ k := Nat.lt_succ_iff.mp w.isLt
     by_cases hkw : kind (Fin.castLE hk1 w) = .exp
     · have h1 := hf.ez (Fin.castLE hk1 w)
       rw [hf.ezGen _ hkw] at h1
       simp only [Function.comp_apply]
-      rw [h1.unique (hasValue_gen _)]
+      rw [h1.unique (hasValue_gen (alphaAt_none _) _)]
       exact hgen w
     · exact hval (hf.ezBelow_le hk hw hkw) (hf.ez _)
 
@@ -904,7 +906,7 @@ theorem atomZ_gen (h : atomZ L st i a = some az) : ∃ hi : i < st.atoms.size,
       simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
       obtain ⟨c, -, w, -, rfl⟩ := h
       simp [Atom.kind, Atom.toExpr]
-    | pi | I | free _ => simp at h
+    | pi | I | root _ _ | free _ => simp at h
   · cases hgi
 
 theorem atomZ_cases (h : atomZ L st i a = some az) :
@@ -937,7 +939,7 @@ theorem atomZ_cases (h : atomZ L st i a = some az) :
     simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨c, hc, w, hw, rfl⟩ := h
     exact Or.inr (Or.inr (Or.inl ⟨b, c, rfl, hc, hw⟩))
-  | pi | I | free _ => simp at h
+  | pi | I | root _ _ | free _ => simp at h
 
 /-- A constant written in the atoms of `l` is a fraction of polynomials in them. -/
 theorem constK_below {m : ℕ} {S : Set (Fin m)} {l : List ℕ}
@@ -1198,7 +1200,7 @@ theorem gradeCheck_at {gs : List (Fin st.atoms.size)} {azs : List (AtomZ st.atom
       simp only [AtomKind.rat.injEq] at hq'
       subst hq'
       exact hcop _ h
-  | I => simp at h
+  | I | root _ _ => simp at h
 
 /-- What the kind of an atom of the check says of it: an exponential has `e^z` its own variable
 and `z` rational or written in the atoms; the others have `z` a rational multiple of their own
@@ -1334,8 +1336,8 @@ theorem gradedAtoms_injective (atoms : Array Atom) :
   refine List.nodup_iff_injective_getElem.mp ?_
   refine ((List.nodup_finRange _).filter _).append ((List.nodup_finRange _).filter _) ?_
   intro i h1 h2
-  simp only [List.mem_filter, Bool.not_eq_true'] at h1 h2
-  rw [h1.2] at h2
+  simp only [List.mem_filter, Bool.and_eq_true, Bool.not_eq_true'] at h1 h2
+  rw [h1.2.1] at h2
   cases h2.2
 
 /-- The free constants of the rewrites have `exp(d cₖ) = λ` at the values `ρ`, with `λ` regular
@@ -1364,7 +1366,7 @@ theorem gradedAtomZ_spec (he : e.AtomFree) (hw : withAtoms e = .ok (e', st))
     refine ⟨?_, ?_⟩
     · simp only [Expr.val]
       rw [← hval]
-      exact (hasValue_natCast d).mul (hasValue_gen i)
+      exact (hasValue_natCast (alphaAt_none _) d).mul (hasValue_gen (alphaAt_none _) i)
     · simp only [Expr.val]
       rw [hEv, ← hcv s]
       exact constK_hasValue (ρ.withAtoms st.atoms) c hw' (hcr s hEr)
@@ -1420,14 +1422,14 @@ theorem hasValue_gen_piPoint {ρ : Values} {i : Fin st.atoms.size} (hπ : st.ato
   have : piPoint ρ st i = atomPoint ρ st i := piAtoms_atom_of_ne (by
     rw [Array.getElem?_eq_getElem i.isLt]
     exact fun h => hπ (Option.some.inj h))
-  rw [hv.unique (hasValue_gen i), ← this]
-  exact hasValue_gen i
+  rw [hv.unique (hasValue_gen (alphaAt_none _) i), ← this]
+  exact hasValue_gen (alphaAt_none _) i
 
 theorem hasValue_ratCast_piPoint {ρ : Values} (q : ℚ) {v : ℂ}
     (hv : HasValue (atomPoint ρ st) (q : K st.atoms.size) v) :
     HasValue (piPoint ρ st) (q : K st.atoms.size) v := by
-  rw [hv.unique (hasValue_ratCast q)]
-  exact hasValue_ratCast q
+  rw [hv.unique (hasValue_ratCast (alphaAt_none _) q)]
+  exact hasValue_ratCast (alphaAt_none _) q
 
 /-- **The atoms of the check have their values at the point with `iπ` in place of `π`**: `z` and
 `e^z = exp z`, when the arguments that their checks write in the atoms `l` avoid `π`. -/
@@ -1452,10 +1454,10 @@ theorem gradedAtomZ_piPoint (he : e.AtomFree) (hw : withAtoms e = .ok (e', st))
     refine ⟨?_, ?_⟩
     · show HasValue _ (K.gen i) (Atom.iPi.toExpr.val ρ s)
       rw [hz, ← hval]
-      exact hasValue_gen i
+      exact hasValue_gen (alphaAt_none _) i
     · show HasValue _ (-1) (Complex.exp (Atom.iPi.toExpr.val ρ s))
       rw [hz, Complex.exp_pi_mul_I]
-      exact hasValue_one.neg
+      exact (hasValue_one (alphaAt_none _)).neg
   obtain ⟨hzv, hezv⟩ := gradedAtomZ_spec he hw h ρ hreg hlam hπ
   obtain ⟨hL, hLA⟩ := ePowL_spec he hw
   -- an argument written in the atoms `l`, regular at the values, keeps its value
@@ -1474,10 +1476,10 @@ theorem gradedAtomZ_piPoint (he : e.AtomFree) (hw : withAtoms e = .ok (e', st))
     have hE : az.ezExpr = E := by rw [haz]
     refine ⟨?_, ?_⟩
     · have hg := hasValue_gen_piPoint (ρ := ρ) (by rw [hk]; simp)
-        (hasValue_gen (v := atomPoint ρ st) i)
+        (hasValue_gen (alphaAt_none (atomPoint ρ st)) i)
       rw [hz'] at hzv ⊢
-      rw [hzv.unique ((hasValue_natCast d).mul (hasValue_gen i))]
-      exact (hasValue_natCast d).mul hg
+      rw [hzv.unique ((hasValue_natCast (alphaAt_none _) d).mul (hasValue_gen (alphaAt_none _) i))]
+      exact (hasValue_natCast (alphaAt_none _) d).mul hg
     · cases hq : freeRat az with
       | some q =>
         rw [(freeRat_spec hq).2] at hezv ⊢
@@ -1564,7 +1566,7 @@ theorem schanuelFacts_of_checks (he : e.AtomFree) (hw : withAtoms e = .ok (e', s
   have hlene : ∀ t : Fin gs.length, ((azs.take t).map (·.ez)).length = t := fun t => by
     simp; omega
   have hez0 : ∀ t : Fin gs.length, (az t).ez ≠ 0 := fun t h0 =>
-    Complex.exp_ne_zero _ ((hspec t).2.unique (by rw [h0]; exact hasValue_zero))
+    Complex.exp_ne_zero _ ((hspec t).2.unique (by rw [h0]; exact hasValue_zero (alphaAt_none _)))
   -- an argument written in the graded atoms before `t` is a fraction in them
   have hbelow : ∀ (t : Fin gs.length) (b c : Expr) (k : K st.atoms.size),
       argBelow st b (((gs.take t).filter fun i => st.atoms[i] != .pi).map (·.val)) = true →

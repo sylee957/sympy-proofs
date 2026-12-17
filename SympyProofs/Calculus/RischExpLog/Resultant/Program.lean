@@ -15,6 +15,8 @@ in `z` over `F`.
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex
 
 variable {n : ℕ}

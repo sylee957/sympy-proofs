@@ -22,6 +22,8 @@ public import SympyProofs.Calculus.RischExpLog.Normal.Proof
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Polynomial
 
 section Proper

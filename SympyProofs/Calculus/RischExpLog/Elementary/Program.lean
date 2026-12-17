@@ -12,6 +12,8 @@ roots, as in the logarithmic part, so that every answer is checked by differenti
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex
 
 variable {nc n : ℕ}

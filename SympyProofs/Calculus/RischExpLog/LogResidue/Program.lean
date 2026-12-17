@@ -22,6 +22,8 @@ public import SympyProofs.Calculus.RischExpLog.LogStep.Program
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex
 
 variable {nc n ng : ℕ}

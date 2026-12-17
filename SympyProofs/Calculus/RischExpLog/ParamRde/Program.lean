@@ -19,6 +19,8 @@ coefficient equations.
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex
 
 variable {nc n ng : ℕ}

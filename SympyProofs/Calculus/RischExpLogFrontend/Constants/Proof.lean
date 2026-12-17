@@ -46,14 +46,14 @@ theorem constK_hasValue : ∀ (c : Expr) {k : K m}, constK m c = some k → c.Re
   | .num n, k, h, _ => by
     simp only [constK, Option.some.injEq] at h
     subst h
-    simpa [Expr.val] using hasValue_natCast n
+    simpa [Expr.val] using hasValue_natCast (alphaAt_none _) n
   | .atom i, k, h, _ => by
     simp only [constK] at h
     split at h
     · rename_i hi
       simp only [Option.some.injEq] at h
       subst h
-      exact hasValue_gen ⟨i, hi⟩
+      exact hasValue_gen (alphaAt_none _) ⟨i, hi⟩
     · cases h
   | .add a b, k, h, hr => by
     simp only [constK, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
@@ -184,19 +184,19 @@ theorem atomZ_spec (he : e.AtomFree) (hw : withAtoms e = .ok (e', st)) {i : ℕ}
     simp only [Option.some.injEq] at h
     subst h
     refine ⟨?_, hgv, Expr.regular_ofRat ρ _, hra, fun _ => ?_, fun h => by simp at h⟩
-    · simpa using hasValue_ratCast (v := atomPoint ρ st) (1 / (L' : ℚ))
+    · simpa using hasValue_ratCast (alphaAt_none (atomPoint ρ st)) (1 / (L' : ℚ))
     · simp [Atom.toExpr, Expr.val]
   | logPrime p =>
     simp only [Option.some.injEq] at h
     subst h
     refine ⟨hgv, ?_, hra, trivial, fun h => by simp at h, fun _ => ?_⟩
-    · simpa [Expr.val] using hasValue_natCast (v := atomPoint ρ st) p
+    · simpa [Expr.val] using hasValue_natCast (alphaAt_none (atomPoint ρ st)) p
     · simp [Atom.toExpr, Expr.val]
   | iPi =>
     simp only [Option.some.injEq] at h
     subst h
     refine ⟨hgv, ?_, hra, trivial, fun h => by simp at h, fun _ => ?_⟩
-    · simpa [Expr.val] using (hasValue_one (v := atomPoint ρ st)).neg
+    · simpa [Expr.val] using (hasValue_one (alphaAt_none (atomPoint ρ st))).neg
     · simp [Atom.toExpr, Expr.val]
   | expOf b =>
     simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
@@ -214,7 +214,7 @@ theorem atomZ_spec (he : e.AtomFree) (hw : withAtoms e = .ok (e', st)) {i : ℕ}
     have hwv := constK_hasValue (ρ.withAtoms st.atoms) c hw' (hcr s hb)
     rw [hcv s] at hwv
     exact ⟨hgv, hwv, hra, hb, fun h => by simp at h, fun _ => by simp [Atom.toExpr, Expr.val]⟩
-  | pi | I | free _ => simp at h
+  | pi | I | root _ _ | free _ => simp at h
 
 end Atoms
 
@@ -353,13 +353,14 @@ theorem expLaws_holdsOn {R : Set ℝ} {v : Fin m → ℂ} {b c : Expr} {z : K m}
     intro s hs
     have hsum : HasValue v (((qs.zip zs).map fun t => (t.1 : K m) * t.2.z).sum)
         (((qs.zip zs).map fun t => (t.1 : ℂ) * t.2.zExpr.val ρ s).sum) :=
-      hasValue_list_sum _ fun t ht => (hasValue_ratCast t.1).mul
+      hasValue_list_sum (alphaAt_none v) _ fun t ht => (hasValue_ratCast (alphaAt_none v) t.1).mul
         (hzs t.2 (List.of_mem_zip ht).2 s hs).z
     have hz := zRelation_spec hrel
     rw [List.zip_map_right, List.map_map] at hz
     have h1 := (hb s hs).2
     rw [hz] at h1
-    rw [h1.unique ((hasValue_ratCast q₀).add hsum), hterms, ← List.zip_swap qs zs, List.map_map]
+    rw [h1.unique ((hasValue_ratCast (alphaAt_none v) q₀).add hsum), hterms,
+      ← List.zip_swap qs zs, List.map_map]
     rfl
   have hsplit : ∀ s, (terms.map fun t => (t.2 : ℂ) * t.1.zExpr.val ρ s).sum =
       (logPart.map fun t => (t.2 : ℂ) * t.1.zExpr.val ρ s).sum +
@@ -553,15 +554,16 @@ theorem logLaws_holdsOn {R : Set ℝ} {v : Fin m → ℂ} {b : Expr} {w : K m}
               (hsound t ht).pos ρ s ((hall t ht).resolve_left hk)
             have hprodv : HasValue v (((ws.zip ks).map fun t => t.1.ez ^ t.2).prod)
                 (((ws.zip ks).map fun t => (t.1.ezExpr.val ρ s) ^ t.2).prod) :=
-              hasValue_list_prod _ fun t ht => (hsound t ht).ez.zpow t.2 fun hk h0 => by
-                have := (hfac t ht (by omega)).2.1
-                rw [h0] at this
-                simp at this
+              hasValue_list_prod (alphaAt_none v) _ fun t ht =>
+                (hsound t ht).ez.zpow t.2 fun hk h0 => by
+                  have := (hfac t ht (by omega)).2.1
+                  rw [h0] at this
+                  simp at this
             have heq : (b.val ρ s) ^ M = (r : ℂ) *
                 ((ws.zip ks).map fun t => (t.1.ezExpr.val ρ s) ^ t.2).prod := by
               have h1 := hbv.pow M
               rw [hcheck'] at h1
-              exact h1.unique ((hasValue_ratCast r).mul hprodv)
+              exact h1.unique ((hasValue_ratCast (alphaAt_none v) r).mul hprodv)
             obtain ⟨hbim, hbre⟩ := (Expr.realPos_spec ρ b s).2 hbpos
             have hbeq : b.val ρ s = ((b.val ρ s).re : ℂ) := Expr.eq_ofReal_re hbim
             have hprodR : ((ws.zip ks).map fun t => (t.1.ezExpr.val ρ s) ^ t.2).prod =

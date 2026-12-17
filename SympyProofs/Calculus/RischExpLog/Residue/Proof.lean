@@ -25,6 +25,8 @@ open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial toPolynomial to
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Polynomial
 
 section Root
@@ -64,7 +66,7 @@ end Root
 
 section Identity
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
 
 open Hex
 
@@ -107,8 +109,8 @@ end Identity
 
 section Main
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (w : Fin n → K (nc + n))
-      (m : Monomial (K (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 

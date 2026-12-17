@@ -6,24 +6,25 @@ that field runs in the tower of its exponentials and logarithms.
 
 * **What is verified.** Every tower that the frontend builds is admissible, since each step is added
   only after its check, so an elementary answer is a Liouville form and after `nonelementary` there
-  is no antiderivative in an elementary extension (`Tower/Proof.lean`, `Driver/Proof.lean`). Each answer is also checked by
-  differentiating it in the tower. The constants pass keeps the values of the integrand, with
-  principal branches, and its regular points (`Atoms/Proof.lean`), and the laws of a dependent
-  constant hold where the integrand is regular (`Constants/Proof.lean`). In its tower the integrand
-  has its values where it is regular, and where the generators are regular the derivation of the
-  tower is the derivative of values (`Semantics/Proof.lean`). The rules of a dependent generator
-  keep values: on an open interval where the integrand is regular, and the constants `e^κ` of its
-  rules are, the rewritten integrand has its values at constant values of the new free constants
-  (`Rules/Proof.lean`, `Driver/Proof.lean`). An answer, its log terms over the roots in `ℂ`, has
-  where it is regular the value of its check as the derivative of its value
+  is no antiderivative in an elementary extension (`Tower/Proof.lean`, `Driver/Proof.lean`). Each
+  answer is also checked by differentiating it in the tower. The constants pass keeps the values of
+  the integrand, with principal branches, and its regular points (`Atoms/Proof.lean`), and the laws
+  of a dependent constant hold where the integrand is regular (`Constants/Proof.lean`). In its tower
+  the integrand has its values where it is regular, and where the generators are regular the
+  derivation of the tower is the derivative of values (`Semantics/Proof.lean`). The rules of a
+  dependent generator keep values: on an open interval where the integrand is regular, and the
+  constants `e^κ` of its rules are, the rewritten integrand has its values at constant values of the
+  new free constants (`Rules/Proof.lean`, `Driver/Proof.lean`). An answer, its log terms over the
+  roots in `ℂ`, has where it is regular the value of its check as the derivative of its value
   (`Semantics/Proof.lean`). Together, by [Soundness](#soundness-with-principal-branches)
   (`runCase_sound`, `Driver/Proof.lean`): a verified answer is an antiderivative of the input, with
   principal branches, on every open interval where both are regular and so are the constants `e^κ`
   of the rewrites, at the values of the free constants that the rewrites define, with no
   independence of the atoms assumed. A `nonelementary` is reported over atoms that pass their
   checks, the free constants of the rewrites among them with `exp(d cₖ) = λ` at their values, and
-  Schanuel's conjecture gives the algebraic independence over `ℚ` of their values
-  (`runCase_nonelementary`, `Grades/Proof.lean`).
+  at most one algebraic constant `α`, at a root of its minimal polynomial; Schanuel's conjecture
+  gives the algebraic independence of the values of the atoms other than `α` over the algebraic
+  numbers (`runCase_nonelementary`, `Grades/Proof.lean`).
 * **What is not.** That `nonelementary` in the tower means no elementary antiderivative of the
   actual integrand, which needs Liouville's theorem for functions on an interval; the parser,
   which defines the input; and the printing of `integralCase`, which calls the functions of
@@ -32,8 +33,9 @@ that field runs in the tower of its exponentials and logarithms.
 ## Design
 
 * **Expressions.** `x`, natural numbers, `I`, `pi` and `E`, `+ - * /`, `**` with a constant
-  integer exponent, and `exp` and `log` (or `ln`). The parser is total on fuel and rejects other
-  names, floating-point numbers and non-integer exponents with a reason.
+  rational exponent, and `exp` and `log` (or `ln`). A fractional power is the principal power
+  `a ** q = exp(q log a)`, as in SymPy. The parser is total on fuel and rejects other names,
+  floating-point numbers and other exponents with a reason.
 * **Atoms.** The constants beyond `ℚ` become atoms. These are `e^{1/L}` for the exponentials of
   rational numbers, with `L` their common denominator from a first pass, and `exp q` for a
   rational `q` whose denominator does not divide `L`; `log p` for the primes of a rational
@@ -41,19 +43,37 @@ that field runs in the tower of its exponentials and logarithms.
   `π` an atom when `I` does not occur; and `exp c` and `log c` for the other constants `c`. The
   integrator treats the atoms as indeterminates, and the
   [grade](#independence-of-the-constants) of their independence over `ℚ` says what makes them so.
-  A remaining `I` is algebraic and out of scope, until the algebraic constants of
-  [`RischExpLog`](../RischExpLog/README.md#algebraic-constants-over-ℤ).
+  A remaining `I` is an atom too, and the algebraic constant of the
+  [integrator](../RischExpLog/README.md#algebraic-constants-over-ℤ): see below.
+* **Radicals.** A radical `β^q = exp(q log β)` of a positive rational is `r αᵏ`, with `r`
+  rational and `α = d c^{1/Q}` one atom for all the radicals of the integrand: their one base
+  `c > 1`, not a perfect power, with denominator `d`, and `Q` the common denominator of their
+  exponents in `c`, from a first pass. Each is checked by its `N`-th power in `ℚ`, for
+  `N = Q den q`. A rational radical, such as `4**(1/2)`, is that rational; radicals of several
+  bases are out of scope.
 * **Laws of constants.** Before atoms are taken, a summand `k log b` of the argument of the
   exponential of a constant, for an integer `k`, is taken out as `bᵏ`, and a factor `(exp b)ᵏ`
   of the argument of a logarithm as `k b`, for a `b` that is real by its syntax, since
   `log (exp b) = b` needs `−π < Im b ≤ π`. So no atom is the exponential of a multiple of a
   logarithm or the logarithm of the exponential of a real constant; the other summands or
   factors stay in one atom.
-  An exponential of fractional multiples of logarithms alone, an algebraic number, is out of
-  scope.
+  Any other exponential of fractional multiples of logarithms alone, an algebraic number, is out
+  of scope.
 * **The constant field.** The verified integrator runs over `ℚ(γ₁, …, γₘ)` for `m` atoms, as
   indeterminates, which is `ℚ` for `m = 0`: the constants `K m`, with the `γᵢ` its variables.
-  `transcendental_complete` is its completeness.
+  `transcendental_complete` is its completeness, with any algebraic constant `α`, and over
+  `ℚ(i)` `Tower.integrate_complete_gaussian`. The towers, their values, the rules and the
+  constants written in the atoms hold for any algebraic constant `α`, a root of `p` and the last
+  variable of the constants (`AlphaFits`), with values at the points that send `α` to a root of
+  `p` in `ℂ` (`AlphaAt`); a constant of `K 1 = ℚ(α)` is written by its coordinates in `α`. Each
+  attempt takes its first algebraic atom as `α` (`alphaEnd`): `I` with `p = t² + 1` (`iPoly`, the
+  fourth cyclotomic polynomial), or the radical `d c^{1/Q}` with `p = t^Q − n d^{Q−1}`, for
+  `c = n / d`, checked irreducible by `alphaCheck`; with no algebraic atom, `p = 0`. Only in the
+  tower of the integrand, `α` swaps places with the last atom (`atomVar`), so that it is the
+  last variable; the integrator then runs over `ℚ(γ₁, …, γₘ₋₁)(α)`. A first algebraic atom that
+  cannot be `α` stops the case out of scope. The constant tower takes the algebraic atoms as
+  indeterminates, which keeps its checks sound. The [grades](#independence-of-the-constants) leave
+  `α` out; another algebraic atom has no grade, so a `nonelementary` with one is rejected.
 
 * **The tower.** The generators are the exponentials and logarithms in `x`, innermost first.
   Each is added after the check of its step from the level below.
@@ -101,14 +121,14 @@ that field runs in the tower of its exponentials and logarithms.
 
 | Directory | `Program.lean` | `Proof.lean` |
 | --- | --- | --- |
-| `Expr/` | `Expr`, with the free constants `cₖ`; the parser of SymPy's syntax; rational values, printing, and the rewriting of a generator by a rule | values at a real point with the principal logarithm, and regular points; at a regular point a value has the derivative `dval`, by the rules of differentiation |
-| `Atoms/` | integer multiples of logarithms taken out of the exponentials of constants, and exponentials out of their logarithms; the constants and the free constants as atoms, with `I` and `π` paired in products and rational logarithms factored; the constant field of the atoms | the constants pass keeps values: pairing `I` and `π` at every point, `simpConst` at every point once the integrand is regular at one, and `withAtoms` with each atom at the value of its expression, keeping regular points and the values of the generators it records; its atoms are regular where the integrand is |
-| `Constants/` | the constant tower: the `z` of each atom, with `e^z` in the field of the earlier atoms, its check against theirs by rows over `ℚ`, and the laws of a dependent constant, checked in `K m` by multiplying back; the lines that report the atoms, the laws and the generators | the laws of a dependent constant hold where the integrand is regular, with the atoms at their values (`constLaws_holdsOn`): an exponential's as an identity of `exp`, and a logarithm's where its argument, `r` and its factors are positive |
+| `Expr/` | `Expr`, with the free constants `cₖ`; the parser of SymPy's syntax, with fractional powers as principal powers; rational values, printing, and the rewriting of a generator by a rule | values at a real point with the principal logarithm, and regular points; at a regular point a value has the derivative `dval`, by the rules of differentiation |
+| `Atoms/` | integer multiples of logarithms taken out of the exponentials of constants, and exponentials out of their logarithms; the constants and the free constants as atoms, with `I` and `π` paired in products and rational logarithms factored; the radicals of positive rationals as `r αᵏ` in the atom of their root (`rootOf`, `radicalIn`, checked by `radicalCheck`); the constant field of the atoms | the constants pass keeps values: pairing `I` and `π` at every point, `simpConst` at every point once the integrand is regular at one, and `withAtoms` with each atom at the value of its expression, keeping regular points and the values of the generators it records, and each radical by its check (`radicalCheck_spec`, from equal `N`-th powers of positive reals); its atoms are regular where the integrand is |
+| `Constants/` | in `Alpha.lean`, `t² + 1` as `iPoly`, with `Alpha iPoly` from the fourth cyclotomic polynomial, and `t^Q − A` as `rootPoly`; in `AlphaCheck.lean`, `alphaCheck`, a polynomial over `ℤ` monic and irreducible by Hex's factorization, which gives `Alpha p` (`Alpha.ofCheck`); the constant tower: the `z` of each atom, with `e^z` in the field of the earlier atoms, its check against theirs by rows over `ℚ`, and the laws of a dependent constant, checked in `K m` by multiplying back; the lines that report the atoms, the laws and the generators | the laws of a dependent constant hold where the integrand is regular, with the atoms at their values (`constLaws_holdsOn`): an exponential's as an identity of `exp`, and a logarithm's where its argument, `r` and its factors are positive |
 | `Grades/` | the grade of the atoms, with the free constants last with `z = d cₖ` and `e^z = λ`, and `π` as `iπ`: Schanuel's conjecture when each passes its checks against the graded atoms before it, with its argument written in them other than `π`; else none, naming the first atom that fails and its check | `SchanuelConjecture` as a statement; it gives the algebraic independence over `ℚ` of the values of the graded atoms that pass their checks (`noGrade_spec`), where the free constants have `exp(d cₖ) = λ`: by induction over them at their values with `iπ` in place of `π`, with the checks complete (`outsideSpan_spec`, `noPowerRelation_spec`) and a relation of values a relation in `K` once the earlier atoms are independent (`Below.eq_zero`), and then at their values, as `i` is algebraic (`algebraicIndependent_of_mul`) |
 | `Tower/` | the tower of an integrand over `C = K nc`, with the field `K (nc + (n + 1))` for `n + 1` generators: the generators, each step added after its check, and the evaluation of an expression in the tower; for a generator that fails its check, the rules of the structure theorem, checked: the relation of a logarithm in `K`, that of an exponential by `constValue`, and the coordinates in the lattice basis by multiplying back, with the constants that are not rational written in the atoms; `λ` of the rule of a logarithm, checked constant by `constValue` and written as a rational or in the atoms | every tower that the frontend builds is admissible, so an elementary answer is a Liouville form and after `nonelementary` there is no antiderivative in an elementary extension |
-| `Semantics/` | none | values at a point of `ℂ`: of a polynomial, and of an element of `K` from any fraction with a denominator that is nonzero there; the point of a tower at `t`, with its generators at their values; `evalIn` keeps values, and where the generators are regular the derivation of the tower is the derivative of values, by the chain rule; the value of an answer over the roots in `ℂ`, and where it is regular the value of its check as its derivative, with the inverse of each `Sⱼ` modulo `Rⱼ` among the elements with a value, by the resultant |
+| `Semantics/` | none | values at a point of `ℂ` that sends `α` to a root of `p` (`AlphaAt`), for any `p`: of a polynomial, and of an element of `K` from any fraction with a denominator that is nonzero there; the point of a tower at `t`, with its generators at their values; `evalIn` keeps values, and where the generators are regular the derivation of the tower is the derivative of values, by the chain rule; the value of an answer over the roots in `ℂ`, and where it is regular the value of its check as its derivative, with the inverse of each `Sⱼ` modulo `Rⱼ` among the elements with a value, by the resultant |
 | `Rules/` | none | the rules of a dependent generator keep values on an open interval where the generators are regular: an exponential's where its constant `e^κ` is regular, and a logarithm's with one constant, from the relation in the tower, which has `exp(d cₖ) = λ` where `λ` is regular (`buildIn_lam`); a case that stops at a dependent generator stops in a tower that the frontend builds |
-| `Driver/` | `runCase`, the case as a pure function: the attempts, each finding the atoms and building the tower, and on a dependent constant or generator rewriting the integrand by its laws or rules, `rewriteWith`, with a free constant for each rewritten logarithm new to the integrand, its rules, its `λ` and the earlier rewrites, carried with its `λ` to the later grades, then integrating and checking; `integralCase`, which prints it phase by phase; a constant of `K m` written in the atoms | the integrator over `ℚ(γ₁, …, γₘ)`, which is `ℚ` for `m = 0`, is complete in the towers that the frontend builds; a constant written in the atoms has its value where it is regular; `rewriteWith` keeps the values of the integrand on an open interval where it is regular, at values of the new free constants; soundness, `runCase_sound`, by induction over the attempts, with the laws of dependent constants holding where the integrand is regular; the grade of `nonelementary`, `runCase_nonelementary`, with `exp(d cₖ) = λ` for each free constant on the interval (`LamHolds`) |
+| `Driver/` | `runCase`, the case as a pure function: the attempts, each finding the atoms and building the tower, and on a dependent constant or generator rewriting the integrand by its laws or rules, `rewriteWith`, with a free constant for each rewritten logarithm new to the integrand, its rules, its `λ` and the earlier rewrites, carried with its `λ` to the later grades, then integrating and checking, with the first algebraic atom, `I` or a radical, as `α` (`alphaEnd`, `towerEnd`, `towerCase`); `integralCase`, which prints it phase by phase; a constant of `K m` written in the atoms, by its coordinates in `α` at `K 1 = ℚ(α)`, with `α` moved last (`atomVar`) | the integrator over `ℚ(γ₁, …, γₘ)`, which is `ℚ` for `m = 0`, is complete in the towers that the frontend builds; a constant written in the atoms has its value where it is regular, for any `p`; the `p` of each attempt fits its atoms and has a root at the values of the constants (`AtomsAlpha`), `i` for `I` and the real root for a radical (`alphaEnd_cases`); `rewriteWith` keeps the values of the integrand on an open interval where it is regular, at values of the new free constants; soundness, `runCase_sound`, by induction over the attempts, with the laws of dependent constants holding where the integrand is regular; the grade of `nonelementary`, `runCase_nonelementary`, with `exp(d cₖ) = λ` for each free constant on the interval (`LamHolds`) |
 | `Bench/` | `Integral.lean`, the executable `rischexplog-integral`; `suite.py`, the runner | none |
 
 ## Benchmark
@@ -130,38 +150,49 @@ integrals. Compiled, with 2 jobs:
 
 | Status | `ℚ`, no atoms | `ℚ(γ₁, …, γₘ)`, `m ≥ 1` | before the constants | Total |
 | --- | --- | --- | --- | --- |
-| verified | 4,658 | 5,643 | | 10,301 |
-| rejected | 7 | 4 | | 11 |
-| out of scope | | | 23 | 23 |
-| total | 4,665 | 5,647 | 23 | 10,335 |
+| verified | 4,658 | 5,649 | | 10,307 |
+| rejected | 16 | 11 | | 27 |
+| out of scope | | | 1 | 1 |
+| total | 4,674 | 5,660 | 1 | 10,335 |
 
 * No answer is wrong, and none is `nonelementary`. No integrand has `I` other than in `iπ`.
-* 724 of the verified integrands had dependent generators rewritten by the structure theorem,
-  325 of them a logarithm, with a free constant. In two of those answers, 5785 and 6554, the
+* The radicals of one rational base, as `α`, verify 1915, 6363, 7293, 9827 and 10002, building and
+  integrating each in at most 20 ms. 7244, `(√3 (e^{2x})^{1/2})^{1/5} / 5`, verifies by rewriting
+  `log(e^{2x})` and then `log(√3 e^{x + c0/2})`, with free constants `c0` and `c1`, `exp(c1) = √3`.
+* 725 of the verified integrands had dependent generators rewritten by the structure theorem,
+  326 of them a logarithm, with a free constant. In two of those answers, 5785 and 6554, the
   free constant is in a constant factor of a denominator, with poles at values that it does not
-  take. Of the 329 free constants, 206 have a rational `λ` other than `±1`, 82 have `λ = ±1`, 73
-  of them `1`, and 41 have a `λ` written in the atoms.
-* 779 atoms, in 684 integrands, pass their checks against the earlier atoms. Three constants
+  take. Of the 331 free constants, 206 have a rational `λ` other than `±1`, 83 have `λ = ±1`, 74
+  of them `1`, and 42 have a `λ` written in the atoms.
+* 781 atoms, in 686 integrands, pass their checks against the earlier atoms. Three constants
   are dependent and rewritten by their laws: `log(2 log 2)` in 136 and `log(2 log 5)` in 2992,
   and in 6121 `exp(2(4 + log log(5/3)) − 4)`, by `exp(4 + 2 log log(5/3))`. The logarithms
   related across a branch, kept as atoms, are `log(−e⁵) = 5 + iπ` in 4004, `log(−e⁸) = 8 + iπ`
   in 7498, and `log(2 log 2) = log(−2 log 2) − iπ` in 8449. The exponentials related to the
   atoms before them by a fractional power, kept as atoms too, are `e^{(log 2 − 1)/2}` in 4112 and
   `e^{1 + (log 2)/2}` in 9910.
-* The atoms of the last attempt have the grade of Schanuel's conjecture in 5,510 integrands,
-  3,863 of them with one atom `E`, `e^{1/L}`, `log p` or `iπ`, and 191 with a free constant; 4,688
-  have no atom. 137 have no grade, naming the first atom that fails and its check: a free constant
-  whose `λ` has a power relation with the earlier `e^z`, 81 with `λ = ±1`, such as 292, and 7
-  with `λ` a rational times a power of `e^{1/L}`, such as `e⁵` in 3107; 27 whose `λ` is not
-  written in the atoms of the last attempt, such as `e³` in 3604; 17 whose rational `λ` shares a
-  prime with an earlier one, such as `9` with `log 3` in 716; the exponentials of a free constant,
-  `exp(c0)` in 1871 and `exp(c0 − 5)` in 6785, whose argument holds a later atom; and the three
-  logarithms related across a branch. No case is `nonelementary`, so no verdict carries a grade.
+* The atoms of the last attempt other than `α` have the grade of Schanuel's conjecture in 5,516
+  integrands, 3,868 of them with one atom `E`, `e^{1/L}`, `log p` or `iπ`, among them 7293 with `E`
+  and `α = 3^{1/4}`, and 191 with a free constant; 4,675 have no atom, and 5 only `α`, a radical,
+  with nothing to grade: 1915, 3679, 6363, 9827 and 10002. 139 have no grade, naming the first atom
+  that fails and its check: a free constant whose `λ` has a power relation with the earlier `e^z`,
+  81 with `λ = ±1`, such as 292, and 7 with `λ` a rational times a power of `e^{1/L}`, such as `e⁵`
+  in 3107; 28 whose `λ` is not written in the atoms of the last attempt, such as `e³` in 3604; 17
+  whose rational `λ` shares a prime with an earlier one, such as `9` with `log 3` in 716; the
+  exponentials of a free constant, `exp(c0)` in 1871, `exp(c0 − 5)` in 6785 and `exp(−c0)` in 3948,
+  whose argument holds a later atom; and the three logarithms related across a branch. Only 3948 is
+  `nonelementary` in its last tower, and it is rejected, as its atoms have no grade; so no verdict
+  carries a grade.
 * A verified case takes a median of 2 ms to build and integrate, 9 ms at the 90th percentile
   and 40 ms at the 99th.
-* The 23 out of scope have fractional powers, which are algebraic. The 11 rejected relate a
-  generator to those below through a fractional multiple of a logarithm, which is algebraic
-  too.
+* Multiplied by `1 + i`, the 4,658 integrands that verify over `ℚ` verify over `ℚ(i)` but for
+  5478, which times out integrating: building and integrating take a median of 5 ms against 2 ms
+  over `ℚ`, and 74 ms against 36 ms at the 99th percentile, with six jobs for each at the same
+  time.
+* The one out of scope, 4200, has radicals of two bases, `√3 √2`. Of the 27 rejected, 26 relate a
+  generator to those below through a fractional multiple of a logarithm, a radical of a function,
+  15 of them written as fractional powers; and 3948, with `(e^{x/2}/x²)^{1/2}`, is
+  `nonelementary` over atoms with no grade.
 
 ## Soundness with principal branches
 
@@ -178,7 +209,8 @@ the input, with principal branches, on every interval where both are defined.
   that Lean gives to `z / 0` and `log 0`.
 * **Values in a tower.** An element of `K` has a value at `x` when one of its fractions has a
   denominator that is nonzero there, with `x`, the generators and the constants at their values;
-  any two such fractions give the same value. Where the generators are regular, the derivation of
+  any two such fractions give the same value. With `I` among the atoms, `α` is `I` and has the
+  value `i`, a root of `t² + 1`. Where the generators are regular, the derivation of
   the tower is the derivative of values, from `(exp u)′ = u′ exp u` and `(log a)′ = a′ / a`.
 * **Rules.** An exp rule is an identity of `K`, `u = κ + Σⱼ cⱼ ηⱼ`, and so of values where
   `e^κ`, written in the atoms, is regular. A log rule `log a = r + cₖ` has `(log a − r)′ = 0`,
@@ -228,19 +260,26 @@ grades the independence it relies on by Schanuel's conjecture, and prints both.
   logarithm of a product the sum of the logarithms; otherwise the atom is kept, as related across a
   branch, as is an exponential related by a fractional multiple of a logarithm, a
   [radical](#radicals).
-* **The grade.** Schanuel's conjecture is the one grade. The atoms, with the free constants last,
-  each pass their checks against the graded atoms before it: its argument is written in them,
-  other than `π`; the `z` of an exponential lies outside the `ℚ`-span of their `z`; no power of
-  its `e^z`, or of the argument of a logarithm, is a rational times integer powers of their `e^z`;
-  the primes of the rational `e^z`, `p` for `log p` and a rational `λ`, are coprime; and `iπ`
+* **The grade.** Schanuel's conjecture is the one grade. The atoms other than `α`, with the free
+  constants last, each pass their checks against the graded atoms before it: its argument is written
+  in them, other than `π`; the `z` of an exponential lies outside the `ℚ`-span of their `z`; no
+  power of its `e^z`, or of the argument of a logarithm, is a rational times integer powers of their
+  `e^z`; the primes of the rational `e^z`, `p` for `log p` and a rational `λ`, are coprime; and `iπ`
   occurs once. Then the `z` are linearly independent over `ℚ`, so by Schanuel's conjecture
   `ℚ(z, e^z)`, inside the field of the atoms, has transcendence degree their number, and they are
-  algebraically independent. With no atom, nothing is assumed. The conjecture implies the
-  Hermite–Lindemann theorem and Nesterenko's for `π` and `e^π`, which in Lean would be hypotheses
-  as well, since neither is in Mathlib.
+  algebraically independent. With no atom to grade, nothing is assumed. The conjecture implies the
+  Hermite–Lindemann theorem and Nesterenko's for `π` and `e^π`, which in Lean would be hypotheses as
+  well, since neither is in Mathlib.
 * **`π`.** `π` enters as `iπ`, with `z = iπ` and `e^z = −1`, and no other atom's argument holds
   it: the values with `iπ` in place of `π` are algebraically independent exactly when those with
   `π` are, as `i` is algebraic. So `exp(πx²)` has the grade, and `π` with `e^{rπ}` has none.
+* **`α`.** The algebraic constant, `I` or a radical, is not graded: its value is a root of `p`,
+  monic and irreducible over `ℤ`, and the values of the other atoms, algebraically independent
+  over `ℚ`, are so over the algebraic numbers, and over `ℚ(α)`. So `p` stays irreducible over the
+  field of their values, and the constants `ℚ(γ₁, …, γₘ₋₁)(α)` of the tower are the actual ones.
+  An argument written with `α`, as in `exp(√2)`, fails its check, `an argument outside the
+  earlier atoms`. So `√2 exp(x²)` and `π √2 exp(x²)` are `nonelementary`, and `√2 i exp(x²)` is
+  rejected, as `I` is then an atom with no grade.
 * **No grade.** An atom that fails a check, or that has no `z` in the atoms, leaves the atoms with
   no grade, and a `nonelementary` over them is rejected, naming the first such atom and its check,
   as `c0: a power relation with the earlier e^z`. So do a logarithm related across a branch, such
@@ -261,15 +300,16 @@ grades the independence it relies on by Schanuel's conjecture, and prints both.
   `exp(x**2*(log(exp(3)/x) + log(x)))`. A free constant with no `λ`, or with a `λ` that cannot
   be written in the atoms of the attempt, has no `z`.
 * **Verdicts.** `nonelementary` is reported over atoms that pass their checks: by Schanuel's
-  conjecture their values, with each free constant at a value with `exp(d cₖ) = λ`, are
-  algebraically independent over `ℚ`, so the constants of the tower are the actual ones, with no
-  other relation (`runCase_nonelementary`). Over atoms with no grade it is rejected. `verified`
+  conjecture their values other than `α`, with each free constant at a value with
+  `exp(d cₖ) = λ`, are algebraically independent over the algebraic numbers, and `α` is at a root
+  of its minimal polynomial, so the constants of the tower are the actual ones, with no other
+  relation (`runCase_nonelementary`). Over atoms with no grade it is rejected. `verified`
   needs no independence, since `runCase_sound` assumes none.
 * **Printing.** Each attempt prints its atoms with their checks and its dependent constants with
-  their laws, and an attempt with atoms that builds a tower `independence: Schanuel`, or
+  their laws, and an attempt with atoms to grade that builds a tower `independence: Schanuel`, or
   `independence: none` with the atom and its check, and the generators of its tower; each rewrite
-  of a logarithm prints its free constant with `λ`. A `nonelementary` with atoms is preceded by
-  `grade: Schanuel`. `suite.py` records them.
+  of a logarithm prints its free constant with `λ`. A `nonelementary` with atoms to grade is
+  preceded by `grade: Schanuel`. `suite.py` records them.
 * **Lean.** `SchanuelConjecture`, with Mathlib's transcendence degree, is the one hypothesis of
   `runCase_nonelementary`. `noGrade_spec` derives the independence from it by induction over the
   graded atoms, at their values with `iπ` in place of `π`: once the first `k` are independent, a
@@ -281,27 +321,30 @@ grades the independence it relies on by Schanuel's conjecture, and prints both.
   (`gradedAtomZ_piPoint`), and the values with `π` stay independent, as `i` is algebraic
   (`algebraicIndependent_of_mul`). A free constant enters with `z = d cₖ` and `e^z = λ`, from
   `exp(d cₖ) = λ` at its value: `buildIn_lam` for the rule, `rewriteWith_spec` for the value of
-  `cₖ` it defines, and `LamHolds` through the later attempts.
+  `cₖ` it defines, and `LamHolds` through the later attempts. `runCase_nonelementary` states the
+  independence over the algebraic numbers (`AlgebraicIndependent.extendScalars`), with
+  `AtomsAlpha`: `α` at a root of `p`, monic and irreducible when there is an algebraic atom.
 * **Not covered.** That `nonelementary` in the tower means no elementary antiderivative of the
   actual integrand: the map from the tower to functions on an interval, injective when the
   constants are independent, and Liouville's theorem there.
 
 ## Radicals
 
-Planned in stages 40 to 42: SymPy's fractional powers, with principal branches. Of the 34 cases
-that do not verify, all with radicals, 22 have radicals of constants, of perfect powers or of
-`x`. Rewritten by hand on `x > 0`, with atoms in place of the radicals of constants, the
-integrator as it is verifies all 22.
+SymPy's fractional powers, with principal branches: the values and the radicals of one rational
+base are done, in stage 29 of [`RischExpLog`](../RischExpLog/README.md); the rest is planned in
+stages 40 to 42. The 28 cases that do not verify all have radicals of functions, or, in 4200, of
+two rational bases.
 
 * **Values.** `a ** (p/q)` is the principal power `exp((p/q) log a)`, as in SymPy, regular where
   `log a` is. The parser writes it so, and the values, regular points and derivatives of
   radicals are those of `exp` and `log`.
-* **Constants.** A radical of a positive rational is a product of powers of atoms `p^{1/Q}`,
-  one for each prime `p`, with `Q` the common denominator of its exponents in the integrand.
-  They are real and positive, so the product is exact, and `log` of it is `Σ (k/Q) log p`. A
-  radical of another constant is an atom. Radical atoms are algebraic, so they have no grade of
-  [independence](#independence-of-the-constants), and a case with one answers `rejected` where
-  it would answer `nonelementary`. A radical of a negative rational is out of scope.
+* **Constants.** A radical of a positive rational is `r αᵏ`, with `α` the algebraic constant of the
+  integrand's radicals when they have one base, as in [Design](#design). Radicals of several bases,
+  such as `√3 √2` in 4200, and of other constants, such as `√(log 2)`, are out of scope. As `α`, a
+  radical is not graded. Planned: a radical of another constant as an atom, which, being algebraic,
+  has no grade of [independence](#independence-of-the-constants), so that a case with one answers
+  `rejected` where it would answer `nonelementary`. A radical of a negative rational is out of
+  scope.
 * **Splitting a logarithm.** An exponential whose relation has a fractional coefficient `r` on a
   logarithm `log u` of the tower is a radical of `u`. Then `u` is factored in the tower,
   `u = c Πᵢ fᵢ^{kᵢ} exp b`, by the squarefree decomposition of its numerator and denominator in
@@ -340,7 +383,7 @@ integrator as it is verifies all 22.
 | 37 | `Grades/`, `Driver/`: the grades: the table of theorems, then `Schanuel` for atoms that pass their checks, then `assumed`; the grade of the atoms of each attempt and of each `nonelementary` printed, and recorded by `suite.py` | each grade's hypothesis gives the algebraic independence over `ℚ` of the values of the atoms, `SchanuelConjecture` from the checks by induction over the atoms; the suite measured at the same time as the previous version | done; `gradeOf_spec`: for the atoms of `withAtoms` of an integrand regular at a point, the hypothesis of each grade (`Grade.Hyp`) gives the algebraic independence over `ℚ` of the values of the atoms other than the free constants: `HermiteLindemann` for one atom `π`, `iπ`, `e^{1/L}` or `log p`, `Nesterenko` for `π` with `e^{rπ}`, `SchanuelConjecture` by induction over the atoms (`SchanuelFacts.algebraicIndependent`), and for `assumed` the independence itself; `runCase_nonelementary` carries it to the last tower of a `nonelementary`. The checks are complete (`outsideSpan_spec`, `noPowerRelation_spec`, by `solveRows_none`); a fraction of polynomials in independent atoms has the value `0` only when it is `0` (`Below.eq_zero`); `log p` and `iπ` by `p`-adic valuations. The program: `Grades/`, with `gradeOf`, `gradeCheck`, `outsideSpan` and `noPowerRelation`; `independence:` for each attempt with a tower, in place of `assumption:`, and `grade:` before `nonelementary`, which over atoms with no grade is rejected; the checks of the atoms computed once for each attempt (`atomChecks`). The suite verifies 10,301 of 10,335, as before, with no case changing its constants, rewrites, tower or status; the total time is 0.7% longer, from building, and 5478 integrates in about 0.99 s. The grades of the last attempts: 3,963 Hermite–Lindemann, 1,474 Schanuel, 5 assumed |
 | 38 | `Tower/`, `Rules/`, `Driver/`: `λ` of each log rule, with `exp(d cₖ) = λ` and `λ` checked constant in `K`; `cₖ` graded as the atom `log λ`; `rejected` where a free constant with special values would give `nonelementary` | `exp(d cₖ) = λ` at the values on an open interval; `exp(x**2*log(x**2) - 2*x**2*log(x))` rejected with its reason; the suite measured at the same time as the previous version | done; `buildIn_lam`: a stop with `λ` has one rule, of a logarithm `log a = r + cₖ`, with `exp(d (log a − r)) = λ` on an open interval where `λ` is regular (`Built.relation_lam`, `logLam_spec`, from `logLam_general` for `λ = a^d Πⱼ (e^{ηⱼ})^{−d cⱼ}` and `logLam_variant` for the rule that replaces a lower logarithm); `rewriteWith_spec` gives the value of `cₖ` that it defines `exp(d cₖ) = λ`, and `attemptsFrom_spec` carries it through the later attempts (`LamHolds`); `gradeOf_spec` grades the atoms with the free constants last, `z = d cₖ` and `e^z = λ` (`gradedAtomZ_spec`, `kindOf_cases`), a rational `λ` by `p`-adic valuations as `log p`; `runCase_nonelementary` gives the independence of all the atoms of the last tower where the `λ` are regular at a point. The program: `Stop.lam` and `logLam` in `Tower/`, with `λ` checked constant by `constValue` and written by `ratOfC` or in the atoms; `gradedAtoms`, `gradedAtomZ`, `freeRat` and `specialFree` in `Grades/`; `attemptsFrom` carries the free constants with their `λ` (`FreeLam`) and prints `free constant: exp(d * cₖ) = λ`, which `suite.py` records. The example is rejected with `independence: none, [c0] with exp(d c) = 1 or -1, which take special values` and the reason `nonelementary over constants with no grade`; `exp(x**2*log(2*x) - x**2*log(x))`, with `exp(c0) = 1/2`, is `nonelementary` with the grade Schanuel. The suite verifies 10,301 of 10,335, as before, with no case changing its constants, rewrites, tower or status; the total time is 0.7% longer, from building, and 5478 integrates in about 0.98 s. The grades of the last attempts: 3,863 Hermite–Lindemann, 1,647 Schanuel, 55 assumed, 82 none for `λ = ±1`; 27 of the free constants assumed depend on the other constants at their values |
 | 39 | `Grades/`, `Driver/`: [one grade](#independence-of-the-constants), Schanuel's conjecture, with `π` as `iπ` when no other atom holds it; the theorem table, the assumed atoms and the special values removed, and a failed check rejecting `nonelementary`, naming the atom and its check | `runCase_nonelementary` with `SchanuelConjecture` as its one hypothesis; `exp(pi*x**2)` `nonelementary` with the grade Schanuel; `exp(x**2*log(x**2) - 2*x**2*log(x))`, `log(3)*exp(x**2*log(9*x) - x**2*log(x))` and `exp(x**2*(log(exp(3)/x) + log(x)))` rejected, each naming `c0` and its check; the suite measured at the same time as the previous version | done; `noGrade_spec`: when the graded atoms pass their checks, Schanuel's conjecture gives the algebraic independence over `ℚ` of their values, by `SchanuelFacts.algebraicIndependent` at their values with `iπ` in place of `π` (`piPoint`, `gradedAtomZ_piPoint`, from `constK_hasValue_piPoint` and `Expr.val_congr_atomsIn`), then at their values by `algebraicIndependent_of_mul`, through the algebraic closure of `ℚ` in `ℂ`, as `i` is algebraic; `runCase_nonelementary` with `SchanuelConjecture` as its one hypothesis. The program: `noGrade`, with the checks named by what their failure finds (`gradeChecks`, `failedCheck`); `π` as `iπ` in `gradedAtomZ`, with the arguments written in the earlier atoms other than `π`; `Thm`, `Grade`, `tableTheorem`, the assumed atoms and the special values removed; `CaseEnd.nonelementary` with no grade, and a rejected `nonelementary` naming the atom and its check in its reason. `exp(pi*x**2)` is `nonelementary` with the grade Schanuel; the three examples are rejected with `c0: a power relation with the earlier e^z`, `c0: a prime of an earlier rational e^z` and `c0: a power relation with the earlier e^z`; `exp(pi*x**2)*exp(exp(pi)*x)`, with `π` and `e^π`, has no grade. The suite verifies 10,301 of 10,335, as before, with no case changing its constants, rewrites, tower or status, and the same times; 5478 integrates in about 0.99 s. The last attempts: 5,510 Schanuel, 137 with no grade, 4,688 with no atom |
-| 40 | `Expr/`, `Atoms/`: [radicals](#radicals) parsed as principal powers; radicals of positive rationals as powers of the atoms `p^{1/Q}`, and of other constants as atoms; radical atoms with no grade of independence, with `rejected` where the answer would be `nonelementary` | `withAtoms_spec` with the radical atoms at their values; 1915, 4200, 6363, 7244, 7293, 9827 and 10002 verified; the suite measured at the same time as the previous version | planned |
+| 40 | `Expr/`, `Atoms/`: [radicals](#radicals) parsed as principal powers; radicals of positive rationals as powers of the atoms `p^{1/Q}`, and of other constants as atoms; radical atoms with no grade of independence, with `rejected` where the answer would be `nonelementary` | `withAtoms_spec` with the radical atoms at their values; 1915, 4200, 6363, 7244, 7293, 9827 and 10002 verified; the suite measured at the same time as the previous version | in part, by stage 29 of `RischExpLog`: radicals parsed as principal powers, and the radicals of one rational base as powers of the algebraic constant `α`, which the grades leave out; 1915, 6363, 7244, 7293, 9827 and 10002 verified. Left: radicals of several bases, as in 4200, and of other constants |
 | 41 | `Tower/`, `Rules/`: the logarithm of the base of a radical split in the tower, by the squarefree decomposition of the base checked by multiplying back, as a rule with a free constant; `a radical of f` for a fractional coefficient left on another `log f` | the rule valid with one constant, from the factorization checked in `K` and `log_sub_const`, and `runCase_sound` with these rules; 187, 1146 and 3948 verified; the suite measured at the same time as the previous version | planned |
 | 42 | `Driver/`: radicals of `x` by the substitution `x = (ωt)^Q`, with `t = (x²)^{1/(2Q)}` and the free constant `ω = x^{1/Q} / t` | `ω` constant on an open interval without `0`, and `runCase_sound` for the answer `G(t(x))`, by the chain rule; 1262, 2014, 2445, 2703, 3833, 3845, 5427, 5640, 6740, 7560, 7680 and 8598 verified; the suite measured at the same time as the previous version, verifying 10,323 of 10,335 | planned |
 

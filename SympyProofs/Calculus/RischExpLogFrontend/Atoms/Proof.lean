@@ -1297,6 +1297,190 @@ theorem atom_result {L : ℕ} (ρ : Values) {e : Expr} {a : Atom} (ha : ∀ L', 
   simp only [Expr.val]
   rw [Values.withAtoms_atom (getElem?_of_prefix hA hi3), hval s]
 
+/-- `ratPow q k` is `q ^ k`. -/
+theorem ratPow_eq (q : ℚ) (k : ℤ) : Expr.ratPow q k = q ^ k := by
+  unfold Expr.ratPow
+  split_ifs with hk
+  · rw [← zpow_natCast, Int.toNat_of_nonneg hk]
+  · rw [← zpow_natCast, ← zpow_neg, Int.ofNat_natAbs_of_nonpos (by omega), neg_neg]
+
+/-- The real value of the atom `d c^{1/Q}`. -/
+noncomputable def rootReal (c : ℚ) (Q : ℕ) : ℝ := c.den * Real.exp ((1 / Q : ℝ) * Real.log c)
+
+theorem rootReal_pos (c : ℚ) (Q : ℕ) : 0 < rootReal c Q :=
+  mul_pos (by exact_mod_cast c.den_pos) (Real.exp_pos _)
+
+/-- `(d c^{1/Q})^Q = n d^{Q−1}`. -/
+theorem rootReal_pow {c : ℚ} (hc : 0 < c) {Q : ℕ} (hQ : 0 < Q) :
+    rootReal c Q ^ Q = rootA c Q := by
+  unfold rootReal rootA
+  have hd : (0 : ℝ) < c.den := by exact_mod_cast c.den_pos
+  have hn : ((c.num.natAbs : ℕ) : ℝ) = (c.num : ℝ) := by
+    rw [Nat.cast_natAbs, Int.cast_abs, abs_of_pos (by exact_mod_cast Rat.num_pos.mpr hc)]
+  have hQ' : (Q : ℝ) ≠ 0 := by exact_mod_cast hQ.ne'
+  rw [mul_pow, ← Real.exp_nat_mul, show (Q : ℝ) * ((1 / Q) * Real.log c) = Real.log c by
+    field_simp, Real.exp_log (by exact_mod_cast hc)]
+  push_cast
+  rw [hn, Rat.cast_def]
+  obtain ⟨Q', rfl⟩ : ∃ Q', Q = Q' + 1 := ⟨Q - 1, by omega⟩
+  simp only [Nat.add_sub_cancel, pow_succ]
+  field_simp
+
+/-- **The check of a radical**: `β^q = r αᵏ` in `ℝ`, from their `N`-th powers in `ℚ`. -/
+theorem radicalCheck_spec {c : ℚ} {Q : ℕ} {q β r : ℚ} {k : ℕ}
+    (h : radicalCheck c Q q β r k = true) :
+    0 < c ∧ 0 < Q ∧ 0 < β ∧ Real.exp (q * Real.log β) = r * rootReal c Q ^ k := by
+  simp only [radicalCheck, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
+  obtain ⟨⟨⟨⟨hc, hQ⟩, hβ⟩, hr⟩, heq⟩ := h
+  refine ⟨hc, hQ, hβ, ?_⟩
+  have hN : Q * q.den ≠ 0 := Nat.mul_ne_zero hQ.ne' q.den_nz
+  rw [← pow_left_inj₀ (Real.exp_pos _).le
+    (mul_pos (by exact_mod_cast hr) (pow_pos (rootReal_pos c Q) k)).le hN]
+  have hz : ∀ (n : ℤ) (x : ℝ), Real.exp (n * x) = Real.exp x ^ n := by
+    intro n x
+    rcases Int.eq_nat_or_neg n with ⟨m, rfl | rfl⟩
+    · simp [Real.exp_nat_mul]
+    · rw [Int.cast_neg, neg_mul, Real.exp_neg, zpow_neg, Int.cast_natCast, Real.exp_nat_mul,
+        zpow_natCast]
+  have h1 : Real.exp (q * Real.log β) ^ (Q * q.den) = (β : ℝ) ^ ((Q : ℤ) * q.num) := by
+    rw [← Real.exp_nat_mul, ← Real.exp_log (show (0 : ℝ) < β by exact_mod_cast hβ), ← hz,
+      Real.log_exp]
+    congr 1
+    have : (q : ℝ) * q.den = q.num := by exact_mod_cast Rat.mul_den_eq_num q
+    push_cast
+    linear_combination (Q : ℝ) * Real.log β * this
+  have h2 : ((r : ℝ) * rootReal c Q ^ k) ^ (Q * q.den) =
+      (r : ℝ) ^ (Q * q.den) * (rootA c Q : ℝ) ^ (k * q.den) := by
+    rw [mul_pow, ← pow_mul (rootReal c Q) k, show k * (Q * q.den) = Q * (k * q.den) by ring,
+      pow_mul (rootReal c Q) Q, rootReal_pow hc hQ]
+  rw [h1, h2]
+  have := congrArg (fun x : ℚ => (x : ℝ)) heq
+  simpa [ratPow_eq] using this
+
+/-- `exp(q log β) = r αᵏ` in `ℂ`. -/
+theorem exp_radical {c : ℚ} {Q : ℕ} {q β r : ℚ} {k : ℕ} (h : radicalCheck c Q q β r k = true) :
+    Complex.exp (q * Complex.log β) = r * (rootReal c Q : ℂ) ^ k := by
+  obtain ⟨-, -, hβ, he⟩ := radicalCheck_spec h
+  have hl : Complex.log (β : ℂ) = (Real.log β : ℂ) := by
+    rw [Complex.ofReal_log (by exact_mod_cast hβ.le)]; push_cast; rfl
+  rw [hl, show (q : ℂ) * (Real.log β : ℂ) = ((q * Real.log β : ℝ) : ℂ) by push_cast; rfl,
+    ← Complex.ofReal_exp, he]
+  push_cast; rfl
+
+/-- A radical written by `radicalIn` passes its check. -/
+theorem radicalIn_check {R : ℚ × ℕ} {q β r : ℚ} {k : ℕ} (h : radicalIn R q β = some (r, k)) :
+    radicalCheck R.1 R.2 q β r k = true := by
+  have key : ∀ p : ℚ × ℕ, (match p with
+      | (r, k) => if radicalCheck R.1 R.2 q β r k = true then some (r, k) else none) =
+        some (r, k) → radicalCheck R.1 R.2 q β r k = true := by
+    rintro ⟨r', k'⟩ h
+    dsimp only at h
+    split_ifs at h with hc
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact hc
+  unfold radicalIn at h
+  split at h
+  exact key _ h
+
+/-- The atom `d c^{1/Q}` has the real value `rootReal c Q` for `c > 0`. -/
+theorem val_root (ρ : Values) {c : ℚ} (hc : 0 < c) (Q : ℕ) (s : ℝ) :
+    (Atom.root c Q).toExpr.val ρ s = (rootReal c Q : ℂ) := by
+  simp only [Atom.toExpr, Expr.val, Expr.val_ofRat, rootReal]
+  rw [show (c : ℂ) = ((c : ℝ) : ℂ) by push_cast; rfl,
+    ← Complex.ofReal_log (by exact_mod_cast hc.le)]
+  push_cast
+  rfl
+
+/-- `radicalOf a = (q, β)`: `a` has no `x`, `β > 0`, and `exp a` has the value
+`exp(q log β)`. -/
+theorem radicalOf_spec {a : Expr} {q β : ℚ} (h : radicalOf a = some (q, β)) :
+    a.hasX = false ∧ 0 < β ∧
+      ∀ (ρ : Values) (s : ℝ), (Expr.exp a).val ρ s = Complex.exp (q * Complex.log β) := by
+  unfold radicalOf at h
+  split_ifs at h with hx
+  cases hm : logMultiple a with
+  | none => simp [hm] at h
+  | some p =>
+    obtain ⟨q', b⟩ := p
+    simp only [hm] at h
+    cases hb : b.ratValue with
+    | none => simp [hb] at h
+    | some β' =>
+      simp only [hb] at h
+      split_ifs at h with hβ
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      refine ⟨by simpa using hx, hβ, fun ρ s => ?_⟩
+      simp only [Expr.val]
+      rw [(Expr.logMultiple_spec ρ a hm).1 s, Expr.val_ratValue ρ s b hb]
+
+/-- **A radical keeps its value**: `radical a q β`, for `radicalOf a = (q, β)`, has the value of
+`exp a` at every point, with the atoms at their values, and is regular everywhere. Its new atom,
+the root or `exp a`, has an expression without `x`, regular where `exp a` is. -/
+theorem radical_spec (ρ : Values) {L : ℕ} {a : Expr} {q β : ℚ} (ha : radicalOf a = some (q, β))
+    {st st' : ConstState} {c : Expr} (h : (radical a q β).run st = .ok (c, st')) :
+    Step L st st' ∧ c.hasX = false ∧ st'.raw = st.raw ∧
+    (∀ x ∈ st'.atoms, x ∈ st.atoms ∨ x.toExpr.hasX = false ∧
+      ∀ (ρ' : Values) (s : ℝ), (Expr.exp a).Regular ρ' s → x.toExpr.Regular ρ' s) ∧
+    ∀ A : Array Atom, st'.atoms.toList <+: A.toList →
+      (∀ s, c.val (ρ.withAtoms A) s = (Expr.exp a).val ρ s) ∧
+        ∀ s, c.Regular (ρ.withAtoms A) s := by
+  obtain ⟨hx, -, hval⟩ := radicalOf_spec ha
+  unfold radical at h
+  obtain ⟨g, s1, hg, h⟩ := run_bind_ok h
+  simp [StateT.run_get] at hg
+  obtain ⟨rfl, rfl⟩ := hg
+  cases hri : radicalIn st.root q β with
+  | none =>
+    simp only [hri] at h
+    obtain ⟨i, s2, hi, h⟩ := run_bind_ok h
+    simp [StateT.run_pure] at h
+    obtain ⟨rfl, rfl⟩ := h
+    obtain ⟨-, hi2, hi3, -, hi5⟩ := intern_spec hi
+    refine ⟨intern_step (fun L' => Or.inl (by simp)) hi, rfl, hi5,
+      fun x hx' => (hi2 x hx').imp id fun hxa => ?_, fun A hA => ⟨fun s => ?_, fun s => trivial⟩⟩
+    · subst hxa
+      exact ⟨by simpa [Atom.toExpr, Expr.hasX] using hx, fun ρ' s hr => by
+        simpa [Atom.toExpr] using hr⟩
+    · rw [hval ρ s]
+      change (ρ.withAtoms A).atom i = _
+      rw [Values.withAtoms_atom (getElem?_of_prefix hA hi3)]
+      exact hval ρ 0
+  | some rk =>
+    obtain ⟨r, k⟩ := rk
+    have hcheck := radicalIn_check hri
+    simp only [hri] at h
+    by_cases hk : k = 0
+    · subst hk
+      simp [StateT.run_pure] at h
+      obtain ⟨rfl, rfl⟩ := h
+      refine ⟨Step.refl L _, Expr.hasX_ofRat r, rfl, fun x hx' => Or.inl hx', fun A hA =>
+        ⟨fun s => ?_, fun s => Expr.regular_ofRat _ r⟩⟩
+      rw [Expr.val_ofRat, hval ρ s, exp_radical hcheck, pow_zero, mul_one]
+    · simp only [show (k == 0) = false from by simpa using hk, Bool.false_eq_true,
+        ↓reduceIte] at h
+      obtain ⟨i, s2, hi, h⟩ := run_bind_ok h
+      simp [StateT.run_pure] at h
+      obtain ⟨rfl, rfl⟩ := h
+      obtain ⟨-, hi2, hi3, -, hi5⟩ := intern_spec hi
+      obtain ⟨hc, -, -, -⟩ := radicalCheck_spec hcheck
+      refine ⟨intern_step (fun L' => Or.inl (by simp)) hi,
+        by simp [Expr.hasX, Expr.hasX_ofRat], hi5,
+        fun x hx' => (hi2 x hx').imp id fun hxa => ?_, fun A hA => ⟨fun s => ?_, fun s => ?_⟩⟩
+      · subst hxa
+        refine ⟨by simp [Atom.toExpr, Expr.hasX, Expr.hasX_ofRat], fun ρ' s _ => ?_⟩
+        have hf : Expr.val ρ' (Expr.ofRat st.root.1) = fun _ => (st.root.1 : ℂ) :=
+          funext fun t => Expr.val_ofRat ρ' _ t
+        refine ⟨trivial, Expr.regular_ofRat _ _, Expr.regular_ofRat _ _, ?_⟩
+        rw [hf]
+        exact Expr.logRegularAt_const.mpr (by exact_mod_cast hc.ne')
+      · rw [hval ρ s]
+        simp only [Expr.val, Expr.val_ofRat]
+        rw [Values.withAtoms_atom (getElem?_of_prefix hA hi3), val_root ρ hc,
+          exp_radical hcheck, zpow_natCast]
+      · exact ⟨Expr.regular_ofRat _ _, trivial, fun hk' => absurd hk' (by omega)⟩
+
 /-- **The constants pass keeps values**: with its atoms at the values of their expressions, the
 expression has the values of `e` and is regular where `e` is, and so are the generators it
 records. -/
@@ -1391,85 +1575,101 @@ theorem constants_spec (ρ : Values) {L : ℕ} (hL : 0 < L) : ∀ (e : Expr) {st
       fun s hs => ⟨ra s hs.1, fun hk => by rw [va s]; exact hs.2 hk⟩, wa⟩
   | .exp a, st, st', c, he, h => by
     simp only [constants] at h
-    obtain ⟨ca, s1, h1, h⟩ := run_bind_ok h
-    obtain ⟨a1, a2, a3⟩ := constants_spec ρ hL a he h1
-    by_cases hx : ca.hasX = true
-    · simp only [hx, ↓reduceIte] at h
-      obtain ⟨u, s2, hm, h⟩ := run_bind_ok h
-      simp [StateT.run_modify, StateT.run_pure] at hm h
+    cases hra : radicalOf a with
+    | some p =>
+      obtain ⟨q, β⟩ := p
+      simp only [hra] at h
+      obtain ⟨u, s1, hm, h⟩ := run_bind_ok h
+      simp [StateT.run_modify] at hm
       obtain ⟨-, rfl⟩ := hm
-      obtain ⟨rfl, rfl⟩ := h
-      refine ⟨a1.trans (step_of_atoms rfl fun d hd => Or.inl hd), by simp [Expr.hasX, a2],
-        fun A hA hE => ?_⟩
-      obtain ⟨va, ra, wa⟩ := a3 A hA hE
-      refine ⟨fun s => by simp [Expr.val, va s], fun s hs => ra s hs, fun r hr => ?_⟩
-      rcases List.mem_cons.mp hr with rfl | hr
-      · exact Or.inr fun s => va s
-      · exact wa r hr
-    · have hax : a.hasX = false := by rw [← a2]; simpa using hx
-      simp only [hx, Bool.false_eq_true, ↓reduceIte] at h
-      have hexp : ∀ s, (Atom.expOf a).toExpr.val ρ 0 = (Expr.exp a).val ρ s := fun s => by
-        simp only [Atom.toExpr, Expr.val]; rw [Expr.val_eq_of_hasX ρ a hax 0 s]
-      cases hr : ca.ratValue with
-      | some q =>
-        simp only [hr] at h
+      obtain ⟨b1, b2, b3, -, b5⟩ := radical_spec ρ (L := L) hra h
+      obtain ⟨hx, -, -⟩ := radicalOf_spec hra
+      have hs : Step L st { st with rads := (q, β) :: st.rads } :=
+        step_of_atoms rfl fun d hd => Or.inl hd
+      refine ⟨hs.trans b1, by simp [Expr.hasX, b2, hx], fun A hA hE => ?_⟩
+      obtain ⟨v, r⟩ := b5 A hA
+      exact ⟨v, fun s _ => r s, fun x hx => Or.inl (by simpa [b3] using hx)⟩
+    | none =>
+      simp only [hra] at h
+      obtain ⟨ca, s1, h1, h⟩ := run_bind_ok h
+      obtain ⟨a1, a2, a3⟩ := constants_spec ρ hL a he h1
+      by_cases hx : ca.hasX = true
+      · simp only [hx, ↓reduceIte] at h
         obtain ⟨u, s2, hm, h⟩ := run_bind_ok h
-        simp [StateT.run_modify] at hm
+        simp [StateT.run_modify, StateT.run_pure] at hm h
         obtain ⟨-, rfl⟩ := hm
-        have hs2 : Step L s1 { s1 with dens := q.den :: s1.dens } :=
-          step_of_atoms rfl fun d hd => by
-            rcases List.mem_cons.mp hd with rfl | hd
-            · exact Or.inr q.den_pos
-            · exact Or.inl hd
-        by_cases hd : (q * L).den = 1
-        · simp only [hd, beq_self_eq_true, ↓reduceIte] at h
-          obtain ⟨i, s3, hi, h⟩ := run_bind_ok h
-          simp [StateT.run_pure] at h
-          obtain ⟨rfl, rfl⟩ := h
-          obtain ⟨-, -, hi3, -, hi5⟩ := intern_spec hi
-          refine ⟨a1.trans (hs2.trans (intern_step (fun L' => by
-            by_cases hL' : L' = L
-            · exact Or.inr hL'
-            · exact Or.inl (by simpa [eq_comm] using hL')) hi)), by simp [Expr.hasX, hax],
-            fun A hA hE => ?_⟩
-          obtain ⟨va, -, wa⟩ := a3 A ((intern_spec hi).1.trans hA) hE
-          have hatom : (ρ.withAtoms A).atom i = Complex.exp (1 / (L : ℂ)) := by
-            rw [Values.withAtoms_atom (getElem?_of_prefix hA hi3)]
-            simp [Atom.toExpr, Expr.val]
-          refine ⟨fun s => ?_, fun s _ => ⟨trivial, fun _ => by
-            simp only [Expr.val, hatom]; exact Complex.exp_ne_zero _⟩, fun r hr => ?_⟩
-          · simp only [Expr.val, hatom]
-            rw [← va s, Expr.val_ratValue _ s ca hr, ← Complex.exp_int_mul]
-            congr 1
-            have hqL : ((q * L).num : ℚ) = q * L := Rat.intCast_num_of_den_eq_one hd
-            have hqL' : ((q * L).num : ℂ) = (q : ℂ) * L := by exact_mod_cast hqL
-            have hL0 : (L : ℂ) ≠ 0 := by exact_mod_cast hL.ne'
-            rw [hqL']
-            field_simp
-          · rw [hi5] at hr
-            exact wa r hr
-        · simp only [show ((q * L).den == 1) = false from by simpa using hd, Bool.false_eq_true,
-            ↓reduceIte] at h
-          obtain ⟨b1, b2, b3⟩ := atom_result ρ (fun L' => Or.inl (by simp)) hexp (by simpa
-            [Expr.hasX] using hax) h
-          refine ⟨a1.trans (hs2.trans b1), b2, fun A hA hE => ?_⟩
-          obtain ⟨vb, rb, wb⟩ := b3 A hA hE
-          obtain ⟨-, -, wa⟩ := a3 A (b1.atoms.trans hA) hE
-          exact ⟨vb, rb, fun r hr => (wb r hr).elim (fun h' => wa r h') Or.inr⟩
-      | none =>
-        simp only [hr] at h
-        by_cases hc : (!(summands true a).isEmpty &&
-            (summands true a).all fun t => (logMultiple t).isSome) = true
-        · simp only [hc, ↓reduceIte] at h
-          obtain ⟨_, _, ht, _⟩ := run_bind_ok h
-          cases ht
-        · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h
-          obtain ⟨b1, b2, b3⟩ := atom_result ρ (fun L' => Or.inl (by simp)) hexp (by simpa
-            [Expr.hasX] using hax) h
-          refine ⟨a1.trans b1, b2, fun A hA hE => ?_⟩
-          obtain ⟨vb, rb, wb⟩ := b3 A hA hE
-          obtain ⟨-, -, wa⟩ := a3 A (b1.atoms.trans hA) hE
-          exact ⟨vb, rb, fun r hr => (wb r hr).elim (fun h' => wa r h') Or.inr⟩
+        obtain ⟨rfl, rfl⟩ := h
+        refine ⟨a1.trans (step_of_atoms rfl fun d hd => Or.inl hd), by simp [Expr.hasX, a2],
+          fun A hA hE => ?_⟩
+        obtain ⟨va, ra, wa⟩ := a3 A hA hE
+        refine ⟨fun s => by simp [Expr.val, va s], fun s hs => ra s hs, fun r hr => ?_⟩
+        rcases List.mem_cons.mp hr with rfl | hr
+        · exact Or.inr fun s => va s
+        · exact wa r hr
+      · have hax : a.hasX = false := by rw [← a2]; simpa using hx
+        simp only [hx, Bool.false_eq_true, ↓reduceIte] at h
+        have hexp : ∀ s, (Atom.expOf a).toExpr.val ρ 0 = (Expr.exp a).val ρ s := fun s => by
+          simp only [Atom.toExpr, Expr.val]; rw [Expr.val_eq_of_hasX ρ a hax 0 s]
+        cases hr : ca.ratValue with
+        | some q =>
+          simp only [hr] at h
+          obtain ⟨u, s2, hm, h⟩ := run_bind_ok h
+          simp [StateT.run_modify] at hm
+          obtain ⟨-, rfl⟩ := hm
+          have hs2 : Step L s1 { s1 with dens := q.den :: s1.dens } :=
+            step_of_atoms rfl fun d hd => by
+              rcases List.mem_cons.mp hd with rfl | hd
+              · exact Or.inr q.den_pos
+              · exact Or.inl hd
+          by_cases hd : (q * L).den = 1
+          · simp only [hd, beq_self_eq_true, ↓reduceIte] at h
+            obtain ⟨i, s3, hi, h⟩ := run_bind_ok h
+            simp [StateT.run_pure] at h
+            obtain ⟨rfl, rfl⟩ := h
+            obtain ⟨-, -, hi3, -, hi5⟩ := intern_spec hi
+            refine ⟨a1.trans (hs2.trans (intern_step (fun L' => by
+              by_cases hL' : L' = L
+              · exact Or.inr hL'
+              · exact Or.inl (by simpa [eq_comm] using hL')) hi)), by simp [Expr.hasX, hax],
+              fun A hA hE => ?_⟩
+            obtain ⟨va, -, wa⟩ := a3 A ((intern_spec hi).1.trans hA) hE
+            have hatom : (ρ.withAtoms A).atom i = Complex.exp (1 / (L : ℂ)) := by
+              rw [Values.withAtoms_atom (getElem?_of_prefix hA hi3)]
+              simp [Atom.toExpr, Expr.val]
+            refine ⟨fun s => ?_, fun s _ => ⟨trivial, fun _ => by
+              simp only [Expr.val, hatom]; exact Complex.exp_ne_zero _⟩, fun r hr => ?_⟩
+            · simp only [Expr.val, hatom]
+              rw [← va s, Expr.val_ratValue _ s ca hr, ← Complex.exp_int_mul]
+              congr 1
+              have hqL : ((q * L).num : ℚ) = q * L := Rat.intCast_num_of_den_eq_one hd
+              have hqL' : ((q * L).num : ℂ) = (q : ℂ) * L := by exact_mod_cast hqL
+              have hL0 : (L : ℂ) ≠ 0 := by exact_mod_cast hL.ne'
+              rw [hqL']
+              field_simp
+            · rw [hi5] at hr
+              exact wa r hr
+          · simp only [show ((q * L).den == 1) = false from by simpa using hd, Bool.false_eq_true,
+              ↓reduceIte] at h
+            obtain ⟨b1, b2, b3⟩ := atom_result ρ (fun L' => Or.inl (by simp)) hexp (by simpa
+              [Expr.hasX] using hax) h
+            refine ⟨a1.trans (hs2.trans b1), b2, fun A hA hE => ?_⟩
+            obtain ⟨vb, rb, wb⟩ := b3 A hA hE
+            obtain ⟨-, -, wa⟩ := a3 A (b1.atoms.trans hA) hE
+            exact ⟨vb, rb, fun r hr => (wb r hr).elim (fun h' => wa r h') Or.inr⟩
+        | none =>
+          simp only [hr] at h
+          by_cases hc : (!(summands true a).isEmpty &&
+              (summands true a).all fun t => (logMultiple t).isSome) = true
+          · simp only [hc, ↓reduceIte] at h
+            obtain ⟨_, _, ht, _⟩ := run_bind_ok h
+            cases ht
+          · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h
+            obtain ⟨b1, b2, b3⟩ := atom_result ρ (fun L' => Or.inl (by simp)) hexp (by simpa
+              [Expr.hasX] using hax) h
+            refine ⟨a1.trans b1, b2, fun A hA hE => ?_⟩
+            obtain ⟨vb, rb, wb⟩ := b3 A hA hE
+            obtain ⟨-, -, wa⟩ := a3 A (b1.atoms.trans hA) hE
+            exact ⟨vb, rb, fun r hr => (wb r hr).elim (fun h' => wa r h') Or.inr⟩
   | .log a, st, st', c, he, h => by
     simp only [constants] at h
     obtain ⟨ca, s1, h1, h⟩ := run_bind_ok h
@@ -1533,6 +1733,27 @@ theorem foldl_lcm_pos : ∀ (l : List ℕ) (acc : ℕ), 0 < acc → (∀ d ∈ l
   | d :: l, acc, h, hl =>
     foldl_lcm_pos l (Nat.lcm acc d) (Nat.lcm_pos h (hl d (by simp))) fun x hx => hl x (by simp [hx])
 
+/-- A successful `withAtoms`: its first pass, the root of the radicals it finds, and the second
+pass, from the root. -/
+theorem withAtoms_ok {e e' : Expr} {st : ConstState} (h : withAtoms e = .ok (e', st)) :
+    ∃ c0 st0 R, (constants 1 e).run {} = .ok (c0, st0) ∧ rootOf st0.rads = .ok R ∧
+      (constants (st0.dens.foldl Nat.lcm 1) e).run { root := R } = .ok (e', st) := by
+  unfold withAtoms at h
+  cases h0 : (constants 1 e).run {} with
+  | error _ => rw [h0] at h; cases h
+  | ok p =>
+    obtain ⟨c0, st0⟩ := p
+    rw [h0] at h
+    cases hR : rootOf st0.rads with
+    | error _ =>
+      change (do let R ← rootOf st0.rads; (constants _ e).run { root := R }) = _ at h
+      rw [hR] at h
+      cases h
+    | ok R =>
+      change (do let R ← rootOf st0.rads; (constants _ e).run { root := R }) = _ at h
+      rw [hR] at h
+      exact ⟨c0, st0, R, rfl, hR, h⟩
+
 /-- **The constants pass keeps values**: with each atom at the value of its expression, the
 integrand with atoms has the values of the integrand at every point and is regular where it is,
 and each generator it records has the values of its argument as parsed. -/
@@ -1541,20 +1762,14 @@ theorem withAtoms_spec (ρ : Values) {e e' : Expr} {st : ConstState} (he : e.Ato
     (∀ s, e'.val (ρ.withAtoms st.atoms) s = e.val ρ s) ∧
     (∀ s, e.Regular ρ s → e'.Regular (ρ.withAtoms st.atoms) s) ∧
     ∀ r ∈ st.raw, ∀ s, r.1.2.val (ρ.withAtoms st.atoms) s = r.2.val ρ s := by
-  unfold withAtoms at h
-  cases h0 : (constants 1 e).run {} with
-  | error _ => rw [h0] at h; cases h
-  | ok p =>
-    obtain ⟨c0, st0⟩ := p
-    rw [h0] at h
-    change (constants (st0.dens.foldl Nat.lcm 1) e).run {} = .ok (e', st) at h
-    have hd := (constants_spec ρ one_pos e he h0).1.dens
-    have hL : 0 < st0.dens.foldl Nat.lcm 1 :=
-      foldl_lcm_pos _ _ one_pos fun d hd' => (hd d hd').resolve_left (by simp)
-    obtain ⟨g1, -, g3⟩ := constants_spec ρ hL e he h
-    obtain ⟨v, r, w⟩ := g3 st.atoms (List.prefix_refl _) fun L' hL' =>
-      (g1.ePow L' hL').resolve_left (by simp)
-    exact ⟨v, r, fun x hx s => ((w x hx).resolve_left (by simp)) s⟩
+  obtain ⟨c0, st0, R, h0, -, h⟩ := withAtoms_ok h
+  have hd := (constants_spec ρ one_pos e he h0).1.dens
+  have hL : 0 < st0.dens.foldl Nat.lcm 1 :=
+    foldl_lcm_pos _ _ one_pos fun d hd' => (hd d hd').resolve_left (by simp)
+  obtain ⟨g1, -, g3⟩ := constants_spec ρ hL e he h
+  obtain ⟨v, r, w⟩ := g3 st.atoms (List.prefix_refl _) fun L' hL' =>
+    (g1.ePow L' hL').resolve_left (by simp)
+  exact ⟨v, r, fun x hx s => ((w x hx).resolve_left (by simp)) s⟩
 
 theorem Expr.IsSub.atomFree {a : Expr} : ∀ {e : Expr}, a.IsSub e → e.AtomFree → a.AtomFree
   | .add _ _, h, he | .mul _ _, h, he => h.elim (fun h => h ▸ he) fun h =>
@@ -1686,47 +1901,59 @@ theorem constants_gens {L : ℕ} (hL : 0 < L) : ∀ (e : Expr) {st st' : ConstSt
     exact ⟨fun r hr => (a1 r hr).imp id Or.inr, a2⟩
   | .exp a, st, st', c, he, h => by
     simp only [constants] at h
-    obtain ⟨ca, s1, h1, h⟩ := run_bind_ok h
-    obtain ⟨a1, a2⟩ := constants_gens hL a he h1
-    by_cases hx : ca.hasX = true
-    · simp only [hx, ↓reduceIte] at h
-      obtain ⟨u, s2, hm, h⟩ := run_bind_ok h
-      simp [StateT.run_modify, StateT.run_pure] at hm h
+    cases hra : radicalOf a with
+    | some p =>
+      obtain ⟨q, β⟩ := p
+      simp only [hra] at h
+      obtain ⟨u, s1, hm, h⟩ := run_bind_ok h
+      simp [StateT.run_modify] at hm
       obtain ⟨-, rfl⟩ := hm
-      obtain ⟨rfl, rfl⟩ := h
-      refine ⟨fun r hr => ?_, a2⟩
-      rcases List.mem_cons.mp hr with rfl | hr
-      · exact Or.inr (Or.inl rfl)
-      · exact (a1 r hr).imp id Or.inr
-    · have hax : a.hasX = false := by
-        rw [← (constants_spec ⟨fun _ => 0, fun _ => 0⟩ hL a he h1).2.1]; simpa using hx
-      have hexp : (Atom.expOf a).toExpr.hasX = false := by simpa [Atom.toExpr, Expr.hasX] using hax
-      simp only [hx, Bool.false_eq_true, ↓reduceIte] at h
-      have hs : st'.raw = s1.raw ∧ ∀ x ∈ st'.atoms, x ∈ s1.atoms ∨ x.toExpr.hasX = false := by
-        cases hr : ca.ratValue with
-        | some q =>
-          simp only [hr] at h
-          obtain ⟨u, s2, hm, h⟩ := run_bind_ok h
-          simp [StateT.run_modify] at hm
-          obtain ⟨-, rfl⟩ := hm
-          by_cases hd : (q * L).den = 1
-          · simp only [hd, beq_self_eq_true, ↓reduceIte] at h
-            exact intern_gens (a := .ePow L) (st := { s1 with dens := q.den :: s1.dens })
-              (Expr.hasX_ofRat _) h
-          · simp only [show ((q * L).den == 1) = false from by simpa using hd,
-              Bool.false_eq_true, ↓reduceIte] at h
-            exact intern_gens (st := { s1 with dens := q.den :: s1.dens }) hexp h
-        | none =>
-          simp only [hr] at h
-          by_cases hc : (!(summands true a).isEmpty &&
-              (summands true a).all fun t => (logMultiple t).isSome) = true
-          · simp only [hc, ↓reduceIte] at h
-            obtain ⟨_, _, ht, _⟩ := run_bind_ok h
-            cases ht
-          · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h
-            exact intern_gens hexp h
-      refine ⟨fun r hr => (a1 r (hs.1 ▸ hr)).imp id Or.inr, fun x hx => ?_⟩
-      exact (hs.2 x hx).elim (a2 x) Or.inr
+      obtain ⟨-, -, b3, b4, -⟩ := radical_spec ⟨fun _ => 0, fun _ => 0⟩ (L := L) hra h
+      exact ⟨fun r hr => Or.inl (by simpa [b3] using hr), fun x hx => (b4 x hx).imp id (·.1)⟩
+    | none =>
+      simp only [hra] at h
+      obtain ⟨ca, s1, h1, h⟩ := run_bind_ok h
+      obtain ⟨a1, a2⟩ := constants_gens hL a he h1
+      by_cases hx : ca.hasX = true
+      · simp only [hx, ↓reduceIte] at h
+        obtain ⟨u, s2, hm, h⟩ := run_bind_ok h
+        simp [StateT.run_modify, StateT.run_pure] at hm h
+        obtain ⟨-, rfl⟩ := hm
+        obtain ⟨rfl, rfl⟩ := h
+        refine ⟨fun r hr => ?_, a2⟩
+        rcases List.mem_cons.mp hr with rfl | hr
+        · exact Or.inr (Or.inl rfl)
+        · exact (a1 r hr).imp id Or.inr
+      · have hax : a.hasX = false := by
+          rw [← (constants_spec ⟨fun _ => 0, fun _ => 0⟩ hL a he h1).2.1]; simpa using hx
+        have hexp : (Atom.expOf a).toExpr.hasX = false := by
+          simpa [Atom.toExpr, Expr.hasX] using hax
+        simp only [hx, Bool.false_eq_true, ↓reduceIte] at h
+        have hs : st'.raw = s1.raw ∧ ∀ x ∈ st'.atoms, x ∈ s1.atoms ∨ x.toExpr.hasX = false := by
+          cases hr : ca.ratValue with
+          | some q =>
+            simp only [hr] at h
+            obtain ⟨u, s2, hm, h⟩ := run_bind_ok h
+            simp [StateT.run_modify] at hm
+            obtain ⟨-, rfl⟩ := hm
+            by_cases hd : (q * L).den = 1
+            · simp only [hd, beq_self_eq_true, ↓reduceIte] at h
+              exact intern_gens (a := .ePow L) (st := { s1 with dens := q.den :: s1.dens })
+                (Expr.hasX_ofRat _) h
+            · simp only [show ((q * L).den == 1) = false from by simpa using hd,
+                Bool.false_eq_true, ↓reduceIte] at h
+              exact intern_gens (st := { s1 with dens := q.den :: s1.dens }) hexp h
+          | none =>
+            simp only [hr] at h
+            by_cases hc : (!(summands true a).isEmpty &&
+                (summands true a).all fun t => (logMultiple t).isSome) = true
+            · simp only [hc, ↓reduceIte] at h
+              obtain ⟨_, _, ht, _⟩ := run_bind_ok h
+              cases ht
+            · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h
+              exact intern_gens hexp h
+        refine ⟨fun r hr => (a1 r (hs.1 ▸ hr)).imp id Or.inr, fun x hx => ?_⟩
+        exact (hs.2 x hx).elim (a2 x) Or.inr
   | .log a, st, st', c, he, h => by
     simp only [constants] at h
     obtain ⟨ca, s1, h1, h⟩ := run_bind_ok h
@@ -1767,19 +1994,13 @@ arguments as parsed, and its atoms have expressions without `x`. -/
 theorem withAtoms_gens {e e' : Expr} {st : ConstState} (he : e.AtomFree)
     (h : withAtoms e = .ok (e', st)) :
     (∀ r ∈ st.raw, (Expr.ofGen (r.1.1, r.2)).IsSub e) ∧ ∀ a ∈ st.atoms, a.toExpr.hasX = false := by
-  unfold withAtoms at h
-  cases h0 : (constants 1 e).run {} with
-  | error _ => rw [h0] at h; cases h
-  | ok p =>
-    obtain ⟨c0, st0⟩ := p
-    rw [h0] at h
-    change (constants (st0.dens.foldl Nat.lcm 1) e).run {} = .ok (e', st) at h
-    have hd := (constants_spec ⟨fun _ => 0, fun _ => 0⟩ one_pos e he h0).1.dens
-    have hL : 0 < st0.dens.foldl Nat.lcm 1 :=
-      foldl_lcm_pos _ _ one_pos fun d hd' => (hd d hd').resolve_left (by simp)
-    obtain ⟨h1, h2⟩ := constants_gens hL e he h
-    exact ⟨fun r hr => (h1 r hr).resolve_left (by simp),
-      fun a ha => (h2 a ha).resolve_left (by simp)⟩
+  obtain ⟨c0, st0, R, h0, -, h⟩ := withAtoms_ok h
+  have hd := (constants_spec ⟨fun _ => 0, fun _ => 0⟩ one_pos e he h0).1.dens
+  have hL : 0 < st0.dens.foldl Nat.lcm 1 :=
+    foldl_lcm_pos _ _ one_pos fun d hd' => (hd d hd').resolve_left (by simp)
+  obtain ⟨h1, h2⟩ := constants_gens hL e he h
+  exact ⟨fun r hr => (h1 r hr).resolve_left (by simp),
+    fun a ha => (h2 a ha).resolve_left (by simp)⟩
 
 /-- The atoms that `logFactors` makes, `log p` for the positive `p` of the factors, have regular
 expressions. -/
@@ -1912,45 +2133,56 @@ theorem constants_atoms_regular {L : ℕ} (hL : 0 < L) : ∀ (e : Expr) {st st' 
     exact fun x hx => (constants_atoms_regular hL a he h1 x hx).imp id fun h ρ s hr => h ρ s hr.1
   | .exp a, st, st', c, he, h => by
     simp only [constants] at h
-    obtain ⟨ca, s1, h1, h⟩ := run_bind_ok h
-    have ha := constants_atoms_regular hL a he h1
-    have hs : ∀ x ∈ st'.atoms, x ∈ s1.atoms ∨ ∀ (ρ : Values) (s : ℝ), (Expr.exp a).Regular ρ s →
-        x.toExpr.Regular ρ s := by
-      by_cases hx : ca.hasX = true
-      · simp only [hx, ↓reduceIte] at h
-        obtain ⟨u, s2, hm, h⟩ := run_bind_ok h
-        simp [StateT.run_modify, StateT.run_pure] at hm h
-        obtain ⟨-, rfl⟩ := hm
-        obtain ⟨-, rfl⟩ := h
-        exact fun x hx => Or.inl hx
-      · simp only [hx, Bool.false_eq_true, ↓reduceIte] at h
-        cases hr : ca.ratValue with
-        | some q =>
-          simp only [hr] at h
+    cases hra : radicalOf a with
+    | some p =>
+      obtain ⟨q, β⟩ := p
+      simp only [hra] at h
+      obtain ⟨u, s1, hm, h⟩ := run_bind_ok h
+      simp [StateT.run_modify] at hm
+      obtain ⟨-, rfl⟩ := hm
+      obtain ⟨-, -, -, b4, -⟩ := radical_spec ⟨fun _ => 0, fun _ => 0⟩ (L := L) hra h
+      exact fun x hx => (b4 x hx).imp id (·.2)
+    | none =>
+      simp only [hra] at h
+      obtain ⟨ca, s1, h1, h⟩ := run_bind_ok h
+      have ha := constants_atoms_regular hL a he h1
+      have hs : ∀ x ∈ st'.atoms, x ∈ s1.atoms ∨ ∀ (ρ : Values) (s : ℝ), (Expr.exp a).Regular ρ s →
+          x.toExpr.Regular ρ s := by
+        by_cases hx : ca.hasX = true
+        · simp only [hx, ↓reduceIte] at h
           obtain ⟨u, s2, hm, h⟩ := run_bind_ok h
-          simp [StateT.run_modify] at hm
+          simp [StateT.run_modify, StateT.run_pure] at hm h
           obtain ⟨-, rfl⟩ := hm
-          by_cases hd : (q * L).den = 1
-          · simp only [hd, beq_self_eq_true, ↓reduceIte] at h
-            exact intern_atoms_regular (a := .ePow L) (st := { s1 with dens := q.den :: s1.dens })
-              (fun ρ s _ => by simpa [Atom.toExpr, Expr.Regular] using Expr.regular_ofRat ρ _) h
-          · simp only [show ((q * L).den == 1) = false from by simpa using hd,
-              Bool.false_eq_true, ↓reduceIte] at h
-            exact intern_atoms_regular (st := { s1 with dens := q.den :: s1.dens })
-              (fun ρ s hr => by simpa [Atom.toExpr] using hr) h
-        | none =>
-          simp only [hr] at h
-          by_cases hc : (!(summands true a).isEmpty &&
-              (summands true a).all fun t => (logMultiple t).isSome) = true
-          · simp only [hc, ↓reduceIte] at h
-            obtain ⟨_, _, ht, _⟩ := run_bind_ok h
-            cases ht
-          · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h
-            exact intern_atoms_regular (fun ρ s hr => by simpa [Atom.toExpr] using hr) h
-    intro x hx
-    rcases hs x hx with hx | hx
-    · exact (ha x hx).imp id fun h ρ s hr => h ρ s hr
-    · exact Or.inr hx
+          obtain ⟨-, rfl⟩ := h
+          exact fun x hx => Or.inl hx
+        · simp only [hx, Bool.false_eq_true, ↓reduceIte] at h
+          cases hr : ca.ratValue with
+          | some q =>
+            simp only [hr] at h
+            obtain ⟨u, s2, hm, h⟩ := run_bind_ok h
+            simp [StateT.run_modify] at hm
+            obtain ⟨-, rfl⟩ := hm
+            by_cases hd : (q * L).den = 1
+            · simp only [hd, beq_self_eq_true, ↓reduceIte] at h
+              exact intern_atoms_regular (a := .ePow L) (st := { s1 with dens := q.den :: s1.dens })
+                (fun ρ s _ => by simpa [Atom.toExpr, Expr.Regular] using Expr.regular_ofRat ρ _) h
+            · simp only [show ((q * L).den == 1) = false from by simpa using hd,
+                Bool.false_eq_true, ↓reduceIte] at h
+              exact intern_atoms_regular (st := { s1 with dens := q.den :: s1.dens })
+                (fun ρ s hr => by simpa [Atom.toExpr] using hr) h
+          | none =>
+            simp only [hr] at h
+            by_cases hc : (!(summands true a).isEmpty &&
+                (summands true a).all fun t => (logMultiple t).isSome) = true
+            · simp only [hc, ↓reduceIte] at h
+              obtain ⟨_, _, ht, _⟩ := run_bind_ok h
+              cases ht
+            · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h
+              exact intern_atoms_regular (fun ρ s hr => by simpa [Atom.toExpr] using hr) h
+      intro x hx
+      rcases hs x hx with hx | hx
+      · exact (ha x hx).imp id fun h ρ s hr => h ρ s hr
+      · exact Or.inr hx
   | .log a, st, st', c, he, h => by
     simp only [constants] at h
     obtain ⟨ca, s1, h1, h⟩ := run_bind_ok h
@@ -1988,32 +2220,20 @@ theorem constants_atoms_regular {L : ℕ} (hL : 0 < L) : ∀ (e : Expr) {st st' 
 theorem withAtoms_atoms_regular {e e' : Expr} {st : ConstState} (he : e.AtomFree)
     (h : withAtoms e = .ok (e', st)) :
     ∀ a ∈ st.atoms, ∀ (ρ : Values) (s : ℝ), e.Regular ρ s → a.toExpr.Regular ρ s := by
-  unfold withAtoms at h
-  cases h0 : (constants 1 e).run {} with
-  | error _ => rw [h0] at h; cases h
-  | ok p =>
-    obtain ⟨c0, st0⟩ := p
-    rw [h0] at h
-    change (constants (st0.dens.foldl Nat.lcm 1) e).run {} = .ok (e', st) at h
-    have hd := (constants_spec ⟨fun _ => 0, fun _ => 0⟩ one_pos e he h0).1.dens
-    have hL : 0 < st0.dens.foldl Nat.lcm 1 :=
-      foldl_lcm_pos _ _ one_pos fun d hd' => (hd d hd').resolve_left (by simp)
-    exact fun a ha => (constants_atoms_regular hL e he h a ha).resolve_left (by simp)
+  obtain ⟨c0, st0, R, h0, -, h⟩ := withAtoms_ok h
+  have hd := (constants_spec ⟨fun _ => 0, fun _ => 0⟩ one_pos e he h0).1.dens
+  have hL : 0 < st0.dens.foldl Nat.lcm 1 :=
+    foldl_lcm_pos _ _ one_pos fun d hd' => (hd d hd').resolve_left (by simp)
+  exact fun a ha => (constants_atoms_regular hL e he h a ha).resolve_left (by simp)
 
 /-- The atoms `e^{1/L}` of `withAtoms` share one positive `L`. -/
 theorem withAtoms_ePow {e e' : Expr} {st : ConstState} (he : e.AtomFree)
     (h : withAtoms e = .ok (e', st)) : ∃ L, 0 < L ∧ ∀ L', Atom.ePow L' ∈ st.atoms → L' = L := by
-  unfold withAtoms at h
-  cases h0 : (constants 1 e).run {} with
-  | error _ => rw [h0] at h; cases h
-  | ok p =>
-    obtain ⟨c0, st0⟩ := p
-    rw [h0] at h
-    change (constants (st0.dens.foldl Nat.lcm 1) e).run {} = .ok (e', st) at h
-    have hd := (constants_spec ⟨fun _ => 0, fun _ => 0⟩ one_pos e he h0).1.dens
-    have hL : 0 < st0.dens.foldl Nat.lcm 1 :=
-      foldl_lcm_pos _ _ one_pos fun d hd' => (hd d hd').resolve_left (by simp)
-    exact ⟨_, hL, fun L' hL' =>
-      ((constants_spec ⟨fun _ => 0, fun _ => 0⟩ hL e he h).1.ePow L' hL').resolve_left (by simp)⟩
+  obtain ⟨c0, st0, R, h0, -, h⟩ := withAtoms_ok h
+  have hd := (constants_spec ⟨fun _ => 0, fun _ => 0⟩ one_pos e he h0).1.dens
+  have hL : 0 < st0.dens.foldl Nat.lcm 1 :=
+    foldl_lcm_pos _ _ one_pos fun d hd' => (hd d hd').resolve_left (by simp)
+  exact ⟨_, hL, fun L' hL' =>
+    ((constants_spec ⟨fun _ => 0, fun _ => 0⟩ hL e he h).1.ePow L' hL').resolve_left (by simp)⟩
 
 end SympyProofs.Calculus.RischExpLogFrontend

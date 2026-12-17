@@ -22,6 +22,8 @@ next level from the one below, used as oracles.
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 variable {nc n ng : ℕ}
 
 /-- A level: the solvers at one height. -/

@@ -20,15 +20,18 @@ constants:
 * `e.toModel k`, an answer read in the model, in `Elementary/Proof.lean`.
 
 The check `t.admissible` decides admissibility (`Tower.admissible_iff`, in `Level/Proof.lean`), so
-over `ℚ(γ₁, …, γₘ)` the theorems hold for every tower that passes it. -/
+over `ℚ(γ₁, …, γₘ)`, and over `ℚ(γ₁, …, γ_{m−1})(α)` with an algebraic constant `α`, the theorems
+hold for every tower that passes it. -/
 
 @[expose] public section
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 section Tower
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [IsAlgClosed k]
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc] [IsAlgClosed k]
 
 /-- **Soundness.** In an admissible tower over an algebraically closed `k`, an elementary answer
 is an integral of `f`: its roots `α` are constants, no `Sⱼ(α)` vanishes, and its derivative is
@@ -79,20 +82,23 @@ section Transcendental
 variable {n : ℕ} (k : Type) [Field k] [IsAlgClosed k]
 
 /-- **Soundness over `ℚ(γ₁, …, γₘ)`**, the rational functions in `m` indeterminates, and over `ℚ`
-for `m = 0`. In a tower over them that passes its check, an elementary answer is an integral of
-`f` over every algebraically closed `k` that contains them. -/
-theorem Tower.integrate_sound_transcendental {m : ℕ} [Algebra (K m) k] (t : Tower m n)
-    (ht : t.admissible = true) {f : K (m + n)} {e : Elementary (m + n)}
+for `m = 0`; with an algebraic constant `α`, the last of them, over `ℚ(γ₁, …, γ_{m−1})(α)`, where
+`AlphaFits` asks `m ≥ 1`. In a tower over them that passes its check, an elementary answer is an
+integral of `f` over every algebraically closed `k` that contains them. -/
+theorem Tower.integrate_sound_transcendental {m : ℕ} [Algebra (K m) k] [AlphaFits pα m]
+    (t : Tower m n) (ht : t.admissible = true) {f : K (m + n)} {e : Elementary (m + n)}
     (h : t.integrate f = .elementary e) :
     (e.toModel k).Integrates (t.derivation k) (K.val k f) :=
   Tower.integrate_sound k t ((Tower.admissible_iff k t).mp ht) h
 
 /-- **Completeness over `ℚ(γ₁, …, γₘ)`**, the rational functions in `m` indeterminates, and over
-`ℚ` for `m = 0`. In a tower over them that passes its check, after `nonelementary` the integrand
-has no antiderivative in an elementary extension of the model over any algebraically closed `k`
-that contains them. -/
-theorem Tower.integrate_complete_transcendental {m : ℕ} [Algebra (K m) k] (t : Tower m n)
-    (ht : t.admissible = true) {f : K (m + n)} (h : t.integrate f = .nonelementary) :
+`ℚ` for `m = 0`; with an algebraic constant `α`, the last of them, over `ℚ(γ₁, …, γ_{m−1})(α)`,
+where `AlphaFits` asks `m ≥ 1`. In a tower over them that passes its check, after `nonelementary`
+the integrand has no antiderivative in an elementary extension of the model over any algebraically
+closed `k` that contains them. -/
+theorem Tower.integrate_complete_transcendental {m : ℕ} [Algebra (K m) k] [AlphaFits pα m]
+    (t : Tower m n) (ht : t.admissible = true) {f : K (m + n)}
+    (h : t.integrate f = .nonelementary) :
     ¬ HasElementaryIntegral (t.derivation k) (K.val k f) :=
   Tower.integrate_complete k t ((Tower.admissible_iff k t).mp ht) h
 

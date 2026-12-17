@@ -19,6 +19,8 @@ open HexPolyTheory (toPolynomial toPolynomial_monomial toPolynomial_mul)
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Polynomial
 
 section Parts
@@ -27,6 +29,36 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (
       (m : Monomial (K (nc + n)))
 
 open Hex
+
+theorem normalReduce_bExp_prim {w₀ : K (nc + n)}
+    (f : K (nc + (n + 1)))
+    (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v (.prim w₀) f gs).bExp = 0 := rfl
+
+theorem specialReduce_A_ne_zero (B : Below nc (nc + n)) {a : DensePoly (K (nc + n))}
+    (ha : a ≠ 0)
+    (bNum : DensePoly (K (nc + n))) (bExp : ℕ) (Gs : List (K (nc + (n + 1)))) :
+    toPolynomial (specialReduce B m a bNum bExp Gs).A ≠ 0 := by
+  simp only [specialReduce]
+  rw [toPolynomial_mul, toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1,
+    one_mul]
+  exact mul_ne_zero (pow_ne_zero _ X_ne_zero) (toPolynomial_ne_zero.mpr ha)
+
+theorem specialReduce_Hs_length (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n)))
+    (bExp : ℕ)
+    (Gs : List (K (nc + (n + 1)))) : (specialReduce B m a bNum bExp Gs).Hs.length
+        = Gs.length := by
+  simp [specialReduce]
+
+theorem specialReduce_rows_length (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n)))
+    (bExp : ℕ)
+    (Gs : List (K (nc + (n + 1)))) :
+    ∀ row ∈ (specialReduce B m a bNum bExp Gs).rows, row.length = Gs.length := by
+  rw [specialReduce_rows_eq]
+  intro row hrow
+  rw [constRows_length (n + 1) _ row hrow]
+  simp
+
+variable [AlphaFits pα nc]
 
 /-- `A r′ + B r` for `r ∈ F[θ]` is `modelLA` in the model. -/
 theorem val_modelLA (A B : DensePoly (K (nc + n))) (ρ : (Model k n)[X]) :
@@ -81,10 +113,6 @@ theorem lhs_laurent (a bNum : DensePoly (K (nc + n))) (bExp : ℕ) (p : (Model k
   field_simp
   ring
 
-theorem normalReduce_bExp_prim {w₀ : K (nc + n)}
-    (f : K (nc + (n + 1)))
-    (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v (.prim w₀) f gs).bExp = 0 := rfl
-
 theorem normalReduce_a_ne_zero (f : K (nc + (n + 1)))
     (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v m f gs).a ≠ 0 := by
   simp only [normalReduce]
@@ -93,37 +121,13 @@ theorem normalReduce_a_ne_zero (f : K (nc + (n + 1)))
   exact mul_ne_zero (toPolynomial_ne_zero.mpr (normalPart_ne_zero m (split_snd_ne_zero _)))
     (toPolynomial_ne_zero.mpr (normalDen_ne_zero m _ _))
 
-theorem specialReduce_A_ne_zero (B : Below nc (nc + n)) {a : DensePoly (K (nc + n))}
-    (ha : a ≠ 0)
-    (bNum : DensePoly (K (nc + n))) (bExp : ℕ) (Gs : List (K (nc + (n + 1)))) :
-    toPolynomial (specialReduce B m a bNum bExp Gs).A ≠ 0 := by
-  simp only [specialReduce]
-  rw [toPolynomial_mul, toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1,
-    one_mul]
-  exact mul_ne_zero (pow_ne_zero _ X_ne_zero) (toPolynomial_ne_zero.mpr ha)
-
-theorem specialReduce_Hs_length (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n)))
-    (bExp : ℕ)
-    (Gs : List (K (nc + (n + 1)))) : (specialReduce B m a bNum bExp Gs).Hs.length
-        = Gs.length := by
-  simp [specialReduce]
-
-theorem specialReduce_rows_length (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n)))
-    (bExp : ℕ)
-    (Gs : List (K (nc + (n + 1)))) :
-    ∀ row ∈ (specialReduce B m a bNum bExp Gs).rows, row.length = Gs.length := by
-  rw [specialReduce_rows_eq]
-  intro row hrow
-  rw [constRows_length (n + 1) _ row hrow]
-  simp
-
 end Parts
 
 
 section Exact
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-      (m : Monomial (K (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 

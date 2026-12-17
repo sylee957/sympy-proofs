@@ -26,6 +26,8 @@ open HexPolyTheory (coeff_toPolynomial eval_toPolynomial toPolynomial toPolynomi
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex
 
 section Dot
@@ -225,6 +227,15 @@ theorem solveRows_none (k : Type) [Field k] [Algebra (K nc) k] {rows : List (Lis
           rw [map_sum, Finset.sum_mul]
       _ = 0 := Finset.sum_eq_zero fun j _ => by rw [hcol j, map_zero, zero_mul]
 
+/-- A solution of `solveRows` with first coordinate `1` is `1 :: x.drop 1`. -/
+theorem eq_one_cons {rows : List (List (K nc))} {m : ℕ} {x : List (K nc)} (hm : 1 ≤ m)
+    (h : solveRows rows m [1] = some x) : x = 1 :: x.drop 1 := by
+  obtain ⟨hlen, hpre, -⟩ := solveRows_some h (by simpa using hm)
+  obtain ⟨x0, xs, rfl⟩ := List.exists_cons_of_length_pos (by omega : 0 < x.length)
+  have := hpre 0 (by simp)
+  simp only [List.getD_cons_zero, List.getD_cons_zero] at this
+  simp [this]
+
 end Rows
 
 section Exact
@@ -251,6 +262,43 @@ theorem K.ofBase_succ (x : K nc) (n : ℕ) :
     K.ofBase (nc + (n + 1)) x = K.lift (n := nc + n) (K.ofBase (nc + n) x) := by
   change K.ofBase (nc + n + 1) x = _
   simp only [K.ofBase.eq_2, show ¬ (nc + n + 1 = nc) by omega, ↓reduceIte]
+
+section MatchRows
+
+variable {k}
+
+theorem listDot_unitRow {m l : ℕ} (hl : l < m) (xs : List k) (hxs : xs.length = m) :
+    listDot ((unitRow (nc := nc) m l).map (algebraMap (K nc) k)) xs = xs.getD l 0 := by
+  rw [listDot_eq_sum _ _ hxs, Finset.sum_eq_single ⟨l, hl⟩]
+  · simp [unitRow, hl]
+  · intro j _ hj
+    have hj' : j.val ≠ l := fun h => hj (Fin.ext h)
+    simp [unitRow, hj']
+  · simp
+
+theorem listDot_neg_left (u : List (K nc)) (ds : List k) :
+    listDot ((u.map (- ·)).map (algebraMap (K nc) k)) ds =
+      -listDot (u.map (algebraMap (K nc) k)) ds := by
+  induction u generalizing ds with
+  | nil => simp
+  | cons a u ih =>
+    cases ds with
+    | nil => simp
+    | cons d ds =>
+      simp only [List.map_cons, listDot_cons, ih, map_neg]
+      ring
+
+theorem listDot_matchRow {m l : ℕ} (hl : l < m) (cs ds : List k) (hcs : cs.length = m)
+    (hds : ds.length = m) :
+    listDot ((matchRow (nc := nc) m l).map (algebraMap (K nc) k)) (cs ++ ds) =
+      cs.getD l 0 - ds.getD l 0 := by
+  rw [matchRow, List.map_append, listDot_append (by simp [unitRow, hcs]), listDot_neg_left,
+    listDot_unitRow hl _ hcs, listDot_unitRow hl _ hds]
+  ring
+
+end MatchRows
+
+variable [AlphaFits pα nc]
 
 theorem K.val_ofBase (x : K nc) : ∀ n,
     K.val k (n := n) (K.ofBase (nc + n) x) = algebraMap k (Model k n) (algebraMap (K nc) k x)
@@ -296,52 +344,12 @@ theorem Solution.val_value (s : Solution nc (nc + n)) (ds : List (K nc)) :
       simp only [List.zip_cons_cons, List.map_cons, List.sum_cons, map_add, map_mul,
         K.val_ofBase, listDot_cons, ← ih]
 
-variable {k}
-
-theorem listDot_unitRow {m l : ℕ} (hl : l < m) (xs : List k) (hxs : xs.length = m) :
-    listDot ((unitRow (nc := nc) m l).map (algebraMap (K nc) k)) xs = xs.getD l 0 := by
-  rw [listDot_eq_sum _ _ hxs, Finset.sum_eq_single ⟨l, hl⟩]
-  · simp [unitRow, hl]
-  · intro j _ hj
-    have hj' : j.val ≠ l := fun h => hj (Fin.ext h)
-    simp [unitRow, hj']
-  · simp
-
-theorem listDot_neg_left (u : List (K nc)) (ds : List k) :
-    listDot ((u.map (- ·)).map (algebraMap (K nc) k)) ds =
-      -listDot (u.map (algebraMap (K nc) k)) ds := by
-  induction u generalizing ds with
-  | nil => simp
-  | cons a u ih =>
-    cases ds with
-    | nil => simp
-    | cons d ds =>
-      simp only [List.map_cons, listDot_cons, ih, map_neg]
-      ring
-
-theorem listDot_matchRow {m l : ℕ} (hl : l < m) (cs ds : List k) (hcs : cs.length = m)
-    (hds : ds.length = m) :
-    listDot ((matchRow (nc := nc) m l).map (algebraMap (K nc) k)) (cs ++ ds) =
-      cs.getD l 0 - ds.getD l 0 := by
-  rw [matchRow, List.map_append, listDot_append (by simp [unitRow, hcs]), listDot_neg_left,
-    listDot_unitRow hl _ hcs, listDot_unitRow hl _ hds]
-  ring
-
 end Exact
 
 section Oracles
 
-variable {nc : ℕ} (k : Type) [Field k] [Algebra (K nc) k] {n : ℕ}
+variable {nc : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc] {n : ℕ}
   {solve : K (nc + n) → List (K (nc + n)) → Solution nc (nc + n)} {v : Fin n → K (nc + n)}
-
-/-- A solution of `solveRows` with first coordinate `1` is `1 :: x.drop 1`. -/
-theorem eq_one_cons {rows : List (List (K nc))} {m : ℕ} {x : List (K nc)} (hm : 1 ≤ m)
-    (h : solveRows rows m [1] = some x) : x = 1 :: x.drop 1 := by
-  obtain ⟨hlen, hpre, -⟩ := solveRows_some h (by simpa using hm)
-  obtain ⟨x0, xs, rfl⟩ := List.exists_cons_of_length_pos (by omega : 0 < x.length)
-  have := hpre 0 (by simp)
-  simp only [List.getD_cons_zero, List.getD_cons_zero] at this
-  simp [this]
 
 /-- The Risch equation derived from an exact `solve` is sound. -/
 theorem rischOf_sound {f g y : K (nc + n)} (hs : (solve f [g]).Exact k v f [g])
@@ -454,7 +462,7 @@ end Oracles
 
 section Base
 
-variable {nc : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable {nc : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
 
 theorem listDot_div {M : Type} [Field M] (as bs : List M) (c : M) :
     listDot as (bs.map (· / c)) = listDot as bs / c := by
@@ -599,6 +607,24 @@ theorem constRows_length : ∀ (n : ℕ) (as : List (K (nc + n))),
     rw [constRows_length n _ row hrow]
     simp
 
+/-- `constRows_length` at any height, also below the constants. -/
+theorem constRows_length_all : ∀ (n : ℕ) (as : List (K n)),
+    ∀ row ∈ constRows (nc := nc) n as, row.length = as.length
+  | 0, as, row, h => by
+    rw [constRows, List.mem_singleton] at h
+    simp [h]
+  | n + 1, as, row, h => by
+    rw [constRows] at h
+    split_ifs at h
+    · rw [List.mem_singleton] at h
+      simp [h]
+    · simp only [List.mem_flatMap, List.mem_range] at h
+      obtain ⟨i, -, hrow⟩ := h
+      rw [constRows_length_all n _ row hrow]
+      simp
+
+variable [AlphaFits pα nc]
+
 /-- Constant systems are exact: `Σⱼ cⱼ aⱼ = 0` in the model, with constants `cⱼ` in `k`, exactly
 when the rows of `constRows` vanish at `c`. -/
 theorem constRows_spec : ∀ (n : ℕ) (as : List (K (nc + n))) (cs : List k),
@@ -737,34 +763,64 @@ theorem zipWith_recast_eq_zero {a b : ℕ} (h : a = b) (z : List ℤ) (as : List
 /-- Each row of `ratRows` has one entry per constant. -/
 theorem ratRows_length {m : ℕ} (cs : List (K m)) : ∀ r ∈ ratRows cs, r.length = cs.length := by
   intro r hr
-  obtain ⟨row, hrow, rfl⟩ := List.mem_map.mp hr
-  rw [← constRows_recast (Nat.zero_add m).symm cs] at hrow
-  simpa using constRows_length m (cs.map K.recast) row hrow
+  unfold ratRows at hr
+  split_ifs at hr
+  · obtain ⟨row, hrow, rfl⟩ := List.mem_map.mp hr
+    simpa using constRows_length_all m cs row hrow
+  · obtain ⟨row, hrow, hr⟩ := List.mem_flatMap.mp hr
+    obtain ⟨k, -, rfl⟩ := List.mem_map.mp hr
+    simpa using constRows_length_all m cs row hrow
 
 /-- **The rational relations of the constants.** An integer vector satisfies the rows of `ratRows`
 exactly when its combination of the constants is `0`. -/
-theorem ratRows_iff {m : ℕ} (cs : List (K m)) (z : List ℤ) (hz : z.length = cs.length) :
+theorem ratRows_iff {m : ℕ} [AlphaFits pα m] (cs : List (K m)) (z : List ℤ)
+    (hz : z.length = cs.length) :
     (∀ r ∈ ratRows cs, rowValue r (z.map fun a : ℤ => (a : ℚ)) = 0) ↔
       (List.zipWith (fun (a : ℤ) (c : K m) => (a : K m) * c) z cs).sum = 0 := by
-  let _ : Algebra (K 0) ℚ := K.toRatHom.toAlgebra
-  have h := constRows_spec ℚ m (cs.map (K.recast (b := 0 + m))) (z.map fun a : ℤ => (a : ℚ))
-    (by simpa using hz)
-  have e : (K.toRat : K 0 → ℚ) = algebraMap (K 0) ℚ := funext K.toRat_eq_hom
-  have hl : ∀ row : List (K 0), rowValue (row.map K.toRat) (z.map fun a : ℤ => (a : ℚ)) =
-      listDot (row.map (algebraMap (K 0) ℚ)) (z.map fun a : ℤ => (a : ℚ)) := fun row => by
-    rw [e]
-    rfl
-  change (∀ r ∈ (constRows (nc := 0) m cs).map (·.map K.toRat), _) ↔ _
-  rw [← constRows_recast (Nat.zero_add m).symm cs, List.forall_mem_map]
-  simp only [hl]
-  rw [← h, ← zipWith_recast_eq_zero (Nat.zero_add m).symm z cs,
-    ← map_eq_zero_iff (K.val ℚ) (K.val_injective ℚ), map_list_sum, List.map_zipWith]
-  simp only [listDot, List.map_map, Function.comp_def, map_intCast, map_mul,
-    List.zipWith_map_left, List.zipWith_map_right]
+  by_cases hα : alphaDeg pα = 0
+  · have : AlphaFits pα 0 := ⟨Or.inl hα⟩
+    let _ : Algebra (K 0) ℚ := K.toRatHom.toAlgebra
+    have h := constRows_spec ℚ m (cs.map (K.recast (b := 0 + m))) (z.map fun a : ℤ => (a : ℚ))
+      (by simpa using hz)
+    have e : (K.toRat : K 0 → ℚ) = algebraMap (K 0) ℚ := funext K.toRat_eq_hom
+    have hl : ∀ row : List (K 0), rowValue (row.map K.toRat) (z.map fun a : ℤ => (a : ℚ)) =
+        listDot (row.map (algebraMap (K 0) ℚ)) (z.map fun a : ℤ => (a : ℚ)) := fun row => by
+      rw [e]
+      rfl
+    rw [ratRows, ite_eq_left hα]
+    rw [← constRows_recast (Nat.zero_add m).symm cs, List.forall_mem_map]
+    simp only [hl]
+    rw [← h, ← zipWith_recast_eq_zero (Nat.zero_add m).symm z cs,
+      ← map_eq_zero_iff (K.val ℚ) (K.val_injective ℚ), map_list_sum, List.map_zipWith]
+    simp only [listDot, List.map_map, Function.comp_def, map_intCast, map_mul,
+      List.zipWith_map_left, List.zipWith_map_right]
+  · have hm : 1 + (m - 1) = m := by
+      have := (AlphaFits.fits (pα := pα) (n := m)).resolve_left hα
+      omega
+    have : AlphaRoot pα := Alpha.root (Nat.pos_of_ne_zero hα)
+    have h := constRows_spec (nc := 1) (K 1) (m - 1) (cs.map (K.recast (b := 1 + (m - 1))))
+      (z.map fun a : ℤ => (a : K 1)) (by simpa using hz)
+    have hrow : ∀ row : List (K 1),
+        (∀ r ∈ (List.range (alphaDeg pα)).map (fun k => (row.map K.coords).map (·.getD k 0)),
+          rowValue r (z.map fun a : ℤ => (a : ℚ)) = 0) ↔
+        listDot (row.map (algebraMap (K 1) (K 1))) (z.map fun a : ℤ => (a : K 1)) = 0 := by
+      intro row
+      rw [List.forall_mem_map]
+      simp only [List.mem_range, List.map_map, Function.comp_def]
+      rw [K.coords_rows_iff]
+      simp [listDot, Function.comp_def, Rat.cast_intCast]
+    rw [ratRows, ite_eq_right hα]
+    change (∀ r ∈ (constRows (nc := 1) m cs).flatMap _, _) ↔ _
+    rw [← constRows_recast hm.symm cs]
+    simp only [List.forall_mem_flatMap, hrow]
+    rw [← h, ← zipWith_recast_eq_zero hm.symm z cs,
+      ← map_eq_zero_iff (K.val (K 1)) (K.val_injective (K 1)), map_list_sum, List.map_zipWith]
+    simp only [listDot, List.map_map, Function.comp_def, map_intCast, map_mul,
+      List.zipWith_map_left, List.zipWith_map_right]
 
 /-- The rows describe the rational relations among the constants in any field of characteristic
 zero that contains them. -/
-theorem ratRows_iff_field {m : ℕ} {k : Type} [Field k] [CharZero k] (f : K m →+* k)
+theorem ratRows_iff_field {m : ℕ} [AlphaFits pα m] {k : Type} [Field k] [CharZero k] (f : K m →+* k)
     (hf : Function.Injective f) (cs : List (K m)) (q : List ℚ) (hq : q.length = cs.length) :
     (∀ r ∈ ratRows cs, rowValue r q = 0) ↔
       (List.zipWith (fun (a : ℚ) (c : K m) => (a : k) * f c) q cs).sum = 0 := by
@@ -799,6 +855,8 @@ theorem natValue_some {y : K nc} {m : ℕ}
     simp only [Option.some.injEq] at h
     subst h
     exact beq_iff_eq.mp hy
+
+variable [AlphaFits pα nc]
 
 /-- `natValue` finds every natural number. -/
 theorem natValue_natCast (m : ℕ) : natValue (m : K nc) = some m := by
@@ -886,7 +944,7 @@ end RatRows
 
 section ConstValue
 
-variable {nc n : ℕ}
+variable {nc n : ℕ} [AlphaFits pα nc]
 
 /-- The rows of `x₀ c + x₁ = 0`, read over `C` itself. -/
 theorem constRows_value (c : K (nc + n)) (x : List (K nc)) (hx : x.length = 2) :
@@ -948,7 +1006,7 @@ end ConstValue
 
 section NatRoots
 
-variable {nc n : ℕ}
+variable {nc n : ℕ} [AlphaFits pα nc]
 
 open Polynomial
 

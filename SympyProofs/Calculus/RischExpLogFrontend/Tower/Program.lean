@@ -3,6 +3,7 @@ module
 public import SympyProofs.Calculus.RischExpLogFrontend.Expr.Program
 public import SympyProofs.Calculus.RischExpLog.Level.Program
 public import SympyProofs.Calculus.RischExpLog.Constants.Proof
+public import SympyProofs.Calculus.RischExpLogFrontend.Constants.Alpha
 
 /-! The tower of an integrand over the constants `C = K nc`, with the values `atom` of its
 atoms in `C`. A tower with `n + 1` generators, `x` and those after it, has the field
@@ -27,6 +28,8 @@ atoms in `C`. A tower with `n + 1` generators, `x` and those after it, has the f
 namespace SympyProofs.Calculus.RischExpLogFrontend
 
 open SympyProofs.Calculus.RischExpLog
+
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
 
 /-- How a case stops before integrating: the status and the reason, or the rules that rewrite a
 dependent generator, after which the case starts again. -/

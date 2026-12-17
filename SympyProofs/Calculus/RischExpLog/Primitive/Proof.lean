@@ -22,6 +22,8 @@ open HexPolyTheory (coeff_toPolynomial natDegree_toPolynomial toPolynomial toPol
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex
 
 variable {nc n : ℕ}
@@ -50,6 +52,7 @@ theorem integratePrim_sound {B : Below nc (nc + n)} {v : Fin n → K (nc + n)} {
 /-- An elementary answer at a primitive step is a Liouville form of the integrand, in the model
 over an algebraically closed `k` whose constants are `k`. -/
 theorem integratePrim_hasLiouvilleForm (k : Type) [Field k] [IsAlgClosed k] [Algebra (K nc) k]
+    [AlphaFits pα nc]
     {B : Below nc (nc + n)} {v : Fin n → K (nc + n)} {w₀ : K (nc + n)}
         {f : K (nc + (n + 1))}
     {e : Elementary (nc + (n + 1))}
@@ -90,6 +93,8 @@ theorem evalGen_of_size_le_one {p : DensePoly (K (nc + n))} (h : p.size ≤ 1) :
     exact (map_zero K.liftHom).symm
   · have hs : p.size = 1 := by omega
     rw [hs, Finset.sum_range_one, pow_zero, mul_one]
+
+variable [AlphaFits pα nc]
 
 /-- The polynomial part for a primitive `θ` is integrated when it has a Liouville form: with `q'`
 integrated in `θ` and `g₀` integrated below by `e₀`, `p + D q = D q' + g₀`. -/

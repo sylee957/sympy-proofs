@@ -3,6 +3,7 @@ module
 public import SympyProofs.Calculus.RischExpLogFrontend.Atoms.Program
 public import SympyProofs.Calculus.RischExpLogFrontend.Tower.Program
 public import SympyProofs.Calculus.RischExpLog.Solve.Program
+public import SympyProofs.Calculus.RischExpLogFrontend.Constants.Alpha
 
 /-! The constants as a checked tower. Each atom has a `z` with `e^z` in the field of the earlier
 atoms: the argument of an exponential, a logarithm itself, `1/L` for `e^{1/L}`. An atom passes its
@@ -72,8 +73,8 @@ def argIn (L : ℕ) (st : ConstState) (a : Expr) : Option Expr :=
   | .ok (c, st') => if st'.atoms.size == st.atoms.size then some c else none
   | .error _ => none
 
-/-- The atom `i` for the check; `none` for one without a `z`, `π`, `I` and a free constant, and
-for an argument that cannot be written in the atoms. -/
+/-- The atom `i` for the check; `none` for one without a `z`, `π`, `I`, a radical and a free
+constant, and for an argument that cannot be written in the atoms. -/
 def atomZ (L : ℕ) (st : ConstState) (i : ℕ) (a : Atom) : Option (AtomZ st.atoms.size) := do
   let gi ← constK st.atoms.size (.atom i)
   match a with
@@ -169,7 +170,7 @@ def logLaws (b : Expr) (c : K m) (ws : List (AtomZ m)) : Option (Option (List Ru
 
 /-- The check of an atom against the earlier ones. -/
 inductive AtomCheck
-  /-- No check: `e^{1/L}`, `log p`, `iπ`, `π`, `I` and a free constant. -/
+  /-- No check: `e^{1/L}`, `log p`, `iπ`, `π`, `I`, a radical and a free constant. -/
   | base
   /-- It passes its check. -/
   | independent
@@ -242,7 +243,7 @@ def lawLine (r : Rule) : String :=
   s!"dependent: {if r.1.1 then "exp" else "log"}({r.1.2.toStr}) = {r.2.toStr}"
 
 /-- The lines that report the generators of a tower, oldest first, each passing its check. -/
-def genLines {nc : ℕ} (b : Built nc) : List String :=
+def genLines {pα : Hex.DensePoly ℤ} [Alpha pα] {nc : ℕ} (b : Built nc) : List String :=
   b.gens.reverse.map fun g =>
     s!"generator: {if g.isExp then "exp" else "log"}({g.raw.toStr}), independent of those below"
 

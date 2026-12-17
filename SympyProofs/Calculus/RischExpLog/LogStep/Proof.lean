@@ -24,6 +24,8 @@ open HexPolyTheory (coeff_toPolynomial toPolynomial toPolynomial_mul)
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Polynomial
 
 section Abstract
@@ -196,6 +198,30 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (
 
 open Hex
 
+theorem normalPart_dvd {M : DensePoly (K (nc + n))} (hM : M ≠ 0) :
+    toPolynomial (normalPart m M) ∣ toPolynomial M :=
+  ⟨toPolynomial (DensePoly.monomial (specialOrder m M) 1), by
+    rw [← toPolynomial_mul]
+    exact congrArg toPolynomial (divTheta_mul_monomial (specialOrder_low m hM)).symm⟩
+
+theorem stepShape_rems_length (gs : List (K (nc + (n + 1)))) :
+    (stepShape m gs).rems.length = gs.length := by
+  simp [stepShape]
+
+theorem stepShape_quots_length (gs : List (K (nc + (n + 1)))) :
+    (stepShape m gs).quots.length = gs.length := by
+  simp [stepShape]
+
+theorem stepShape_rows_length (gs : List (K (nc + (n + 1)))) :
+    ∀ row ∈ (stepShape m gs).rows (nc := nc), row.length = gs.length := by
+  intro row hrow
+  rcases List.mem_append.mp hrow with h | h
+  · obtain ⟨i, -, h⟩ := List.mem_flatMap.mp h
+    rw [constRows_length n _ row h, List.length_map, stepShape_rems_length]
+  · rw [topRows_length _ _ row h, stepShape_quots_length]
+
+variable [AlphaFits pα nc]
+
 /-- The squarefree part of a nonzero polynomial is nonzero and divides it. -/
 theorem sqfPart_parts {f : DensePoly (K (nc + n))} (hf : f ≠ 0) :
     sqfPart f ≠ 0 ∧ toPolynomial (sqfPart f) ∣ toPolynomial f :=
@@ -212,12 +238,6 @@ theorem mult_polyVal_sqfPart [CharZero (Model k n)] {f : DensePoly (K (nc + n))}
   unfold sqfPart
   rw [mult_polyVal_div k hf hg0 hgd, mult_polyVal_gcd_derivative k hf]
   split_ifs <;> omega
-
-theorem normalPart_dvd {M : DensePoly (K (nc + n))} (hM : M ≠ 0) :
-    toPolynomial (normalPart m M) ∣ toPolynomial M :=
-  ⟨toPolynomial (DensePoly.monomial (specialOrder m M) 1), by
-    rw [← toPolynomial_mul]
-    exact congrArg toPolynomial (divTheta_mul_monomial (specialOrder_low m hM)).symm⟩
 
 /-- The parts of the shape: the common denominator `M` and `d` are nonzero, `d ∣ M`, and
 `S = M / d` is nonzero with `d S = M`. -/
@@ -304,22 +324,6 @@ theorem shape_rows_iff (sh : Shape (nc + n)) (cs : List k) (hr : cs.length = sh.
           (sh.quots.map (polyVal k))).natDegree ≤ sh.d.size - 1 := by
   rw [Shape.rows, List.forall_mem_append, ← polyRows_spec k _ cs hr, ← topRows_spec k _ _ cs hq,
     natDegree_le_iff_coeff_eq_zero]
-
-theorem stepShape_rems_length (gs : List (K (nc + (n + 1)))) :
-    (stepShape m gs).rems.length = gs.length := by
-  simp [stepShape]
-
-theorem stepShape_quots_length (gs : List (K (nc + (n + 1)))) :
-    (stepShape m gs).quots.length = gs.length := by
-  simp [stepShape]
-
-theorem stepShape_rows_length (gs : List (K (nc + (n + 1)))) :
-    ∀ row ∈ (stepShape m gs).rows (nc := nc), row.length = gs.length := by
-  intro row hrow
-  rcases List.mem_append.mp hrow with h | h
-  · obtain ⟨i, -, h⟩ := List.mem_flatMap.mp h
-    rw [constRows_length n _ row h, List.length_map, stepShape_rems_length]
-  · rw [topRows_length _ _ row h, stepShape_quots_length]
 
 /-- Every normal irreducible factor of the common denominator divides `d`: its roots are not `0`
 for `θ = exp u`, so they are roots of the normal part, and simple roots of its squarefree part. -/
@@ -495,6 +499,13 @@ variable
 
 open Hex
 
+theorem stepShape_quots_cons (p : LogProblem nc (nc + (n + 1))) :
+    ∃ qb qs, (stepShape m (p.b :: p.ws)).quots = qb :: qs ∧ qs.length = p.ws.length := by
+  refine ⟨_, _, rfl, ?_⟩
+  simp
+
+variable [AlphaFits pα nc]
+
 theorem val_ratDot (qs : List ℚ) (xs : List (K (nc + n))) :
     K.val k (ratDot qs xs) = listDot (qs.map fun q : ℚ => (q : Model k n)) (xs.map (K.val k)) := by
   induction qs generalizing xs with
@@ -570,11 +581,6 @@ theorem shapeRows_of_isLogDeriv
       rw [RingHom.comp_apply] at this
       rw [this, Rat.cast_intCast]
 
-theorem stepShape_quots_cons (p : LogProblem nc (nc + (n + 1))) :
-    ∃ qb qs, (stepShape m (p.b :: p.ws)).quots = qb :: qs ∧ qs.length = p.ws.length := by
-  refine ⟨_, _, rfl, ?_⟩
-  simp
-
 /-- After the elimination of the shape rows, `b` and every `w` of the new problem are `Q / d` with
 `deg Q ≤ deg d`, for the quotients of `substQuots`. -/
 theorem shapeElim_simple
@@ -631,6 +637,8 @@ theorem specialOrder_eq_zero_or (m : Monomial (K (nc + n))) (D : DensePoly (K (n
   cases m with
   | prim w₀ => exact Or.inl rfl
   | hexp w₀ => exact Or.inr ⟨w₀, rfl⟩
+
+variable [AlphaFits pα nc]
 
 /-- What the check of the logarithm arguments gives: each `ℓₖ ≠ 0`, and each
 `wⱼ − Σₖ cⱼₖ ℓₖ′/ℓₖ` is a polynomial over a power of `θ`, a polynomial for a primitive `θ`. -/
@@ -858,6 +866,8 @@ theorem elim_solution {p : LogProblem nc (nc + n)} {rows : List (List ℚ)} {e :
     simp
   have hb : e.back (μq.map (·.num)) = some ls := back_of_eq (by rw [hμ, hcombo])
   exact ⟨μq.map (·.num), by simpa using hμl, hb, subst_back he hb⟩
+
+variable [AlphaFits pα nc]
 
 /-- Elimination by rows keeps a unique solution unique. When `μ'` also solves the substituted
 problem, `λ₁ = λ₀ + Σₗ μ'ₗ Nₗ` makes `b + Σⱼ λ₁ⱼ wⱼ` a logarithmic derivative, and so does

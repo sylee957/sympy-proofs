@@ -23,6 +23,8 @@ open HexPolyTheory (coeff_toPolynomial natDegree_toPolynomial toPolynomial toPol
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex Polynomial
 
 variable {nc n : ℕ}
@@ -117,7 +119,7 @@ theorem coprime_spec {p q : DensePoly (K (nc + n))} (h : coprime p q = true) :
 
 section Reduction
 
-variable (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+variable [AlphaFits pα nc] (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 /-- One Hermite step: `a / (u vʲ⁺²) = D (b / vʲ⁺¹) + a' / (u vʲ⁺¹)`. -/
 theorem hermiteStep_spec {u v a b a' : DensePoly (K (nc + n))} {j : ℕ}
@@ -280,7 +282,7 @@ end Reduction
 
 /-- Hermite reduction is sound: `f = D g + num / den + poly + special / θᵏ`, where `den` is
 nonzero, squarefree and normal, and `deg num < deg den`. -/
-theorem hermiteReduce_spec (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+theorem hermiteReduce_spec [AlphaFits pα nc] (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
     {f : K (nc + (n + 1))} {r : HermiteResult (nc + n)} (h : hermiteReduce w m f = some r) :
     f = K.der (m.tower w) r.g + K.join r.num r.den + K.evalGen r.poly +
         K.join r.special (DensePoly.monomial r.k 1) ∧
@@ -511,6 +513,115 @@ theorem hermiteInner_isSome {u v : DensePoly (K (nc + n))}
     simp only [hermiteInner, hermiteStep, hs]
     exact ih _ _
 
+/-- For a primitive `θ` the canonical representation has no special part. -/
+theorem canonicalRep_k_prim {w₀ : K (nc + n)} {N D : DensePoly (K (nc + n))}
+    {c : Canonical (nc + n)}
+    (h : canonicalRep (.prim w₀) N D = some c) : c.k = 0 := by
+  unfold canonicalRep at h
+  simp only [specialOrder, beq_self_eq_true, ↓reduceIte] at h
+  split_ifs at h
+  simp only [Option.some.injEq] at h
+  rw [← h]
+
+/-- The special part of the canonical representation has degree below `k`. -/
+theorem canonicalRep_special_size {N D : DensePoly (K (nc + n))} {c : Canonical (nc + n)}
+    (h : canonicalRep m N D = some c) : c.special.size ≤ c.k := by
+  unfold canonicalRep at h
+  dsimp only at h
+  generalize specialOrder m D = k at h
+  split at h
+  · exact absurd h (by simp)
+  · split at h
+    · simp only [Option.some.injEq] at h
+      rw [← h]
+      simp
+    · split at h
+      · exact absurd h (by simp)
+      · rename_i hk0 b c' hs
+        simp only [Option.some.injEq] at h
+        rw [← h]
+        dsimp only
+        have hq : toPolynomial (DensePoly.monomial k (1 : K (nc + n))) ≠ 0 := by
+          rw [toPolynomial_monomial]
+          exact fun h0 => one_ne_zero ((monomial_eq_zero_iff (1 : K (nc + n)) k).mp h0)
+        have hdeg := solveBezout_fst_degree hs hq
+        rw [toPolynomial_monomial, degree_monomial _ one_ne_zero] at hdeg
+        by_cases hb : b = 0
+        · rw [hb]
+          simp
+        · have hb0 : toPolynomial b ≠ 0 := toPolynomial_ne_zero.mpr hb
+          have hnat := (natDegree_lt_iff_degree_lt hb0).mpr hdeg
+          rw [natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one] at hnat
+          have hpos : 0 < b.size := Nat.pos_of_ne_zero fun h0 =>
+            hb ((DensePoly.size_eq_zero_iff b).mp h0)
+          omega
+
+/-- The normal part `c / e` of the canonical representation is a proper fraction. -/
+theorem canonicalRep_num_degree {N D : DensePoly (K (nc + n))} {c : Canonical (nc + n)}
+    (h : canonicalRep m N D = some c) :
+    (toPolynomial c.num).degree < (toPolynomial c.den).degree := by
+  unfold canonicalRep at h
+  dsimp only at h
+  generalize specialOrder m D = k at h
+  split at h
+  · exact absurd h (by simp)
+  · rename_i hchk
+    simp only [Bool.or_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, not_or, not_not] at hchk
+    obtain ⟨⟨hD, he⟩, -⟩ := hchk
+    have hTD : toPolynomial D ≠ 0 := toPolynomial_ne_zero.mpr hD
+    have hT : toPolynomial D = toPolynomial (divTheta k D) * X ^ k := by
+      conv_lhs => rw [← he]
+      rw [toPolynomial_mul, toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1,
+        one_mul]
+    have hr : (toPolynomial (DensePoly.divMod N D).2).degree <
+        (toPolynomial D).degree := by
+      change (toPolynomial (N % D)).degree < _
+      rw [toPolynomial_mod]
+      exact degree_mod_lt _ hTD
+    have hE : toPolynomial (divTheta k D) ≠ 0 := fun h0 => hTD (by rw [hT, h0, zero_mul])
+    split at h
+    · rename_i hk0
+      simp only [Option.some.injEq] at h
+      subst h
+      have hk0 : k = 0 := by simpa using hk0
+      subst hk0
+      rw [hT, pow_zero, mul_one] at hr
+      exact hr
+    · split at h
+      · exact absurd h (by simp)
+      · rename_i b c' hs
+        simp only [Option.some.injEq] at h
+        subst h
+        dsimp only
+        have hq : toPolynomial (DensePoly.monomial k (1 : K (nc + n))) ≠ 0 := by
+          rw [toPolynomial_monomial]
+          exact fun h0 => one_ne_zero ((monomial_eq_zero_iff (1 : K (nc + n)) k).mp h0)
+        have hb := solveBezout_fst_degree hs hq
+        rw [toPolynomial_monomial, degree_monomial _ one_ne_zero] at hb
+        have hbez := congrArg toPolynomial (solveBezout_spec hs)
+        rw [toPolynomial_add, toPolynomial_mul, toPolynomial_mul,
+          toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1, one_mul] at hbez
+        set E := toPolynomial (divTheta k D)
+        set B := toPolynomial b
+        set Cc := toPolynomial c'
+        have hEbot : E.degree ≠ ⊥ := degree_ne_bot.mpr hE
+        have hrE : (toPolynomial (DensePoly.divMod N D).2).degree < E.degree + k := by
+          rw [hT, degree_mul, degree_X_pow] at hr
+          exact hr
+        have hBE : (B * E).degree < E.degree + k := by
+          rw [degree_mul, add_comm]
+          exact WithBot.add_lt_add_left hEbot hb
+        have hCX : Cc * X ^ k = toPolynomial (DensePoly.divMod N D).2 - B * E := by
+          rw [← hbez]
+          ring
+        by_contra hge
+        replace hge := not_lt.mp hge
+        have hlt : (Cc * X ^ k).degree < E.degree + k := by
+          rw [hCX]
+          exact lt_of_le_of_lt (degree_sub_le _ _) (max_lt hrE hBE)
+        rw [degree_mul, degree_X_pow] at hlt
+        exact absurd (lt_of_le_of_lt (add_le_add hge le_rfl) hlt) (lt_irrefl _)
+
 /-- The Hermite steps over Yun's factors succeed, and leave a denominator whose roots are those of
 the original one, each simple. At index `i`, the denominator `d` has the roots of multiplicity
 at least `i` unchanged and the others simple. -/
@@ -624,6 +735,39 @@ theorem hermiteOuter_isSome
       · rw [toPolynomial_mul, hTu, mult_mul hU0 hv0, hUm t, hvm t, hdm t]
         split_ifs <;> omega
 
+/-- For a primitive `θ` Hermite reduction leaves no special part. -/
+theorem hermiteReduce_k_prim {w₀ : K (nc + n)} {f : K (nc + (n + 1))}
+    {r : HermiteResult (nc + n)}
+    (h : hermiteReduce w (.prim w₀) f = some r) : r.k = 0 := by
+  unfold hermiteReduce at h
+  dsimp only at h
+  split at h
+  · exact absurd h (by simp)
+  · rename_i c hc
+    split at h
+    · exact absurd h (by simp)
+    · split at h
+      · simp only [Option.some.injEq] at h
+        rw [← h]
+        exact canonicalRep_k_prim hc
+      · exact absurd h (by simp)
+
+/-- The special part of Hermite reduction has degree below `k`. -/
+theorem hermiteReduce_special_size {f : K (nc + (n + 1))} {r : HermiteResult (nc + n)}
+    (h : hermiteReduce w m f = some r) : r.special.size ≤ r.k := by
+  unfold hermiteReduce at h
+  dsimp only at h
+  split at h
+  · exact absurd h (by simp)
+  · rename_i c hc
+    split at h
+    · exact absurd h (by simp)
+    · split at h
+      · simp only [Option.some.injEq] at h
+        rw [← h]
+        exact canonicalRep_special_size m hc
+      · exact absurd h (by simp)
+
 /-- Hermite reduction of `a / d` succeeds for a nonzero normal `d`, and leaves the squarefree
 part of `d`. -/
 theorem hermite_isSome
@@ -640,6 +784,8 @@ theorem hermite_isSome
       obtain ⟨h1, h2⟩ := hy1 j hj
       exact ⟨h1, fun t => by rw [h2 t, add_comm j 1]⟩)
     (fun t => by have := hy2 t; omega) hd (fun t => by split_ifs <;> omega)
+
+variable [AlphaFits pα nc]
 
 /-- Hermite reduction succeeds when every nonzero squarefree normal polynomial is coprime to its
 derivative. -/
@@ -739,148 +885,6 @@ theorem coprime_polyD_of_admissible (k : Type) [Field k] [Algebra (K nc) k]
     refine hexp_normal hc hdeg fun h0 => hpn ?_
     have hX : X ∣ (toPolynomial p).map (K.val k) := (X_dvd_iff.mpr h0).trans hQd
     rwa [X_dvd_iff, Polynomial.coeff_map, coeff_toPolynomial, map_eq_zero] at hX
-
-/-- For a primitive `θ` the canonical representation has no special part. -/
-theorem canonicalRep_k_prim {w₀ : K (nc + n)} {N D : DensePoly (K (nc + n))}
-    {c : Canonical (nc + n)}
-    (h : canonicalRep (.prim w₀) N D = some c) : c.k = 0 := by
-  unfold canonicalRep at h
-  simp only [specialOrder, beq_self_eq_true, ↓reduceIte] at h
-  split_ifs at h
-  simp only [Option.some.injEq] at h
-  rw [← h]
-
-/-- For a primitive `θ` Hermite reduction leaves no special part. -/
-theorem hermiteReduce_k_prim {w₀ : K (nc + n)} {f : K (nc + (n + 1))}
-    {r : HermiteResult (nc + n)}
-    (h : hermiteReduce w (.prim w₀) f = some r) : r.k = 0 := by
-  unfold hermiteReduce at h
-  dsimp only at h
-  split at h
-  · exact absurd h (by simp)
-  · rename_i c hc
-    split at h
-    · exact absurd h (by simp)
-    · split at h
-      · simp only [Option.some.injEq] at h
-        rw [← h]
-        exact canonicalRep_k_prim hc
-      · exact absurd h (by simp)
-
-/-- The special part of the canonical representation has degree below `k`. -/
-theorem canonicalRep_special_size {N D : DensePoly (K (nc + n))} {c : Canonical (nc + n)}
-    (h : canonicalRep m N D = some c) : c.special.size ≤ c.k := by
-  unfold canonicalRep at h
-  dsimp only at h
-  generalize specialOrder m D = k at h
-  split at h
-  · exact absurd h (by simp)
-  · split at h
-    · simp only [Option.some.injEq] at h
-      rw [← h]
-      simp
-    · split at h
-      · exact absurd h (by simp)
-      · rename_i hk0 b c' hs
-        simp only [Option.some.injEq] at h
-        rw [← h]
-        dsimp only
-        have hq : toPolynomial (DensePoly.monomial k (1 : K (nc + n))) ≠ 0 := by
-          rw [toPolynomial_monomial]
-          exact fun h0 => one_ne_zero ((monomial_eq_zero_iff (1 : K (nc + n)) k).mp h0)
-        have hdeg := solveBezout_fst_degree hs hq
-        rw [toPolynomial_monomial, degree_monomial _ one_ne_zero] at hdeg
-        by_cases hb : b = 0
-        · rw [hb]
-          simp
-        · have hb0 : toPolynomial b ≠ 0 := toPolynomial_ne_zero.mpr hb
-          have hnat := (natDegree_lt_iff_degree_lt hb0).mpr hdeg
-          rw [natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one] at hnat
-          have hpos : 0 < b.size := Nat.pos_of_ne_zero fun h0 =>
-            hb ((DensePoly.size_eq_zero_iff b).mp h0)
-          omega
-
-/-- The normal part `c / e` of the canonical representation is a proper fraction. -/
-theorem canonicalRep_num_degree {N D : DensePoly (K (nc + n))} {c : Canonical (nc + n)}
-    (h : canonicalRep m N D = some c) :
-    (toPolynomial c.num).degree < (toPolynomial c.den).degree := by
-  unfold canonicalRep at h
-  dsimp only at h
-  generalize specialOrder m D = k at h
-  split at h
-  · exact absurd h (by simp)
-  · rename_i hchk
-    simp only [Bool.or_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, not_or, not_not] at hchk
-    obtain ⟨⟨hD, he⟩, -⟩ := hchk
-    have hTD : toPolynomial D ≠ 0 := toPolynomial_ne_zero.mpr hD
-    have hT : toPolynomial D = toPolynomial (divTheta k D) * X ^ k := by
-      conv_lhs => rw [← he]
-      rw [toPolynomial_mul, toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1,
-        one_mul]
-    have hr : (toPolynomial (DensePoly.divMod N D).2).degree <
-        (toPolynomial D).degree := by
-      change (toPolynomial (N % D)).degree < _
-      rw [toPolynomial_mod]
-      exact degree_mod_lt _ hTD
-    have hE : toPolynomial (divTheta k D) ≠ 0 := fun h0 => hTD (by rw [hT, h0, zero_mul])
-    split at h
-    · rename_i hk0
-      simp only [Option.some.injEq] at h
-      subst h
-      have hk0 : k = 0 := by simpa using hk0
-      subst hk0
-      rw [hT, pow_zero, mul_one] at hr
-      exact hr
-    · split at h
-      · exact absurd h (by simp)
-      · rename_i b c' hs
-        simp only [Option.some.injEq] at h
-        subst h
-        dsimp only
-        have hq : toPolynomial (DensePoly.monomial k (1 : K (nc + n))) ≠ 0 := by
-          rw [toPolynomial_monomial]
-          exact fun h0 => one_ne_zero ((monomial_eq_zero_iff (1 : K (nc + n)) k).mp h0)
-        have hb := solveBezout_fst_degree hs hq
-        rw [toPolynomial_monomial, degree_monomial _ one_ne_zero] at hb
-        have hbez := congrArg toPolynomial (solveBezout_spec hs)
-        rw [toPolynomial_add, toPolynomial_mul, toPolynomial_mul,
-          toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1, one_mul] at hbez
-        set E := toPolynomial (divTheta k D)
-        set B := toPolynomial b
-        set Cc := toPolynomial c'
-        have hEbot : E.degree ≠ ⊥ := degree_ne_bot.mpr hE
-        have hrE : (toPolynomial (DensePoly.divMod N D).2).degree < E.degree + k := by
-          rw [hT, degree_mul, degree_X_pow] at hr
-          exact hr
-        have hBE : (B * E).degree < E.degree + k := by
-          rw [degree_mul, add_comm]
-          exact WithBot.add_lt_add_left hEbot hb
-        have hCX : Cc * X ^ k = toPolynomial (DensePoly.divMod N D).2 - B * E := by
-          rw [← hbez]
-          ring
-        by_contra hge
-        replace hge := not_lt.mp hge
-        have hlt : (Cc * X ^ k).degree < E.degree + k := by
-          rw [hCX]
-          exact lt_of_le_of_lt (degree_sub_le _ _) (max_lt hrE hBE)
-        rw [degree_mul, degree_X_pow] at hlt
-        exact absurd (lt_of_le_of_lt (add_le_add hge le_rfl) hlt) (lt_irrefl _)
-
-/-- The special part of Hermite reduction has degree below `k`. -/
-theorem hermiteReduce_special_size {f : K (nc + (n + 1))} {r : HermiteResult (nc + n)}
-    (h : hermiteReduce w m f = some r) : r.special.size ≤ r.k := by
-  unfold hermiteReduce at h
-  dsimp only at h
-  split at h
-  · exact absurd h (by simp)
-  · rename_i c hc
-    split at h
-    · exact absurd h (by simp)
-    · split at h
-      · simp only [Option.some.injEq] at h
-        rw [← h]
-        exact canonicalRep_special_size m hc
-      · exact absurd h (by simp)
 
 /-- In an admissible tower, Hermite reduction never fails. -/
 theorem hermiteReduce_isSome_of_admissible (k : Type) [Field k] [Algebra (K nc) k]

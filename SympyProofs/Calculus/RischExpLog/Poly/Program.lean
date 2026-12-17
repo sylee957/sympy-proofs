@@ -53,6 +53,23 @@ def ofUni {n : ℕ} (p : DensePoly (Poly n)) : Poly (n + 1) :=
 /-- The same polynomial with a new variable `0` in front. -/
 def lift {n : ℕ} (p : Poly n) : Poly (n + 1) := ofUni (DensePoly.C p)
 
+/-- The polynomial as one in its last variable over polynomials in the others. -/
+def toLast {n : ℕ} (p : Poly (n + 1)) : DensePoly (Poly n) :=
+  MvPoly.toUnivariate (Fin.last n) lexArray p
+
+/-- Reassemble a polynomial in the last variable over polynomials in the others. -/
+def ofLast {n : ℕ} (p : DensePoly (Poly n)) : Poly (n + 1) :=
+  MvPoly.ofUnivariate (Fin.last n) lexArray p
+
+/-- The same polynomial with a new last variable. -/
+def liftLast {n : ℕ} (p : Poly n) : Poly (n + 1) := ofLast (DensePoly.C p)
+
+/-- The coefficient of the last variable to the power `0`. -/
+def dropLast {n : ℕ} (p : Poly (n + 1)) : Poly n := (toLast p).coeff 0
+
+/-- The degree in the last variable. -/
+def degLast {n : ℕ} (p : Poly (n + 1)) : ℕ := MvPoly.degreeOf (Fin.last n) p
+
 
 /-- `acc` plus the quotient of `r` by `q`, with `mq` and `cq` the leading term of `q` and `bound`
 the degrees of a quotient. A step divides the leading term of `r` by that of `q` and subtracts
@@ -75,16 +92,20 @@ def sparseDivLoop {n : ℕ} (q : Poly n) (mq : Mono n) (cq : ℤ) (bound : Mono 
         sparseDivLoop q mq cq bound fuel (acc.addMonomial m c) r'
 
 /-- Division of `p` by `q`, exact when `q` divides `p`. Callers check the result. A constant
-divides directly. In variables, `sparseDivLoop` divides on Hex's terms in the lexicographic
-order. When `q` divides `p`, the degree of the quotient in each variable is that of `p` less that
-of `q`; `bound` holds these degrees `bᵢ`. The quotient then has at most `∏ᵢ (bᵢ + 1)` terms, and
-each step finds one of them, in decreasing order, so `∏ᵢ (bᵢ + 1) + 1` steps suffice. -/
+divides directly, each coefficient, and `1` gives `p`. Otherwise `sparseDivLoop` divides on Hex's
+terms in the lexicographic order. When `q` divides `p`, the degree of the quotient in each
+variable is that of `p` less that of `q`; `bound` holds these degrees `bᵢ`. The quotient then has
+at most `∏ᵢ (bᵢ + 1)` terms, and each step finds one of them, in decreasing order, so
+`∏ᵢ (bᵢ + 1) + 1` steps suffice. -/
 def exactDiv : (n : ℕ) → Poly n → Poly n → Poly n
   | 0, p, q => C (const p / const q)
   | _ + 1, p, q =>
     match q.maxTerm? with
     | none => 0
     | some (mq, cq) =>
+      if q.termCount == 1 && mq == Mono.zero then
+        if cq == 1 then p else p.foldTerms (fun acc m c => acc.addMonomial m (c / cq)) 0
+      else
       match Mono.div q.degrees p.degrees with
       | none => 0
       | some bound =>

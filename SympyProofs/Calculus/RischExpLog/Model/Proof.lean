@@ -33,6 +33,8 @@ open HexPolyTheory (coeff_toPolynomial toPolynomial toPolynomial_C toPolynomial_
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex
 open scoped HexMvPolyTheory
 
@@ -44,17 +46,9 @@ variable {nc : ℕ}
 /-- `ℤ` inside the constants `K nc`. -/
 noncomputable def K.constHom : ℤ →+* K nc := (K.polyEmbed (n := nc)).comp MvPolynomial.C
 
-theorem K.constHom_injective : Function.Injective (K.constHom (nc := nc)) :=
-  K.polyEmbed_injective.comp (MvPolynomial.C_injective _ _)
-
-theorem K.polyEmbed_X {m : ℕ} (i : Fin m) :
-    K.polyEmbed (MvPolynomial.X i : MvPolynomial (Fin m) ℤ) = K.gen i := by
-  have h := RingHom.congr_fun (K.polyEmbed_comp (n := m)) (Poly.X i)
-  simp only [RingHom.comp_apply, RingEquiv.toRingHom_eq_coe, RingEquiv.coe_toRingHom,
-    K.ofPolyHom_apply] at h
-  rw [K.gen, ← h]
-  congr 1
-  simp [Poly.X]
+theorem K.constHom_injective : Function.Injective (K.constHom (pα := pα) (nc := nc)) := by
+  rw [RingHom.ext_int (K.constHom (nc := nc)) (Int.castRingHom _)]
+  exact Int.cast_injective
 
 variable (k : Type) [Field k] [Algebra (K nc) k] {n : ℕ}
 
@@ -64,35 +58,12 @@ noncomputable def coeffHom : ℤ →+* k := (algebraMap (K nc) k).comp K.constHo
 theorem coeffHom_injective : Function.Injective (coeffHom (nc := nc) k) :=
   (algebraMap (K nc) k).injective.comp K.constHom_injective
 
-/-- The variables of `K (nc + n)` as the generators, the first `n`, and the constants, the last
-`nc`. -/
-def splitVar (i : Fin (nc + n)) : Fin n ⊕ Fin nc :=
-  if h : i.val < n then .inl ⟨i, h⟩ else .inr ⟨i - n, by have := i.isLt; omega⟩
-
-theorem splitVar_injective : Function.Injective (splitVar (nc := nc) (n := n)) := by
-  intro i j h
-  unfold splitVar at h
-  apply Fin.ext
-  split_ifs at h with hi hj hj <;>
-    simp only [Sum.inl.injEq, Sum.inr.injEq, Fin.mk.injEq] at h <;> omega
-
 /-- The polynomials over `ℤ` in the generators and the constants, read over `k`: the generators
 are the variables of the model, and each constant variable is its value in `k`. -/
 noncomputable def mvVal : MvPolynomial (Fin (nc + n)) ℤ →+* MvPolynomial (Fin n) k :=
   (MvPolynomial.map ((algebraMap (K nc) k).comp (K.polyEmbed (n := nc)))).comp
     ((MvPolynomial.sumAlgEquiv ℤ (Fin n) (Fin nc)).toRingEquiv.toRingHom.comp
       (MvPolynomial.rename splitVar).toRingHom)
-
-theorem mvVal_injective : Function.Injective (mvVal (nc := nc) k (n := n)) := by
-  have h1 : Function.Injective ((algebraMap (K nc) k).comp (K.polyEmbed (n := nc))) := by
-    rw [RingHom.coe_comp]
-    exact (algebraMap (K nc) k).injective.comp K.polyEmbed_injective
-  unfold mvVal
-  simp only [RingHom.coe_comp, RingEquiv.toRingHom_eq_coe, RingEquiv.coe_toRingHom,
-    AlgEquiv.coe_toRingEquiv, AlgHom.toRingHom_eq_coe, AlgHom.coe_toRingHom]
-  exact (MvPolynomial.map_injective _ h1).comp
-    ((MvPolynomial.sumAlgEquiv ℤ (Fin n) (Fin nc)).injective.comp
-      (MvPolynomial.rename_injective _ splitVar_injective))
 
 theorem mvVal_C (r : ℤ) :
     mvVal k (MvPolynomial.C r : MvPolynomial (Fin (nc + n)) ℤ) =
@@ -111,36 +82,11 @@ theorem mvVal_X (i : Fin (nc + n)) :
   · simp [MvPolynomial.sumAlgEquiv_X_inl]
   · simp [MvPolynomial.sumAlgEquiv_X_inr, K.polyEmbed_X]
 
-/-- The model over `ℤ` inside the model over `k`. -/
-noncomputable def modelMap : Model ℤ (nc + n) →+* Model k n :=
-  IsFractionRing.lift (A := MvPolynomial (Fin (nc + n)) ℤ)
-    (g := (algebraMap (MvPolynomial (Fin n) k) (Model k n)).comp (mvVal k))
-    ((IsFractionRing.injective _ (Model k n)).comp (mvVal_injective k))
-
-theorem modelMap_algebraMap (q : MvPolynomial (Fin (nc + n)) ℤ) :
-    modelMap k (algebraMap _ (Model ℤ (nc + n)) q) = algebraMap _ (Model k n) (mvVal k q) :=
-  IsFractionRing.lift_algebraMap _ _
-
-/-- The value of an element of the tower in the model over `k`. -/
-noncomputable def K.val : K (nc + n) →+* Model k n := (modelMap k).comp K.toModelHom
-
-/-- `K.val` is injective, as a homomorphism of fields. -/
-theorem K.val_injective : Function.Injective (K.val (nc := nc) k (n := n)) :=
-  (K.val (nc := nc) k (n := n)).injective
-
-theorem K.val_ofPoly (p : Poly (nc + n)) :
-    K.val k (K.ofPoly p) =
-      algebraMap _ (Model k n) (mvVal k (HexMvPolyTheory.toMvPolynomial p)) := by
-  rw [K.val, RingHom.comp_apply, K.toModelHom_apply, K.toModel_ofPoly, Poly.toModel,
-    modelMap_algebraMap]
-
-/-- A generator is its variable of the model, and a constant variable is its value in `k`. -/
-theorem K.val_gen (i : Fin (nc + n)) :
-    K.val k (K.gen i : K (nc + n)) =
-      algebraMap (MvPolynomial (Fin n) k) (Model k n)
-        (mvVal k (MvPolynomial.X i : MvPolynomial (Fin (nc + n)) ℤ)) := by
-  rw [K.gen, K.val_ofPoly]
-  simp [Poly.X]
+theorem mvMap_eq_zero_iff {σ A B C : Type} [CommSemiring A] [CommSemiring B] [CommSemiring C]
+    {f : A →+* B} {g : A →+* C} (h : ∀ a, f a = 0 ↔ g a = 0) (Q : MvPolynomial σ A) :
+    MvPolynomial.map f Q = 0 ↔ MvPolynomial.map g Q = 0 := by
+  constructor <;> intro hQ <;> ext m <;>
+    simpa [MvPolynomial.coeff_map, h] using congrArg (fun Q => Q.coeff m) hQ
 
 theorem pderiv_mvVal_X (j : Fin n) (i : Fin (nc + n)) :
     MvPolynomial.pderiv (R := k) j
@@ -170,6 +116,67 @@ theorem pderiv_mvVal (j : Fin n) (P : MvPolynomial (Fin (nc + n)) ℤ) :
     rw [map_mul, Derivation.leibniz, Derivation.leibniz, hp, pderiv_mvVal_X, smul_eq_mul,
       smul_eq_mul, smul_eq_mul, smul_eq_mul, map_add, map_mul, map_mul]
 
+variable [AlphaFits pα nc]
+
+/-- `mvVal` has the kernel of the value over `ℤ[α]`. -/
+theorem mvVal_eq_zero {P : MvPolynomial (Fin (nc + n)) ℤ} :
+    mvVal (nc := nc) k P = 0 ↔ repEval pα (nc + n) P = 0 := by
+  have hf : ∀ c, ((algebraMap (K nc) k).comp (K.polyEmbed (n := nc))) c = 0 ↔
+      repEval pα nc c = 0 := fun c => by
+    rw [RingHom.comp_apply, map_eq_zero_iff _ (algebraMap (K nc) k).injective, K.polyEmbed_eq_zero]
+  change MvPolynomial.map _ _ = 0 ↔ _
+  rw [mvMap_eq_zero_iff hf, RingHom.comp_apply]
+  simp only [RingEquiv.toRingHom_eq_coe, RingEquiv.coe_toRingHom, AlgEquiv.coe_toRingEquiv,
+    AlgHom.toRingHom_eq_coe, AlgHom.coe_toRingHom]
+  rw [map_repEval_sumAlgEquiv, map_eq_zero_iff _ (AlgEquiv.injective _),
+    map_eq_zero_iff _ (MvPolynomial.rename_injective _ splitVar_injective)]
+
+/-- Values in `RepRing p (nc + n)`, read over `k`. -/
+noncomputable def repVal : RepRing pα (nc + n) →+* MvPolynomial (Fin n) k :=
+  Ideal.Quotient.lift _ (mvVal k) fun _ hP => (mvVal_eq_zero k).mpr (RingHom.mem_ker.mp hP)
+
+theorem repVal_mk (q : MvPolynomial (Fin (nc + n)) ℤ) :
+    repVal k (RepRing.mk pα (nc + n) q) = mvVal k q :=
+  Ideal.Quotient.lift_mk _ _ _
+
+theorem repVal_injective : Function.Injective (repVal (pα := pα) (nc := nc) k (n := n)) := by
+  refine (injective_iff_map_eq_zero _).mpr fun z hz => ?_
+  obtain ⟨q, rfl⟩ := RepRing.mk_surjective z
+  rw [repVal_mk, mvVal_eq_zero] at hz
+  exact RepRing.mk_eq_zero.mpr hz
+
+/-- The model of `K (nc + n)` inside the model over `k`. -/
+noncomputable def modelMap : KModel pα (nc + n) →+* Model k n :=
+  IsFractionRing.lift (A := RepRing pα (nc + n))
+    (g := (algebraMap (MvPolynomial (Fin n) k) (Model k n)).comp (repVal k))
+    ((IsFractionRing.injective _ (Model k n)).comp (repVal_injective k))
+
+theorem modelMap_algebraMap (q : MvPolynomial (Fin (nc + n)) ℤ) :
+    modelMap k (algebraMap _ (KModel pα (nc + n)) (RepRing.mk pα (nc + n) q)) =
+      algebraMap _ (Model k n) (mvVal k q) := by
+  rw [modelMap, IsFractionRing.lift_algebraMap, RingHom.comp_apply, repVal_mk]
+
+/-- The value of an element of the tower in the model over `k`. -/
+noncomputable def K.val : K (nc + n) →+* Model k n := (modelMap k).comp K.toModelHom
+
+/-- `K.val` is injective, as a homomorphism of fields. -/
+theorem K.val_injective : Function.Injective (K.val (pα := pα) (nc := nc) k (n := n)) :=
+  (K.val (nc := nc) k (n := n)).injective
+
+theorem K.val_ofPoly (p : Poly (nc + n)) :
+    K.val k (K.ofPoly p) =
+      algebraMap _ (Model k n) (mvVal k (HexMvPolyTheory.toMvPolynomial p)) := by
+  rw [K.val, RingHom.comp_apply, K.toModelHom_apply, K.toModel_ofPoly, Poly.toModel, Poly.val,
+    modelMap_algebraMap]
+
+/-- A generator is its variable of the model, and a constant variable is its value in `k`. -/
+theorem K.val_gen (i : Fin (nc + n)) :
+    K.val k (K.gen i : K (nc + n)) =
+      algebraMap (MvPolynomial (Fin n) k) (Model k n)
+        (mvVal k (MvPolynomial.X i : MvPolynomial (Fin (nc + n)) ℤ)) := by
+  rw [K.gen, K.val_ofPoly]
+  simp [Poly.X]
+
 theorem K.val_polyDer (v : Fin n → K (nc + n)) (p : Poly (nc + n)) :
     K.val k (K.polyDer v p) = modelDer (fun i => K.val k (v i)) (K.val k (K.ofPoly p)) := by
   rw [K.val_ofPoly, modelDer_algebraMap, mkDerivation_eq_sum, K.polyDer_eq_sum, map_sum]
@@ -185,7 +192,7 @@ theorem K.val_polyDer (v : Fin n → K (nc + n)) (p : Poly (nc + n)) :
   rw [hsub]
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [map_mul, K.val_ofPoly, Poly.toMvPolynomial_derivative, ← pderiv_mvVal,
-    K.varDer_of_lt v _ (by simp)]
+    K.varDer_of_lt v _ (by simp) (isAlphaVar_castLE _)]
   rfl
 
 /-- `K.val` commutes with the derivation: `val (der v f)` is the derivative of `val f` in the
@@ -203,7 +210,7 @@ section PolyVal
 
 open Polynomial
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
 
 /-- A polynomial over `K (nc + n)`, its coefficients sent into the model by `K.val k`. -/
 noncomputable def polyVal (p : DensePoly (K (nc + n))) : (Model k n)[X] :=
@@ -404,16 +411,43 @@ theorem mvVal_mvLift (q : MvPolynomial (Fin (nc + n)) ℤ) :
         simp
   exact RingHom.congr_fun h q
 
-theorem modelMap_liftModel (y : Model ℤ (nc + n)) :
-    modelMap (nc := nc) k (n := n + 1) (liftModel y) =
+/-- `mvVal` commutes with `finSuccEquiv`, which takes the newest generator out. -/
+theorem finSuccEquiv_mvVal (q : MvPolynomial (Fin (nc + n + 1)) ℤ) :
+    MvPolynomial.finSuccEquiv k n (mvVal k (n := n + 1) q) =
+      (MvPolynomial.finSuccEquiv ℤ (nc + n) q).map (mvVal k (n := n)) := by
+  have h : (MvPolynomial.finSuccEquiv k n).toAlgHom.toRingHom.comp (mvVal k (n := n + 1)) =
+      (mapRingHom (mvVal k (n := n))).comp
+        (MvPolynomial.finSuccEquiv ℤ (nc + n)).toAlgHom.toRingHom :=
+    MvPolynomial.ringHom_ext (fun r => by
+        simp) fun i => by
+      refine Fin.cases ?_ (fun j => ?_) i
+      · simp only [RingHom.comp_apply, AlgHom.toRingHom_eq_coe, AlgHom.coe_toRingHom,
+          AlgEquiv.coe_toAlgHom, MvPolynomial.finSuccEquiv_X_zero, coe_mapRingHom, map_X]
+        rw [mvVal_X]
+        simp only [show (0 : Fin (nc + n + 1)).val < n + 1 by simp, dite_true]
+        exact MvPolynomial.finSuccEquiv_X_zero
+      · simp only [RingHom.comp_apply, AlgHom.toRingHom_eq_coe, AlgHom.coe_toRingHom,
+          AlgEquiv.coe_toAlgHom, MvPolynomial.finSuccEquiv_X_succ, coe_mapRingHom, map_C]
+        rw [show (MvPolynomial.X j.succ : MvPolynomial (Fin (nc + n + 1)) ℤ) =
+          Poly.mvLift (MvPolynomial.X j) from (Poly.mvLift_X j).symm, mvVal_mvLift]
+        change MvPolynomial.finSuccEquiv k n ((MvPolynomial.finSuccEquiv k n).symm
+          (Polynomial.C (mvVal k (MvPolynomial.X j)))) = _
+        rw [AlgEquiv.apply_symm_apply]
+  exact RingHom.congr_fun h q
+
+variable [AlphaFits pα nc]
+
+theorem modelMap_liftModel (y : KModel pα (nc + n)) :
+    modelMap (nc := nc) k (n := n + 1) (KModel.lift y) =
       liftModel (modelMap (nc := nc) k (n := n) y) := by
-  have h : (modelMap (nc := nc) k (n := n + 1)).comp (liftModel (n := nc + n)) =
+  have h : (modelMap (nc := nc) k (n := n + 1)).comp (KModel.lift (n := nc + n)) =
       (liftModel (R := k) (n := n)).comp (modelMap (nc := nc) k (n := n)) :=
-    IsFractionRing.ringHom_ext (A := MvPolynomial (Fin (nc + n)) ℤ) fun q => by
+    IsFractionRing.ringHom_ext (A := RepRing pα (nc + n)) fun z => by
+      obtain ⟨q, rfl⟩ := RepRing.mk_surjective z
       have h1 : modelMap (nc := nc) k (n := n + 1)
-          (liftModel (algebraMap _ (Model ℤ (nc + n)) q)) =
+          (KModel.lift (algebraMap _ (KModel pα (nc + n)) (RepRing.mk pα (nc + n) q))) =
             algebraMap _ (Model k (n + 1)) (mvVal (nc := nc) k (n := n + 1) (Poly.mvLift q)) := by
-        rw [liftModel_algebraMap (n := nc + n)]
+        rw [KModel.lift_algebraMap (n := nc + n), RepRing.lift_mk]
         exact modelMap_algebraMap k (n := n + 1) _
       simp only [RingHom.comp_apply]
       rw [h1, modelMap_algebraMap, mvVal_mvLift, liftModel_algebraMap (R := k) (n := n)]
@@ -438,9 +472,11 @@ theorem stepVal_algebraMap (P : (K (nc + n))[X]) :
 
 theorem K.val_polyEmbed (q : MvPolynomial (Fin (nc + n)) ℤ) :
     K.val k (K.polyEmbed q) = algebraMap _ (Model k n) (mvVal k q) := by
-  have h : (K.polyEmbed q).toModel = algebraMap _ (Model ℤ (nc + n)) q := by
+  have h : (K.polyEmbed q).toModel =
+      algebraMap _ (KModel pα (nc + n)) (RepRing.mk pα (nc + n) q) := by
     rw [← K.equiv_apply, K.polyEmbed, RingHom.comp_apply, RingEquiv.toRingHom_eq_coe,
       RingEquiv.coe_toRingHom, RingEquiv.apply_symm_apply]
+    rfl
   rw [K.val, RingHom.comp_apply, K.toModelHom_apply, h, modelMap_algebraMap]
 
 /-- At height `0` every variable is a constant, and the value of a constant is its value in
@@ -462,7 +498,8 @@ theorem K.val_height_zero (x : K nc) :
   have h : (K.val k (n := 0)).comp (K.equiv (n := nc)).symm.toRingHom =
       ((algebraMap k (Model k 0)).comp (algebraMap (K nc) k)).comp
         (K.equiv (n := nc)).symm.toRingHom :=
-    IsFractionRing.ringHom_ext (A := MvPolynomial (Fin nc) ℤ) fun q => by
+    IsFractionRing.ringHom_ext (A := RepRing pα nc) fun z => by
+      obtain ⟨q, rfl⟩ := RepRing.mk_surjective z
       change K.val k (n := 0) (K.polyEmbed q) =
         algebraMap k (Model k 0) (algebraMap (K nc) k (K.polyEmbed q))
       rw [K.val_polyEmbed k (n := 0) q]
@@ -470,30 +507,6 @@ theorem K.val_height_zero (x : K nc) :
   have := RingHom.congr_fun h (K.equiv x)
   rwa [RingHom.comp_apply, RingHom.comp_apply, RingEquiv.toRingHom_eq_coe,
     RingEquiv.coe_toRingHom, RingEquiv.symm_apply_apply] at this
-
-/-- `mvVal` commutes with `finSuccEquiv`, which takes the newest generator out. -/
-theorem finSuccEquiv_mvVal (q : MvPolynomial (Fin (nc + n + 1)) ℤ) :
-    MvPolynomial.finSuccEquiv k n (mvVal k (n := n + 1) q) =
-      (MvPolynomial.finSuccEquiv ℤ (nc + n) q).map (mvVal k (n := n)) := by
-  have h : (MvPolynomial.finSuccEquiv k n).toAlgHom.toRingHom.comp (mvVal k (n := n + 1)) =
-      (mapRingHom (mvVal k (n := n))).comp
-        (MvPolynomial.finSuccEquiv ℤ (nc + n)).toAlgHom.toRingHom :=
-    MvPolynomial.ringHom_ext (fun r => by
-        simp) fun i => by
-      refine Fin.cases ?_ (fun j => ?_) i
-      · simp only [RingHom.comp_apply, AlgHom.toRingHom_eq_coe, AlgHom.coe_toRingHom,
-          AlgEquiv.coe_toAlgHom, MvPolynomial.finSuccEquiv_X_zero, coe_mapRingHom, map_X]
-        rw [mvVal_X]
-        simp only [show (0 : Fin (nc + n + 1)).val < n + 1 by simp, dite_true]
-        exact MvPolynomial.finSuccEquiv_X_zero
-      · simp only [RingHom.comp_apply, AlgHom.toRingHom_eq_coe, AlgHom.coe_toRingHom,
-          AlgEquiv.coe_toAlgHom, MvPolynomial.finSuccEquiv_X_succ, coe_mapRingHom, map_C]
-        rw [show (MvPolynomial.X j.succ : MvPolynomial (Fin (nc + n + 1)) ℤ) =
-          Poly.mvLift (MvPolynomial.X j) from (Poly.mvLift_X j).symm, mvVal_mvLift]
-        change MvPolynomial.finSuccEquiv k n ((MvPolynomial.finSuccEquiv k n).symm
-          (Polynomial.C (mvVal k (MvPolynomial.X j)))) = _
-        rw [AlgEquiv.apply_symm_apply]
-  exact RingHom.congr_fun h q
 
 theorem stepVal_stepHom_ofPoly (p : Poly (nc + (n + 1))) :
     stepVal k (K.stepHom (K.ofPoly p)) = K.val k (K.ofPoly p) := by
@@ -536,7 +549,7 @@ section TowerDer
 
 open Polynomial
 
-variable {nc : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable {nc : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
 
 /-- **The derivation of the field of a tower `t`**, in its model over `k`, one generator `θ` at a
 time over the derivation `D` below (`stepDer D θ′`): `x′ = 1` over `k`, which has derivative `0`;

@@ -20,6 +20,8 @@ open HexPolyTheory (coeff_toPolynomial natDegree_toPolynomial toPolynomial toPol
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex Polynomial
 
 variable {n : ℕ}
@@ -161,8 +163,8 @@ def resZSpec (d A B : DensePoly (K n)) :
   haveI : Subsingleton {r : DensePoly (K n) //
       r = DensePoly.resultant (constZ d) (subZMul A B)} :=
     ⟨fun a b => Subtype.ext (a.2.trans b.2.symm)⟩
-  K.withDenMultiple d.toArray.toList (Poly.C 1) Poly.C_one_ne_zero fun c hc =>
-    K.withDenMultiple (A.toArray.toList ++ B.toArray.toList) (Poly.C 1) Poly.C_one_ne_zero
+  K.withDenMultiple d.toArray.toList (Poly.C 1) Poly.val_C_one_ne_zero fun c hc =>
+    K.withDenMultiple (A.toArray.toList ++ B.toArray.toList) (Poly.C 1) Poly.val_C_one_ne_zero
       fun e he => ⟨resScaled (K.ofPoly c) (K.ofPoly e) d A B,
         resScaled_eq (K.ofPoly_eq_zero.not.mpr hc) (K.ofPoly_eq_zero.not.mpr he) d A B⟩
 

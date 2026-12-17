@@ -3,6 +3,7 @@ module
 public import SympyProofs.Calculus.RischExpLogFrontend.Tower.Program
 public import SympyProofs.Calculus.RischExpLog.Main
 public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
+public import SympyProofs.Calculus.RischExpLogFrontend.Constants.Alpha
 
 /-! The towers that the frontend builds are admissible, since each step is added only after its
 check. So over the algebraic closure of the constants an elementary answer is a Liouville form of
@@ -13,6 +14,8 @@ the integrand, and after `nonelementary` it has no antiderivative in an elementa
 namespace SympyProofs.Calculus.RischExpLogFrontend
 
 open SympyProofs.Calculus.RischExpLog
+
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
 
 section Build
 
@@ -96,7 +99,7 @@ end Build
 
 section Integrator
 
-variable {nc : ℕ}
+variable {nc : ℕ} [AlphaFits pα nc]
 
 /-- The tower of `x` passes its check. -/
 theorem tower_x_admissible : (Tower.x : Tower nc 1).admissible = true :=

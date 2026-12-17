@@ -11,8 +11,14 @@ public import SympyProofs.Calculus.RischExpLogFrontend.Expr.Program
   `π` an atom when `I` does not occur; and `exp c` and `log c` for the other constants `c`. The
   transcendental atoms are taken to be algebraically independent over `ℚ`, as Schanuel's
   conjecture says, and a remaining `I` is algebraic.
+* **Radicals.** A radical `β^q = exp(q log β)` of a positive rational is `r αᵏ` for a rational
+  `r`, with `α = d c^{1/Q}` for the root `(c, Q)` of all the radicals of the integrand, found
+  by a first pass: `c > 1` their one base, not a perfect power, with denominator `d`, and `Q`
+  the common denominator of their exponents in `c`. Each is checked by its `N`-th power, for
+  `N = Q den q`, in `ℚ`. `α` is algebraic, a root of `t^Q − n d^{Q−1}` with `n` the numerator of
+  `c`.
 * **The constant field.** `ℚ(γ₁, …, γₘ)` for `m` transcendental atoms, which is `ℚ` with no
-  atoms. An integrand with `I` is out of scope. -/
+  atoms, and `I` and `α` atoms when they occur. -/
 
 @[expose] public section
 
@@ -34,6 +40,9 @@ inductive Atom
   | logOf (c : Expr)
   /-- The imaginary unit, algebraic over `ℚ`. -/
   | I
+  /-- `d c^{1/Q}` for a rational `c > 0` with denominator `d`: the real root of `t^Q − n d^{Q−1}`
+  with `n` the numerator of `c`, algebraic over `ℚ`. -/
+  | root (c : ℚ) (Q : ℕ)
   /-- The free constant `cₖ` of a rewritten logarithm. -/
   | free (k : ℕ)
   deriving DecidableEq, Inhabited
@@ -48,6 +57,8 @@ def Atom.name : Atom → String
   | .expOf c => s!"exp({c.toStr})"
   | .logOf c => s!"log({c.toStr})"
   | .I => "I"
+  | .root c Q =>
+    if c.den == 1 then s!"{c.num}**(1/{Q})" else s!"{c.den}*({c.num}/{c.den})**(1/{Q})"
   | .free k => s!"c{k}"
 
 /-- The atom as an expression in SymPy's syntax. -/
@@ -59,6 +70,7 @@ def Atom.toExpr : Atom → Expr
   | .expOf c => .exp c
   | .logOf c => .log c
   | .I => .I
+  | .root c Q => .mul (.num c.den) (.exp (.mul (Expr.ofRat (1 / (Q : ℚ))) (.log (Expr.ofRat c))))
   | .free k => .free k
 
 /-- `e · Iᵃ · πᵇ` as `e · iᵃ⁻ᵇ · (iπ)ᵇ`, with `iπ = log(−1)` and one `I` left when `a − b` is
@@ -231,8 +243,65 @@ def factorNat : ℕ → ℕ → ℕ → List (ℕ × ℕ)
       (d, k) :: factorNat fuel (d + 1) m
     else factorNat fuel (d + 1) n
 
-/-- The state of the constants pass: the atoms, and the denominators of the rational exponents
-of `e`. -/
+/-- The prime factors of a positive rational with their exponents, negative in the
+denominator. -/
+def ratFactors (β : ℚ) : List (ℕ × ℤ) :=
+  (factorNat 100000 2 β.num.natAbs).map (fun f => (f.1, (f.2 : ℤ))) ++
+    (factorNat 100000 2 β.den).map fun f => (f.1, -(f.2 : ℤ))
+
+/-- `β = cᵍ` for a positive rational `β ≠ 1`, as `(c, g)`, with `c > 1` not a perfect power;
+`(1, 0)` for `β = 1`. -/
+def rootBase (β : ℚ) : ℚ × ℤ :=
+  let fs := ratFactors β
+  let g := fs.foldl (fun g f => Nat.gcd g f.2.natAbs) 0
+  if g == 0 then (1, 0) else
+  let c : ℚ := (fs.map fun f => Expr.ratPow (f.1 : ℚ) (f.2 / (g : ℤ))).prod
+  if 1 < c then (c, g) else (c⁻¹, -(g : ℤ))
+
+/-- The root `(c, Q)` of the radicals `β^q` of an integrand, given as `(q, β)`: each radical that
+is not rational is `c^{qg}` with `β = cᵍ`, for one base `c`, and `Q` is the common denominator of
+the `qg`. `(1, 1)` when every radical is rational. -/
+def rootOf (rads : List (ℚ × ℚ)) : Except String (ℚ × ℕ) :=
+  rads.foldlM (fun R p =>
+    let (c, g) := rootBase p.2
+    let s : ℚ := p.1 * g
+    if s.den == 1 then pure R
+    else if R.1 != 1 && R.1 != c then throw "radicals of several bases"
+    else pure (c, Nat.lcm R.2 s.den)) (1, 1)
+
+/-- `n d^{Q−1}` for `c = n / d`: the `Q`-th power of the atom `d c^{1/Q}`. -/
+def rootA (c : ℚ) (Q : ℕ) : ℕ := c.num.natAbs * c.den ^ (Q - 1)
+
+/-- The check of `β^q = r αᵏ`, with `α = d c^{1/Q}`, for positive `c`, `Q`, `β` and `r`: by the
+powers to `N = Q den q`, `β^{Q num q} = r^N (n d^{Q−1})^{k den q}` in `ℚ`. -/
+def radicalCheck (c : ℚ) (Q : ℕ) (q β r : ℚ) (k : ℕ) : Bool :=
+  0 < c && 0 < Q && 0 < β && 0 < r &&
+    Expr.ratPow β (Q * q.num) == r ^ (Q * q.den) * (rootA c Q : ℚ) ^ (k * q.den)
+
+/-- `β^q = r αᵏ`, with `α = d c^{1/Q}` for the root `(c, Q)`, as `(r, k)`, checked: `k = 0` for
+a rational `β^q`, and otherwise `β = cᵍ` and `qgQ = uQ + k` with `0 ≤ k < Q`, so that
+`r = cᵘ / dᵏ`. -/
+def radicalIn (R : ℚ × ℕ) (q β : ℚ) : Option (ℚ × ℕ) :=
+  let (c', g) := rootBase β
+  let s : ℚ := q * g
+  let (r, k) : ℚ × ℕ := if s.den == 1 then (Expr.ratPow c' s.num, 0) else
+    let m := (s * R.2).num
+    (Expr.ratPow R.1 (m / (R.2 : ℤ)) / (R.1.den : ℚ) ^ (m % (R.2 : ℤ)).toNat,
+      (m % (R.2 : ℤ)).toNat)
+  if radicalCheck R.1 R.2 q β r k then some (r, k) else none
+
+/-- `q log β` for a positive rational `β`, as `(q, β)`, whose exponential is a radical. -/
+def radicalOf (a : Expr) : Option (ℚ × ℚ) :=
+  if a.hasX then none else
+  match logMultiple a with
+  | some (q, b) =>
+    match b.ratValue with
+    | some β => if 0 < β then some (q, β) else none
+    | none => none
+  | none => none
+
+/-- The state of the constants pass: the atoms, the denominators of the rational exponents of
+`e`, the generators, and the radicals with their root. -/
 structure ConstState where
   /-- The atoms, by index. -/
   atoms : Array Atom := #[]
@@ -240,6 +309,10 @@ structure ConstState where
   dens : List ℕ := []
   /-- Each generator with atoms, `true` for an exponential, and its argument as parsed. -/
   raw : List ((Bool × Expr) × Expr) := []
+  /-- The radicals `β^q` of positive rationals, as `(q, β)`. -/
+  rads : List (ℚ × ℚ) := []
+  /-- The root `(c, Q)` of the radicals, for the atom `d c^{1/Q}`. -/
+  root : ℚ × ℕ := (1, 1)
 
 /-- The constants pass. -/
 abbrev ConstM := StateT ConstState (Except String)
@@ -282,8 +355,19 @@ def ePart (atoms : Array Atom) : Expr → Option (ℚ × ℤ)
     | _ => none
   | e => do return (← e.ratValue, 0)
 
+/-- The radical `exp a = β^q` of a positive rational as `r αᵏ`, with `α` the atom of the root of
+the state, and as the atom `exp a` when it is not written so. -/
+def radical (a : Expr) (q β : ℚ) : ConstM Expr := do
+  let R := (← get).root
+  match radicalIn R q β with
+  | some (r, k) =>
+    if k == 0 then return Expr.ofRat r
+    return .mul (Expr.ofRat r) (.pow (.atom (← intern (.root R.1 R.2))) k)
+  | none => return .atom (← intern (.expOf a))
+
 /-- The constants beyond `ℚ` replaced by atoms, with `L` the common denominator of the
-rational exponents of `e`. -/
+rational exponents of `e`, and the radicals of positive rationals written in the atom of the root
+of the state. A radical that is not written so, as in the first pass, is an atom. -/
 def constants (L : ℕ) : Expr → ConstM Expr
   | .x => return .x
   | .num n => return .num n
@@ -297,6 +381,11 @@ def constants (L : ℕ) : Expr → ConstM Expr
   | .inv a => return .inv (← constants L a)
   | .pow a k => return .pow (← constants L a) k
   | .exp a => do
+    match radicalOf a with
+    | some (q, β) =>
+      modify fun st => { st with rads := (q, β) :: st.rads }
+      radical a q β
+    | none =>
     let c ← constants L a
     if c.hasX then
       modify fun st => { st with raw := ((true, c), a) :: st.raw }
@@ -322,15 +411,12 @@ def constants (L : ℕ) : Expr → ConstM Expr
     | none => return .atom (← intern (.logOf a))
 
 /-- The integrand with its constants as atoms, with the state of the pass: the atoms and the
-generators as parsed. `L` is found by a first pass. -/
+generators as parsed. `L` and the root of the radicals are found by a first pass. -/
 def withAtoms (e : Expr) : Except String (Expr × ConstState) := do
   let (_, st) ← (constants 1 e).run {}
   let L := st.dens.foldl Nat.lcm 1
-  (constants L e).run {}
-
-/-- The number `m` of the atoms, for the constants `ℚ(γ₁, …, γₘ)`; `I` is out of scope. -/
-def atomCount (atoms : Array Atom) : Except String ℕ :=
-  if atoms.any (· == .I) then .error "I, an algebraic constant" else .ok atoms.size
+  let R ← rootOf st.rads
+  (constants L e).run { root := R }
 
 /-- The constant field of the atoms. -/
 def constantField (atoms : Array Atom) : String :=

@@ -29,6 +29,8 @@ open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial toPolynomial to
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Polynomial
 
 section Rho
@@ -128,7 +130,7 @@ end Rho
 
 section Pieces
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
 
 open Hex
 
@@ -204,8 +206,8 @@ end Pieces
 
 section Checks
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-      (m : Monomial (K (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -541,8 +543,8 @@ end LogDerivInt
 section Sound
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -820,7 +822,7 @@ end IntRoots
 
 section IntRootsK
 
-variable {nc : ℕ}
+variable {nc : ℕ} [AlphaFits pα nc]
 
 /-- `intRoots` finds exactly the integer roots of a nonzero `Σᵢ cᵢ zⁱ`. -/
 theorem mem_intRoots {cs : List (K nc)} (hcs : listPoly cs ≠ 0) (t : ℤ) :
@@ -1001,11 +1003,6 @@ variable {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
 open Hex
 
-theorem mult_pos_iff {F : Type} [Field F] {p : F[X]} (hp : p ≠ 0) (t : AlgebraicClosure F) :
-    0 < mult t p ↔ aeval t p = 0 := by
-  unfold mult
-  rw [rootMultiplicity_pos (Polynomial.map_ne_zero hp), IsRoot, eval_map, ← aeval_def]
-
 theorem size_gcd_derivative_lt {p : DensePoly (K (nc + n))} (hp : p ≠ 0) (h1 : 1 < p.size) :
     (gcdMonic p p.derivative).size < p.size := by
   have hp0 := toPolynomial_ne_zero.mpr hp
@@ -1024,6 +1021,13 @@ theorem size_gcd_derivative_lt {p : DensePoly (K (nc + n))} (hp : p ≠ 0) (h1 :
   have h7 := size_eq_natDegree_add_one hp0
   rw [size_eq_natDegree_add_one hg0]
   omega
+
+variable [AlphaFits pα nc]
+
+theorem mult_pos_iff {F : Type} [Field F] {p : F[X]} (hp : p ≠ 0) (t : AlgebraicClosure F) :
+    0 < mult t p ↔ aeval t p = 0 := by
+  unfold mult
+  rw [rootMultiplicity_pos (Polynomial.map_ne_zero hp), IsRoot, eval_map, ← aeval_def]
 
 /-- Two points that agree on the roots of the chain of `p` have the same multiplicity in `p`. -/
 theorem mult_eq_of_multChain [CharZero (Model k n)] :
@@ -1228,8 +1232,8 @@ end Local
 section PieceComplete
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -1510,6 +1514,8 @@ theorem pieces_size (d : DensePoly (K (nc + n))) (logs : List (K (nc + (n + 1)))
     obtain ⟨Q, -, -, hP⟩ := hP
     exact of_decide_eq_true hP
 
+variable [AlphaFits pα nc]
+
 /-- `x = b + Σⱼ λⱼ wⱼ` times `d` from the quotients of its terms. -/
 theorem val_intDot_mul {dd : (Model k n)[X]} :
     ∀ {ws : List (K (nc + (n + 1)))} {Qs : List (DensePoly (K (nc + n)))},
@@ -1620,8 +1626,8 @@ end CompleteHelpers
 section Complete
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 

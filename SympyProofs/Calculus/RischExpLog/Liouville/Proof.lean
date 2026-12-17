@@ -24,6 +24,8 @@ Liouville form. Elementary extensions, `IsElementary`, are defined in `Model/For
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Polynomial
 
 section Steps

@@ -24,6 +24,8 @@ public import SympyProofs.Calculus.RischExpLog.Bound.Proof
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Polynomial
 
 section Abstract
@@ -142,8 +144,8 @@ end Abstract
 
 section Model
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-      (m : Monomial (K (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -179,8 +181,8 @@ end Model
 section Check
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 

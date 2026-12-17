@@ -24,6 +24,8 @@ public import SympyProofs.Calculus.RischExpLog.Tower.Proof
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Polynomial
 
 section Derivatives
@@ -56,19 +58,6 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
 open Hex
 
-/-- The specification of a level, in the model over `k` with the derivation of `v`: its oracles
-meet the specification of the level below. -/
-def Level.Spec (v : Fin n → K (nc + n)) (L : Level nc (nc + n)) : Prop := L.below.Spec k v
-
-/-- The level of the constants meets its specification. -/
-theorem Level.base_spec (w : Fin 0 → K nc) : (Level.base : Level nc nc).Spec k w :=
-  Below.ofSolve_spec k w (constantsAre_height_zero k _) (fun f gs => solveBase_exact k w f gs)
-    (fun h => (Below.base_spec k w).integrate_sound h)
-    (fun h => (Below.base_spec k w).integrate_complete h)
-    (fun h => (Below.base_spec k w).logRelations_sound h)
-    (fun hp h => (Below.base_spec k w).logRelations_unique hp h)
-    (fun hp hls h hu => (Below.base_spec k w).logRelations_complete hp hls h hu)
-
 theorem Level.step_solve (B : Below nc (nc + n))
     (v : Fin n → K (nc + n))
     (m : Monomial (K (nc + n))) (arg : Option (K (nc + n))) :
@@ -89,6 +78,21 @@ theorem Level.step_integrate_sound {B : Below nc (nc + n)}
   cases m with
   | prim w₀ => exact integratePrim_sound h
   | hexp w₀ => exact integrateHexp_sound h
+
+variable [AlphaFits pα nc]
+
+/-- The specification of a level, in the model over `k` with the derivation of `v`: its oracles
+meet the specification of the level below. -/
+def Level.Spec (v : Fin n → K (nc + n)) (L : Level nc (nc + n)) : Prop := L.below.Spec k v
+
+/-- The level of the constants meets its specification. -/
+theorem Level.base_spec (w : Fin 0 → K nc) : (Level.base : Level nc nc).Spec k w :=
+  Below.ofSolve_spec k w (constantsAre_height_zero k _) (fun f gs => solveBase_exact k w f gs)
+    (fun h => (Below.base_spec k w).integrate_sound h)
+    (fun h => (Below.base_spec k w).integrate_complete h)
+    (fun h => (Below.base_spec k w).logRelations_sound h)
+    (fun hp h => (Below.base_spec k w).logRelations_unique hp h)
+    (fun hp hls h hu => (Below.base_spec k w).logRelations_complete hp hls h hu)
 
 /-- **One step.** When the level below meets its specification and the step is admissible, the
 level after the step meets its specification: for `θ` primitive over the constants or a
@@ -180,7 +184,7 @@ theorem Tower.integrate_check :
     rw [Tower.der_exp]
     exact Level.step_integrate_sound h
 
-variable (k : Type) [Field k] [Algebra (K nc) k] [IsAlgClosed k]
+variable (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc] [IsAlgClosed k]
 
 /-- One step of the check, for the monomial `m` of the newest generator over `t`: when the check
 of `t` is exact, so is the check of the step. -/

@@ -20,6 +20,8 @@ derivative `t.der i` (`derivation_eq_modelDer`). -/
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 variable {nc : ℕ}
 
 theorem getD_ofFn {α : Type} {m : ℕ} (f : Fin m → α) (i : Fin m) (d : α) :
@@ -116,6 +118,8 @@ theorem Tower.derSpec_iff {D : ∀ {ng : ℕ}, Tower nc ng → Fin ng → K (nc 
     fun t u i => ?_⟩⟩ <;> simp only [h]
   exacts [Tower.der_spec.x_der, Tower.der_spec.log_der t a, Tower.der_spec.exp_der t u,
     Tower.der_spec.log_below t a i, Tower.der_spec.exp_below t u i]
+
+variable [AlphaFits pα nc]
 
 /-- The derivation of `t.log a` extends the one of `t`. -/
 theorem Tower.der_log_lift {ng : ℕ} (t : Tower nc (ng + 1)) (a y : K (nc + (ng + 1))) :

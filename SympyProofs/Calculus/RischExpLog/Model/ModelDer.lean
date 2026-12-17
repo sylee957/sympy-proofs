@@ -14,6 +14,8 @@ by `extendFrac`; that body is `@[no_expose]`. -/
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 section ModelDer
 
 variable {k : Type} [Field k] {n : ℕ}

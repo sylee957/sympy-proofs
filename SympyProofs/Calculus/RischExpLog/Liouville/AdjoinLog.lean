@@ -15,6 +15,8 @@ integral exactly when it has a Liouville form (`hasElementaryIntegral_iff`). -/
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Differential Polynomial IntermediateField
 
 section FracPoly

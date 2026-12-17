@@ -11,6 +11,8 @@ on the constants. `Tower.derArray` computes each of them once. -/
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 variable {nc : ℕ}
 
 /-- `x`, then logarithms and exponentials over the fields below, over the constants `K nc`. A

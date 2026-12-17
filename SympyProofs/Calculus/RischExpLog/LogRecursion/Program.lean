@@ -21,6 +21,8 @@ rows are eliminated in turn, and the polynomial part is a problem one level down
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex
 
 variable {nc n ng : ℕ}

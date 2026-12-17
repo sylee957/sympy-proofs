@@ -10,6 +10,8 @@ derivation of `F[θ]`. -/
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex
 
 /-- The newest generator `θ` over a field `F`: primitive, with `θ′ = w`, as for `x` and `log a`;

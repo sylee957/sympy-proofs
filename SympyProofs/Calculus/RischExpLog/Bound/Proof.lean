@@ -24,6 +24,8 @@ open HexPolyTheory (leadingCoeff_toPolynomial toPolynomial toPolynomial_C toPoly
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex Polynomial
 
 section Coeff
@@ -357,6 +359,8 @@ theorem K.ofBase_natCast (N : ℕ) :
   | n + 1 => by
     rw [K.ofBase_succ, K.ofBase_natCast N n]
     exact map_natCast K.liftHom N
+
+variable [AlphaFits pα nc]
 
 /-- A natural number of `K (nc + n)` is found by `natOfConst`. -/
 theorem natOfConst_natCast (N : ℕ) : natOfConst (nc := nc) ((N : ℕ) : K (nc + n))

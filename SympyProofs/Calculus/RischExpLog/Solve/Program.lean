@@ -17,13 +17,17 @@ public import HexRowReduce
   numerators, one height down, until the height `nc` of the constants. `constValue` reads a
   constant of `K n` in `C` this way, and `natRootsK` finds the natural roots of a polynomial
   over `K n`.
-* `ratRows` writes the rational relations among constants of `C = ℚ(γ₁, …, γₘ)` as rows over
-  `ℚ`: `constRows` of `K m` down to `K 0`, read in `ℚ`. `natValue` reads a natural number from
-  them, and `natRoots` the natural roots of a polynomial over `C`. -/
+* `ratRows` writes the rational relations among constants of `C` as rows over `ℚ`: `constRows`
+  of `K m` down to `K 0 = ℚ`, or with an algebraic constant down to `K 1 = ℚ(α)`, each row read
+  in its `e` coordinates.
+  `natValue` reads a natural number from them, and `natRoots` the natural roots of a polynomial
+  over `C`. -/
 
 @[expose] public section
 
 namespace SympyProofs.Calculus.RischExpLog
+
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
 
 open Hex
 
@@ -108,11 +112,16 @@ def constValue (c : K n) : Option (K nc) :=
   | some x => some (-(x.getD 1 0))
   | none => none
 
-/-- The rational relations among the constants `cs` of `C = ℚ(γ₁, …, γₘ)`: rows over `ℚ` whose
-solutions are exactly the `q` with `Σⱼ qⱼ cⱼ = 0`, one for each monomial in the `γ`s, from
-`constRows` of `K m` down to `K 0`, read in `ℚ`. -/
+/-- The rational relations among the constants `cs` of `C = ℚ(γ₁, …, γₘ)`, or `ℚ(α)(γ₂, …, γₘ)`
+with an algebraic constant: rows over `ℚ` whose solutions are exactly the `q` with
+`Σⱼ qⱼ cⱼ = 0`. They are `constRows` of `K m` down to `K 0 = ℚ`, read in `ℚ`, one for each
+monomial in the `γ`s; with `α`, down to `K 1 = ℚ(α)` instead, one for each monomial and each power
+`αᵏ` below `e`, read in the coordinates. -/
 def ratRows {m : ℕ} (cs : List (K m)) : List (List ℚ) :=
-  (constRows (nc := 0) m cs).map (·.map K.toRat)
+  if alphaDeg pα = 0 then (constRows (nc := 0) m cs).map (·.map K.toRat)
+  else (constRows (nc := 1) m cs).flatMap fun row =>
+    let cr := row.map K.coords
+    (List.range (alphaDeg pα)).map fun k => cr.map (·.getD k 0)
 
 /-- The natural number equal to the constant `y`, if there is one. When `y = m` the rows of
 `[y, 1]` hold at `(1, −m)`, so a row `r` with `r₁ ≠ 0` gives `m = r₀ / r₁`, which is checked. -/

@@ -20,6 +20,8 @@ A natural number that is a constant of `K n` is read in `C` by `constValue` and 
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex
 
 variable {nc n : ℕ}

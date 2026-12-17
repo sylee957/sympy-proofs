@@ -3,13 +3,35 @@ module
 public import Mathlib.Data.Rat.Defs
 public import SympyProofs.Calculus.RischExpLog.Field.Proof
 
-/-! The arithmetic over `ℚ` behind the rational relations of the constants: the value of a row at a
-vector, and the natural roots of a polynomial over `ℚ`. `ratRows`, the rows of the constants, and
-`natValue` and `natRoots`, which read natural numbers from them, are in `Solve/`. -/
+/-! The arithmetic over `ℚ` behind the rational relations of the constants: the coordinates of a
+constant of `K 1 = ℚ(α)` in the basis `1, α, …, α^{e−1}`, the value of a row at a vector, and the
+natural roots of a polynomial over `ℚ`. `ratRows`, the rows of the constants, and `natValue` and
+`natRoots`, which read natural numbers from them, are in `Solve/`. -/
 
 @[expose] public section
 
 namespace SympyProofs.Calculus.RischExpLog
+
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
+open Hex
+
+/-- A polynomial in `α` alone as a polynomial over `ℚ`. -/
+def ratPoly (p : Poly 1) : DensePoly ℚ :=
+  DensePoly.ofCoeffs ((Poly.toUni p).toArray.map fun c => ((Poly.const c : ℤ) : ℚ))
+
+/-- `pα` over `ℚ`. -/
+def alphaRat (pα : DensePoly ℤ) : DensePoly ℚ :=
+  DensePoly.ofCoeffs (pα.toArray.map fun c : ℤ => (c : ℚ))
+
+/-- The polynomial `R` over `ℚ` of degree below `e` with `R(α) = a`: `num · u / c` reduced modulo
+`pα`, where `u · den + v · pα = c` comes from the extended gcd over `ℚ`, whose gcd `c` is a
+nonzero constant when `den(α) ≠ 0`, since `pα` is irreducible. `0` when `den(α) = 0`. -/
+def Frac.coordPoly (pα : DensePoly ℤ) (a : Frac 1) : DensePoly ℚ :=
+  if isZeroAlpha pα a.den then 0 else
+  let r := DensePoly.xgcd (ratPoly a.den) (alphaRat pα)
+  DensePoly.scale (r.gcd.coeff 0)⁻¹
+    (DensePoly.pseudoDivMod (ratPoly a.num * r.left) (alphaRat pα)).2
 
 /-- The value `Σⱼ rⱼ qⱼ` of the row `r` at the vector `q`. -/
 def rowValue (r q : List ℚ) : ℚ := (List.zipWith (· * ·) r q).sum

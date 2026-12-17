@@ -16,9 +16,11 @@ open HexPolyTheory (toPolynomial toPolynomial_add toPolynomial_derivative toPoly
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex Polynomial
 
-variable {nc n : ℕ}
+variable {nc n : ℕ} [AlphaFits pα nc]
 
 namespace K
 

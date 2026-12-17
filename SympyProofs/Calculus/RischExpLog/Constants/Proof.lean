@@ -10,19 +10,28 @@ public import Mathlib.Tactic.Ring
 public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Polynomial.Roots
 public import Mathlib.Data.Rat.Floor
+public import Mathlib.FieldTheory.Minpoly.Field
+public import Mathlib.RingTheory.Polynomial.GaussLemma
+public import SympyProofs.Calculus.RischExpLog.Bridge.Extra
 
-/-! The arithmetic over `ℚ` behind the rational relations of the constants, and the rational value
-of a constant of `K 0`. A common denominator turns a rational vector into an integer one. A
-natural root `m ≥ 1` of a nonzero `p` over `ℚ` has `m |lc p| ≤ Σ_{i < deg p} |pᵢ|`, and no root
-reaches a `B > 0` at which the leading term dominates, `Σ_{i < d} |pᵢ| Bⁱ < |lc p| Bᵈ`. The laws
-of `ratRows`, and of `natValue` and `natRoots` that read them, are in `Solve/`. -/
+/-! The arithmetic over `ℚ` behind the rational relations of the constants. `K 0` is `ℚ`
+(`K.toRat`). With an algebraic constant, a constant of `K 1 = ℚ(α)` has coordinates in the basis
+`1, α, …, α^{e−1}`: they are unique, since `pα` is the minimal polynomial of `α` by Gauss's lemma,
+so the `e` rows of the coordinates of a row of constants vanish at a rational vector exactly when
+the row does. A common denominator turns a rational vector into an integer one. A natural root
+`m ≥ 1` of a nonzero `p` over `ℚ` has `m |lc p| ≤ Σ_{i < deg p} |pᵢ|`, and no root reaches a
+`B > 0` at which the leading term dominates, `Σ_{i < d} |pᵢ| Bⁱ < |lc p| Bᵈ`. The laws of
+`ratRows`, and of `natValue` and `natRoots` that read them, are in `Solve/`. -/
 
 @[expose] public section
 
 open HexPolyTheory (coeff_toPolynomial eval_toPolynomial leadingCoeff_toPolynomial
-  natDegree_toPolynomial toPolynomial toPolynomial_zero)
+  natDegree_toPolynomial toPolynomial toPolynomial_add toPolynomial_mul toPolynomial_scale
+  toPolynomial_zero)
 
 namespace SympyProofs.Calculus.RischExpLog
+
+variable {pα : Hex.DensePoly ℤ}
 
 theorem rowValue_map_mul (r q : List ℚ) (d : ℚ) :
     rowValue r (q.map (· * d)) = rowValue r q * d := by
@@ -58,6 +67,14 @@ theorem exists_intVector (q : List ℚ) : ∃ (D : ℕ) (z : List ℤ), D ≠ 0 
       · funext x
         simp [mul_assoc]
 
+/-- `pα` is irreducible over `ℚ`, by Gauss's lemma. -/
+theorem irreducible_alphaRat [AlphaRoot pα] :
+    Irreducible ((HexPolyTheory.toPolynomial pα).map (Int.castRingHom ℚ)) :=
+  (Polynomial.IsPrimitive.Int.irreducible_iff_irreducible_map_cast
+    (AlphaRoot.monic (p := pα)).isPrimitive).mp AlphaRoot.irreducible
+
+variable [Alpha pα]
+
 section Rat
 
 open Hex
@@ -76,39 +93,312 @@ theorem constantCoeff_rat_injective :
   rw [MvPolynomial.eq_C_of_isEmpty p, MvPolynomial.eq_C_of_isEmpty q]
   exact congrArg MvPolynomial.C (Int.cast_injective h)
 
-/-- The model of `K ℤ 0` in `ℚ`. -/
-noncomputable def modelToRat : Model ℤ 0 →+* ℚ :=
-  IsFractionRing.lift constantCoeff_rat_injective
+/-- `RepRing p 0`, the polynomials in no variables, in `ℚ`. -/
+noncomputable def repRat : RepRing pα 0 →+* ℚ :=
+  Ideal.Quotient.lift _ ((Int.castRingHom ℚ).comp MvPolynomial.constantCoeff) fun P hP => by
+    rw [RingHom.mem_ker, ← map_zero (repEval pα 0), repEval_zero_injective.eq_iff] at hP
+    rw [hP, map_zero]
+
+theorem repRat_mk (P : MvPolynomial (Fin 0) ℤ) :
+    repRat (pα := pα) (RepRing.mk pα 0 P) = ((MvPolynomial.constantCoeff P : ℤ) : ℚ) :=
+  Ideal.Quotient.lift_mk _ _ _
+
+theorem repRat_injective : Function.Injective (repRat (pα := pα)) := by
+  refine (injective_iff_map_eq_zero _).mpr fun z hz => ?_
+  obtain ⟨P, rfl⟩ := RepRing.mk_surjective z
+  rw [repRat_mk] at hz
+  have hP : P = 0 := constantCoeff_rat_injective (hz.trans (map_zero _).symm)
+  rw [hP, map_zero]
+
+/-- The model of `K 0` in `ℚ`. -/
+noncomputable def modelToRat : KModel pα 0 →+* ℚ :=
+  IsFractionRing.lift repRat_injective
 
 theorem modelToRat_toModel (p : Poly 0) :
-    modelToRat p.toModel = ((Poly.const p : ℤ) : ℚ) := by
-  rw [modelToRat, Poly.toModel, IsFractionRing.lift_algebraMap, RingHom.comp_apply,
-    constantCoeff_toMvPolynomial, eq_intCast]
+    modelToRat (p.toModel (pα := pα)) = ((Poly.const p : ℤ) : ℚ) := by
+  rw [modelToRat, Poly.toModel, IsFractionRing.lift_algebraMap, Poly.val, repRat_mk,
+    constantCoeff_toMvPolynomial]
 
 /-- The rational value of a constant over `ℤ`, from any fraction that stands for it. -/
-def K.toRat : K 0 → ℚ :=
+def K.toRat : K (pα := pα) 0 → ℚ :=
   Quotient.lift (fun a : Frac 0 => ((Poly.const a.num : ℤ) : ℚ) / ((Poly.const a.den : ℤ) : ℚ))
     fun a b h => by
       have key : ∀ c : Frac 0, ((Poly.const c.num : ℤ) : ℚ) / ((Poly.const c.den : ℤ) : ℚ) =
-          modelToRat c.toModel := fun c => by
+          modelToRat (c.toModel (pα := pα)) := fun c => by
         rw [Frac.toModel, map_div₀, modelToRat_toModel, modelToRat_toModel]
       rw [key, key, (Frac.sameValue_iff a b).mp h]
 
-theorem K.toRat_eq (x : K 0) : K.toRat x = modelToRat (K.toModelHom x) := by
+theorem K.toRat_eq (x : K (pα := pα) 0) : K.toRat x = modelToRat (K.toModelHom x) := by
   induction x using K.ind with
   | h a =>
     change ((Poly.const a.num : ℤ) : ℚ) / ((Poly.const a.den : ℤ) : ℚ) = modelToRat a.toModel
     rw [Frac.toModel, map_div₀, modelToRat_toModel, modelToRat_toModel]
 
 /-- The rational value as a ring homomorphism. -/
-noncomputable def K.toRatHom : K 0 →+* ℚ := modelToRat.comp K.toModelHom
+noncomputable def K.toRatHom : K (pα := pα) 0 →+* ℚ := modelToRat.comp K.toModelHom
 
-theorem K.toRat_eq_hom (x : K 0) : K.toRat x = K.toRatHom x := K.toRat_eq x
+theorem K.toRat_eq_hom (x : K (pα := pα) 0) : K.toRat x = K.toRatHom x := K.toRat_eq x
 
-theorem K.toRatHom_injective : Function.Injective K.toRatHom :=
+theorem K.toRatHom_injective : Function.Injective (K.toRatHom (pα := pα)) :=
   modelToRat.injective.comp K.toModel_injective
 
+theorem K.ratCast_toRat (c : K (pα := pα) 0) : ((K.toRat c : ℚ) : K 0) = c :=
+  K.toRatHom_injective (by rw [map_ratCast, K.toRat_eq_hom, Rat.cast_id])
+
+/-- `K 0` is `ℚ`. -/
+noncomputable def K.ratEquiv : ℚ ≃+* K (pα := pα) 0 :=
+  RingEquiv.ofBijective (Rat.castHom (K 0))
+    ⟨(Rat.castHom (K 0)).injective, fun c => ⟨K.toRat c, K.ratCast_toRat c⟩⟩
+
 end Rat
+
+section Coords
+
+open Hex Polynomial
+
+/-- The value of a polynomial in no variables, in `ℚ`. -/
+noncomputable def constRat : Poly 0 →+* ℚ :=
+  (Int.castRingHom ℚ).comp
+    ((MvPolynomial.constantCoeff : MvPolynomial (Fin 0) ℤ →+* ℤ).comp
+      (HexMvPolyTheory.equiv (cmp := lexArray)).toRingHom)
+
+theorem constRat_apply (c : Poly 0) : constRat c = ((Poly.const c : ℤ) : ℚ) := by
+  simp [constRat, constantCoeff_toMvPolynomial]
+
+theorem toPolynomial_ratPoly (p : Poly 1) :
+    toPolynomial (ratPoly p) = (toPolynomial (Poly.toUni p)).map constRat := by
+  have h : (fun c : Poly 0 => ((Poly.const c : ℤ) : ℚ)) = ⇑constRat :=
+    funext fun c => (constRat_apply c).symm
+  rw [ratPoly, h, Bridge.toPolynomial_ofCoeffs_map]
+
+theorem toPolynomial_alphaRat (pα : DensePoly ℤ) :
+    toPolynomial (alphaRat pα) = (toPolynomial pα).map (Int.castRingHom ℚ) := by
+  rw [alphaRat, ← Bridge.toPolynomial_ofCoeffs_map]
+  rfl
+
+/-- A polynomial in `α` alone, at `α`. -/
+theorem K.aeval_ratPoly (p : Poly 1) :
+    aeval (K.alpha : K (pα := pα) 1) (toPolynomial (ratPoly p)) = K.ofPoly p := by
+  have hR : ((aeval (K.alpha : K (pα := pα) 1)).toRingHom.comp
+      (mapRingHom ((Int.castRingHom ℚ).comp MvPolynomial.constantCoeff))).comp
+        (MvPolynomial.finSuccEquiv ℤ 0).toRingHom = K.polyEmbed := by
+    refine MvPolynomial.ringHom_ext (fun c => ?_) fun i => ?_
+    · simp
+    · obtain rfl : i = 0 := Fin.fin_one_eq_zero i
+      simp [MvPolynomial.finSuccEquiv_X_zero, K.alpha]
+  have h := RingHom.congr_fun hR (HexMvPolyTheory.toMvPolynomial p)
+  have h2 := RingHom.congr_fun (K.polyEmbed_comp (pα := pα) (n := 1)) p
+  simp only [RingHom.comp_apply, RingEquiv.toRingHom_eq_coe, RingEquiv.coe_toRingHom,
+    HexMvPolyTheory.equiv_apply, K.ofPolyHom_apply] at h h2
+  have hP : (toPolynomial (Poly.toUni p)).map constRat =
+      (MvPolynomial.finSuccEquiv ℤ 0 (HexMvPolyTheory.toMvPolynomial p)).map
+        ((Int.castRingHom ℚ).comp MvPolynomial.constantCoeff) := by
+    rw [← HexMvPolyTheory.recursiveMap_toUnivariate (cmp' := lexArray), Bridge.recursiveMap_eq,
+      Polynomial.map_map]
+    rfl
+  rw [← h2, ← h, toPolynomial_ratPoly, hP]
+  rfl
+
+variable [AlphaRoot pα]
+
+/-- `α` is a root of `pα`. -/
+theorem K.aeval_alpha_self : aeval (K.alpha : K (pα := pα) 1) (toPolynomial pα) = 0 := by
+  have hC : algebraMap ℤ (K (pα := pα) 1) = K.polyEmbed.comp MvPolynomial.C := RingHom.ext_int _ _
+  have hR : (repEval pα 1).comp MvPolynomial.C = MvPolynomial.C.comp ZAlpha.ofInt :=
+    RingHom.ext_int _ _
+  have hX : repEval pα 1 (MvPolynomial.X (Fin.last 0)) = MvPolynomial.C ZAlpha.root := by
+    simp [repEval_X, isAlphaVar, ZAlpha.alphaDeg_pos]
+  rw [aeval_def, hC, K.alpha, ← K.polyEmbed_X, ← hom_eval₂, K.polyEmbed_eq_zero, hom_eval₂, hR,
+    hX, ← hom_eval₂, ZAlpha.eval₂_root_self, map_zero]
+
+theorem K.aeval_alpha_alphaRat :
+    aeval (K.alpha : K (pα := pα) 1) (toPolynomial (alphaRat pα)) = 0 := by
+  rw [toPolynomial_alphaRat, ← algebraMap_int_eq, aeval_map_algebraMap, K.aeval_alpha_self]
+
+/-- `pα` over `ℚ` is the minimal polynomial of `α`. -/
+theorem K.minpoly_alpha :
+    (toPolynomial pα).map (Int.castRingHom ℚ) = minpoly ℚ (K.alpha : K (pα := pα) 1) :=
+  minpoly.eq_of_irreducible_of_monic irreducible_alphaRat
+    (by rw [← toPolynomial_alphaRat]; exact K.aeval_alpha_alphaRat)
+    ((AlphaRoot.monic (p := pα)).map _)
+
+/-- **The powers of `α` below `e` are independent over `ℚ`.** -/
+theorem K.eq_zero_of_aeval_alpha {R : ℚ[X]} (hR : R.natDegree < alphaDeg pα)
+    (h : aeval (K.alpha : K (pα := pα) 1) R = 0) : R = 0 := by
+  by_contra hne
+  have hd := minpoly.dvd ℚ (K.alpha : K (pα := pα) 1) h
+  rw [← K.minpoly_alpha] at hd
+  have hle := Polynomial.natDegree_le_of_dvd hd hne
+  rw [(AlphaRoot.monic (p := pα)).natDegree_map, ZAlpha.natDegree_eq] at hle
+  omega
+
+/-- **The coordinates are those of the value.** `coordPoly` has degree below `e`, and its value at
+`α` is the fraction. -/
+theorem Frac.coordPoly_spec (a : Frac 1) :
+    aeval (K.alpha : K (pα := pα) 1) (toPolynomial (Frac.coordPoly pα a)) = K.mk a ∧
+      (toPolynomial (Frac.coordPoly pα a)).natDegree < alphaDeg pα := by
+  have he := ZAlpha.alphaDeg_pos (pα := pα)
+  unfold Frac.coordPoly
+  split
+  · rename_i h
+    rw [K.isZeroAlpha_iff_ofPoly] at h
+    refine ⟨?_, by rw [toPolynomial_zero, natDegree_zero]; exact he⟩
+    rw [toPolynomial_zero, map_zero, K.mk_eq_div, h, div_zero]
+  rename_i h
+  rw [Bool.not_eq_true, ← Bool.not_eq_true, K.isZeroAlpha_iff_ofPoly] at h
+  have hDα : aeval (K.alpha : K (pα := pα) 1) (toPolynomial (ratPoly a.den)) ≠ 0 := by
+    rw [K.aeval_ratPoly]; exact h
+  have hPα := K.aeval_alpha_alphaRat (pα := pα)
+  have hmonic : (toPolynomial (alphaRat pα)).Monic := by
+    rw [toPolynomial_alphaRat]; exact (AlphaRoot.monic (p := pα)).map _
+  have hPne : alphaRat pα ≠ 0 := fun h0 => hmonic.ne_zero (by rw [h0, toPolynomial_zero])
+  generalize hr : DensePoly.xgcd (ratPoly a.den) (alphaRat pα) = r
+  have hB : toPolynomial r.left * toPolynomial (ratPoly a.den) +
+      toPolynomial r.right * toPolynomial (alphaRat pα) = toPolynomial r.gcd := by
+    rw [← toPolynomial_mul, ← toPolynomial_mul, ← toPolynomial_add, ← hr,
+      DensePoly.xgcd_bezout_field]
+  have hdvd := DensePoly.gcd_dvd_inputs_field (ratPoly a.den) (alphaRat pα)
+  rw [← DensePoly.xgcd_gcd_eq_gcd, hr] at hdvd
+  obtain ⟨⟨u, hu⟩, ⟨w, hw⟩⟩ := hdvd
+  have hG : IsUnit (toPolynomial r.gcd) := by
+    have hPw := congrArg toPolynomial hw
+    rw [toPolynomial_mul] at hPw
+    have hirr : Irreducible (toPolynomial (alphaRat pα)) := by
+      rw [toPolynomial_alphaRat]; exact irreducible_alphaRat
+    rcases hirr.isUnit_or_isUnit hPw with hg | ⟨v, hv⟩
+    · exact hg
+    · exfalso
+      apply hDα
+      have hDu := congrArg toPolynomial hu
+      rw [toPolynomial_mul] at hDu
+      have hGP : toPolynomial r.gcd = toPolynomial (alphaRat pα) * ↑v⁻¹ := by
+        rw [hPw, ← hv, mul_assoc, Units.mul_inv, mul_one]
+      rw [hDu, hGP, map_mul, map_mul, hPα, zero_mul, zero_mul]
+  obtain ⟨c, hc, hcG⟩ := Polynomial.isUnit_iff.mp hG
+  have hc0 : r.gcd.coeff 0 = c := by rw [← coeff_toPolynomial, ← hcG, coeff_C_zero]
+  have hlc : (alphaRat pα).leadingCoeff = 1 := by
+    rw [← leadingCoeff_toPolynomial]; exact hmonic
+  have hRem : ∀ f : DensePoly ℚ, aeval (K.alpha : K (pα := pα) 1)
+      (toPolynomial (DensePoly.pseudoDivMod f (alphaRat pα)).2) =
+        aeval (K.alpha : K (pα := pα) 1) (toPolynomial f) := fun f => by
+    by_cases hlt : f.size < (alphaRat pα).size
+    · rw [DensePoly.pseudoDivMod_of_size_lt _ _ hlt]
+    · have hrec := congrArg (fun g => aeval (K.alpha : K (pα := pα) 1) (toPolynomial g))
+        (DensePoly.pseudoDivMod_reconstruct f (alphaRat pα) hPne (by omega))
+      simp only [toPolynomial_scale, toPolynomial_add, toPolynomial_mul, map_add, map_mul, hlc,
+        one_pow, map_one, one_mul, hPα, mul_zero, zero_add] at hrec
+      exact hrec.symm
+  refine ⟨?_, ?_⟩
+  · have hB' := congrArg (aeval (K.alpha : K (pα := pα) 1)) hB
+    rw [map_add, map_mul, map_mul, hPα, mul_zero, add_zero, ← hcG, aeval_C, K.aeval_ratPoly] at hB'
+    have hcK : algebraMap ℚ (K (pα := pα) 1) c ≠ 0 :=
+      (map_ne_zero (algebraMap ℚ (K (pα := pα) 1))).mpr hc.ne_zero
+    have hL : aeval (K.alpha : K (pα := pα) 1) (toPolynomial r.left) ≠ 0 := fun h0 =>
+      hcK (by rw [← hB', h0, zero_mul])
+    rw [toPolynomial_scale, map_mul, hRem, toPolynomial_mul, map_mul, K.aeval_ratPoly, hc0, aeval_C,
+      K.mk_eq_div, map_inv₀, ← hB']
+    field_simp
+  · have hsize := DensePoly.pseudoDivMod_remainder_lt (ratPoly a.num * r.left) _ hPne
+    have hPdeg : (alphaRat pα).size - 1 = alphaDeg pα := by
+      rw [← DensePoly.natDegree_eq_size_sub_one, ← natDegree_toPolynomial, toPolynomial_alphaRat,
+        (AlphaRoot.monic (p := pα)).natDegree_map, ZAlpha.natDegree_eq]
+    rw [toPolynomial_scale]
+    refine lt_of_le_of_lt (natDegree_C_mul_le _ _) ?_
+    rw [natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one]
+    omega
+
+theorem Frac.coordPoly_eq {a b : Frac 1} (h : K.mk (pα := pα) a = K.mk b) :
+    Frac.coordPoly pα a = Frac.coordPoly pα b := by
+  obtain ⟨ha, hda⟩ := Frac.coordPoly_spec (pα := pα) a
+  obtain ⟨hb, hdb⟩ := Frac.coordPoly_spec (pα := pα) b
+  apply Bridge.toPolynomial_injective
+  refine sub_eq_zero.mp (K.eq_zero_of_aeval_alpha ?_ (by rw [map_sub, ha, hb, h, sub_self]))
+  exact lt_of_le_of_lt (natDegree_sub_le _ _) (max_lt hda hdb)
+
+end Coords
+
+/-- The coordinates of a constant in the basis `1, α, …, α^{e−1}`. -/
+def K.coordsOf [AlphaRoot pα] : K (pα := pα) 1 → List ℚ :=
+  Quotient.lift (fun a : Frac 1 => (List.range (alphaDeg pα)).map (Frac.coordPoly pα a).coeff)
+    fun _ _ hab => by rw [Frac.coordPoly_eq (pα := pα) (Quotient.sound hab)]
+
+/-- The coordinates of a constant in the basis `1, α, …, α^{e−1}`; `[]` without an algebraic
+constant. -/
+def K.coords (x : K (pα := pα) 1) : List ℚ :=
+  if h : 0 < alphaDeg pα then
+    haveI := Alpha.root h
+    K.coordsOf x
+  else []
+
+section Coords
+
+open Hex Polynomial
+
+variable [AlphaRoot pα]
+
+/-- The polynomial over `ℚ` of the coordinates. -/
+noncomputable def K.coordPoly : K (pα := pα) 1 → ℚ[X] :=
+  Quotient.lift (fun a : Frac 1 => toPolynomial (Frac.coordPoly pα a))
+    fun _ _ h => by rw [Frac.coordPoly_eq (pα := pα) (Quotient.sound h)]
+
+theorem K.coordPoly_spec (x : K (pα := pα) 1) :
+    aeval K.alpha (K.coordPoly x) = x ∧ (K.coordPoly x).natDegree < alphaDeg pα := by
+  induction x using K.ind with
+  | h a => exact Frac.coordPoly_spec a
+
+theorem K.coords_getD (x : K (pα := pα) 1) {k : ℕ} (hk : k < alphaDeg pα) :
+    (K.coords x).getD k 0 = (K.coordPoly x).coeff k := by
+  induction x using K.ind with
+  | h a =>
+    rw [K.coords, dite_eq_left (ZAlpha.alphaDeg_pos (pα := pα))]
+    change ((List.range (alphaDeg pα)).map (Frac.coordPoly pα a).coeff).getD k 0 =
+      (toPolynomial (Frac.coordPoly pα a)).coeff k
+    rw [coeff_toPolynomial, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk]
+    rfl
+
+/-- A row of constants at a rational vector, through the coordinates. -/
+theorem K.coords_rows (row : List (K (pα := pα) 1)) (q : List ℚ) :
+    ∃ T : ℚ[X], T.natDegree < alphaDeg pα ∧
+      aeval K.alpha T = (List.zipWith (· * ·) row (q.map fun a : ℚ => (a : K 1))).sum ∧
+      ∀ k < alphaDeg pα, rowValue (row.map fun c => (K.coords c).getD k 0) q = T.coeff k := by
+  have he := ZAlpha.alphaDeg_pos (pα := pα)
+  induction row generalizing q with
+  | nil => exact ⟨0, by simpa using he, by simp, fun k _ => by simp [rowValue]⟩
+  | cons c row ih =>
+    cases q with
+    | nil => exact ⟨0, by simpa using he, by simp, fun k _ => by simp [rowValue]⟩
+    | cons a q =>
+      obtain ⟨T, hT, hv, hc⟩ := ih q
+      obtain ⟨hcv, hcd⟩ := K.coordPoly_spec c
+      refine ⟨C a * K.coordPoly c + T, ?_, ?_, fun k hk => ?_⟩
+      · exact lt_of_le_of_lt (natDegree_add_le _ _)
+          (max_lt (lt_of_le_of_lt (natDegree_C_mul_le _ _) hcd) hT)
+      · rw [map_add, map_mul, aeval_C, hcv, hv, List.map_cons, List.zipWith_cons_cons,
+          List.sum_cons, eq_ratCast, mul_comm]
+      · have hk' := hc k hk
+        simp only [rowValue, List.map_cons, List.zipWith_cons_cons, List.sum_cons] at hk' ⊢
+        rw [hk', K.coords_getD c hk, coeff_add, coeff_C_mul, mul_comm]
+
+/-- **Rows by coordinates.** The `e` rows of the coordinates of a row of constants vanish at `q`
+exactly when the row does. -/
+theorem K.coords_rows_iff (row : List (K (pα := pα) 1)) (q : List ℚ) :
+    (∀ k < alphaDeg pα, rowValue (row.map fun c => (K.coords c).getD k 0) q = 0) ↔
+      (List.zipWith (· * ·) row (q.map fun a : ℚ => (a : K 1))).sum = 0 := by
+  obtain ⟨T, hT, hv, hc⟩ := K.coords_rows row q
+  rw [← hv]
+  constructor
+  · intro h
+    have hT0 : T = 0 := by
+      ext k
+      by_cases hk : k < alphaDeg pα
+      · rw [← hc k hk, h k hk, coeff_zero]
+      · rw [coeff_zero]
+        exact coeff_eq_zero_of_natDegree_lt (by omega)
+    rw [hT0, map_zero]
+  · intro h k hk
+    rw [hc k hk, K.eq_zero_of_aeval_alpha hT h, coeff_zero]
+
+end Coords
 
 section Roots
 

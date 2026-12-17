@@ -23,6 +23,8 @@ open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial toPolynomial to
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Polynomial
 
 section Residues
@@ -180,8 +182,8 @@ theorem eval_eq_sum_range_of_degree_lt {A : Type} [Field A] {p : A[X]} {m : ℕ}
   · simp [hp]
   · exact eval_eq_sum_range' ((natDegree_lt_iff_degree_lt hp).mpr h) x
 
-variable (k : Type) [Field k] [Algebra (K nc) k] (w : Fin n → K (nc + n))
-    (m : Monomial (K (nc + n)))
+variable (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 /-- A log argument read at a residue: when every coefficient of `G` has degree below `m` in `z`,
 `toZPoly G m` at `z = α` is `evθ α G`, a polynomial in `θ` over the model. -/
@@ -330,8 +332,8 @@ end Steps
 section Complete
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (w : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 

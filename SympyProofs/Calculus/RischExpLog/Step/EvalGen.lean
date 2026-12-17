@@ -23,6 +23,8 @@ open HexPolyTheory (eval₂_toPolynomial ofPolynomial ofPolynomial_C ofPolynomia
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex Polynomial
 
 namespace K
@@ -56,7 +58,7 @@ structure EvalGenSpec (φ : DensePoly (K n) → K (n + 1)) : Prop where
 
 /-- **What `evalGen` is.** `evalGen` meets the specification of evaluation at the newest
 generator. -/
-theorem evalGen_spec : EvalGenSpec (@evalGen n) where
+theorem evalGen_spec : EvalGenSpec (evalGen (n := n)) where
   map_add p q := by simp only [evalGen_eq_eval₂, toPolynomial_add, eval₂_add]
   map_mul p q := by simp only [evalGen_eq_eval₂, toPolynomial_mul, eval₂_mul]
   map_C a := by rw [evalGen_eq_eval₂, toPolynomial_C, eval₂_C, liftHom_apply]
@@ -115,6 +117,8 @@ theorem evalGen_scale (c : K (nc + n)) (p : DensePoly (K (nc + n))) :
 theorem evalGen_monomial (k : ℕ) (c : K (nc + n)) :
     evalGen (DensePoly.monomial k c) = lift c * (gen 0 : K (nc + (n + 1))) ^ k := by
   rw [evalGen_eq_eval₂, toPolynomial_monomial, eval₂_monomial, liftHom_apply]
+
+variable [AlphaFits pα nc]
 
 /-- `evalGen` is injective: under `stepHom` it is the inclusion of `F[θ]` in `F(θ)`. -/
 theorem evalGen_eq_zero {p : DensePoly (K (nc + n))} : evalGen p = 0 ↔ p = 0 := by

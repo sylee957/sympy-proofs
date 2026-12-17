@@ -27,6 +27,8 @@ polynomial in `z` over `F(θ) = K (n + 1)`. -/
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex
 
 variable {n ng : ℕ}

@@ -6,11 +6,13 @@ public import SympyProofs.Calculus.RischExpLog.Field.Proof
 `vᵢ` is the derivative of generator `i`, and the quotient rule on a fraction, with the repeated
 part of the denominator cancelled first. It is one formula at every height. The derivatives `v`
 are those of the first `ng` variables, the generators; the later variables are constants, with
-derivative `0`. -/
+derivative `0`, and so is `α`, wherever it stands. -/
 
 @[expose] public section
 
 namespace SympyProofs.Calculus.RischExpLog
+
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
 
 open Hex
 
@@ -18,12 +20,13 @@ variable {n ng : ℕ}
 
 namespace K
 
-/-- The derivative of variable `i`: `vᵢ` for the first `ng` variables, `0` for the constants
-after them. -/
-def varDer (v : Fin ng → K n) (i : Fin n) : K n := (List.ofFn v).getD i 0
+/-- The derivative of variable `i`: `vᵢ` for the first `ng` variables, `0` for `α` and for the
+constants after them. -/
+def varDer (v : Fin ng → K n) (i : Fin n) : K n :=
+  if isAlphaVar pα i then 0 else (List.ofFn v).getD i 0
 
 /-- `Σᵢ ∂p/∂xᵢ · vᵢ` over the first `ng` variables: the derivation of polynomials that sends `xᵢ`
-to `vᵢ` and the later variables to `0`. -/
+to `vᵢ`, and `α` and the later variables to `0`. -/
 def polyDer (v : Fin ng → K n) (p : Poly n) : K n :=
   ∑ i : Fin n, if i.val < ng then ofPoly (MvPoly.derivative i p) * varDer v i else 0
 

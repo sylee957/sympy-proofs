@@ -3,8 +3,9 @@ module
 public import Mathlib.Data.Rat.Defs
 
 /-! Integrands in SymPy's syntax: the variable `x`, natural numbers, `I`, `pi` and `E`, the
-operations `+ - * /`, `**` with a constant integer exponent, and `exp` and `log` (or `ln`).
-Other names, floating-point numbers and other exponents are rejected with a reason.
+operations `+ - * /`, `**` with a constant rational exponent, and `exp` and `log` (or `ln`).
+A fractional power is the principal power `a ** q = exp(q log a)`, as in SymPy. Other names,
+floating-point numbers and other exponents are rejected with a reason.
 
 The constants pass of `Atoms/` replaces the constants other than rational numbers by atoms, and
 a rule of `Tower/` rewrites a generator that depends on those below. -/
@@ -121,11 +122,19 @@ def tokenize : ℕ → List Char → Array Token → Except String (Array Token)
     else if "+-*/()".contains c then tokenize fuel cs (acc.push (.op c.toString))
     else .error s!"the character '{c}'"
 
-/-- The power `b ** e`, for a constant integer exponent `e`. -/
+/-- The rational number `q` as an expression. -/
+def Expr.ofRat (q : ℚ) : Expr :=
+  let n : Expr := .num q.num.natAbs
+  let n := if q.den == 1 then n else .mul n (.inv (.num q.den))
+  if q < 0 then .neg n else n
+
+/-- The power `b ** e`, for a constant rational exponent `e`: an integer power, and otherwise the
+principal power `exp(e log b)`, as in SymPy. -/
 def mkPow (b e : Expr) : Except String Expr :=
   if e.hasX then .error "a symbolic exponent" else
   match e.ratValue with
-  | some q => if q.den == 1 then .ok (.pow b q.num) else .error "a fractional power"
+  | some q =>
+    if q.den == 1 then .ok (.pow b q.num) else .ok (.exp (.mul (Expr.ofRat q) (.log b)))
   | none => .error "a transcendental exponent"
 
 mutual
@@ -219,12 +228,6 @@ def parsePrimary (ts : Array Token) : ℕ → ℕ → Except String (Expr × ℕ
     | _ => .error "an unexpected token"
 
 end
-
-/-- The rational number `q` as an expression. -/
-def Expr.ofRat (q : ℚ) : Expr :=
-  let n : Expr := .num q.num.natAbs
-  let n := if q.den == 1 then n else .mul n (.inv (.num q.den))
-  if q < 0 then .neg n else n
 
 /-- One more than the largest index of a free constant in the expression, `0` for none. -/
 def Expr.nextFree : Expr → ℕ

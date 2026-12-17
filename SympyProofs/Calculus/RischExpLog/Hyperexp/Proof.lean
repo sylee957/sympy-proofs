@@ -20,6 +20,8 @@ open HexPolyTheory (coeff_toPolynomial toPolynomial toPolynomial_monomial)
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex
 
 variable {nc n : ℕ}
@@ -48,6 +50,7 @@ theorem integrateHexp_sound {B : Below nc (nc + n)} {v : Fin n → K (nc + n)} {
 /-- An elementary answer at a hyperexponential step is a Liouville form of the integrand, in the
 model over an algebraically closed `k` whose constants are `k`. -/
 theorem integrateHexp_hasLiouvilleForm (k : Type) [Field k] [IsAlgClosed k] [Algebra (K nc) k]
+    [AlphaFits pα nc]
     {B : Below nc (nc + n)} {v : Fin n → K (nc + n)} {w₀ : K (nc + n)}
         {f : K (nc + (n + 1))}
     {e : Elementary (nc + (n + 1))}
@@ -61,11 +64,14 @@ section Complete
 
 open Polynomial
 
-theorem K.gen_ne_zero {N : ℕ} (i : Fin N) : (K.gen i : K N) ≠ 0 := by
-  rw [K.gen, Ne, K.ofPoly_eq_zero]
-  intro h
-  have h1 := congrArg HexMvPolyTheory.toMvPolynomial h
-  simp [Poly.X] at h1
+/-- A generator other than `α` is not `0`. -/
+theorem K.gen_ne_zero {N : ℕ} (i : Fin N) (hi : isAlphaVar pα i = false) :
+    (K.gen i : K N) ≠ 0 := by
+  rw [K.gen, Ne, K.ofPoly_eq_zero, Poly.val_eq_zero, Poly.X, HexMvPolyTheory.toMvPolynomial_X,
+    repEval_X_of_not i hi]
+  exact MvPolynomial.X_ne_zero i
+
+variable [AlphaFits pα nc]
 
 /-- The derivative of a power of a hyperexponential `θ`: `(θⁱ)′ = i w₀ θⁱ`. -/
 theorem der_hexp_zpow (v : Fin n → K (nc + n)) (w₀ : K (nc + n)) (i : ℤ) :
@@ -74,8 +80,8 @@ theorem der_hexp_zpow (v : Fin n → K (nc + n)) (w₀ : K (nc + n)) (i : ℤ) :
   have hθ : K.der ((Monomial.hexp w₀).tower v) (K.gen 0) = K.lift w₀ * K.gen 0 := by
     rw [K.der_gen_zero, Monomial.tower_zero, Monomial.deriv, K.evalGen_monomial, pow_one]
   rw [← K.derivation_apply, Derivation.leibniz_zpow, K.derivation_apply, hθ, zsmul_eq_mul,
-    smul_eq_mul, zpow_sub_one₀ (K.gen_ne_zero 0)]
-  field_simp [K.gen_ne_zero (N := nc + (n + 1)) 0]
+    smul_eq_mul, zpow_sub_one₀ (K.gen_ne_zero 0 (isAlphaVar_of_lt _ (by simp)))]
+  field_simp [K.gen_ne_zero (N := nc + (n + 1)) 0 (isAlphaVar_of_lt _ (by simp))]
 
 /-- A list sum over `List.range` is the sum over `Finset.range`. -/
 theorem list_sum_range {M : Type} [AddCommMonoid M] (f : ℕ → M) (N : ℕ) :
@@ -101,7 +107,7 @@ theorem laurentTerms_sum (p s : DensePoly (K (nc + n))) (e : ℕ) (hs : s.size �
           ← K.liftHom_apply, map_zero, zero_mul, zero_add]
       · rw [List.filter_cons_of_pos (by simp [ht]), List.map_cons, List.map_cons, List.sum_cons,
           List.sum_cons, ih]
-  have h0 : (K.gen 0 : K (nc + (n + 1))) ≠ 0 := K.gen_ne_zero 0
+  have h0 : (K.gen 0 : K (nc + (n + 1))) ≠ 0 := K.gen_ne_zero 0 (isAlphaVar_of_lt _ (by simp))
   unfold laurentTerms
   rw [hfilter, List.map_append, List.sum_append, List.map_map, List.map_map]
   congr 1

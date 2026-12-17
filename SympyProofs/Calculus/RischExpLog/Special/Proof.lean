@@ -25,6 +25,8 @@ open HexPolyTheory (toPolynomial toPolynomial_monomial)
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Polynomial
 
 section Fraction
@@ -196,6 +198,16 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
 open Hex
 
+theorem poleOrder_le (Q : DensePoly (K (nc + n))) (j : ℕ) : poleOrder Q j ≤ j := by
+  unfold poleOrder
+  split_ifs <;> omega
+
+theorem le_maxPole {parts : List (DensePoly (K (nc + n)) × ℕ × K (nc + (n + 1)))} {p}
+    (hp : p ∈ parts) : poleOrder p.1 p.2.1 ≤ maxPole parts :=
+  le_foldr_max (List.mem_map.mpr ⟨p, hp, rfl⟩)
+
+variable [AlphaFits pα nc]
+
 theorem polyVal_monomial_one (j : ℕ) : polyVal k (DensePoly.monomial j (1 : K (nc + n)))
     = X ^ j := by
   rw [polyVal_monomial, map_one, ← C_mul_X_pow_eq_monomial, C_1, one_mul]
@@ -233,14 +245,6 @@ theorem X_pow_dvd_of_poleOrder (Q : DensePoly (K (nc + n))) (j : ℕ) :
     rw [X_pow_dvd_iff]
     intro d hd
     rw [coeff_polyVal, (ordTheta_spec hQ).2 d hd, map_zero]
-
-theorem poleOrder_le (Q : DensePoly (K (nc + n))) (j : ℕ) : poleOrder Q j ≤ j := by
-  unfold poleOrder
-  split_ifs <;> omega
-
-theorem le_maxPole {parts : List (DensePoly (K (nc + n)) × ℕ × K (nc + (n + 1)))} {p}
-    (hp : p ∈ parts) : poleOrder p.1 p.2.1 ≤ maxPole parts :=
-  le_foldr_max (List.mem_map.mpr ⟨p, hp, rfl⟩)
 
 /-- The Laurent part and the proper fraction of `G`: `G = Q / θᵏ + F`, with `F` a proper
 fraction with a normal denominator. -/
@@ -338,6 +342,32 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (
 
 open Hex
 
+theorem specialExp_ge (B : Below nc (nc + n)) (a bn : DensePoly (K (nc + n))) (kb e : ℕ) :
+    e - kb ≤ specialExp B m a bn kb e := by
+  cases m with
+  | prim w₀ => exact le_rfl
+  | hexp w₀ =>
+    unfold specialExp
+    split_ifs
+    · exact le_max_left _ _
+    · exact le_rfl
+
+theorem specialReduce_rows_eq (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n)))
+    (bExp : ℕ)
+    (Gs : List (K (nc + (n + 1)))) :
+    (specialReduce B m a bNum bExp Gs).rows =
+      constRows (nc := nc) (nc + (n + 1)) ((Gs.map (laurentPart m)).map (·.2.2)) := by
+  simp only [specialReduce]
+  rfl
+
+theorem specialReduce_s_eq (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n))) (bExp : ℕ)
+    (Gs : List (K (nc + (n + 1)))) :
+    (specialReduce B m a bNum bExp Gs).s = specialExp B m a (reduceLaurent bNum bExp).1
+      (reduceLaurent bNum bExp).2 (maxPole (Gs.map (laurentPart m))) := by
+  simp only [specialReduce]
+
+variable [AlphaFits pα nc]
+
 /-- `(θˢ)′ = s (θ′ / θ) θˢ`, for `θ = exp u` or `s = 0`. -/
 theorem tower_der_X_pow (s : ℕ) (hs : s = 0 ∨ ∃ w₀, m = .hexp w₀) :
     modelDer (fun i => K.val k (n := n + 1) (m.tower v i))
@@ -367,16 +397,6 @@ theorem listDot_laurentPart (Gs : List (K (nc + (n + 1)))) (cs : List k) :
   congr 1
   exact List.map_congr_left fun G _ => (laurentPart_spec k m G).1
 
-theorem specialExp_ge (B : Below nc (nc + n)) (a bn : DensePoly (K (nc + n))) (kb e : ℕ) :
-    e - kb ≤ specialExp B m a bn kb e := by
-  cases m with
-  | prim w₀ => exact le_rfl
-  | hexp w₀ =>
-    unfold specialExp
-    split_ifs
-    · exact le_max_left _ _
-    · exact le_rfl
-
 /-- `θ^{s + k_b}` times a Laurent part is the polynomial `Hⱼ`. -/
 theorem val_H {Q : DensePoly (K (nc + n))} {j s kb : ℕ} (hs : poleOrder Q j ≤ s + kb) :
     K.val k (n := n + 1) (K.evalGen (divTheta j (DensePoly.monomial (s + kb) 1 * Q))) =
@@ -399,20 +419,6 @@ theorem val_H {Q : DensePoly (K (nc + n))} {j s kb : ℕ} (hs : poleOrder Q j �
     rw [← map_pow, ← map_mul, h, map_mul, map_pow]
   field_simp
   exact e
-
-theorem specialReduce_rows_eq (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n)))
-    (bExp : ℕ)
-    (Gs : List (K (nc + (n + 1)))) :
-    (specialReduce B m a bNum bExp Gs).rows =
-      constRows (nc := nc) (nc + (n + 1)) ((Gs.map (laurentPart m)).map (·.2.2)) := by
-  simp only [specialReduce]
-  rfl
-
-theorem specialReduce_s_eq (B : Below nc (nc + n)) (a bNum : DensePoly (K (nc + n))) (bExp : ℕ)
-    (Gs : List (K (nc + (n + 1)))) :
-    (specialReduce B m a bNum bExp Gs).s = specialExp B m a (reduceLaurent bNum bExp).1
-      (reduceLaurent bNum bExp).2 (maxPole (Gs.map (laurentPart m))) := by
-  simp only [specialReduce]
 
 /-- For a primitive `θ` there is no special denominator. -/
 theorem specialReduce_s_prim (B : Below nc (nc + n)) {w₀ : K (nc + n)}
@@ -626,7 +632,8 @@ end Iff
 
 section Bound
 
-variable {nc n : ℕ} {k : Type} [Field k] [Algebra (K nc) k] {v : Fin n → K (nc + n)}
+variable {nc n : ℕ} {k : Type} [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  {v : Fin n → K (nc + n)}
 
 open Hex
 

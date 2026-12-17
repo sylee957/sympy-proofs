@@ -27,15 +27,11 @@ open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial toPolynomial to
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex Polynomial
 
 variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-
-/-- `Σ_{P(β) = 0} β S(β)′ / S(β)` in the model of height `n`, for `P` and `S` over
-`K (nc + n)`. -/
-noncomputable def logSumAt (P S : DensePoly (K (nc + n))) : Model k n :=
-  ((polyVal k P).roots.map fun β =>
-    β * modelDer (fun i => K.val k (v i)) ((polyVal k S).eval β) / (polyVal k S).eval β).sum
 
 /-- What the checks of `logDerivAt` give. -/
 theorem logDerivAt_eq_some {P S : DensePoly (K (nc + n))} {x : K (nc + n)}
@@ -63,6 +59,14 @@ theorem logDerivAt_eq_some {P S : DensePoly (K (nc + n))} {x : K (nc + n)}
         exact ⟨hsize, hlc, hc, _, by simpa using hinv, h.symm⟩
 
 section Deriv
+
+variable [AlphaFits pα nc]
+
+/-- `Σ_{P(β) = 0} β S(β)′ / S(β)` in the model of height `n`, for `P` and `S` over
+`K (nc + n)`. -/
+noncomputable def logSumAt (P S : DensePoly (K (nc + n))) : Model k n :=
+  ((polyVal k P).roots.map fun β =>
+    β * modelDer (fun i => K.val k (v i)) ((polyVal k S).eval β) / (polyVal k S).eval β).sum
 
 variable [IsAlgClosed k]
 
@@ -196,6 +200,13 @@ def IsLogDeriv {F : Type} [Field F] (D : Derivation ℤ F F) (x : F) : Prop :=
 theorem isLogDeriv_zero {F : Type} [Field F] (D : Derivation ℤ F F) : IsLogDeriv D (0 : F) :=
   ⟨1, one_ne_zero, by rw [Derivation.map_one_eq_zero, zero_mul]⟩
 
+/-- The empty answer has derivative `0`. -/
+theorem Elementary.deriv_zero (v : Fin n → K (nc + n)) :
+    (⟨0, []⟩ : Elementary (nc + n)).deriv (K.der v) = some 0 := by
+  simp [Elementary.deriv, logsDeriv, K.der_zero]
+
+variable [AlphaFits pα nc]
+
 /-- `b + Σⱼ λⱼ wⱼ` in the model. -/
 noncomputable def LogProblem.value (p : LogProblem nc (nc + n)) (ls : List ℤ) : Model k n :=
   K.val k p.b + listDot (ls.map fun l : ℤ => (l : Model k n)) (p.ws.map (K.val k))
@@ -252,11 +263,6 @@ structure Below.Spec (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (n
 theorem K.der_height_zero (v : Fin 0 → K nc) (x : K nc) : K.der v x = 0 := by
   apply K.val_injective (K nc) (n := 0)
   rw [K.val_der, modelDer_height_zero, map_zero]
-
-/-- The empty answer has derivative `0`. -/
-theorem Elementary.deriv_zero (v : Fin n → K (nc + n)) :
-    (⟨0, []⟩ : Elementary (nc + n)).deriv (K.der v) = some 0 := by
-  simp [Elementary.deriv, logsDeriv, K.der_zero]
 
 /-- At the constants only `0` is a logarithmic derivative. -/
 theorem isLogDeriv_height_zero (w : Fin 0 → Model k 0) (x : Model k 0) :
@@ -438,7 +444,7 @@ theorem logDerivAt_isSome (D : K (nc + n) → K (nc + n)) {P S : DensePoly (K (n
     Bool.or_false, decide_false, Bool.false_eq_true, ↓reduceIte]
   exact ⟨_, rfl⟩
 
-variable [IsAlgClosed k]
+variable [AlphaFits pα nc] [IsAlgClosed k]
 
 /-- The sum over the roots of lifted log terms is the lifted sum. -/
 theorem logSumAt_lift (hk0 : ConstantsAre k (modelDer fun i => K.val k (v i)))
@@ -503,7 +509,7 @@ end Lift
 
 section Assemble
 
-variable (m : Monomial (K (nc + n)))
+variable [AlphaFits pα nc] (m : Monomial (K (nc + n)))
 
 /-- A log term of the logarithmic part passes the check with the computation of `logDeriv`. -/
 theorem logDerivAt_liftZ {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n + 1)))}

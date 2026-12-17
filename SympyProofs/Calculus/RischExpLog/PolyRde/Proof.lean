@@ -29,6 +29,8 @@ open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial natDegree_toPol
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex Polynomial
 
 section Degree
@@ -54,8 +56,8 @@ end Degree
 
 section Model
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-      (m : Monomial (K (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 /-- `q′ + b q` in the model, for `q` a polynomial in `θ` over the model. -/
 noncomputable def modelL (b : DensePoly (K (nc + n))) (q : (Model k n)[X]) : (Model k n)[X] :=
@@ -159,8 +161,8 @@ end Lists
 
 section NoCancel
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-      (m : Monomial (K (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
   {b : DensePoly (K (nc + n))}
 
 theorem natDegree_polyVal (p : DensePoly (K (nc + n))) : (polyVal k p).natDegree = p.size
@@ -427,17 +429,7 @@ end ListLemmas
 
 variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
-theorem polyVal_subScale (h u : DensePoly (K (nc + n))) (c : K nc) :
-    polyVal k (subScale h u c) =
-      polyVal k h - C (algebraMap k (Model k n) (algebraMap (K nc) k c)) * polyVal k u := by
-  have hs : polyVal k (DensePoly.scale (K.ofBase (nc + n) c) u) =
-      C (K.val k (K.ofBase (nc + n) c)) * polyVal k u := by
-    rw [polyVal, toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, polyVal]
-  unfold subScale
-  split
-  · rename_i hc
-    rw [beq_iff_eq.mp hc, map_zero, map_zero, C_0, zero_mul, sub_zero]
-  · rw [polyVal_sub, hs, K.val_ofBase]
+section
 
 variable {k}
 
@@ -459,6 +451,111 @@ theorem listDot_shiftMatchRow {m' off l : ℕ} (hl : l < m') (cs ds dr : List k)
     listDot_append (by simp [unitRow, hcs, hds]), listDot_append (by simp [unitRow, hcs]), hz,
     add_zero, listDot_neg_left, listDot_unitRow hl _ hcs, listDot_unitRow hl _ hdr]
   ring
+
+/-- A row after one elimination step: `τ − τₐ σ` without coordinate `a`, for `σₐ = 1`. -/
+theorem listDot_rowStep (τ σ : List (K nc)) {L a : ℕ} (ha : a < L) (hσa : σ.getD a 0 = 1)
+    (x : List k) (hx : x.length = L) :
+    listDot ((rowStep L a σ τ).map (algebraMap (K nc) k)) (x.eraseIdx a) =
+      listDot (τ.map (algebraMap (K nc) k)) x -
+        algebraMap (K nc) k (τ.getD a 0) * listDot (σ.map (algebraMap (K nc) k)) x := by
+  unfold rowStep
+  split
+  · rename_i hτa
+    have h0 : τ.getD a 0 = 0 := beq_iff_eq.mp hτa
+    have hsplit := listDot_eraseIdx (τ.map (algebraMap (K nc) k)) x a (by omega)
+    rw [getD_map_zero, h0, map_zero, zero_mul, add_zero, List.eraseIdx_map] at hsplit
+    rw [h0, map_zero, zero_mul, sub_zero, hsplit]
+  set ζ := (List.range L).map fun t => τ.getD t 0 - τ.getD a 0 * σ.getD t 0 with hζ
+  have hsum : listDot (ζ.map (algebraMap (K nc) k)) x = listDot
+      (τ.map (algebraMap (K nc) k)) x -
+      algebraMap (K nc) k (τ.getD a 0) * listDot (σ.map (algebraMap (K nc) k)) x := by
+    rw [listDot_eq_sum _ x hx, listDot_eq_sum _ x hx, listDot_eq_sum _ x hx, Finset.mul_sum,
+      ← Finset.sum_sub_distrib]
+    refine Finset.sum_congr rfl fun t _ => ?_
+    rw [getD_map_zero, getD_map_zero, getD_map_zero, hζ, getD_map_range _ t.isLt, map_sub,
+      map_mul]
+    ring
+  have hsplit := listDot_eraseIdx (ζ.map (algebraMap (K nc) k)) x a (by omega)
+  rw [getD_map_zero, hζ, getD_map_range _ ha, hσa, mul_one, sub_self, map_zero, zero_mul,
+    add_zero, List.eraseIdx_map, ← hζ] at hsplit
+  rw [← hsplit, hsum]
+
+/-- A row whose entries are all `0` holds everywhere. -/
+theorem listDot_map_of_not_any {ρ : List (K nc)} (hz : ¬ ρ.any (· != 0) = true) (x : List k) :
+    listDot (ρ.map (algebraMap (K nc) k)) x = 0 := by
+  refine listDot_of_forall_zero (fun y hy => ?_) _
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hy
+  have : ¬ (t != 0) = true := fun h' => hz (List.any_eq_true.mpr ⟨t, ht, h'⟩)
+  simp only [bne_iff_ne, ne_eq, not_not] at this
+  rw [this, map_zero]
+
+/-- A pivot that `findPivot` finds: a row of the list, with a nonzero coefficient at `a`, for
+`m ≤ a < L`. -/
+theorem findPivot_some {m L : ℕ} {rows : List (List (K nc))} {ρ : List (K nc)} {a : ℕ}
+    (h : findPivot m L rows = some (ρ, a)) : ρ ∈ rows ∧ m ≤ a ∧ a < L ∧ ρ.getD a 0 ≠ 0 := by
+  unfold findPivot at h
+  obtain ⟨l₁, ρ', l₂, hrows, hf, -⟩ := List.findSome?_eq_some_iff.mp h
+  obtain ⟨a', hfind, heq⟩ := Option.map_eq_some_iff.mp hf
+  simp only [Prod.mk.injEq] at heq
+  obtain ⟨rfl, rfl⟩ := heq
+  have hp := List.find?_some hfind
+  have hmem := List.mem_of_find?_eq_some hfind
+  simp only [Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne, ne_eq] at hp
+  exact ⟨by rw [hrows]; simp, hp.1, List.mem_range.mp hmem, hp.2⟩
+
+theorem coeff_subScale_eq_zero {h u : DensePoly (K (nc + n))} (c : K nc) {j : ℕ}
+    (hh : h.coeff j = 0) (hu : u.coeff j = 0) : (subScale h u c).coeff j = 0 := by
+  unfold subScale
+  split
+  · exact hh
+  · rw [← coeff_toPolynomial, toPolynomial_sub, toPolynomial_scale,
+      Polynomial.coeff_sub, Polynomial.coeff_C_mul, coeff_toPolynomial,
+      coeff_toPolynomial, hh, hu, mul_zero, sub_zero]
+
+/-- Elimination keeps the basis and the offsets vanishing below `i`. -/
+theorem PolyElim.run_vanish (m i : ℕ) : ∀ (fuel : ℕ) (e : PolyElim nc (nc + n)),
+    (∀ h ∈ e.basis ++ e.offsets, ∀ j < i, h.coeff j = 0) →
+      ∀ h ∈ (e.run m fuel).basis ++ (e.run m fuel).offsets, ∀ j < i, h.coeff j = 0
+  | 0, _, he => he
+  | fuel + 1, e, he => by
+    unfold PolyElim.run
+    split
+    · exact he
+    · rename_i ρ a _
+      refine PolyElim.run_vanish m i fuel _ ?_
+      have hget : ∀ (l : List (DensePoly (K (nc + n)))), (∀ h ∈ l, ∀ j < i, h.coeff j = 0) →
+          ∀ t, ∀ j < i, (l.getD t 0).coeff j = 0 := by
+        intro l hl t j hj
+        rw [List.getD_eq_getElem?_getD]
+        cases hlt : l[t]? with
+        | none => simp
+        | some h => exact hl h (List.mem_of_getElem? hlt) j hj
+      have hb := hget e.basis fun h hm => he h (List.mem_append_left _ hm)
+      have ho := hget e.offsets fun h hm => he h (List.mem_append_right _ hm)
+      intro h hh j hj
+      rcases List.mem_append.mp hh with hh | hh
+      · obtain ⟨l, -, rfl⟩ := List.mem_map.mp (List.mem_of_mem_eraseIdx hh)
+        exact coeff_subScale_eq_zero _ (hb l j hj) (hb (a - m) j hj)
+      · obtain ⟨l, -, rfl⟩ := List.mem_map.mp hh
+        exact coeff_subScale_eq_zero _ (ho l j hj) (hb (a - m) j hj)
+
+end
+
+variable [AlphaFits pα nc]
+
+theorem polyVal_subScale (h u : DensePoly (K (nc + n))) (c : K nc) :
+    polyVal k (subScale h u c) =
+      polyVal k h - C (algebraMap k (Model k n) (algebraMap (K nc) k c)) * polyVal k u := by
+  have hs : polyVal k (DensePoly.scale (K.ofBase (nc + n) c) u) =
+      C (K.val k (K.ofBase (nc + n) c)) * polyVal k u := by
+    rw [polyVal, toPolynomial_scale, Polynomial.map_mul, Polynomial.map_C, polyVal]
+  unfold subScale
+  split
+  · rename_i hc
+    rw [beq_iff_eq.mp hc, map_zero, map_zero, C_0, zero_mul, sub_zero]
+  · rw [polyVal_sub, hs, K.val_ofBase]
+
+variable {k}
 
 variable (k)
 
@@ -524,43 +621,6 @@ def PolyElim.Values (e : PolyElim nc (nc + n)) (cs : List k) (y : (Model k n)[X]
 
 variable {k}
 
-/-- A row after one elimination step: `τ − τₐ σ` without coordinate `a`, for `σₐ = 1`. -/
-theorem listDot_rowStep (τ σ : List (K nc)) {L a : ℕ} (ha : a < L) (hσa : σ.getD a 0 = 1)
-    (x : List k) (hx : x.length = L) :
-    listDot ((rowStep L a σ τ).map (algebraMap (K nc) k)) (x.eraseIdx a) =
-      listDot (τ.map (algebraMap (K nc) k)) x -
-        algebraMap (K nc) k (τ.getD a 0) * listDot (σ.map (algebraMap (K nc) k)) x := by
-  unfold rowStep
-  split
-  · rename_i hτa
-    have h0 : τ.getD a 0 = 0 := beq_iff_eq.mp hτa
-    have hsplit := listDot_eraseIdx (τ.map (algebraMap (K nc) k)) x a (by omega)
-    rw [getD_map_zero, h0, map_zero, zero_mul, add_zero, List.eraseIdx_map] at hsplit
-    rw [h0, map_zero, zero_mul, sub_zero, hsplit]
-  set ζ := (List.range L).map fun t => τ.getD t 0 - τ.getD a 0 * σ.getD t 0 with hζ
-  have hsum : listDot (ζ.map (algebraMap (K nc) k)) x = listDot
-      (τ.map (algebraMap (K nc) k)) x -
-      algebraMap (K nc) k (τ.getD a 0) * listDot (σ.map (algebraMap (K nc) k)) x := by
-    rw [listDot_eq_sum _ x hx, listDot_eq_sum _ x hx, listDot_eq_sum _ x hx, Finset.mul_sum,
-      ← Finset.sum_sub_distrib]
-    refine Finset.sum_congr rfl fun t _ => ?_
-    rw [getD_map_zero, getD_map_zero, getD_map_zero, hζ, getD_map_range _ t.isLt, map_sub,
-      map_mul]
-    ring
-  have hsplit := listDot_eraseIdx (ζ.map (algebraMap (K nc) k)) x a (by omega)
-  rw [getD_map_zero, hζ, getD_map_range _ ha, hσa, mul_one, sub_self, map_zero, zero_mul,
-    add_zero, List.eraseIdx_map, ← hζ] at hsplit
-  rw [← hsplit, hsum]
-
-
-/-- A row whose entries are all `0` holds everywhere. -/
-theorem listDot_map_of_not_any {ρ : List (K nc)} (hz : ¬ ρ.any (· != 0) = true) (x : List k) :
-    listDot (ρ.map (algebraMap (K nc) k)) x = 0 := by
-  refine listDot_of_forall_zero (fun y hy => ?_) _
-  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hy
-  have : ¬ (t != 0) = true := fun h' => hz (List.any_eq_true.mpr ⟨t, ht, h'⟩)
-  simp only [bne_iff_ne, ne_eq, not_not] at this
-  rw [this, map_zero]
 
 /-- The value of an elimination step: `V(e, d) = V(e', d without dₗ) + σ(x) h`, at `x = (c, d)`,
 for `l = a − m`, `σ = ρ / ρₐ` with `σₐ = 1`, and `h` the basis element of `dₗ`. -/
@@ -634,20 +694,6 @@ theorem PolyElim.step_value (m : ℕ) (e : PolyElim nc (nc + n)) (ρ : List (K n
         Nat.add_sub_cancel_left]
   rw [hB, hU, ← h1, h2, h3, h4, map_add, map_add, map_sum, map_sum, map_sum, map_sum]
   ring
-
-/-- A pivot that `findPivot` finds: a row of the list, with a nonzero coefficient at `a`, for
-`m ≤ a < L`. -/
-theorem findPivot_some {m L : ℕ} {rows : List (List (K nc))} {ρ : List (K nc)} {a : ℕ}
-    (h : findPivot m L rows = some (ρ, a)) : ρ ∈ rows ∧ m ≤ a ∧ a < L ∧ ρ.getD a 0 ≠ 0 := by
-  unfold findPivot at h
-  obtain ⟨l₁, ρ', l₂, hrows, hf, -⟩ := List.findSome?_eq_some_iff.mp h
-  obtain ⟨a', hfind, heq⟩ := Option.map_eq_some_iff.mp hf
-  simp only [Prod.mk.injEq] at heq
-  obtain ⟨rfl, rfl⟩ := heq
-  have hp := List.find?_some hfind
-  have hmem := List.mem_of_find?_eq_some hfind
-  simp only [Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne, ne_eq] at hp
-  exact ⟨by rw [hrows]; simp, hp.1, List.mem_range.mp hmem, hp.2⟩
 
 /-- One elimination step keeps the values: a solution loses its coordinate `a`, and a solution of
 the step gets it back as `−Σ_{j ≠ a} σⱼ xⱼ`. -/
@@ -775,48 +821,12 @@ theorem PolySolution.reduce_values (m : ℕ) (s : PolySolution nc (nc + n)) (cs 
   rw [← this]
   simp only [hfilter, sub_eq_iff_eq_add]
 
-theorem coeff_subScale_eq_zero {h u : DensePoly (K (nc + n))} (c : K nc) {j : ℕ}
-    (hh : h.coeff j = 0) (hu : u.coeff j = 0) : (subScale h u c).coeff j = 0 := by
-  unfold subScale
-  split
-  · exact hh
-  · rw [← coeff_toPolynomial, toPolynomial_sub, toPolynomial_scale,
-      Polynomial.coeff_sub, Polynomial.coeff_C_mul, coeff_toPolynomial,
-      coeff_toPolynomial, hh, hu, mul_zero, sub_zero]
-
-/-- Elimination keeps the basis and the offsets vanishing below `i`. -/
-theorem PolyElim.run_vanish (m i : ℕ) : ∀ (fuel : ℕ) (e : PolyElim nc (nc + n)),
-    (∀ h ∈ e.basis ++ e.offsets, ∀ j < i, h.coeff j = 0) →
-      ∀ h ∈ (e.run m fuel).basis ++ (e.run m fuel).offsets, ∀ j < i, h.coeff j = 0
-  | 0, _, he => he
-  | fuel + 1, e, he => by
-    unfold PolyElim.run
-    split
-    · exact he
-    · rename_i ρ a _
-      refine PolyElim.run_vanish m i fuel _ ?_
-      have hget : ∀ (l : List (DensePoly (K (nc + n)))), (∀ h ∈ l, ∀ j < i, h.coeff j = 0) →
-          ∀ t, ∀ j < i, (l.getD t 0).coeff j = 0 := by
-        intro l hl t j hj
-        rw [List.getD_eq_getElem?_getD]
-        cases hlt : l[t]? with
-        | none => simp
-        | some h => exact hl h (List.mem_of_getElem? hlt) j hj
-      have hb := hget e.basis fun h hm => he h (List.mem_append_left _ hm)
-      have ho := hget e.offsets fun h hm => he h (List.mem_append_right _ hm)
-      intro h hh j hj
-      rcases List.mem_append.mp hh with hh | hh
-      · obtain ⟨l, -, rfl⟩ := List.mem_map.mp (List.mem_of_mem_eraseIdx hh)
-        exact coeff_subScale_eq_zero _ (hb l j hj) (hb (a - m) j hj)
-      · obtain ⟨l, -, rfl⟩ := List.mem_map.mp hh
-        exact coeff_subScale_eq_zero _ (ho l j hj) (hb (a - m) j hj)
-
 end Reduce
 
 section Cancel
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-      (m : Monomial (K (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 /-- The invariant of `cancelLoop` after the coefficients from `i` up: the basis vanishes below
 `i`, every row is over the parameters so far, and the equations in degrees `i` and up hold exactly
@@ -1030,7 +1040,8 @@ end Cancel
 
 section Exact
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n))
 
 theorem polyVal_of_size_le_one {b : DensePoly (K (nc + n))} (hb : b.size ≤ 1) :
     polyVal k b = C (K.val k (b.coeff 0)) := by
@@ -1226,8 +1237,25 @@ end Exact
 
 section SpdeParts
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-      (m : Monomial (K (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+
+theorem polyRows_length (ps : List (DensePoly (K (nc + n)))) :
+    ∀ row ∈ polyRows (nc := nc) ps, row.length = ps.length := by
+  intro row hrow
+  obtain ⟨i, -, hrow⟩ := List.mem_flatMap.mp hrow
+  rw [constRows_length n _ row hrow]
+  simp
+
+theorem topRows_length (ps : List (DensePoly (K (nc + n)))) (N : ℕ) :
+    ∀ row ∈ topRows (nc := nc) ps N, row.length = ps.length := by
+  intro row hrow
+  simp only [topRows, List.mem_flatMap] at hrow
+  obtain ⟨i, -, hrow⟩ := hrow
+  rw [constRows_length n _ row hrow]
+  simp
+
+variable [AlphaFits pα nc]
 
 /-- `a q′ + b q` in the model, for `q` a polynomial in `θ` over the model. -/
 noncomputable def modelLA (a b : DensePoly (K (nc + n))) (q : (Model k n)[X]) : (Model k n)[X] :=
@@ -1314,13 +1342,6 @@ theorem polyRows_spec (ps : List (DensePoly (K (nc + n)))) (cs : List k)
         exact map_zero _
       rw [hz, listDot_map_zero]
 
-theorem polyRows_length (ps : List (DensePoly (K (nc + n)))) :
-    ∀ row ∈ polyRows (nc := nc) ps, row.length = ps.length := by
-  intro row hrow
-  obtain ⟨i, -, hrow⟩ := List.mem_flatMap.mp hrow
-  rw [constRows_length n _ row hrow]
-  simp
-
 /-- The coefficients above `N` of `Σⱼ cⱼ pⱼ` vanish exactly when the rows of `topRows` hold. -/
 theorem topRows_spec (ps : List (DensePoly (K (nc + n)))) (N : ℕ) (cs : List k)
     (hcs : cs.length = ps.length) :
@@ -1362,14 +1383,6 @@ theorem topRows_spec (ps : List (DensePoly (K (nc + n)))) (N : ℕ) (cs : List k
         exact map_zero _
       rw [hz, listDot_map_zero]
 
-theorem topRows_length (ps : List (DensePoly (K (nc + n)))) (N : ℕ) :
-    ∀ row ∈ topRows (nc := nc) ps N, row.length = ps.length := by
-  intro row hrow
-  simp only [topRows, List.mem_flatMap] at hrow
-  obtain ⟨i, -, hrow⟩ := hrow
-  rw [constRows_length n _ row hrow]
-  simp
-
 /-- What `mulBasis` describes: the solutions of `s` times `a`. -/
 theorem mulBasis_value (s : PolySolution nc (nc + n)) (a : DensePoly (K (nc + n)))
     (ds : List k) :
@@ -1386,8 +1399,62 @@ end SpdeParts
 
 section Spde
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-      (m : Monomial (K (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+
+theorem bezoutAll_some {b a : DensePoly (K (nc + n))} :
+    ∀ {Hs : List (DensePoly (K (nc + n)))} {ps : List
+        (DensePoly (K (nc + n)) × DensePoly (K (nc + n)))},
+      bezoutAll b a Hs = some ps →
+        ps = Hs.map fun H => (solveBezout b a H).getD (0, 0)
+  | [], ps, h => by
+    simp only [bezoutAll, Option.some.injEq] at h
+    subst h
+    rfl
+  | H :: Hs, ps, h => by
+    unfold bezoutAll at h
+    split at h
+    · rename_i p ps' h1 h2
+      simp only [Option.some.injEq] at h
+      subst h
+      rw [bezoutAll_some h2, List.map_cons, h1]
+      rfl
+    · exact absurd h (by simp)
+
+theorem bezoutAll_isSome {b a : DensePoly (K (nc + n))}
+    (h : ∀ H, ∃ p, solveBezout b a H = some p) :
+    ∀ Hs : List (DensePoly (K (nc + n))), ∃ ps, bezoutAll b a Hs = some ps
+  | [] => ⟨[], rfl⟩
+  | H :: Hs => by
+    obtain ⟨p, hp⟩ := h H
+    obtain ⟨ps, hps⟩ := bezoutAll_isSome h Hs
+    exact ⟨p :: ps, by simp [bezoutAll, hp, hps]⟩
+
+/-- Dividing by `gcdMonic` leaves coprime polynomials. -/
+theorem isCoprime_div_gcd {a b : DensePoly (K (nc + n))} (ha : toPolynomial a ≠ 0) :
+    IsCoprime (toPolynomial (a / gcdMonic a b))
+      (toPolynomial (b / gcdMonic a b)) := by
+  have hg0 := toPolynomial_gcd_ne_zero (q := b) ha
+  obtain ⟨A, hA⟩ := toPolynomial_gcd_dvd_left a b
+  obtain ⟨B, hB⟩ := toPolynomial_gcd_dvd_right a b
+  have hTA : toPolynomial (a / gcdMonic a b) = A := by
+    rw [toPolynomial_div hg0 ⟨A, hA⟩, hA, mul_div_cancel_left₀ _ hg0]
+  have hTB : toPolynomial (b / gcdMonic a b) = B := by
+    rw [toPolynomial_div hg0 ⟨B, hB⟩, hB, mul_div_cancel_left₀ _ hg0]
+  rw [hTA, hTB, ← EuclideanDomain.gcd_isUnit_iff]
+  have he : toPolynomial (gcdMonic a b) * EuclideanDomain.gcd A B ∣
+      toPolynomial (gcdMonic a b) := by
+    refine dvd_trans ?_ (toPolynomial_gcdMonic_associated a b).symm.dvd
+    refine EuclideanDomain.dvd_gcd ?_ ?_
+    · rw [hA]
+      exact mul_dvd_mul_left _ (EuclideanDomain.gcd_dvd_left A B)
+    · rw [hB]
+      exact mul_dvd_mul_left _ (EuclideanDomain.gcd_dvd_right A B)
+  have h1 : toPolynomial (gcdMonic a b) * EuclideanDomain.gcd A B ∣
+      toPolynomial (gcdMonic a b) * 1 := by rwa [mul_one]
+  exact isUnit_of_dvd_one ((mul_dvd_mul_iff_left hg0).mp h1)
+
+variable [AlphaFits pα nc]
 
 theorem degree_listDot_lt (cs : List k) {ps : List (Model k n)[X]} {d : WithBot ℕ} (hd : ⊥ < d)
     (h : ∀ p ∈ ps, p.degree < d) :
@@ -1484,58 +1551,6 @@ theorem exactA_gcd {a b g a' b' : DensePoly (K (nc + n))} (Gs : List (DensePoly 
     have h' := (hX q cs hcsH hq).mpr
       ⟨ds, hds, hqd, fun row hrow => hrows row (List.mem_append_right _ hrow)⟩
     rw [hL, hRHS, h', hR0, add_zero]
-
-theorem bezoutAll_some {b a : DensePoly (K (nc + n))} :
-    ∀ {Hs : List (DensePoly (K (nc + n)))} {ps : List
-        (DensePoly (K (nc + n)) × DensePoly (K (nc + n)))},
-      bezoutAll b a Hs = some ps →
-        ps = Hs.map fun H => (solveBezout b a H).getD (0, 0)
-  | [], ps, h => by
-    simp only [bezoutAll, Option.some.injEq] at h
-    subst h
-    rfl
-  | H :: Hs, ps, h => by
-    unfold bezoutAll at h
-    split at h
-    · rename_i p ps' h1 h2
-      simp only [Option.some.injEq] at h
-      subst h
-      rw [bezoutAll_some h2, List.map_cons, h1]
-      rfl
-    · exact absurd h (by simp)
-
-theorem bezoutAll_isSome {b a : DensePoly (K (nc + n))}
-    (h : ∀ H, ∃ p, solveBezout b a H = some p) :
-    ∀ Hs : List (DensePoly (K (nc + n))), ∃ ps, bezoutAll b a Hs = some ps
-  | [] => ⟨[], rfl⟩
-  | H :: Hs => by
-    obtain ⟨p, hp⟩ := h H
-    obtain ⟨ps, hps⟩ := bezoutAll_isSome h Hs
-    exact ⟨p :: ps, by simp [bezoutAll, hp, hps]⟩
-
-/-- Dividing by `gcdMonic` leaves coprime polynomials. -/
-theorem isCoprime_div_gcd {a b : DensePoly (K (nc + n))} (ha : toPolynomial a ≠ 0) :
-    IsCoprime (toPolynomial (a / gcdMonic a b))
-      (toPolynomial (b / gcdMonic a b)) := by
-  have hg0 := toPolynomial_gcd_ne_zero (q := b) ha
-  obtain ⟨A, hA⟩ := toPolynomial_gcd_dvd_left a b
-  obtain ⟨B, hB⟩ := toPolynomial_gcd_dvd_right a b
-  have hTA : toPolynomial (a / gcdMonic a b) = A := by
-    rw [toPolynomial_div hg0 ⟨A, hA⟩, hA, mul_div_cancel_left₀ _ hg0]
-  have hTB : toPolynomial (b / gcdMonic a b) = B := by
-    rw [toPolynomial_div hg0 ⟨B, hB⟩, hB, mul_div_cancel_left₀ _ hg0]
-  rw [hTA, hTB, ← EuclideanDomain.gcd_isUnit_iff]
-  have he : toPolynomial (gcdMonic a b) * EuclideanDomain.gcd A B ∣
-      toPolynomial (gcdMonic a b) := by
-    refine dvd_trans ?_ (toPolynomial_gcdMonic_associated a b).symm.dvd
-    refine EuclideanDomain.dvd_gcd ?_ ?_
-    · rw [hA]
-      exact mul_dvd_mul_left _ (EuclideanDomain.gcd_dvd_left A B)
-    · rw [hB]
-      exact mul_dvd_mul_left _ (EuclideanDomain.gcd_dvd_right A B)
-  have h1 : toPolynomial (gcdMonic a b) * EuclideanDomain.gcd A B ∣
-      toPolynomial (gcdMonic a b) * 1 := by rwa [mul_one]
-  exact isUnit_of_dvd_one ((mul_dvd_mul_iff_left hg0).mp h1)
 
 /-- The right side split by Bézout: `Σⱼ cⱼ Gⱼ = (Σⱼ cⱼ rⱼ) b + (Σⱼ cⱼ sⱼ) a`. -/
 theorem listDot_bezout {a b : DensePoly (K (nc + n))} (Hs : List (DensePoly (K (nc + n))))

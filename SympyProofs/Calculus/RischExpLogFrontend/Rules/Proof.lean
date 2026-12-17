@@ -22,6 +22,8 @@ namespace SympyProofs.Calculus.RischExpLogFrontend
 
 open SympyProofs.Calculus.RischExpLog Filter Topology
 
+variable {pα : Hex.DensePoly ℤ}
+
 section Lists
 
 theorem getElem?_of_mapM_some {α β : Type} {f : α → Option β} :
@@ -125,7 +127,7 @@ theorem regular_prodPow (fs : List (Expr × ℤ))
     (h : ∀ p ∈ fs, p.1.Regular ρ s ∧ (p.2 < 0 → p.1.val ρ s ≠ 0)) : (prodPow fs).Regular ρ s :=
   regular_prodPow_foldl ρ s fs _ h trivial
 
-variable {nc n : ℕ}
+variable [Alpha pα] {nc n : ℕ}
 
 theorem val_latticePsi_foldl (L : ℕ) (row : Array ℤ) :
     ∀ (l : List (RelTerm nc n × ℕ)) (acc : Expr),
@@ -236,7 +238,7 @@ end Exprs
 
 section Lattice
 
-variable {nc n : ℕ} (ρ : Values) (s : ℝ)
+variable [Alpha pα] {nc n : ℕ} (ρ : Values) (s : ℝ)
 
 theorem latticeCoords_spec {L k : ℕ} {B : Array (Array ℤ)} {target : List ℤ} {e : ℕ → ℚ}
     {t : List ℤ} (h : latticeCoords L k B target e = some t) :
@@ -308,8 +310,11 @@ end Lattice
 
 section Values
 
-theorem hasValue_ratCast {m : ℕ} {v : Fin m → ℂ} (q : ℚ) : HasValue v (q : K m) q := by
-  have h := (hasValue_intCast (v := v) q.num).div (hasValue_natCast (v := v) q.den)
+variable [Alpha pα]
+
+theorem hasValue_ratCast {m : ℕ} {v : Fin m → ℂ} (hv : AlphaAt pα v) (q : ℚ) :
+    HasValue v (q : K m) q := by
+  have h := (hasValue_intCast hv q.num).div (hasValue_natCast hv q.den)
     (by exact_mod_cast q.den_ne_zero)
   have e1 : ((q.num : K m) / (q.den : K m)) = (q : K m) := (Rat.cast_def q).symm
   have e2 : ((q.num : ℂ) / (q.den : ℂ)) = (q : ℂ) := (Rat.cast_def q).symm
@@ -318,27 +323,29 @@ theorem hasValue_ratCast {m : ℕ} {v : Fin m → ℂ} (q : ℚ) : HasValue v (q
 theorem K.ofBase_ratCast {nc n : ℕ} (q : ℚ) : K.ofBase (nc + n) (q : K nc) = (q : K (nc + n)) := by
   rw [← K.ofBaseHom_apply, map_ratCast]
 
-theorem hasValue_list_sum {m : ℕ} {v : Fin m → ℂ} {α : Type} {f : α → K m} {g : α → ℂ} :
+theorem hasValue_list_sum {m : ℕ} {v : Fin m → ℂ} (hv : AlphaAt pα v) {α : Type}
+    {f : α → K m} {g : α → ℂ} :
     ∀ l : List α, (∀ x ∈ l, HasValue v (f x) (g x)) →
       HasValue v ((l.map f).sum) ((l.map g).sum)
-  | [], _ => by simpa using hasValue_zero
+  | [], _ => by simpa using hasValue_zero hv
   | x :: l, h => by
     simpa using (h x List.mem_cons_self).add
-      (hasValue_list_sum l fun y hy => h y (List.mem_cons_of_mem x hy))
+      (hasValue_list_sum hv l fun y hy => h y (List.mem_cons_of_mem x hy))
 
-theorem hasValue_list_prod {m : ℕ} {v : Fin m → ℂ} {α : Type} {f : α → K m} {g : α → ℂ} :
+theorem hasValue_list_prod {m : ℕ} {v : Fin m → ℂ} (hv : AlphaAt pα v) {α : Type}
+    {f : α → K m} {g : α → ℂ} :
     ∀ l : List α, (∀ x ∈ l, HasValue v (f x) (g x)) →
       HasValue v ((l.map f).prod) ((l.map g).prod)
-  | [], _ => by simpa using hasValue_one
+  | [], _ => by simpa using hasValue_one hv
   | x :: l, h => by
     simpa using (h x List.mem_cons_self).mul
-      (hasValue_list_prod l fun y hy => h y (List.mem_cons_of_mem x hy))
+      (hasValue_list_prod hv l fun y hy => h y (List.mem_cons_of_mem x hy))
 
 end Values
 
 section Relation
 
-variable {nc : ℕ}
+variable [Alpha pα] {nc : ℕ}
 
 /-- A generator as the frontend reads it, on `I`: its argument as parsed has, with the values
 `ρ`, the values of its argument with atoms, with `ρ'`, and both, as generators, are regular on
@@ -403,46 +410,6 @@ theorem GenArg.Sound.term_regular (hs : h.Sound ρ ρ' I) (hsI : s ∈ I) : h.te
   · rename_i hexp
     simpa [hexp] using this
 
-/-- A term of the relation over the tower `b`: its generator is variable `j` of `b`, and its
-value is `evalIn` of the argument. -/
-def TermOf (atom : ℕ → K nc) (b : Built nc) (t : RelTerm nc b.n) : Prop :=
-  ∃ hj : t.2 < b.gens.length, b.gens[t.2] = t.1.1 ∧
-    evalIn (n := b.n) b.gens atom t.1.1.arg = .ok t.1.2.1
-
-variable {atom : ℕ → K nc} {c : Fin nc → ℂ} {b : Built nc} {t : RelTerm nc b.n}
-
-theorem TermOf.hasValue_v (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
-    (hn : b.gens.length = b.n) (ht : TermOf atom b t) (hs : t.1.1.Sound ρ ρ' I) (hsI : s ∈ I) :
-    HasValue (genPoint ρ' c s b.n b.gens) t.1.2.1 (t.1.1.arg.val ρ' s) :=
-  evalIn_hasValue hatom hn s _ ht.2.2 (hs.arg_regular hsI)
-
-theorem TermOf.hasValue_eta (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
-    (hn : b.gens.length = b.n) (ht : TermOf atom b t) (hs : t.1.1.Sound ρ ρ' I) (hsI : s ∈ I) :
-    HasValue (genPoint ρ' c s b.n b.gens) (termEta t.1.1 t.1.2.1 t.2) (t.1.1.termA.val ρ' s) := by
-  have hv := ht.hasValue_v hatom hn hs hsI
-  obtain ⟨hj, hg, -⟩ := ht
-  unfold termEta GenArg.termA
-  split
-  · exact hv
-  · rename_i hexp
-    refine (hasValue_gen _).congr ?_
-    rw [genPoint, towerPoint_gen _ _ _ b.n b.gens _ t.2 hj (Nat.mod_eq_of_lt (by omega))
-      (by omega), hg]
-    simp [GenArg.expr, hexp]
-
-theorem TermOf.hasValue_logDer (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
-    (hn : b.gens.length = b.n) (hder : DerValues ρ' c s b.n b.gens b.tower.der)
-    (ht : TermOf atom b t) (hs : t.1.1.Sound ρ ρ' I) (hsI : s ∈ I) :
-    HasValue (genPoint ρ' c s b.n b.gens) (logDer (K.der b.tower.der) t.1.1.isExp t.1.2.1)
-      (t.1.1.termA.dval ρ' s) := by
-  unfold logDer GenArg.termA
-  split
-  · exact der_evalIn_hasValue hatom hn hder _ ht.2.2 (hs.arg_regular hsI)
-  · rename_i hexp
-    refine ((der_evalIn_hasValue hatom hn hder _ ht.2.2 (hs.arg_regular hsI)).div
-      (ht.hasValue_v hatom hn hs hsI) (hs.log_ne_zero (by simpa using hexp) hsI)).congr ?_
-    simp [Expr.dval]
-
 theorem hasValue_relKappa_foldl {n : ℕ} {P : Fin (nc + (n + 1)) → ℂ} {ηv : RelTerm nc n → ℂ} :
     ∀ (l : List (RelTerm nc n)) (acc : K (nc + (n + 1))) (z : ℂ),
       (∀ t ∈ l, HasValue P (termEta t.1.1 t.1.2.1 t.2) (ηv t)) → HasValue P acc z →
@@ -453,7 +420,7 @@ theorem hasValue_relKappa_foldl {n : ℕ} {P : Fin (nc + (n + 1)) → ℂ} {ηv 
   | (((h, v, c), j)) :: l, acc, z, hl, hacc => by
     rw [List.foldl_cons, List.map_cons, List.sum_cons]
     have := hasValue_relKappa_foldl l _ _ (fun t ht => hl t (List.mem_cons_of_mem _ ht))
-      (hacc.sub ((hasValue_ratCast c).mul (hl _ List.mem_cons_self)))
+      (hacc.sub ((hasValue_ratCast hacc.alphaAt c).mul (hl _ List.mem_cons_self)))
     refine this.congr ?_
     ring
 
@@ -468,13 +435,54 @@ theorem hasValue_relSum_foldl {n : ℕ} {P : Fin (nc + (n + 1)) → ℂ}
   | (((h, v, c), j)) :: l, acc, z, hl, hacc => by
     rw [List.foldl_cons, List.map_cons, List.sum_cons]
     have := hasValue_relSum_foldl l _ _ (fun t ht => hl t (List.mem_cons_of_mem _ ht))
-      (hacc.add ((hasValue_ratCast c).mul (hl _ List.mem_cons_self)))
+      (hacc.add ((hasValue_ratCast hacc.alphaAt c).mul (hl _ List.mem_cons_self)))
     refine this.congr ?_
     ring
 
+/-- A term of the relation over the tower `b`: its generator is variable `j` of `b`, and its
+value is `evalIn` of the argument. -/
+def TermOf (atom : ℕ → K nc) (b : Built nc) (t : RelTerm nc b.n) : Prop :=
+  ∃ hj : t.2 < b.gens.length, b.gens[t.2] = t.1.1 ∧
+    evalIn (n := b.n) b.gens atom t.1.1.arg = .ok t.1.2.1
+
+variable {atom : ℕ → K nc} {c : Fin nc → ℂ} {b : Built nc} {t : RelTerm nc b.n}
+
+theorem TermOf.hasValue_v [AlphaFits pα nc] (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
+    (hn : b.gens.length = b.n) (ht : TermOf atom b t) (hs : t.1.1.Sound ρ ρ' I) (hsI : s ∈ I) :
+    HasValue (genPoint ρ' c s b.n b.gens) t.1.2.1 (t.1.1.arg.val ρ' s) :=
+  evalIn_hasValue hatom hn s _ ht.2.2 (hs.arg_regular hsI)
+
+theorem TermOf.hasValue_eta [AlphaFits pα nc] (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
+    (hn : b.gens.length = b.n) (ht : TermOf atom b t) (hs : t.1.1.Sound ρ ρ' I) (hsI : s ∈ I) :
+    HasValue (genPoint ρ' c s b.n b.gens) (termEta t.1.1 t.1.2.1 t.2) (t.1.1.termA.val ρ' s) := by
+  have hv := ht.hasValue_v hatom hn hs hsI
+  obtain ⟨hj, hg, -⟩ := ht
+  unfold termEta GenArg.termA
+  split
+  · exact hv
+  · rename_i hexp
+    refine (hasValue_gen hv.alphaAt _).congr ?_
+    rw [genPoint, towerPoint_gen _ _ _ b.n b.gens _ t.2 hj (Nat.mod_eq_of_lt (by omega))
+      (by omega), hg]
+    simp [GenArg.expr, hexp]
+
+theorem TermOf.hasValue_logDer [AlphaFits pα nc] (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
+    (hn : b.gens.length = b.n) (hder : DerValues ρ' c s b.n b.gens b.tower.der)
+    (ht : TermOf atom b t) (hs : t.1.1.Sound ρ ρ' I) (hsI : s ∈ I) :
+    HasValue (genPoint ρ' c s b.n b.gens) (logDer (K.der b.tower.der) t.1.1.isExp t.1.2.1)
+      (t.1.1.termA.dval ρ' s) := by
+  unfold logDer GenArg.termA
+  split
+  · exact der_evalIn_hasValue hatom hn hder _ ht.2.2 (hs.arg_regular hsI)
+  · rename_i hexp
+    refine ((der_evalIn_hasValue hatom hn hder _ ht.2.2 (hs.arg_regular hsI)).div
+      (ht.hasValue_v hatom hn hs hsI) (hs.log_ne_zero (by simpa using hexp) hsI)).congr ?_
+    simp [Expr.dval]
+
 /-- `log a − Σⱼ cⱼ ηⱼ` is constant on an open interval where the generators are regular, once
 `a′ / a = Σⱼ cⱼ wⱼ` in the tower. -/
-theorem log_sub_const (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.gens.length = b.n)
+theorem log_sub_const [AlphaFits pα nc]
+    (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.gens.length = b.n)
     (hIo : IsOpen I) (hIc : IsPreconnected I)
     (hder : ∀ s ∈ I, DerValues ρ' c s b.n b.gens b.tower.der) {terms : List (RelTerm nc b.n)}
     (hterms : ∀ t ∈ terms, TermOf atom b t ∧ t.1.1.Sound ρ ρ' I) {g : GenArg}
@@ -499,7 +507,7 @@ theorem log_sub_const (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.
     have h2 := hasValue_relSum_foldl (P := genPoint ρ' c s b.n b.gens)
       (D := K.der b.tower.der) (wv := fun t => t.1.1.termA.dval ρ' s) terms 0 0
       (fun t ht => (hterms t ht).1.hasValue_logDer hatom hn (hder s hsI) (hterms t ht).2 hsI)
-      hasValue_zero
+      (hasValue_zero h1.alphaAt)
     rw [← relSum, ← hrel, zero_add] at h2
     exact h1.unique h2
   set F : ℝ → ℂ := fun s => (Expr.log g.arg).val ρ' s -
@@ -527,7 +535,8 @@ theorem log_sub_const (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.
 /-- **The rules of a logarithm hold**, each with its constant: on an open interval where the
 generators are regular, `log a = r + c₀` for one constant `c₀`, once `a′ / a = Σⱼ cⱼ wⱼ` in the
 tower. -/
-theorem logRules_spec (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.gens.length = b.n)
+theorem logRules_spec [AlphaFits pα nc]
+    (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.gens.length = b.n)
     (hIo : IsOpen I) (hIc : IsPreconnected I)
     (hder : ∀ s ∈ I, DerValues ρ' c s b.n b.gens b.tower.der)
     {L₀ : List (GenArg × K (nc + (b.n + 1)) × ℚ)}
@@ -663,7 +672,7 @@ theorem ratOfC_eq {κc : K nc} {q : ℚ} (h : ratOfC κc = some q) : κc = (q : 
     · cases h
 
 /-- `e^κ` has the value `exp κ` where it is regular, which is everywhere once it is somewhere. -/
-theorem expConst_spec {κc : K nc} {E : Expr} (hE : expConst cExpr κc = some E)
+theorem expConst_spec [AlphaFits pα nc] {κc : K nc} {E : Expr} (hE : expConst cExpr κc = some E)
     (hcE : ∀ κc E, cExpr κc = some E → ∀ s₀, E.Regular ρ s₀ →
       ∀ s, E.Regular ρ s ∧ HasValue c κc (E.val ρ s))
     {s₀ : ℝ} (hreg : E.Regular ρ s₀) {n : ℕ} (gens : List GenArg) :
@@ -680,7 +689,7 @@ theorem expConst_spec {κc : K nc} {E : Expr} (hE : expConst cExpr κc = some E)
         HasValue (genPoint ρ' c t n gens) (K.ofBase (nc + (n + 1)) κc) z → z = q := by
       intro t z hz
       rw [hκ, K.ofBase_ratCast] at hz
-      exact hz.unique (hasValue_ratCast q)
+      exact hz.unique (hasValue_ratCast hz.alphaAt q)
     intro s
     split
     · rename_i hq0
@@ -756,7 +765,8 @@ theorem latticeRule_holdsOn {n : ℕ} {frac : List (RelTerm nc n)}
 
 /-- **The rules of an exponential hold**: on `I`, where the generators are regular,
 `exp u = e^κ Πⱼ θⱼ^{cⱼ}` once the constant factor `e^κ` is regular at one point. -/
-theorem expRules_spec (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.gens.length = b.n)
+theorem expRules_spec [AlphaFits pα nc]
+    (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.gens.length = b.n)
     (hcE : ∀ κc E, cExpr κc = some E → ∀ s₀, E.Regular ρ s₀ →
       ∀ s, E.Regular ρ s ∧ HasValue c κc (E.val ρ s))
     {terms : List (RelTerm nc b.n)} (hterms : ∀ t ∈ terms, TermOf atom b t ∧ t.1.1.Sound ρ ρ' I)
@@ -860,7 +870,7 @@ theorem expRules_spec (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.
         simp [hy']
 
 /-- `e^{ηⱼ}` of a term has the value `exp ηⱼ`, with `ηⱼ` as parsed. -/
-theorem TermOf.hasValue_termExp (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
+theorem TermOf.hasValue_termExp [AlphaFits pα nc] (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
     (hn : b.gens.length = b.n) (ht : TermOf atom b t) (hs : t.1.1.Sound ρ ρ' I) (hsI : s ∈ I) :
     HasValue (genPoint ρ' c s b.n b.gens) (termExp t.1.1 t.1.2.1 t.2)
       (Complex.exp (t.1.1.term.val ρ s)) := by
@@ -868,7 +878,7 @@ theorem TermOf.hasValue_termExp (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)
   obtain ⟨hj, hg, -⟩ := ht
   by_cases hexp : t.1.1.isExp = true
   · simp only [termExp, GenArg.term, hexp, ↓reduceIte]
-    refine (hasValue_gen _).congr ?_
+    refine (hasValue_gen hv.alphaAt _).congr ?_
     rw [genPoint, towerPoint_gen _ _ _ b.n b.gens _ t.2 hj (Nat.mod_eq_of_lt (by omega))
       (by omega), hg]
     simp [GenArg.expr, hexp, hs.val s, Expr.val]
@@ -904,7 +914,8 @@ theorem exp_list_sum_map {α : Type} (l : List α) (f : α → ℂ) :
 
 /-- **`λ` of the general rule.** `log a = Σⱼ cⱼ ηⱼ + c` has `exp(d c) = a^d Πⱼ (e^{ηⱼ})^{−d cⱼ}`,
 the value of `λ`, for a common denominator `d` of the `cⱼ`. -/
-theorem logLam_general (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.gens.length = b.n)
+theorem logLam_general [AlphaFits pα nc]
+    (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.gens.length = b.n)
     {L : List (RelTerm nc b.n)} (hterms : ∀ t ∈ L, TermOf atom b t ∧ t.1.1.Sound ρ ρ' I)
     {g : GenArg} (hg : g.Sound ρ ρ' I) (hgl : g.isExp = false) {a : K (nc + (b.n + 1))}
     (ha : evalIn (n := b.n) b.gens atom g.arg = .ok a) (hsI : s ∈ I) (d : ℕ)
@@ -919,7 +930,7 @@ theorem logLam_general (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b
   have hP := hasValue_list_prod (v := genPoint ρ' c s b.n b.gens)
     (f := fun ((h, v, c), j) => termExp h v j ^ (-(c * d).num))
     (g := fun x : RelTerm nc b.n => Complex.exp (-(d : ℂ) * ((x.1.2.2 : ℂ) * x.1.1.term.val ρ s)))
-    L (fun x hx => by
+    hA.alphaAt L (fun x hx => by
       have hv := ((hterms x hx).1.hasValue_termExp hatom hn (hterms x hx).2 hsI).zpow
         (-(x.1.2.2 * d).num) fun _ => Complex.exp_ne_zero _
       obtain ⟨⟨h, v, c⟩, j⟩ := x
@@ -953,7 +964,8 @@ theorem sum_ite_filter_ne {α : Type} (j : ℕ) (F : α × ℕ → ℂ) : ∀ L 
 /-- **`λ` of the rule of a logarithm replaced instead.** With one fractional coefficient `±1/d` on
 the logarithm `log aₕ`, `log aₕ = sd log a − Σ_{j ≠ h} sd cⱼ ηⱼ + c` has
 `exp c = aₕ a^{−sd} Π_{j ≠ h} (e^{ηⱼ})^{sd cⱼ}`, the value of `λ`. -/
-theorem logLam_variant (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.gens.length = b.n)
+theorem logLam_variant [AlphaFits pα nc]
+    (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.gens.length = b.n)
     {L : List (RelTerm nc b.n)} (hterms : ∀ t ∈ L, TermOf atom b t ∧ t.1.1.Sound ρ ρ' I)
     {g : GenArg} (hg : g.Sound ρ ρ' I) (hgl : g.isExp = false) {a : K (nc + (b.n + 1))}
     (ha : evalIn (n := b.n) b.gens atom g.arg = .ok a) (hsI : s ∈ I) {h : GenArg}
@@ -976,7 +988,7 @@ theorem logLam_variant (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b
   have hP := hasValue_list_prod (v := genPoint ρ' c s b.n b.gens)
     (f := fun ((h', v', c'), j') => termExp h' v' j' ^ (sd * c').num)
     (g := fun x : RelTerm nc b.n => Complex.exp ((sd : ℂ) * ((x.1.2.2 : ℂ) * x.1.1.term.val ρ s)))
-    (L.filter fun t => t.2 != j) (fun x hx => by
+    hA.alphaAt (L.filter fun t => t.2 != j) (fun x hx => by
       have hxL := (List.mem_filter.mp hx).1
       have hxj : x.2 ≠ j := by simpa using (List.mem_filter.mp hx).2
       have hc' : x.1.2.2.den = 1 := hden _ hxL hxj
@@ -1021,7 +1033,8 @@ theorem logLam_variant (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b
 
 /-- The rule of a dependent logarithm and its `λ` in the tower: `exp(d (log A − r)) = λ` at the
 values of the tower on `I`. -/
-theorem logLamK_value (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.gens.length = b.n)
+theorem logLamK_value [AlphaFits pα nc]
+    (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.gens.length = b.n)
     {L₀ : List (GenArg × K (nc + (b.n + 1)) × ℚ)}
     (hterms : ∀ t ∈ L₀.zipIdx, TermOf atom b t ∧ t.1.1.Sound ρ ρ' I) {g : GenArg}
     (hg : g.Sound ρ ρ' I) (hgl : g.isExp = false) {a : K (nc + (b.n + 1))}
@@ -1065,7 +1078,8 @@ theorem logLamK_value (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.
 /-- **`λ` of a dependent logarithm.** For the rule `log A = r + c` of `logRules`, the `λ` of
 `logLam`, written as a rational or in the atoms, has `exp(d c) = λ` where it is regular:
 `exp(d (log A − r)) = λ` on `I`. -/
-theorem logLam_spec (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.gens.length = b.n)
+theorem logLam_spec [AlphaFits pα nc]
+    (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.gens.length = b.n)
     (hcE : ∀ κc E, cExpr κc = some E → ∀ s₀, E.Regular ρ s₀ →
       ∀ s, E.Regular ρ s ∧ HasValue c κc (E.val ρ s))
     {L₀ : List (GenArg × K (nc + (b.n + 1)) × ℚ)}
@@ -1096,7 +1110,7 @@ theorem logLam_spec (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hn : b.ge
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     rw [ratOfC_eq hq, K.ofBase_ratCast] at hV
-    rw [hV.unique (hasValue_ratCast q), Expr.val_ofRat]
+    rw [hV.unique (hasValue_ratCast hV.alphaAt q), Expr.val_ofRat]
   · obtain ⟨E', hE', he⟩ := Option.map_eq_some_iff.mp h
     simp only [Prod.mk.injEq] at he
     obtain ⟨rfl, rfl⟩ := he
@@ -1120,7 +1134,7 @@ theorem evalIn_ok_of_toOption {n : ℕ} {gens : List GenArg} {e : Expr} {v : K (
 /-- **The rules of a dependent generator hold.** For a generator `g` of argument value `a` over
 a tower `b` that the frontend builds, on an open interval `I` where the generators are regular,
 every rule of `Built.relation` is valid. -/
-theorem Built.relation_spec (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
+theorem Built.relation_spec [AlphaFits pα nc] (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
     (hn : b.gens.length = b.n) (hIo : IsOpen I) (hIc : IsPreconnected I)
     (hder : ∀ s ∈ I, DerValues ρ' c s b.n b.gens b.tower.der)
     (hcE : ∀ κc E, cExpr κc = some E → ∀ s₀, E.Regular ρ s₀ →
@@ -1237,7 +1251,8 @@ def Built.SoundOn (ρ ρ' : Values) (c : Fin nc → ℂ) (I : Set ℝ) (b : Buil
   b.gens.length = b.n ∧ (∀ s ∈ I, DerValues ρ' c s b.n b.gens b.tower.der) ∧
     ∀ h ∈ b.gens, h.Sound ρ ρ' I
 
-theorem Built.SoundOn.extend (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) {b : Built nc}
+theorem Built.SoundOn.extend [AlphaFits pα nc]
+    (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) {b : Built nc}
     (hb : b.SoundOn ρ ρ' c I) {g : GenArg} (hg : g.Sound ρ ρ' I) {b' : Built nc}
     (h : b.extend atom cExpr g = .ok b') : b'.SoundOn ρ ρ' c I := by
   obtain ⟨a, ha, rfl⟩ := Built.extend_ok h
@@ -1252,7 +1267,7 @@ theorem Built.SoundOn.extend (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) {
 
 /-- Steps that the frontend adds stop with no rules, or with the rules of a relation over a tower
 that it builds. -/
-theorem Built.foldlM_extend_error (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) :
+theorem Built.foldlM_extend_error [AlphaFits pα nc] (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) :
     ∀ (gs : List GenArg) (b : Built nc) {st : Stop}, (∀ g ∈ gs, g.Sound ρ ρ' I) →
       b.SoundOn ρ ρ' c I → gs.foldlM (fun b g => b.extend atom cExpr g) b = .error st →
       (st.rules = [] ∧ st.lam = none) ∨ ∃ b' : Built nc, b'.SoundOn ρ ρ' c I ∧
@@ -1279,7 +1294,8 @@ theorem Built.foldlM_extend_error (hatom : ∀ i, HasValue c (atom i) (ρ'.atom 
 /-- **The rules of `buildIn` hold.** When the frontend stops at a dependent generator of `e`, on
 an open interval `I` where `e` is regular, with the generators as parsed regular there and of the
 values of their arguments with atoms, every rule is valid. -/
-theorem buildIn_rules (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hIo : IsOpen I)
+theorem buildIn_rules [AlphaFits pα nc]
+    (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hIo : IsOpen I)
     (hIc : IsPreconnected I)
     (hcE : ∀ κc E, cExpr κc = some E → ∀ s₀, E.Regular ρ s₀ →
       ∀ s, E.Regular ρ s ∧ HasValue c κc (E.val ρ s))
@@ -1305,7 +1321,7 @@ theorem buildIn_rules (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i)) (hIo : I
     · rename_i s hfold
       cases h
       rcases Built.foldlM_extend_error hatom gs _ hsound
-          ⟨rfl, fun s _ => derValues_x ρ' c s, by simp⟩ hfold with h0 |
+          ⟨rfl, fun s _ => derValues_x ρ' (hatom 0).alphaAt s, by simp⟩ hfold with h0 |
           ⟨b', ⟨hn, hder, hgens⟩, g, hg, a, ha, hr⟩
       · simp [h0.1]
       · exact Built.relation_spec hatom hn hIo hIc hder hcE hgens hg ha hr
@@ -1325,7 +1341,7 @@ theorem logRules_isLog {n : ℕ} (g : GenArg) (terms : List (RelTerm nc n)) :
 
 /-- **`λ` of `Built.relation`.** The `λ` of a dependent logarithm comes with its one rule
 `log A = r + c`, and `exp(d (log A − r)) = λ` on `I` where `λ` is regular. -/
-theorem Built.relation_lam (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
+theorem Built.relation_lam [AlphaFits pα nc] (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
     (hn : b.gens.length = b.n)
     (hcE : ∀ κc E, cExpr κc = some E → ∀ s₀, E.Regular ρ s₀ →
       ∀ s, E.Regular ρ s ∧ HasValue c κc (E.val ρ s))
@@ -1363,7 +1379,7 @@ theorem Built.relation_lam (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
 /-- **`λ` of `buildIn`.** When the frontend stops at a dependent logarithm of `e`, on an open
 interval `I` where `e` is regular, its `λ` comes with its one rule `log A = r + c`, and
 `exp(d (log A − r)) = λ` on `I` where `λ` is regular. -/
-theorem buildIn_lam (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
+theorem buildIn_lam [AlphaFits pα nc] (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
     (hcE : ∀ κc E, cExpr κc = some E → ∀ s₀, E.Regular ρ s₀ →
       ∀ s, E.Regular ρ s ∧ HasValue c κc (E.val ρ s))
     {raw : List ((Bool × Expr) × Expr)} (hraw : ∀ r ∈ raw, ∀ s, r.2.val ρ s = r.1.2.val ρ' s)
@@ -1390,7 +1406,7 @@ theorem buildIn_lam (hatom : ∀ i, HasValue c (atom i) (ρ'.atom i))
     · rename_i s hfold
       cases h
       rcases Built.foldlM_extend_error (I := I) hatom gs _ hsound
-          ⟨rfl, fun s _ => derValues_x ρ' c s, by simp⟩ hfold with h0 |
+          ⟨rfl, fun s _ => derValues_x ρ' (hatom 0).alphaAt s, by simp⟩ hfold with h0 |
           ⟨b', ⟨hn, -, hgens⟩, g, hg, a, ha, hr⟩
       · rw [h0.2] at hl
         cases hl

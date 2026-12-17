@@ -20,6 +20,8 @@ open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial toPolynomial to
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex Polynomial
 
 section Trace
@@ -103,8 +105,78 @@ end Trace
 
 section Spec
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (w : Fin n → K (nc + n))
-      (m : Monomial (K (nc + n)))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+  (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+
+theorem toPolynomial_liftZ (P : DensePoly (K (nc + n))) :
+    toPolynomial (liftZ P) = (toPolynomial P).map K.liftHom := by
+  rw [← Bridge.toPolynomial_ofCoeffs_map]
+  rfl
+
+/-- What the checks of `logDeriv` give: an inverse of `S` modulo `P`, and the value. -/
+theorem logDeriv_eq_some {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n + 1)))}
+    {Li : K (nc + (n + 1))} (h : logDeriv w m P S = some Li) :
+    ∃ Sinv : DensePoly (K (nc + (n + 1))), (S * Sinv) % liftZ P = 1 ∧
+      Li = ((DensePoly.monomial 1 1 * DensePoly.ofCoeffs (S.toArray.map (K.der (m.tower w))) *
+        Sinv * (liftZ P).derivative) % liftZ P).coeff (P.size - 2) := by
+  unfold logDeriv at h
+  dsimp only at h
+  split at h
+  · exact absurd h (by simp)
+  · split at h
+    · exact absurd h (by simp)
+    · rename_i hinv
+      simp only [Option.some.injEq] at h
+      exact ⟨_, by simpa using hinv, h.symm⟩
+
+/-- `logPartWith` finds a logarithmic part or fails. -/
+theorem logPartWith_ne_nonconstant (a d r : DensePoly (K (nc + n))) :
+    logPartWith w m a d r ≠ .nonconstant := by
+  unfold logPartWith
+  dsimp only
+  split
+  · exact fun h => by cases h
+  · split_ifs
+    · exact fun h => by cases h
+    · exact fun h => by cases h
+
+/-- `logPart` is `logPartExact`, or the logarithmic part from the resultant at a point. -/
+theorem logPart_eq (nc' : ℕ) (a d : DensePoly (K (nc + n))) :
+    logPart (nc := nc') w m a d = logPartExact w m a d ∨
+      ∃ r lp, logPartWith w m a d r = .found lp ∧ logPart (nc := nc') w m a d = .found lp := by
+  unfold logPart
+  split_ifs
+  · exact Or.inl rfl
+  · split
+    · exact Or.inl rfl
+    · rename_i r _
+      split
+      · rename_i lp hlp
+        exact Or.inr ⟨r, lp, hlp, rfl⟩
+      · exact Or.inl rfl
+
+/-- A logarithmic part that `logPart` finds comes from `logPartWith`, or is `0` for `a = 0`. -/
+theorem logPart_found_cases {nc' : ℕ} {a d : DensePoly (K (nc + n))} {lp : LogPart (nc + n)}
+    (h : logPart (nc := nc') w m a d = .found lp) :
+    (a = 0 ∧ lp = ⟨[], 0, 0⟩) ∨ ∃ r, logPartWith w m a d r = .found lp := by
+  rcases logPart_eq w m nc' a d with he | ⟨r, lp', hlp', he⟩
+  · rw [he] at h
+    unfold logPartExact at h
+    split at h
+    · rename_i ha
+      simp only [LogOutcome.found.injEq] at h
+      exact Or.inl ⟨by simpa using ha, h.symm⟩
+    · dsimp only at h
+      split at h
+      · exact absurd h (by simp)
+      · split at h
+        · exact absurd h (by simp)
+        · exact Or.inr ⟨_, h⟩
+  · rw [he] at h
+    obtain rfl := LogOutcome.found.inj h
+    exact Or.inr ⟨r, hlp'⟩
+
+variable [AlphaFits pα nc]
 
 /-- The roots of a polynomial in `z` over `F`, in the model of height `n`. -/
 noncomputable def zRoots (P : DensePoly (K (nc + n))) : Multiset (Model k n) :=
@@ -116,11 +188,6 @@ noncomputable def logSum (P : DensePoly (K (nc + n))) (S : DensePoly (K (nc + (n
   ((zRoots k P).map fun α => liftModel α *
     modelDer (fun i => K.val k (n := n + 1) (m.tower w i)) ((polyVal k S).eval (liftModel α)) /
       (polyVal k S).eval (liftModel α)).sum
-
-theorem toPolynomial_liftZ (P : DensePoly (K (nc + n))) :
-    toPolynomial (liftZ P) = (toPolynomial P).map K.liftHom := by
-  rw [← Bridge.toPolynomial_ofCoeffs_map]
-  rfl
 
 theorem polyVal_liftZ (P : DensePoly (K (nc + n))) :
     polyVal k (n := n + 1) (liftZ P) = ((toPolynomial P).map (K.val k)).map liftModel := by
@@ -140,22 +207,6 @@ theorem polyVal_modByMonic {n' : ℕ} {A B : DensePoly (K (nc + n'))}
     (hB : (toPolynomial B).Monic) : polyVal k (A % B) = polyVal k A %ₘ polyVal k B := by
   rw [polyVal, toPolynomial_mod, ← modByMonic_eq_mod _ hB, map_modByMonic _ hB, polyVal,
     polyVal]
-
-/-- What the checks of `logDeriv` give: an inverse of `S` modulo `P`, and the value. -/
-theorem logDeriv_eq_some {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n + 1)))}
-    {Li : K (nc + (n + 1))} (h : logDeriv w m P S = some Li) :
-    ∃ Sinv : DensePoly (K (nc + (n + 1))), (S * Sinv) % liftZ P = 1 ∧
-      Li = ((DensePoly.monomial 1 1 * DensePoly.ofCoeffs (S.toArray.map (K.der (m.tower w))) *
-        Sinv * (liftZ P).derivative) % liftZ P).coeff (P.size - 2) := by
-  unfold logDeriv at h
-  dsimp only at h
-  split at h
-  · exact absurd h (by simp)
-  · split at h
-    · exact absurd h (by simp)
-    · rename_i hinv
-      simp only [Option.some.injEq] at h
-      exact ⟨_, by simpa using hinv, h.symm⟩
 
 theorem polyVal_X {n' : ℕ} : polyVal k (DensePoly.monomial 1 (1 : K (nc + n'))) = X := by
   rw [polyVal, toPolynomial_monomial, Polynomial.map_monomial, map_one,
@@ -358,53 +409,6 @@ theorem logPartWith_spec (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
       rw [hj]
       ring
     · exact absurd h (by simp)
-
-/-- `logPartWith` finds a logarithmic part or fails. -/
-theorem logPartWith_ne_nonconstant (a d r : DensePoly (K (nc + n))) :
-    logPartWith w m a d r ≠ .nonconstant := by
-  unfold logPartWith
-  dsimp only
-  split
-  · exact fun h => by cases h
-  · split_ifs
-    · exact fun h => by cases h
-    · exact fun h => by cases h
-
-/-- `logPart` is `logPartExact`, or the logarithmic part from the resultant at a point. -/
-theorem logPart_eq (nc' : ℕ) (a d : DensePoly (K (nc + n))) :
-    logPart (nc := nc') w m a d = logPartExact w m a d ∨
-      ∃ r lp, logPartWith w m a d r = .found lp ∧ logPart (nc := nc') w m a d = .found lp := by
-  unfold logPart
-  split_ifs
-  · exact Or.inl rfl
-  · split
-    · exact Or.inl rfl
-    · rename_i r _
-      split
-      · rename_i lp hlp
-        exact Or.inr ⟨r, lp, hlp, rfl⟩
-      · exact Or.inl rfl
-
-/-- A logarithmic part that `logPart` finds comes from `logPartWith`, or is `0` for `a = 0`. -/
-theorem logPart_found_cases {nc' : ℕ} {a d : DensePoly (K (nc + n))} {lp : LogPart (nc + n)}
-    (h : logPart (nc := nc') w m a d = .found lp) :
-    (a = 0 ∧ lp = ⟨[], 0, 0⟩) ∨ ∃ r, logPartWith w m a d r = .found lp := by
-  rcases logPart_eq w m nc' a d with he | ⟨r, lp', hlp', he⟩
-  · rw [he] at h
-    unfold logPartExact at h
-    split at h
-    · rename_i ha
-      simp only [LogOutcome.found.injEq] at h
-      exact Or.inl ⟨by simpa using ha, h.symm⟩
-    · dsimp only at h
-      split at h
-      · exact absurd h (by simp)
-      · split at h
-        · exact absurd h (by simp)
-        · exact Or.inr ⟨_, h⟩
-  · rw [he] at h
-    obtain rfl := LogOutcome.found.inj h
-    exact Or.inr ⟨r, hlp'⟩
 
 /-- The logarithmic part is sound. `h = (h − L) + L` with `h − L` a polynomial in `θ`, and in
 the model `L = Σᵢ Σ_{Rᵢ(α) = 0} α Sᵢ(α)′ / Sᵢ(α)`, with each residue `α` in `k` and each

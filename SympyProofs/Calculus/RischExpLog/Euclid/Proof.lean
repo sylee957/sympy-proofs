@@ -22,6 +22,8 @@ open HexPolyTheory (natDegree_toPolynomial toPolynomial toPolynomial_C toPolynom
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex Polynomial
 
 section Dense
@@ -72,6 +74,8 @@ end Dense
 variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
 section Eval
+
+variable [AlphaFits pα nc]
 
 /-- A polynomial in `z` over `K (nc + n)`, evaluated at `α` in the model. -/
 noncomputable def evZ (α : Model k n) (p : DensePoly (K (nc + n))) : Model k n :=
@@ -227,6 +231,8 @@ theorem size_subShiftMod_lt (P : DensePoly (K (nc + n))) {p q : DensePoly
       rw [dense_mul_zero, dense_sub_zero, dense_zero_mod]
   omega
 
+variable [AlphaFits pα nc]
+
 theorem evθ_reduceMod {P : DensePoly (K (nc + n))} (hα : evZ k α P = 0)
     (p : DensePoly (DensePoly (K (nc + n)))) : evθ k α (reduceMod P p) = evθ k α p :=
   evθ_ext fun i => by rw [coeff_reduceMod, evZ_mod hα]
@@ -281,19 +287,6 @@ end Ops
 section Gcd
 
 variable {k}
-
-theorem evθ_zero {α : Model k n} : evθ k α (0 : DensePoly (DensePoly (K (nc + n)))) = 0 := by
-  ext i
-  rw [coeff_evθ, coeff_zero]
-  change evZ k α 0 = 0
-  exact evZ_zero
-
-theorem evZ_eq_zero_of_dvd {a b : DensePoly (K (nc + n))}
-    (h : toPolynomial a ∣ toPolynomial b) {α : Model k n} (ha : evZ k α a = 0) :
-    evZ k α b = 0 := by
-  obtain ⟨c, hc⟩ := h
-  rw [evZ] at ha ⊢
-  rw [hc, Polynomial.map_mul, eval_mul, ha, zero_mul]
 
 /-- A nonzero polynomial of size at most `1` is a unit. -/
 theorem isUnit_of_size_le_one {P : DensePoly (K (nc + n))} (hP : toPolynomial P ≠ 0)
@@ -350,6 +343,21 @@ theorem xgcd_inv {S P : DensePoly (K (nc + n))}
       C ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0) = (1 : (K (nc + n))[X]) := by
     rw [← C_mul, inv_mul_cancel₀ hne, C_1]
   linear_combination C ((DensePoly.xgcdLeftMonic S P).gcd.coeff 0)⁻¹ * hbez + hg1
+
+variable [AlphaFits pα nc]
+
+theorem evθ_zero {α : Model k n} : evθ k α (0 : DensePoly (DensePoly (K (nc + n)))) = 0 := by
+  ext i
+  rw [coeff_evθ, coeff_zero]
+  change evZ k α 0 = 0
+  exact evZ_zero
+
+theorem evZ_eq_zero_of_dvd {a b : DensePoly (K (nc + n))}
+    (h : toPolynomial a ∣ toPolynomial b) {α : Model k n} (ha : evZ k α a = 0) :
+    evZ k α b = 0 := by
+  obtain ⟨c, hc⟩ := h
+  rw [evZ] at ha ⊢
+  rw [hc, Polynomial.map_mul, eval_mul, ha, zero_mul]
 
 /-- Euclid's algorithm over `F[z]/(P)`. The factors `P'` multiply to `P` up to a unit, each divides
 `P` and is not constant, the coefficients of `G` are reduced modulo `P'`, and at every root `α` of

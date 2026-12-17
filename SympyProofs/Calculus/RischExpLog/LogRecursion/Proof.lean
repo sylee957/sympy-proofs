@@ -34,6 +34,8 @@ open HexPolyTheory (leadingCoeff_toPolynomial)
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Polynomial
 
 section Affine
@@ -254,7 +256,7 @@ end DerPoly
 
 section Quot
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
 
 open Hex
 
@@ -591,6 +593,8 @@ theorem below_ws_length {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc 
   rw [hs.below]
   simp [substQuots, extendQuots]
 
+variable [AlphaFits pα nc]
+
 /-- After the shape rows, the elements are their quotients over `d`. -/
 theorem forall₂_shape {p : LogProblem nc (nc + (n + 1))} {e : Elim}
     (he : shapeElim m p = some e) :
@@ -665,8 +669,8 @@ end Facts
 section Up
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -813,13 +817,16 @@ end Up
 section Gen
 
 variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+      (m : Monomial (K (nc + n)))
 
 /-- The new unknown of the generator: one at `exp u`, none at a primitive `θ`. -/
 def genTail (m : Monomial (K (nc + n))) (t : ℤ) : List ℤ :=
   match m with
   | .prim _ => []
   | .hexp _ => [t]
+
+theorem headD_drop (μ : List ℤ) (L : ℕ) : (μ.drop L).headD 0 = μ.getD L 0 := by
+  rw [List.headD_eq_head?_getD, List.head?_drop, List.getD_eq_getElem?_getD]
 
 theorem intDot_eq_take (ws : List (K (nc + n))) (μ : List ℤ) :
     intDot μ ws = intDot (μ.take ws.length) ws := by
@@ -832,8 +839,15 @@ theorem intDot_singleton (μ : List ℤ) (w : K (nc + n)) : intDot μ [w] = (μ.
     * w := by
   cases μ <;> simp [intDot]
 
-theorem headD_drop (μ : List ℤ) (L : ℕ) : (μ.drop L).headD 0 = μ.getD L 0 := by
-  rw [List.headD_eq_head?_getD, List.head?_drop, List.getD_eq_getElem?_getD]
+theorem take_append_genTail {μ : List ℤ} {L : ℕ} (hμ : μ.length = L) (t : ℤ) :
+    (μ ++ genTail m t).take L = μ := by
+  rw [← hμ, List.take_left]
+
+theorem length_append_genTail (μ : List ℤ) (t : ℤ) :
+    (μ ++ genTail m t).length = μ.length + (genTail m 0).length := by
+  cases m <;> simp [genTail]
+
+variable [AlphaFits pα nc]
 
 /-- The problem below with the generator: its value at `μ` is the value of the polynomial parts
 at the first coordinates plus the new unknown times `θ′/θ`. -/
@@ -870,14 +884,6 @@ theorem withGen_spec {B : Below nc (nc + n)} {arg : Option (K (nc + n))}
     rw [hb, hw, show (Monomial.prim w).logDer = 0 from rfl, map_zero, mul_zero, add_zero,
       ← intDot_eq_take]
 
-theorem take_append_genTail {μ : List ℤ} {L : ℕ} (hμ : μ.length = L) (t : ℤ) :
-    (μ ++ genTail m t).take L = μ := by
-  rw [← hμ, List.take_left]
-
-theorem length_append_genTail (μ : List ℤ) (t : ℤ) :
-    (μ ++ genTail m t).length = μ.length + (genTail m 0).length := by
-  cases m <;> simp [genTail]
-
 theorem getD_append_genTail {μ : List ℤ} {L : ℕ} (hμ : μ.length = L) (t : ℤ) :
     (((μ ++ genTail m t).getD L 0 : ℤ) : Model k n) * K.val k m.logDer =
       (t : Model k n) * K.val k m.logDer := by
@@ -892,8 +898,8 @@ end Gen
 section Sound
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -1018,6 +1024,8 @@ theorem forall₂_mem_left {α β : Type} {P : α → β → Prop} :
     · obtain ⟨b', hb', h'⟩ := forall₂_mem_left hl a ha
       exact ⟨b', List.mem_cons_of_mem _ hb', h'⟩
 
+variable [AlphaFits pα nc]
+
 /-- A nonzero `ℓ` has a nonzero numerator. -/
 theorem split_fst_ne_zero {ℓ : K (nc + (n + 1))} (hℓ : ℓ ≠ 0) : (K.split ℓ).1 ≠ 0 := by
   intro h0
@@ -1036,8 +1044,8 @@ end LogCombo
 section Down
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -1102,8 +1110,8 @@ end Down
 section BelowWF
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -1189,8 +1197,8 @@ end BelowWF
 section BelowDer
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -1298,7 +1306,8 @@ end BelowDer
 
 section Exact
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n))
 
 /-- `logRelations` of a level decides every problem, well formed or not, as at the constants. -/
 def Below.LogExact (B : Below nc (nc + n)) : Prop :=
@@ -1335,8 +1344,8 @@ end Exact
 section Decide
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 
@@ -1564,6 +1573,42 @@ variable
 
 open Hex
 
+/-- A residue row at `(1, Y)`: `ρ − Yᵢ + Σⱼ γⱼ Y_{L+j}`. -/
+theorem listDot_residueRow_gen {L i : ℕ} (hi : i < L) (ρ : K nc) (γs : List (K nc))
+    (Y : List k) (hY : L ≤ Y.length) :
+    listDot ((ρ :: (unitRow (nc := nc) L i).map (- ·) ++ γs).map (algebraMap (K nc) k)) (1 :: Y) =
+      algebraMap (K nc) k ρ - Y.getD i 0 +
+        listDot (γs.map (algebraMap (K nc) k)) (Y.drop L) := by
+  conv_lhs => rw [← List.take_append_drop L Y, ← List.cons_append]
+  rw [List.map_append, listDot_append (by simp [unitRow, hY]), List.map_cons, listDot_cons,
+    listDot_neg_left, listDot_unitRow hi _ (by simp [hY]), mul_one, List.getD_eq_getElem?_getD,
+    List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hi]
+  ring
+
+theorem eq_take_append_genTail {μ : List ℤ} {L : ℕ} (hμ : μ.length = L + (genTail m 0).length) :
+    μ = μ.take L ++ genTail m (μ.getD L 0) := by
+  cases m with
+  | prim w =>
+    simp only [genTail, List.length_nil, add_zero, List.append_nil] at hμ ⊢
+    rw [List.take_of_length_le hμ.le]
+  | hexp w =>
+    simp only [genTail, List.length_singleton] at hμ ⊢
+    obtain ⟨a, ha⟩ := List.length_eq_one_iff.mp
+      (by rw [List.length_drop]; omega : (μ.drop L).length = 1)
+    conv_lhs => rw [← List.take_append_drop L μ, ha]
+    rw [← headD_drop, ha]
+    rfl
+
+theorem intDot_aff {μ μ' : List ℤ} (hμ : μ.length = μ'.length) (c : ℤ) (ws : List (K (nc + n))) :
+    intDot (List.zipWith (fun a b => a + c * (b - a)) μ μ') ws =
+      intDot μ ws + (c : K (nc + n)) * (intDot μ' ws - intDot μ ws) := by
+  rw [← ratDot_intCast, ← ratDot_intCast μ, ← ratDot_intCast μ', map_intCast_zipWith_aff,
+    ratDot_aff (by simpa using hμ)]
+  push_cast
+  ring
+
+variable [AlphaFits pα nc]
+
 theorem getD_zipWith_sub {x y : List ℚ} (h : x.length = y.length) (j : ℕ) :
     (List.zipWith (· - ·) x y).getD j 0 = x.getD j 0 - y.getD j 0 := by
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
@@ -1619,40 +1664,6 @@ theorem eq_of_aff_eq {x x' : List ℚ} (hx : x.length = x'.length) {c : ℚ} (hc
     · linarith
   rwa [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1,
     List.getElem?_eq_getElem h2, Option.getD_some, Option.getD_some] at h4
-
-/-- A residue row at `(1, Y)`: `ρ − Yᵢ + Σⱼ γⱼ Y_{L+j}`. -/
-theorem listDot_residueRow_gen {L i : ℕ} (hi : i < L) (ρ : K nc) (γs : List (K nc))
-    (Y : List k) (hY : L ≤ Y.length) :
-    listDot ((ρ :: (unitRow (nc := nc) L i).map (- ·) ++ γs).map (algebraMap (K nc) k)) (1 :: Y) =
-      algebraMap (K nc) k ρ - Y.getD i 0 +
-        listDot (γs.map (algebraMap (K nc) k)) (Y.drop L) := by
-  conv_lhs => rw [← List.take_append_drop L Y, ← List.cons_append]
-  rw [List.map_append, listDot_append (by simp [unitRow, hY]), List.map_cons, listDot_cons,
-    listDot_neg_left, listDot_unitRow hi _ (by simp [hY]), mul_one, List.getD_eq_getElem?_getD,
-    List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hi]
-  ring
-
-theorem eq_take_append_genTail {μ : List ℤ} {L : ℕ} (hμ : μ.length = L + (genTail m 0).length) :
-    μ = μ.take L ++ genTail m (μ.getD L 0) := by
-  cases m with
-  | prim w =>
-    simp only [genTail, List.length_nil, add_zero, List.append_nil] at hμ ⊢
-    rw [List.take_of_length_le hμ.le]
-  | hexp w =>
-    simp only [genTail, List.length_singleton] at hμ ⊢
-    obtain ⟨a, ha⟩ := List.length_eq_one_iff.mp
-      (by rw [List.length_drop]; omega : (μ.drop L).length = 1)
-    conv_lhs => rw [← List.take_append_drop L μ, ha]
-    rw [← headD_drop, ha]
-    rfl
-
-theorem intDot_aff {μ μ' : List ℤ} (hμ : μ.length = μ'.length) (c : ℤ) (ws : List (K (nc + n))) :
-    intDot (List.zipWith (fun a b => a + c * (b - a)) μ μ') ws =
-      intDot μ ws + (c : K (nc + n)) * (intDot μ' ws - intDot μ ws) := by
-  rw [← ratDot_intCast, ← ratDot_intCast μ, ← ratDot_intCast μ', map_intCast_zipWith_aff,
-    ratDot_aff (by simpa using hμ)]
-  push_cast
-  ring
 
 /-- The residue rows fix the residue unknowns from the others: two rational solutions that
 agree after the first `E` coordinates agree. -/
@@ -1842,8 +1853,8 @@ end Direction
 section Complete
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 open Hex
 

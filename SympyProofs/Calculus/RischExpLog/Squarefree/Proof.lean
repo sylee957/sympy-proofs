@@ -22,6 +22,8 @@ open HexPolyTheory (natDegree_toPolynomial toPolynomial toPolynomial_derivative 
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Polynomial
 
 section Mult

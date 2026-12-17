@@ -13,11 +13,12 @@ public import SympyProofs.Calculus.RischExpLog.Euclid.Proof
   which `localHom` sends to the resultant of the values at the same degrees
   (`resultant_map_map`); when the degrees are kept, that is the resultant of the values at
   `z = c`.
-* **Every variable.** `valueAt` takes the newest variable first, so the step above, once per
-  variable, takes a natural root of the resultant to a root of the resultant of the values in
-  `K 0`. The degrees in between are kept, since the value of `0` is `0`.
+* **Every variable above `K b`.** `valueAbove` takes the newest variable first, so the step
+  above, once per variable, takes a natural root of the resultant to a root of the resultant of
+  the values in `K b`. The degrees in between are kept, since the value of `0` is `0`. Each step
+  is at a height of at least `b`, which has room for `α`: `K 0` without it, `K 1` with it.
 * **Two points.** A root of both resultants is a root of their gcd, and the natural roots of the
-  nonzero gcd read in `K nc` are found by `natRootsK`. -/
+  nonzero gcd over `K b` are found by `natRootsK`. -/
 
 @[expose] public section
 
@@ -25,6 +26,8 @@ open HexPolyTheory (coeff_toPolynomial eval_toPolynomial toPolynomial toPolynomi
   toPolynomial_monomial toPolynomial_sub toPolynomial_zero)
 
 namespace SympyProofs.Calculus.RischExpLog
+
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
 
 open Hex Polynomial
 
@@ -93,14 +96,34 @@ theorem size_subZMul {n : ℕ} (A B : DensePoly (K n)) :
     · rw [max_eq_left h] at ha
       exact DensePoly.coeff_last_ne_zero_of_pos_size A (by omega) ha
 
-theorem valueAt_zero (s : ℕ) : ∀ k, valueAt s k 0 = some 0
-  | 0 => rfl
-  | k + 1 => by
-    simp only [valueAt, K.valueNewest_eq, K.splitValue_zero]
-    exact valueAt_zero s k
+/-- At its own height `valueAbove` keeps `x`. -/
+theorem valueAbove_self (s : ℕ) : ∀ {b : ℕ} (x : K b), valueAbove (nc := b) s b x = some x
+  | 0, x => by simp [valueAbove]
+  | b + 1, x => by simp [valueAbove]
+
+/-- At its own height `valueAbove` keeps every coefficient. -/
+theorem eq_of_valueAbove_self {s b : ℕ} {P Q : DensePoly (K b)}
+    (h : ∀ j, valueAbove (nc := b) s b (P.coeff j) = some (Q.coeff j)) : Q = P :=
+  DensePoly.ext_coeff fun j => by
+    have hj := h j
+    rw [valueAbove_self] at hj
+    exact (Option.some.inj hj).symm
+
+theorem valueAbove_zero {b : ℕ} [AlphaFits pα b] (s : ℕ) :
+    ∀ k, b ≤ k → valueAbove (nc := b) s k (0 : K k) = some 0
+  | 0, hk => by
+    obtain rfl : b = 0 := by omega
+    exact valueAbove_self s 0
+  | k + 1, hk => by
+    by_cases hkb : k + 1 = b
+    · subst hkb
+      exact valueAbove_self s 0
+    · have := AlphaFits.of_le (pα := pα) (b := b) (n := k) (by omega)
+      simp only [valueAbove, hkb, ↓reduceIte, K.valueNewest_eq, K.splitValue_zero]
+      exact valueAbove_zero s k (by omega)
 
 /-- The coefficients of `P` lie in `localSub`, with the coefficients of `Q` as values. -/
-theorem exists_lift_local {k : ℕ} {t : K k} {P : DensePoly (K (k + 1))}
+theorem exists_lift_local {k : ℕ} [AlphaFits pα k] {t : K k} {P : DensePoly (K (k + 1))}
     {Q : DensePoly (K k)}
     (h : ∀ j, ∃ hj : P.coeff j ∈ localSub (genEval k) t,
       localHom (genEval_injective k) ⟨_, hj⟩ = Q.coeff j) :
@@ -124,7 +147,7 @@ theorem exists_lift_local {k : ℕ} {t : K k} {P : DensePoly (K (k + 1))}
 
 /-- One variable at `t`: a natural root of `res_θ(d, A − z B)` is a root of the resultant of the
 values, when the degrees in `θ` are kept. -/
-theorem eval_resultant_local {k : ℕ} {t : K k} {d A B : DensePoly (K (k + 1))}
+theorem eval_resultant_local {k : ℕ} [AlphaFits pα k] {t : K k} {d A B : DensePoly (K (k + 1))}
     {d' A' B' : DensePoly (K k)}
     (hd : ∀ j, ∃ hj : d.coeff j ∈ localSub (genEval k) t,
       localHom (genEval_injective k) ⟨_, hj⟩ = d'.coeff j)
@@ -164,37 +187,41 @@ theorem eval_resultant_local {k : ℕ} {t : K k} {d A B : DensePoly (K (k + 1))}
   rw [h0, map_zero]
 
 /-- One variable at a time from the newest: a natural root of `res_θ(d, A − z B)` is a root of
-the resultant of the values in `K 0`, when the degrees in `θ` are kept. -/
-theorem eval_resultant_valueAt (s : ℕ) : ∀ (k : ℕ) {d A B : DensePoly (K k)}
-    {d' A' B' : DensePoly (K 0)},
-    (∀ j, valueAt s k (d.coeff j) = some (d'.coeff j)) →
-    (∀ j, valueAt s k (A.coeff j) = some (A'.coeff j)) →
-    (∀ j, valueAt s k (B.coeff j) = some (B'.coeff j)) →
+the resultant of the values in `K b`, when the degrees in `θ` are kept. -/
+theorem eval_resultant_valueAbove {b : ℕ} [AlphaFits pα b] (s : ℕ) : ∀ (k : ℕ), b ≤ k →
+    ∀ {d A B : DensePoly (K k)} {d' A' B' : DensePoly (K b)},
+    (∀ j, valueAbove (nc := b) s k (d.coeff j) = some (d'.coeff j)) →
+    (∀ j, valueAbove (nc := b) s k (A.coeff j) = some (A'.coeff j)) →
+    (∀ j, valueAbove (nc := b) s k (B.coeff j) = some (B'.coeff j)) →
     d'.size = d.size → max A'.size B'.size = max A.size B.size → ∀ {c : ℕ},
     (toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval (c : K k) = 0 →
     (toPolynomial (DensePoly.resultant (constZ d') (subZMul A' B'))).eval
-      (c : K 0) = 0
-  | 0, d, A, B, d', A', B', hd, hA, hB, _, _, c, hc => by
-    have e : ∀ {P Q : DensePoly (K 0)}, (∀ j, valueAt s 0 (P.coeff j) = some (Q.coeff j)) →
-        Q = P := fun h => DensePoly.ext_coeff fun j => (Option.some.inj (h j)).symm
-    rw [e hd, e hA, e hB]
+      (c : K b) = 0
+  | 0, hk, d, A, B, d', A', B', hd, hA, hB, _, _, c, hc => by
+    obtain rfl : b = 0 := by omega
+    rw [eq_of_valueAbove_self hd, eq_of_valueAbove_self hA, eq_of_valueAbove_self hB]
     exact hc
-  | k + 1, d, A, B, d', A', B', hd, hA, hB, hsd, hsAB, c, hc => by
+  | k + 1, hk, d, A, B, d', A', B', hd, hA, hB, hsd, hsAB, c, hc => by
+    by_cases hkb : k + 1 = b
+    · subst hkb
+      rw [eq_of_valueAbove_self hd, eq_of_valueAbove_self hA, eq_of_valueAbove_self hB]
+      exact hc
+    have := AlphaFits.of_le (pα := pα) (b := b) (n := k) (by omega)
     let g : K (k + 1) → K k := fun x => (K.valueNewest (pointCoord s k) x).getD 0
     have hg0 : g 0 = 0 := by simp [g, K.valueNewest_eq, K.splitValue_zero]
-    have step : ∀ {P : DensePoly (K (k + 1))} {Q : DensePoly (K 0)},
-        (∀ j, valueAt s (k + 1) (P.coeff j) = some (Q.coeff j)) →
+    have step : ∀ {P : DensePoly (K (k + 1))} {Q : DensePoly (K b)},
+        (∀ j, valueAbove (nc := b) s (k + 1) (P.coeff j) = some (Q.coeff j)) →
         (∀ j, ∃ hj : P.coeff j ∈ localSub (genEval k) ((pointCoord s k : ℕ) : K k),
           localHom (genEval_injective k) ⟨_, hj⟩ =
             (DensePoly.ofCoeffs (P.toArray.map g)).coeff j) ∧
-        (∀ j, valueAt s k ((DensePoly.ofCoeffs (P.toArray.map g)).coeff j) =
+        (∀ j, valueAbove (nc := b) s k ((DensePoly.ofCoeffs (P.toArray.map g)).coeff j) =
           some (Q.coeff j)) := by
       intro P Q h
       have hv : ∀ j, ∃ y, K.valueNewest (pointCoord s k) (P.coeff j) = some y ∧
-          valueAt s k y = some (Q.coeff j) := by
+          valueAbove (nc := b) s k y = some (Q.coeff j) := by
         intro j
         have hj := h j
-        simp only [valueAt] at hj
+        simp only [valueAbove, hkb, ↓reduceIte] at hj
         split at hj
         · rename_i y hy
           exact ⟨y, hy, hj⟩
@@ -213,44 +240,44 @@ theorem eval_resultant_valueAt (s : ℕ) : ∀ (k : ℕ) {d A B : DensePoly (K k
     obtain ⟨hd₁, hd₂⟩ := step hd
     obtain ⟨hA₁, hA₂⟩ := step hA
     obtain ⟨hB₁, hB₂⟩ := step hB
-    have hle : ∀ {P : DensePoly (K (k + 1))} {Q : DensePoly (K 0)},
-        (∀ j, valueAt s k ((DensePoly.ofCoeffs (P.toArray.map g)).coeff j) =
+    have hle : ∀ {P : DensePoly (K (k + 1))} {Q : DensePoly (K b)},
+        (∀ j, valueAbove (nc := b) s k ((DensePoly.ofCoeffs (P.toArray.map g)).coeff j) =
           some (Q.coeff j)) →
         Q.size ≤ (DensePoly.ofCoeffs (P.toArray.map g)).size ∧
           (DensePoly.ofCoeffs (P.toArray.map g)).size ≤ P.size := by
       intro P Q h
       refine ⟨size_le_of_coeff fun j hj => ?_, size_le_of_coeff fun j hj => ?_⟩
       · have := h j
-        rw [hj, valueAt_zero] at this
+        rw [hj, valueAbove_zero s k (by omega)] at this
         exact (Option.some.inj this).symm
       · rw [coeff_ofCoeffs_map g hg0, hj, hg0]
     obtain ⟨hd₃, hd₄⟩ := hle hd₂
     obtain ⟨hA₃, hA₄⟩ := hle hA₂
     obtain ⟨hB₃, hB₄⟩ := hle hB₂
     have hc₁ := eval_resultant_local hd₁ hA₁ hB₁ (by omega) (by omega) hc
-    exact eval_resultant_valueAt s k hd₂ hA₂ hB₂ (by omega) (by omega) hc₁
+    exact eval_resultant_valueAbove s k (by omega) hd₂ hA₂ hB₂ (by omega) (by omega) hc₁
 
 /-- The values at a point keep every natural root of the resultant. -/
-theorem valuesAt_spec (s : ℕ) {n : ℕ} {d A B : DensePoly (K n)}
-    {v : DensePoly (K 0) × DensePoly (K 0) × DensePoly (K 0)}
-    (h : valuesAt s d A B = some v) {c : ℕ}
+theorem valuesAt_spec {b : ℕ} [AlphaFits pα b] (s : ℕ) {n : ℕ} (hb : b ≤ n)
+    {d A B : DensePoly (K n)} {v : DensePoly (K b) × DensePoly (K b) × DensePoly (K b)}
+    (h : valuesAt b s d A B = some v) {c : ℕ}
     (hc : (toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval
       (c : K n) = 0) :
     (toPolynomial (DensePoly.resultant (constZ v.1) (subZMul v.2.1 v.2.2))).eval
-      (c : K 0) = 0 := by
+      (c : K b) = 0 := by
   unfold valuesAt at h
   split at h
   · rename_i d' A' B' hd hA hB
     split_ifs at h with hs
     obtain rfl := Option.some.inj h
     simp only [Bool.and_eq_true, beq_iff_eq] at hs
-    exact eval_resultant_valueAt s n (mapCoeffs?_coeff (valueAt_zero s n) hd)
-      (mapCoeffs?_coeff (valueAt_zero s n) hA) (mapCoeffs?_coeff (valueAt_zero s n) hB) hs.1
-      hs.2 hc
+    have h0 := valueAbove_zero (pα := pα) s n hb
+    exact eval_resultant_valueAbove s n hb (mapCoeffs?_coeff h0 hd) (mapCoeffs?_coeff h0 hA)
+      (mapCoeffs?_coeff h0 hB) hs.1 hs.2 hc
   · simp at h
 
-theorem resOf_spec {v : DensePoly (K 0) × DensePoly (K 0) × DensePoly (K 0)}
-    {r : DensePoly (K 0)} (h : resOf v = some r) :
+theorem resOf_spec {b : ℕ} {v : DensePoly (K b) × DensePoly (K b) × DensePoly (K b)}
+    {r : DensePoly (K b)} (h : resOf v = some r) :
     r ≠ 0 ∧ r = DensePoly.resultant (constZ v.1) (subZMul v.2.1 v.2.2) := by
   unfold resOf at h
   dsimp only at h
@@ -268,10 +295,10 @@ theorem eval_gcd_eq_zero {F : Type} [Field F] [DecidableEq F]
   exact dvd_iff_isRoot.mp (h1.trans (toPolynomial_gcdMonic_associated p q).symm.dvd)
 
 /-- `resAtPoints` is nonzero, and a natural root of the resultant is a root of it. -/
-theorem resAtPoints_spec {n : ℕ} {d A B : DensePoly (K n)} {g : DensePoly (K 0)}
-    (h : resAtPoints d A B = some g) :
+theorem resAtPoints_spec {b : ℕ} [AlphaFits pα b] {n : ℕ} (hb : b ≤ n)
+    {d A B : DensePoly (K n)} {g : DensePoly (K b)} (h : resAtPoints b d A B = some g) :
     g ≠ 0 ∧ ∀ c : ℕ, (toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval
-      (c : K n) = 0 → (toPolynomial g).eval (c : K 0) = 0 := by
+      (c : K n) = 0 → (toPolynomial g).eval (c : K b) = 0 := by
   unfold resAtPoints at h
   split at h
   · rename_i v₀ v₁ h₀ h₁
@@ -281,7 +308,7 @@ theorem resAtPoints_spec {n : ℕ} {d A B : DensePoly (K n)} {g : DensePoly (K 0
       obtain ⟨hr₀0, hr₀e⟩ := resOf_spec hr₀
       split_ifs at h with hv
       · obtain rfl := Option.some.inj h
-        exact ⟨hr₀0, fun c hc => by rw [hr₀e]; exact valuesAt_spec 0 h₀ hc⟩
+        exact ⟨hr₀0, fun c hc => by rw [hr₀e]; exact valuesAt_spec 0 hb h₀ hc⟩
       · split at h
         · simp at h
         · rename_i r₁ hr₁
@@ -291,47 +318,38 @@ theorem resAtPoints_spec {n : ℕ} {d A B : DensePoly (K n)} {g : DensePoly (K 0
             (toPolynomial_gcd_ne_zero (toPolynomial_ne_zero.mpr hr₀0)), fun c hc => ?_⟩
           refine eval_gcd_eq_zero ?_ ?_
           · rw [hr₀e]
-            exact valuesAt_spec 0 h₀ hc
+            exact valuesAt_spec 0 hb h₀ hc
           · rw [hr₁e]
-            exact valuesAt_spec 1 h₁ hc
+            exact valuesAt_spec 1 hb h₁ hc
   · simp at h
 
-/-- `liftConst` as a ring homomorphism. -/
-def liftConstHom : (k : ℕ) → K 0 →+* K k
-  | 0 => RingHom.id _
-  | k + 1 => K.liftHom.comp (liftConstHom k)
-
-theorem liftConst_eq : ∀ (k : ℕ) (x : K 0), liftConst k x = liftConstHom k x
-  | 0, _ => rfl
-  | k + 1, x => by
-    rw [liftConst, liftConstHom, RingHom.comp_apply, K.liftHom_apply, liftConst_eq k x]
+/-- Every natural root of `res_θ(d, A − z B) ≠ 0` is among `natRootsAbove b d A B`. -/
+theorem natRootsAbove_mem [AlphaFits pα nc] {b : ℕ} [AlphaFits pα b] {n : ℕ}
+    {d A B : DensePoly (K (nc + n))}
+    (hr : DensePoly.resultant (constZ d) (subZMul A B) ≠ 0) {c : ℕ}
+    (hc : (toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval
+      (c : K (nc + n)) = 0) :
+    c ∈ natRootsAbove (nc := nc) b d A B := by
+  have hexact : c ∈ natRootsK (nc := nc) (resZ d A B) := by
+    rw [resZ_eq]
+    exact (natRootsK_mem hr c).mpr hc
+  unfold natRootsAbove
+  split_ifs with hn
+  · exact hexact
+  · split
+    · rename_i g hg
+      obtain ⟨hg0, hgc⟩ := resAtPoints_spec (by omega) hg
+      exact (natRootsK_mem (nc := b) (n := 0) hg0 c).mpr (hgc c hc)
+    · exact hexact
 
 /-- Every natural root of `res_θ(d, A − z B) ≠ 0` is among `resNatRoots d A B`. -/
-theorem resNatRoots_mem {n : ℕ} {d A B : DensePoly (K (nc + n))}
+theorem resNatRoots_mem [AlphaFits pα nc] {n : ℕ} {d A B : DensePoly (K (nc + n))}
     (hr : DensePoly.resultant (constZ d) (subZMul A B) ≠ 0) {c : ℕ}
     (hc : (toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).eval
       (c : K (nc + n)) = 0) :
     c ∈ resNatRoots (nc := nc) d A B := by
-  have hexact : c ∈ natRootsK (nc := nc) (resZ d A B) := by
-    rw [resZ_eq]
-    exact (natRootsK_mem hr c).mpr hc
-  unfold resNatRoots
-  split_ifs
-  · exact hexact
-  · split
-    · rename_i g hg
-      obtain ⟨hg0, hgc⟩ := resAtPoints_spec hg
-      have hmap : toPolynomial (DensePoly.ofCoeffs (g.toArray.map (liftConst nc))) =
-          (toPolynomial g).map (liftConstHom nc) := by
-        rw [show (liftConst nc) = ⇑(liftConstHom nc) from funext (liftConst_eq nc),
-          Bridge.toPolynomial_ofCoeffs_map]
-      refine (natRootsK_mem (n := 0) ?_ c).mpr ?_
-      · intro h0
-        have h1 := congrArg toPolynomial h0
-        rw [hmap, toPolynomial_zero] at h1
-        exact Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hg0) h1
-      · rw [hmap, eval_natCast_map, hgc c hc, map_zero]
-    · exact hexact
+  have : AlphaFits pα (if alphaDeg pα = 0 then 0 else 1) := ⟨by split <;> simp_all⟩
+  exact natRootsAbove_mem hr hc
 
 end Values
 

@@ -19,6 +19,8 @@ unique integral solution.
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex
 
 section Rows
@@ -429,7 +431,7 @@ end Shift
 
 section QRows
 
-variable {nc : ℕ}
+variable {nc : ℕ} [AlphaFits pα nc]
   (k : Type) [Field k] [Algebra (K nc) k]
 
 /-- At a rational vector `q`, the rows over `ℚ` of rows over `C` hold exactly when the rows over
@@ -466,7 +468,7 @@ end QRows
 
 section Base
 
-variable {nc n : ℕ}
+variable {nc n : ℕ} [AlphaFits pα nc]
 
 /-- `Σⱼ zⱼ xⱼ` for integers `zⱼ`. -/
 def intDot (zs : List ℤ) (xs : List (K n)) : K n :=
@@ -624,13 +626,6 @@ theorem K.ofBaseHom_apply : ∀ (n : ℕ) (x : K nc), K.ofBaseHom n x = K.ofBase
   | n + 1, x => by
     rw [K.ofBaseHom, RingHom.comp_apply, K.ofBaseHom_apply n, K.liftHom_apply, K.ofBase_succ]
 
-/-- A rational constant is constant at every height. -/
-theorem K.der_ratCast (v : Fin n → K (nc + n)) (q : ℚ) :
-    K.der v (q : K (nc + n)) = 0 := by
-  have h := map_ratCast (K.ofBaseHom (nc := nc) n) q
-  rw [K.ofBaseHom_apply] at h
-  rw [← h, K.der_ofBase]
-
 /-- `Σₖ cₖ ℓₖ′/ℓₖ` as a sum over the indices of the `ℓₖ`. -/
 theorem logCombo_eq_sum (v : Fin n → K (nc + n)) (cs : List (K nc)) (ls : List (K (nc + n))) :
     logCombo v cs ls = ∑ j ∈ Finset.range ls.length,
@@ -649,6 +644,15 @@ theorem logCombo_eq_sum (v : Fin n → K (nc + n)) (cs : List (K nc)) (ls : List
       simp only [logCombo, List.zipWith_cons_cons, List.sum_cons, h, List.length_cons,
         Finset.sum_range_succ', List.getD_cons_succ, List.getD_cons_zero]
       ring
+
+variable [AlphaFits pα nc]
+
+/-- A rational constant is constant at every height. -/
+theorem K.der_ratCast (v : Fin n → K (nc + n)) (q : ℚ) :
+    K.der v (q : K (nc + n)) = 0 := by
+  have h := map_ratCast (K.ofBaseHom (nc := nc) n) q
+  rw [K.ofBaseHom_apply] at h
+  rw [← h, K.der_ofBase]
 
 /-- Rational combinations keep a problem well formed: `Σⱼ Nⱼ wⱼ` is the derivative of `Σⱼ Nⱼ uⱼ`
 plus `Σₖ (Σⱼ Nⱼ cⱼₖ) ℓₖ′/ℓₖ`. -/

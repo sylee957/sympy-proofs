@@ -23,6 +23,8 @@ open HexPolyTheory (toPolynomial)
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex Polynomial
 
 section Values
@@ -39,7 +41,7 @@ theorem Monomial.tower_succ (i : Fin ng) : m.tower v i.succ = K.lift (v i) := by
 
 end Values
 
-variable {nc n : ℕ} (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+variable {nc n : ℕ} [AlphaFits pα nc] (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
 
 /-- The derivation of the tower in the model is the step derivation with `θ′ = m.deriv`. -/
 theorem modelDer_tower (k : Type) [Field k] [Algebra (K nc) k] :
@@ -81,8 +83,9 @@ theorem Monomial.tower_unique {w : Fin (n + 1) → K (nc + (n + 1))}
   | zero => exact h.der_newest
   | succ i =>
     have hi := h.der_lift (K.gen ⟨i, by omega⟩)
-    rw [K.lift_gen, K.der_gen, K.der_gen, K.varDer_of_lt w _ (by simp),
-      K.varDer_of_lt v _ (by simp)] at hi
+    rw [K.lift_gen, K.der_gen, K.der_gen,
+      K.varDer_of_lt w _ (by simp) (isAlphaVar_of_lt _ (by simp)),
+      K.varDer_of_lt v _ (by simp) (isAlphaVar_of_lt _ (by simp))] at hi
     exact hi
 
 /-- `tower` is characterized by the specification. -/

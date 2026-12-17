@@ -29,6 +29,8 @@ open HexPolyTheory (coeff_toPolynomial toPolynomial toPolynomial_C toPolynomial_
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Polynomial
 
 section Valuation
@@ -396,6 +398,25 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
 open Hex
 
+theorem toPolynomial_gcd_ne_zero_right {p q : DensePoly (K (nc + n))}
+    (hq : q ≠ 0) :
+    toPolynomial (gcdMonic p q) ≠ 0 := fun h0 =>
+  toPolynomial_ne_zero.mpr hq (zero_dvd_iff.mp (h0 ▸ toPolynomial_gcd_dvd_right p q))
+
+theorem gcd_ne_zero_right {p q : DensePoly (K (nc + n))} (hq : q ≠ 0) : gcdMonic p q ≠ 0 :=
+  toPolynomial_ne_zero.mp (toPolynomial_gcd_ne_zero_right hq)
+
+theorem gcd_ne_zero_left {p q : DensePoly (K (nc + n))} (hp : p ≠ 0) : gcdMonic p q ≠ 0 :=
+  toPolynomial_ne_zero.mp (toPolynomial_gcd_ne_zero (toPolynomial_ne_zero.mpr hp))
+
+theorem toPolynomial_div_dvd {p q : DensePoly (K (nc + n))} (hq : q ≠ 0)
+    (h : toPolynomial q ∣ toPolynomial p) :
+    toPolynomial (p / q) ∣ toPolynomial p := by
+  rw [toPolynomial_div (toPolynomial_ne_zero.mpr hq) h]
+  exact Dvd.intro_left _ (EuclideanDomain.mul_div_cancel' (toPolynomial_ne_zero.mpr hq) h)
+
+variable [AlphaFits pα nc]
+
 theorem polyVal_ne_zero {p : DensePoly (K (nc + n))} (hp : p ≠ 0) : polyVal k p ≠ 0 :=
   Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hp)
 
@@ -425,17 +446,6 @@ theorem polyVal_gcd_associated [DecidableEq (Model k n)] (p q : DensePoly (K (nc
   rw [polyVal, polyVal, polyVal, gcd_map]
   exact (toPolynomial_gcdMonic_associated p q).map (Polynomial.mapRingHom (K.val k))
 
-theorem toPolynomial_gcd_ne_zero_right {p q : DensePoly (K (nc + n))}
-    (hq : q ≠ 0) :
-    toPolynomial (gcdMonic p q) ≠ 0 := fun h0 =>
-  toPolynomial_ne_zero.mpr hq (zero_dvd_iff.mp (h0 ▸ toPolynomial_gcd_dvd_right p q))
-
-theorem gcd_ne_zero_right {p q : DensePoly (K (nc + n))} (hq : q ≠ 0) : gcdMonic p q ≠ 0 :=
-  toPolynomial_ne_zero.mp (toPolynomial_gcd_ne_zero_right hq)
-
-theorem gcd_ne_zero_left {p q : DensePoly (K (nc + n))} (hp : p ≠ 0) : gcdMonic p q ≠ 0 :=
-  toPolynomial_ne_zero.mp (toPolynomial_gcd_ne_zero (toPolynomial_ne_zero.mpr hp))
-
 /-- An exact quotient of a nonzero polynomial is nonzero. -/
 theorem div_ne_zero_of_dvd {p q : DensePoly (K (nc + n))} (hp : p ≠ 0) (hq : q ≠ 0)
     (h : toPolynomial q ∣ toPolynomial p) : p / q ≠ 0 := by
@@ -443,12 +453,6 @@ theorem div_ne_zero_of_dvd {p q : DensePoly (K (nc + n))} (hp : p ≠ 0) (hq : q
   have := polyVal_mul_div (K nc) hq h
   rw [h0, polyVal_zero, mul_zero] at this
   exact polyVal_ne_zero (K nc) hp this.symm
-
-theorem toPolynomial_div_dvd {p q : DensePoly (K (nc + n))} (hq : q ≠ 0)
-    (h : toPolynomial q ∣ toPolynomial p) :
-    toPolynomial (p / q) ∣ toPolynomial p := by
-  rw [toPolynomial_div (toPolynomial_ne_zero.mpr hq) h]
-  exact Dvd.intro_left _ (EuclideanDomain.mul_div_cancel' (toPolynomial_ne_zero.mpr hq) h)
 
 /-- The value of `f` from its numerator and denominator. -/
 theorem val_eq_split (f : K (nc + (n + 1))) :
@@ -473,7 +477,7 @@ end PolyVal
 
 section Mult
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
 
 open Hex
 
@@ -549,17 +553,19 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
 
 open Hex
 
+theorem normalPart_ne_zero (m : Monomial (K (nc + n))) {d : DensePoly (K (nc + n))}
+    (hd : d ≠ 0) :
+    normalPart m d ≠ 0 :=
+  toPolynomial_ne_zero.mp (normalPart_spec m hd).1
+
+variable [AlphaFits pα nc]
+
 theorem polyVal_normalPart_mul (m : Monomial (K (nc + n))) {d : DensePoly (K (nc + n))}
     (hd : d ≠ 0) :
     polyVal k (normalPart m d) * X ^ specialOrder m d = polyVal k d := by
   conv_rhs => rw [← divTheta_mul_monomial (specialOrder_low m hd)]
   rw [polyVal_mul, polyVal_monomial, map_one, ← C_mul_X_pow_eq_monomial, C_1, one_mul]
   rfl
-
-theorem normalPart_ne_zero (m : Monomial (K (nc + n))) {d : DensePoly (K (nc + n))}
-    (hd : d ≠ 0) :
-    normalPart m d ≠ 0 :=
-  toPolynomial_ne_zero.mp (normalPart_spec m hd).1
 
 /-- Away from `0`, or for a primitive `θ`, the normal part has the multiplicities of `d`. -/
 theorem mult_normalPart (m : Monomial (K (nc + n))) {d : DensePoly (K (nc + n))} (hd : d ≠ 0)
@@ -617,6 +623,8 @@ theorem normalizerProd_ne_zero {A B d₁ : DensePoly (K (nc + n))} (hd₁ : d₁
     rw [toPolynomial_mul, toPolynomial_polyPow]
     exact mul_ne_zero (pow_ne_zero _ (toPolynomial_gcd_ne_zero_right hd₁))
       (toPolynomial_ne_zero.mpr ih)
+
+variable [AlphaFits pα nc]
 
 /-- Each factor `gcd(A − c B, d₁)ᶜ` divides the product. -/
 theorem factor_dvd_normalizerProd (A B d₁ : DensePoly (K (nc + n))) {c : ℕ} :
@@ -701,7 +709,7 @@ end Parts
 
 section Common
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
 
 open Hex
 
@@ -788,6 +796,21 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (
       (m : Monomial (K (nc + n)))
 
 open Hex
+
+/-- `gcd(p, ∂p) ∣ gcd(e, ∂e)` when `p ∣ e`. -/
+theorem gcd_derivative_dvd {p e : DensePoly (K (nc + n))}
+    (hpe : toPolynomial p ∣ toPolynomial e) :
+    toPolynomial (gcdMonic p p.derivative) ∣
+      toPolynomial (gcdMonic e e.derivative) := by
+  refine dvd_trans ?_ (toPolynomial_gcdMonic_associated e e.derivative).symm.dvd
+  refine EuclideanDomain.dvd_gcd ((toPolynomial_gcd_dvd_left p _).trans hpe) ?_
+  obtain ⟨w, hw⟩ := hpe
+  have h1 := toPolynomial_gcd_dvd_right p p.derivative
+  rw [toPolynomial_derivative] at h1 ⊢
+  rw [hw, derivative_mul]
+  exact dvd_add (dvd_mul_of_dvd_left h1 _) (dvd_mul_of_dvd_left (toPolynomial_gcd_dvd_left p _) _)
+
+variable [AlphaFits pα nc]
 
 /-- The derivation of the tower in the model on polynomials in `θ`. -/
 theorem modelDer_tower_algebraMap (p : (Model k n)[X]) :
@@ -885,19 +908,6 @@ theorem weakNormalizer_spec (f : K (nc + (n + 1))) {P : (Model k n)[X]}
       exact hPAB
     exact (pow_dvd_pow_of_dvd hPg c).trans (factor_dvd_normalizerProd k A B d₁ hmem)
 
-/-- `gcd(p, ∂p) ∣ gcd(e, ∂e)` when `p ∣ e`. -/
-theorem gcd_derivative_dvd {p e : DensePoly (K (nc + n))}
-    (hpe : toPolynomial p ∣ toPolynomial e) :
-    toPolynomial (gcdMonic p p.derivative) ∣
-      toPolynomial (gcdMonic e e.derivative) := by
-  refine dvd_trans ?_ (toPolynomial_gcdMonic_associated e e.derivative).symm.dvd
-  refine EuclideanDomain.dvd_gcd ((toPolynomial_gcd_dvd_left p _).trans hpe) ?_
-  obtain ⟨w, hw⟩ := hpe
-  have h1 := toPolynomial_gcd_dvd_right p p.derivative
-  rw [toPolynomial_derivative] at h1 ⊢
-  rw [hw, derivative_mul]
-  exact dvd_add (dvd_mul_of_dvd_left h1 _) (dvd_mul_of_dvd_left (toPolynomial_gcd_dvd_left p _) _)
-
 theorem normalDen_parts (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1)))) :
     let d := normalPart m (K.split f).2
     let e := normalPart m (commonDen gs)
@@ -967,6 +977,13 @@ variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (
       (m : Monomial (K (nc + n)))
 
 open Hex
+
+theorem normalReduce_Gs_length (f : K (nc + (n + 1)))
+    (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v m f gs).Gs.length
+        = gs.length := by
+  simp [normalReduce]
+
+variable [AlphaFits pα nc]
 
 /-- `Q y` solves the equation with `f − Q′/Q` and right side `Q g`. -/
 theorem rde_mul_logDer {L : Type} [Field L] (D : Derivation ℤ L L) {Q : L} (hQ : Q ≠ 0)
@@ -1069,11 +1086,6 @@ theorem normalReduce_iff (f : K (nc + (n + 1)))
       (n := n + 1) (K.evalGen h) *
       K.val k (n := n + 1) (K.evalGen q) ≠ 0 := mul_ne_zero (mul_ne_zero (mul_ne_zero hE hH) hH) hQ
   exact ⟨fun e => by rw [e], fun e => mul_left_cancel₀ hc e⟩
-
-theorem normalReduce_Gs_length (f : K (nc + (n + 1)))
-    (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v m f gs).Gs.length
-        = gs.length := by
-  simp [normalReduce]
 
 /-- The normal denominator has a nonzero constant coefficient for `θ = exp u`: it divides the
 normal part of the common denominator. -/

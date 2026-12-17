@@ -3,16 +3,18 @@ module
 public import SympyProofs.Calculus.RischExpLogFrontend.Constants.Program
 
 /-! The grade of the independence of the atoms. `nonelementary` is decided in a tower whose
-constants are indeterminates, so it speaks of the actual integrand when the values of the atoms
-are algebraically independent over `ℚ`. That independence has one grade, Schanuel's conjecture,
-for atoms that pass their checks in order, as a generator passes its check, with the free
-constants last, each with `z = d cₖ` and `e^z = λ` from `exp(d cₖ) = λ`, and `π` as `iπ`: the
-argument of each is written in the graded atoms before it other than `π`; the `z` of an
-exponential lies outside the `ℚ`-span of the earlier `z`; no power of its `e^z`, or of the
-argument of a logarithm, is a rational times integer powers of the earlier `e^z`; the primes of
-the rational `e^z`, `p` for `log p` and a rational `λ`, are coprime; and `iπ` occurs once.
-Atoms with one that fails, or that has no `z` in the atoms, have no grade, and the first such atom
-is named with its check. Nothing is assumed. -/
+constants are indeterminates and at most one algebraic constant `α`, the first algebraic atom, `I`
+or a radical, at a root of its minimal polynomial. So it speaks of the actual integrand when the
+values of the other atoms are algebraically independent over `ℚ`, and so over the algebraic numbers.
+`α` is not graded, and another algebraic atom has no grade. The independence has one grade,
+Schanuel's conjecture, for the other atoms when they pass their checks in order, as a generator
+passes its check, with the free constants last, each with `z = d cₖ` and `e^z = λ` from
+`exp(d cₖ) = λ`, and `π` as `iπ`: the argument of each is written in the graded atoms before it
+other than `π`; the `z` of an exponential lies outside the `ℚ`-span of the earlier `z`; no power of
+its `e^z`, or of the argument of a logarithm, is a rational times integer powers of the earlier
+`e^z`; the primes of the rational `e^z`, `p` for `log p` and a rational `λ`, are coprime; and `iπ`
+occurs once. Atoms with one that fails, or that has no `z` in the atoms, have no grade, and the
+first such atom is named with its check. Nothing is assumed. -/
 
 @[expose] public section
 
@@ -41,10 +43,18 @@ def Atom.isFree : Atom → Bool
   | .free _ => true
   | _ => false
 
-/-- The atoms that the grades cover, in order: those other than the free constants, then the
-free constants. -/
+/-- Whether an atom is algebraic over `ℚ`: `I` or a radical. -/
+def Atom.isAlgebraic : Atom → Bool
+  | .I | .root _ _ => true
+  | _ => false
+
+/-- The index of the first algebraic atom, when there is one: the algebraic constant `α`. -/
+def alphaIndex (atoms : Array Atom) : Option ℕ := atoms.findIdx? Atom.isAlgebraic
+
+/-- The atoms that the grades cover, in order: those other than the free constants and `α`, then
+the free constants. -/
 def gradedAtoms (atoms : Array Atom) : List (Fin atoms.size) :=
-  (List.finRange atoms.size).filter (fun i => !atoms[i].isFree) ++
+  (List.finRange atoms.size).filter (fun i => !atoms[i].isFree && alphaIndex atoms != some i.val) ++
     (List.finRange atoms.size).filter fun i => atoms[i].isFree
 
 /-- `(d, λ)` of the free constant `cₖ`, from the rewrites. -/
@@ -158,11 +168,13 @@ def failedCheck (st : ConstState) (gs : List (Fin st.atoms.size))
   | none => check
 
 /-- Why the atom `i` has no atom for the check: a free constant with no `λ`, or with a `λ` that
-is not written in the atoms, `I`, or an argument that is not written in the atoms. -/
+is not written in the atoms, `I` or a radical other than `α`, or an argument that is not written
+in the atoms. -/
 def noZWhy (st : ConstState) (lams : List FreeLam) (i : Fin st.atoms.size) : String :=
   match st.atoms[i] with
   | .free k => if (lamOf lams k).isNone then "no λ" else "a λ not written in the atoms"
   | .I => "I, which is algebraic"
+  | .root _ _ => "a radical, which is algebraic"
   | _ => "an argument not written in the atoms"
 
 /-- Why the atoms of `st` have no grade, with `lams` the free constants of the rewrites: the first
@@ -180,15 +192,16 @@ def noGrade (st : ConstState) (lams : List FreeLam) : Option String :=
     | some k => some (failedCheck st gs azs k)
 
 /-- The line that reports the grade of the atoms of an attempt, with `ng` why they have none;
-none without atoms. -/
+none without atoms to grade. -/
 def gradeLines (atoms : Array Atom) (ng : Option String) : List String :=
-  if atoms.isEmpty then [] else
+  if (gradedAtoms atoms).isEmpty then [] else
   match ng with
   | none => ["independence: Schanuel"]
   | some why => [s!"independence: none, {why}"]
 
-/-- The grade of a `nonelementary` over `atoms`: Schanuel's conjecture, when there are atoms. -/
+/-- The grade of a `nonelementary` over `atoms`: Schanuel's conjecture, when there are atoms to
+grade. -/
 def verdictLines (atoms : Array Atom) : List String :=
-  if atoms.isEmpty then [] else ["grade: Schanuel"]
+  if (gradedAtoms atoms).isEmpty then [] else ["grade: Schanuel"]
 
 end SympyProofs.Calculus.RischExpLogFrontend

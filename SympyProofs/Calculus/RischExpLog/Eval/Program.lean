@@ -15,6 +15,8 @@ public import SympyProofs.Calculus.RischExpLog.Step.Proof
 
 namespace SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 open Hex
 
 variable {k : ℕ}
@@ -27,12 +29,14 @@ def K.splitValue (t : ℕ) (x : K (k + 1)) : Option (K k) :=
 
 /-- `a` at `t` in the newest variable, on the representative: `P(t) / Q(t)` for its numerator `P`
 and denominator `Q` in that variable when `Q(t) ≠ 0`, no value when only `Q(t)` vanishes, and
-otherwise the value from `split`. A vanishing denominator stands for `0`. -/
+otherwise the value from `split`. A denominator that is `0` at `α` stands for `0`. -/
 def Frac.valueNewest (t : ℕ) (a : Frac (k + 1)) : Option (K k) :=
-  if a.den == 0 then some 0 else
+  if isZeroAlpha pα a.den then some 0 else
   let c : Poly k := Poly.C (t : ℤ)
   let q := (Poly.toUni a.den).evalImpl c
   let p := (Poly.toUni a.num).evalImpl c
-  if q != 0 then some (K.mk ⟨p, q⟩) else if p != 0 then none else K.splitValue t (K.mk a)
+  if isZeroAlpha pα q then
+    if isZeroAlpha pα p then K.splitValue t (K.mk a) else none
+  else some (K.mk ⟨p, q⟩)
 
 end SympyProofs.Calculus.RischExpLog
