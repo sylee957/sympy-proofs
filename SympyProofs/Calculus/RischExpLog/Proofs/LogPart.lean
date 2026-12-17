@@ -9,12 +9,12 @@ the logarithmic part of a simple element. -/
 
 namespace SympyProofs.Calculus.RischExpLog
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 /-! Euclid's algorithm over `F[z]/(P)` is correct at every root of `P` in the model.
 
-* `evZ α` evaluates a polynomial in `z` over `K (nc + n)` at `α` in the model, and `evθ α` does so
-  coefficient by coefficient for a polynomial in `θ` over `K (nc + n) [z]`.
+* `evZ α` evaluates a polynomial in `z` over `K Γ n` at `α` in the model, and `evθ α` does so
+  coefficient by coefficient for a polynomial in `θ` over `K Γ n [z]`.
 * At a root `α` of `P`, reducing the coefficients modulo `P` does not change `evθ α`, and the
   steps of `gcdMod` act on `evθ α` as Euclid's algorithm does over the model: scaling by a unit
   and subtracting multiples.
@@ -30,38 +30,36 @@ open HexPolyTheory (natDegree_toPolynomial toPolynomial toPolynomial_C toPolynom
 
 open Hex Polynomial
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
 
 section Eval
 
-variable [AlphaFits pα nc]
-
-/-- A polynomial in `z` over `K (nc + n)`, evaluated at `α` in the model. -/
-noncomputable def evZ (α : Model k n) (p : DensePoly (K (nc + n))) : Model k n :=
+/-- A polynomial in `z` over `K Γ n`, evaluated at `α` in the model. -/
+noncomputable def evZ (α : Model k n) (p : DensePoly (K Γ n)) : Model k n :=
   ((toPolynomial p).map (K.val k)).eval α
 
 variable {k} {α : Model k n}
 
-theorem evZ_zero : evZ k α (0 : DensePoly (K (nc + n))) = 0 := by
+theorem evZ_zero : evZ k α (0 : DensePoly (K Γ n)) = 0 := by
   rw [evZ, toPolynomial_zero, Polynomial.map_zero, eval_zero]
 
-theorem evZ_one : evZ k α (1 : DensePoly (K (nc + n))) = 1 := by
+theorem evZ_one : evZ k α (1 : DensePoly (K Γ n)) = 1 := by
   rw [evZ, toPolynomial_one, Polynomial.map_one, eval_one]
 
-theorem evZ_sub (p q : DensePoly (K (nc + n))) : evZ k α (p - q) = evZ k α p - evZ k α q := by
+theorem evZ_sub (p q : DensePoly (K Γ n)) : evZ k α (p - q) = evZ k α p - evZ k α q := by
   rw [evZ, toPolynomial_sub, Polynomial.map_sub, eval_sub, evZ, evZ]
 
-theorem evZ_mul (p q : DensePoly (K (nc + n))) : evZ k α (p * q) = evZ k α p * evZ k α q := by
+theorem evZ_mul (p q : DensePoly (K Γ n)) : evZ k α (p * q) = evZ k α p * evZ k α q := by
   rw [evZ, toPolynomial_mul, Polynomial.map_mul, eval_mul, evZ, evZ]
 
-theorem evZ_C (c : K (nc + n)) : evZ k α (DensePoly.C c) = K.val k c := by
+theorem evZ_C (c : K Γ n) : evZ k α (DensePoly.C c) = K.val k c := by
   rw [evZ, toPolynomial_C, Polynomial.map_C, eval_C]
 
-theorem evZ_monomial_one (b : K (nc + n)) : evZ k α (DensePoly.monomial 1 b) = K.val k b * α := by
+theorem evZ_monomial_one (b : K Γ n) : evZ k α (DensePoly.monomial 1 b) = K.val k b * α := by
   rw [evZ, toPolynomial_monomial, Polynomial.map_monomial, eval_monomial, pow_one]
 
 /-- At a root of `P`, reduction modulo `P` does not change the value. -/
-theorem evZ_mod {P : DensePoly (K (nc + n))} (hα : evZ k α P = 0) (x : DensePoly (K (nc + n))) :
+theorem evZ_mod {P : DensePoly (K Γ n)} (hα : evZ k α P = 0) (x : DensePoly (K Γ n)) :
     evZ k α (x % P) = evZ k α x := by
   have h := EuclideanDomain.mod_add_div (toPolynomial x) (toPolynomial P)
   rw [← toPolynomial_mod] at h
@@ -71,12 +69,12 @@ theorem evZ_mod {P : DensePoly (K (nc + n))} (hα : evZ k α P = 0) (x : DensePo
   rw [evZ] at hα
   rw [hα, zero_mul, add_zero]
 
-/-- A polynomial in `θ` over `K (nc + n) [z]`, with `z` evaluated at `α` in the model. -/
-noncomputable def evθ (k : Type) [Field k] [Algebra (K nc) k] (α : Model k n)
-    (p : DensePoly (DensePoly (K (nc + n)))) : (Model k n)[X] :=
+/-- A polynomial in `θ` over `K Γ n [z]`, with `z` evaluated at `α` in the model. -/
+noncomputable def evθ (k : Type) [Field k] [Algebra (K Γ 0) k] (α : Model k n)
+    (p : DensePoly (DensePoly (K Γ n))) : (Model k n)[X] :=
   ∑ i ∈ Finset.range p.size, monomial i (evZ k α (p.coeff i))
 
-theorem coeff_evθ (p : DensePoly (DensePoly (K (nc + n)))) (i : ℕ) :
+theorem coeff_evθ (p : DensePoly (DensePoly (K Γ n))) (i : ℕ) :
     (evθ k α p).coeff i = evZ k α (p.coeff i) := by
   unfold evθ
   rw [finsetSum_coeff]
@@ -92,7 +90,7 @@ theorem coeff_evθ (p : DensePoly (DensePoly (K (nc + n)))) (i : ℕ) :
     · intro j hj
       exact coeff_monomial_of_ne _ (by have := Finset.mem_range.mp hj; omega)
 
-theorem evθ_ext {p q : DensePoly (DensePoly (K (nc + n)))}
+theorem evθ_ext {p q : DensePoly (DensePoly (K Γ n))}
     (h : ∀ i, evZ k α (p.coeff i) = evZ k α (q.coeff i)) : evθ k α p = evθ k α q := by
   ext i
   rw [coeff_evθ, coeff_evθ, h]
@@ -103,19 +101,19 @@ section Ops
 
 variable {k} {α : Model k n}
 
-theorem coeff_reduceMod (P : DensePoly (K (nc + n))) (p : DensePoly (DensePoly (K (nc + n))))
+theorem coeff_reduceMod (P : DensePoly (K Γ n)) (p : DensePoly (DensePoly (K Γ n)))
     (i : ℕ) :
     (reduceMod P p).coeff i = p.coeff i % P :=
   coeff_ofCoeffs_map (· % P) (dense_zero_mod P) p i
 
-theorem coeff_scaleMod (P c : DensePoly (K (nc + n))) (p : DensePoly (DensePoly (K (nc + n))))
+theorem coeff_scaleMod (P c : DensePoly (K Γ n)) (p : DensePoly (DensePoly (K Γ n)))
     (i : ℕ) :
     (scaleMod P c p).coeff i = (c * p.coeff i) % P :=
   coeff_ofCoeffs_map (fun x => (c * x) % P)
     (show (c * 0) % P = 0 by rw [dense_mul_zero, dense_zero_mod]) p i
 
-theorem coeff_subShiftMod (P c : DensePoly (K (nc + n))) (j : ℕ)
-    (p q : DensePoly (DensePoly (K (nc + n))))
+theorem coeff_subShiftMod (P c : DensePoly (K Γ n)) (j : ℕ)
+    (p q : DensePoly (DensePoly (K Γ n)))
     (i : ℕ) : (subShiftMod P c j p q).coeff i =
       (p.coeff i - if j ≤ i then c * q.coeff (i - j) else 0) % P := by
   unfold subShiftMod
@@ -125,31 +123,31 @@ theorem coeff_subShiftMod (P c : DensePoly (K (nc + n))) (j : ℕ)
     simp
   · rw [Array.getElem?_eq_none (by simpa using hi), Option.map_none, Option.getD_none,
       DensePoly.coeff_eq_zero_of_size_le p (by omega)]
-    change (0 : DensePoly (K (nc + n))) = (0 - _) % P
+    change (0 : DensePoly (K Γ n)) = (0 - _) % P
     split_ifs with hj
     · rw [DensePoly.coeff_eq_zero_of_size_le q (by omega)]
-      change (0 : DensePoly (K (nc + n))) = (0 - c * 0) % P
+      change (0 : DensePoly (K Γ n)) = (0 - c * 0) % P
       rw [dense_mul_zero, dense_sub_zero, dense_zero_mod]
     · rw [dense_sub_zero, dense_zero_mod]
 
-theorem size_reduceMod_le (P : DensePoly (K (nc + n))) (p : DensePoly
-    (DensePoly (K (nc + n)))) :
+theorem size_reduceMod_le (P : DensePoly (K Γ n)) (p : DensePoly
+    (DensePoly (K Γ n))) :
     (reduceMod P p).size ≤ p.size :=
   (DensePoly.size_ofCoeffs_le _).trans (by simp)
 
-theorem size_scaleMod_le (P c : DensePoly (K (nc + n))) (p : DensePoly
-    (DensePoly (K (nc + n)))) :
+theorem size_scaleMod_le (P c : DensePoly (K Γ n)) (p : DensePoly
+    (DensePoly (K Γ n))) :
     (scaleMod P c p).size ≤ p.size :=
   (DensePoly.size_ofCoeffs_le _).trans (by simp)
 
-theorem dense_one_ne_zero : (1 : DensePoly (K (nc + n))) ≠ 0 := fun h => by
+theorem dense_one_ne_zero : (1 : DensePoly (K Γ n)) ≠ 0 := fun h => by
   have := congrArg toPolynomial h
   rw [toPolynomial_one, toPolynomial_zero] at this
   exact one_ne_zero this
 
 /-- When `c` inverts the leading coefficient of `q` modulo `P`, `scaleMod P c q` keeps the size of
 `q` and has leading coefficient `1`. -/
-theorem scaleMod_spec {P c : DensePoly (K (nc + n))} {q : DensePoly (DensePoly (K (nc + n)))}
+theorem scaleMod_spec {P c : DensePoly (K Γ n)} {q : DensePoly (DensePoly (K Γ n))}
     (hq : 0 < q.size) (htop : (c * q.leadingCoeff) % P = 1) :
     (scaleMod P c q).size = q.size ∧ (scaleMod P c q).leadingCoeff = 1 := by
   have hcoeff : (scaleMod P c q).coeff (q.size - 1) = 1 := by
@@ -164,8 +162,8 @@ theorem scaleMod_spec {P c : DensePoly (K (nc + n))} {q : DensePoly (DensePoly (
   rw [DensePoly.leadingCoeff_eq_coeff_last _ (by omega), hsize, hcoeff]
 
 /-- One step of the remainder cancels the leading coefficient. -/
-theorem size_subShiftMod_lt (P : DensePoly (K (nc + n))) {p q : DensePoly
-    (DensePoly (K (nc + n)))}
+theorem size_subShiftMod_lt (P : DensePoly (K Γ n)) {p q : DensePoly
+    (DensePoly (K Γ n))}
     (hq : q.leadingCoeff = 1) (hqpos : 0 < q.size) (hpq : q.size ≤ p.size) :
     (subShiftMod P p.leadingCoeff (p.size - q.size) p q).size < p.size := by
   have hle : (subShiftMod P p.leadingCoeff (p.size - q.size) p q).size ≤ p.size - 1 := by
@@ -183,22 +181,20 @@ theorem size_subShiftMod_lt (P : DensePoly (K (nc + n))) {p q : DensePoly
       rw [dense_mul_zero, dense_sub_zero, dense_zero_mod]
   omega
 
-variable [AlphaFits pα nc]
-
-theorem evθ_reduceMod {P : DensePoly (K (nc + n))} (hα : evZ k α P = 0)
-    (p : DensePoly (DensePoly (K (nc + n)))) : evθ k α (reduceMod P p) = evθ k α p :=
+theorem evθ_reduceMod {P : DensePoly (K Γ n)} (hα : evZ k α P = 0)
+    (p : DensePoly (DensePoly (K Γ n))) : evθ k α (reduceMod P p) = evθ k α p :=
   evθ_ext fun i => by rw [coeff_reduceMod, evZ_mod hα]
 
-theorem evθ_scaleMod {P : DensePoly (K (nc + n))} (hα : evZ k α P = 0)
-    (c : DensePoly (K (nc + n)))
-    (p : DensePoly (DensePoly (K (nc + n)))) :
+theorem evθ_scaleMod {P : DensePoly (K Γ n)} (hα : evZ k α P = 0)
+    (c : DensePoly (K Γ n))
+    (p : DensePoly (DensePoly (K Γ n))) :
     evθ k α (scaleMod P c p) = C (evZ k α c) * evθ k α p := by
   ext i
   rw [coeff_evθ, coeff_scaleMod, evZ_mod hα, evZ_mul, coeff_C_mul, coeff_evθ]
 
-theorem evθ_subShiftMod {P : DensePoly (K (nc + n))} (hα : evZ k α P = 0)
-    (c : DensePoly (K (nc + n)))
-    (j : ℕ) (p q : DensePoly (DensePoly (K (nc + n)))) :
+theorem evθ_subShiftMod {P : DensePoly (K Γ n)} (hα : evZ k α P = 0)
+    (c : DensePoly (K Γ n))
+    (j : ℕ) (p q : DensePoly (DensePoly (K Γ n))) :
     evθ k α (subShiftMod P c j p q) = evθ k α p - C (evZ k α c) * X ^ j * evθ k α q := by
   ext i
   rw [coeff_evθ, coeff_subShiftMod, evZ_mod hα, evZ_sub, coeff_sub, coeff_evθ, mul_comm (C _),
@@ -209,9 +205,9 @@ theorem evθ_subShiftMod {P : DensePoly (K (nc + n))} (hα : evZ k α P = 0)
 
 /-- The remainder by a `q` with leading coefficient `1`: smaller than `q`, and congruent to `p`
 modulo `q` at every root of `P`. -/
-theorem remMod_spec {P : DensePoly (K (nc + n))} {q : DensePoly (DensePoly (K (nc + n)))}
+theorem remMod_spec {P : DensePoly (K Γ n)} {q : DensePoly (DensePoly (K Γ n))}
     (hq : q.leadingCoeff = 1) (hqpos : 0 < q.size) :
-    ∀ (fuel : ℕ) (p : DensePoly (DensePoly (K (nc + n)))), p.size ≤ fuel →
+    ∀ (fuel : ℕ) (p : DensePoly (DensePoly (K Γ n))), p.size ≤ fuel →
       (remMod P q fuel p).size < q.size ∧ ∀ α, evZ k α P = 0 →
         ∃ Q : (Model k n)[X], evθ k α (remMod P q fuel p) = evθ k α p - Q * evθ k α q := by
   intro fuel
@@ -240,15 +236,13 @@ section Gcd
 
 variable {k}
 
-variable [AlphaFits pα nc]
-
-theorem evθ_zero {α : Model k n} : evθ k α (0 : DensePoly (DensePoly (K (nc + n)))) = 0 := by
+theorem evθ_zero {α : Model k n} : evθ k α (0 : DensePoly (DensePoly (K Γ n))) = 0 := by
   ext i
   rw [coeff_evθ, coeff_zero]
   change evZ k α 0 = 0
   exact evZ_zero
 
-theorem evZ_eq_zero_of_dvd {a b : DensePoly (K (nc + n))}
+theorem evZ_eq_zero_of_dvd {a b : DensePoly (K Γ n)}
     (h : toPolynomial a ∣ toPolynomial b) {α : Model k n} (ha : evZ k α a = 0) :
     evZ k α b = 0 := by
   obtain ⟨c, hc⟩ := h
@@ -259,7 +253,7 @@ theorem evZ_eq_zero_of_dvd {a b : DensePoly (K (nc + n))}
 `P` and is not constant, the coefficients of `G` are reduced modulo `P'`, and at every root `α` of
 `P'`, `evθ α G` is nonzero and has exactly the common divisors of `evθ α p` and `evθ α q`. -/
 theorem gcdMod_spec :
-    ∀ (fuel : ℕ) (P : DensePoly (K (nc + n))) (p q : DensePoly (DensePoly (K (nc + n)))),
+    ∀ (fuel : ℕ) (P : DensePoly (K Γ n)) (p q : DensePoly (DensePoly (K Γ n))),
       toPolynomial P ≠ 0 → P.size + q.size ≤ fuel →
       (∀ α : Model k n, evZ k α P = 0 → evθ k α p ≠ 0) →
       Associated (toPolynomial P)
@@ -398,7 +392,7 @@ theorem gcdMod_spec :
       have hsg' := size_eq_natDegree_add_one hg'0
       have hsPc := size_eq_natDegree_add_one (P := P / g') (by rw [hTPc]; exact hPc0)
       rw [hTPc] at hsPc
-      have hroots : ∀ (x : DensePoly (K (nc + n))),
+      have hroots : ∀ (x : DensePoly (K Γ n)),
           toPolynomial x ∣ toPolynomial P →
           ∀ α : Model k n, evZ k α x = 0 → evθ k α p ≠ 0 :=
         fun x hx α hα => hp α (evZ_eq_zero_of_dvd hx hα)
@@ -411,7 +405,7 @@ theorem gcdMod_spec :
       refine ⟨?_, fun x hx => ?_⟩
       · rw [List.map_append, List.prod_append, hPc, ← hTPc]
         exact h1a.mul_mul h2a
-      · have hcase : ∀ D : DensePoly (K (nc + n)), toPolynomial D ∣ toPolynomial P →
+      · have hcase : ∀ D : DensePoly (K Γ n), toPolynomial D ∣ toPolynomial P →
             (1 < x.1.size ∧ toPolynomial x.1 ∣ toPolynomial D ∧
               (∀ i, (toPolynomial (x.2.coeff i)).degree <
                 (toPolynomial x.1).degree) ∧
@@ -443,8 +437,8 @@ has a Liouville form, the residues that `logPart` computes are constants.
   `a(β) / (D d)(β)` is a constant: the residue criterion of `Proofs/Normal` at the minimal
   polynomial of `β`. In an admissible tower that constant lies in `k`.
 * The resultant `r(z) = res_θ(d, a − z D d)` that `logPart` computes is, in the algebraic closure,
-  `lc(d)ᴺ ∏_{d(β) = 0} (a(β) − z (D d)(β))`: both sides agree at every point of `K (nc + n)`, by
-  Hex's specialization of resultants, and `K (nc + n)` is infinite.
+  `lc(d)ᴺ ∏_{d(β) = 0} (a(β) − z (D d)(β))`: both sides agree at every point of `K Γ n`, by
+  Hex's specialization of resultants, and `K Γ n` is infinite.
 * So `r ≠ 0`, and the monic `r` is `∏_{d(β) = 0} (z − a(β) / (D d)(β))`, whose coefficients
   lie in `k`. They are constants, and the check of `logPart` passes. -/
 
@@ -492,20 +486,20 @@ end Root
 
 section Identity
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
 
 open Hex
 
-/-- `K (nc + n)` read in an algebraic closure of the model. -/
-noncomputable def closureVal : K (nc + n) →+* AlgebraicClosure (Model k n) :=
+/-- `K Γ n` read in an algebraic closure of the model. -/
+noncomputable def closureVal : K Γ n →+* AlgebraicClosure (Model k n) :=
   (algebraMap (Model k n) (AlgebraicClosure (Model k n))).comp (K.val k)
 
-theorem closureVal_injective : Function.Injective (closureVal (nc := nc) (n := n) k) :=
+theorem closureVal_injective : Function.Injective (closureVal (Γ := Γ) (n := n) k) :=
   (algebraMap (Model k n) (AlgebraicClosure (Model k n))).injective.comp (K.val_injective k)
 
 /-- The resultant of `logPart` in an algebraic closure of the model:
 `r(z) = lc(d)ᴺ ∏_{d(β) = 0} (A(β) − z B(β))`, at the formal degree `N` of `A − z B`. -/
-theorem map_resultant (d A B : DensePoly (K (nc + n))) :
+theorem map_resultant (d A B : DensePoly (K Γ n)) :
     (toPolynomial (DensePoly.resultant (constZ d) (subZMul A B))).map (closureVal k) =
       C (((toPolynomial d).map (closureVal k)).leadingCoeff ^ (subZMul A B).natDegree) *
         (((toPolynomial d).map (closureVal k)).roots.map fun β =>
@@ -513,7 +507,7 @@ theorem map_resultant (d A B : DensePoly (K (nc + n))) :
             X * C (((toPolynomial B).map (closureVal k)).eval β)).prod := by
   apply eq_of_infinite_eval_eq
   refine Set.Infinite.mono ?_
-    (Set.infinite_range_of_injective (closureVal_injective (nc := nc) (n := n) k))
+    (Set.infinite_range_of_injective (closureVal_injective (Γ := Γ) (n := n) k))
   rintro _ ⟨a, rfl⟩
   simp only [Set.mem_ofPred_eq]
   have hbound : ((toPolynomial A - C a * toPolynomial B).map
@@ -533,7 +527,7 @@ theorem map_resultant (d A B : DensePoly (K (nc + n))) :
 
 /-- The monic `res_θ(Q, A − z B)` in an algebraic closure of the model is
 `∏_{Q(t) = 0} (z − A(t) / B(t))`, when `B` does not vanish at the roots of `Q`. -/
-theorem map_monicRes {Q A B : DensePoly (K (nc + n))} (hQ : Q ≠ 0)
+theorem map_monicRes {Q A B : DensePoly (K Γ n)} (hQ : Q ≠ 0)
     (hb0 : ∀ t ∈ ((toPolynomial Q).map (closureVal k)).roots,
       ((toPolynomial B).map (closureVal k)).eval t ≠ 0) :
     (toPolynomial (monicRes Q A B)).map (closureVal k) =
@@ -577,12 +571,12 @@ theorem map_monicRes {Q A B : DensePoly (K (nc + n))} (hQ : Q ≠ 0)
     ← mul_assoc, ← C_mul, inv_mul_cancel₀ hκ0, C_1, one_mul]
 
 /-- For `d` coprime to `B`, `B` vanishes at no root of `d`. -/
-theorem eval_ne_zero_of_isCoprime {d B : DensePoly (K (nc + n))} (hd : d ≠ 0)
+theorem eval_ne_zero_of_isCoprime {d B : DensePoly (K Γ n)} (hd : d ≠ 0)
     (hcop : IsCoprime (toPolynomial d) (toPolynomial B)) :
     ∀ β ∈ ((toPolynomial d).map (closureVal k)).roots,
       ((toPolynomial B).map (closureVal k)).eval β ≠ 0 := by
   intro β hβ h0
-  obtain ⟨u, v, huv⟩ := (Polynomial.isCoprime_map (closureVal (nc := nc) (n := n) k)).mpr hcop
+  obtain ⟨u, v, huv⟩ := (Polynomial.isCoprime_map (closureVal (n := n) k)).mpr hcop
   have := congrArg (eval β) huv
   rw [eval_add, eval_mul, eval_mul, ((mem_roots (Polynomial.map_ne_zero
     (toPolynomial_ne_zero.mpr hd))).mp hβ).eq_zero, h0, mul_zero, mul_zero, add_zero,
@@ -593,17 +587,16 @@ end Identity
 
 section Main
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
-  (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
+  (w : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 open Hex
-
 
 /-- The residues are constants: in an admissible tower, when the integrand has a Liouville form,
 `a(β) / (D d)(β)` lies in `k` at every root `β` of the denominator `d` of Hermite reduction. -/
 theorem residue_mem_range
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
-    {f : K (nc + (n + 1))} {hr : HermiteResult (nc + n)} (hh : hermiteReduce w m f = some hr)
+    {f : K Γ (n + 1)} {hr : HermiteResult Γ n} (hh : hermiteReduce w m f = some hr)
     (hf : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower w i)) (K.val k f)) :
     ∀ β ∈ ((toPolynomial hr.den).map (closureVal k)).roots,
       ((toPolynomial hr.num).map (closureVal k)).eval β /
@@ -625,7 +618,7 @@ theorem residue_mem_range
     algebraMap (Model k n)[X] (Model k (n + 1))
         ((toPolynomial hr.special).map (K.val k)) /
       algebraMap (Model k n)[X] (Model k (n + 1)) (X ^ hr.k) with hrLdef
-  have hmono : (toPolynomial (DensePoly.monomial hr.k (1 : K (nc + n)))).map (K.val k) =
+  have hmono : (toPolynomial (DensePoly.monomial hr.k (1 : K Γ n))).map (K.val k) =
       X ^ hr.k := by
     rw [toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1, one_mul,
       Polynomial.map_pow, Polynomial.map_X]
@@ -671,8 +664,8 @@ theorem residue_mem_range
     exact (integralAt_algebraMap hP.prime _).add hP.prime h1
   -- the residue at each root
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
-  have hmapι : ∀ p : DensePoly (K (nc + n)), (toPolynomial p).map (closureVal k) =
+    charZero_of_injective_ringHom (K.val_injective (Γ := Γ) (n := n) k)
+  have hmapι : ∀ p : DensePoly (K Γ n), (toPolynomial p).map (closureVal k) =
       ((toPolynomial p).map (K.val k)).map
         (algebraMap (Model k n) (AlgebraicClosure (Model k n))) := fun p => by
     rw [Polynomial.map_map]
@@ -694,7 +687,7 @@ theorem residue_mem_range
 monic resultant of the logarithmic part has constant coefficients. -/
 theorem der_coeff_monicRes
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
-    {f : K (nc + (n + 1))} {hr : HermiteResult (nc + n)} (hh : hermiteReduce w m f = some hr)
+    {f : K Γ (n + 1)} {hr : HermiteResult Γ n} (hh : hermiteReduce w m f = some hr)
     (hf : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower w i)) (K.val k f))
     (j : ℕ) : K.der w ((monicRes hr.den hr.num (polyD w m hr.den)).coeff j) = 0 := by
   obtain ⟨-, hden0, -, hcopD, -⟩ := hermiteReduce_spec w m hh
@@ -844,13 +837,13 @@ end Residues
 
 section Steps
 
-variable {nc n : ℕ}
+variable {n : ℕ}
 
 open Hex
 
 /-- `toMonic P` is a nonzero constant times `P`, with the same size and leading coefficient
 `1`. -/
-theorem toMonic_spec {P : DensePoly (K (nc + n))} (hP : P ≠ 0) :
+theorem toMonic_spec {P : DensePoly (K Γ n)} (hP : P ≠ 0) :
     toPolynomial (toMonic P) = C P.leadingCoeff⁻¹ * toPolynomial P ∧
       (toMonic P).size = P.size ∧ (toMonic P).leadingCoeff = 1 := by
   rw [toMonic_eq]
@@ -870,12 +863,12 @@ theorem toMonic_spec {P : DensePoly (K (nc + n))} (hP : P ≠ 0) :
       leadingCoeff_toPolynomial, inv_mul_cancel₀ hlc]
 
 /-- A degree below that of `P` is below its size minus one. -/
-theorem degree_lt_size_sub_one {P : DensePoly (K (nc + n))} (hP : P ≠ 0) {c : (K (nc + n))[X]}
+theorem degree_lt_size_sub_one {P : DensePoly (K Γ n)} (hP : P ≠ 0) {c : (K Γ n)[X]}
     (h : c.degree < (toPolynomial P).degree) : c.degree < (P.size - 1 : ℕ) := by
   have hP0 : toPolynomial P ≠ 0 := toPolynomial_ne_zero.mpr hP
   rwa [size_eq_natDegree_add_one hP0, Nat.add_sub_cancel, ← degree_eq_natDegree hP0]
 
-theorem coeff_toZPoly (S : DensePoly (DensePoly (K (nc + n)))) (m l : ℕ) :
+theorem coeff_toZPoly (S : DensePoly (DensePoly (K Γ n))) (m l : ℕ) :
     (toZPoly S m).coeff l = if l < m then coeffZ S l else 0 := by
   unfold toZPoly
   rw [DensePoly.coeff_ofCoeffs, Array.getD_eq_getD_getElem?, Array.getElem?_map]
@@ -892,12 +885,12 @@ theorem eval_eq_sum_range_of_degree_lt {A : Type} [Field A] {p : A[X]} {m : ℕ}
   · simp [hp]
   · exact eval_eq_sum_range' ((natDegree_lt_iff_degree_lt hp).mpr h) x
 
-variable (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
-  (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+variable (k : Type) [Field k] [Algebra (K Γ 0) k]
+  (w : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 /-- A log argument read at a residue: when every coefficient of `G` has degree below `m` in `z`,
 `toZPoly G m` at `z = α` is `evθ α G`, a polynomial in `θ` over the model. -/
-theorem eval_toZPoly {G : DensePoly (DensePoly (K (nc + n)))} {m : ℕ}
+theorem eval_toZPoly {G : DensePoly (DensePoly (K Γ n))} {m : ℕ}
     (hG : ∀ i, (toPolynomial (G.coeff i)).degree < m) (α : Model k n) :
     (polyVal k (n := n + 1) (toZPoly G m)).eval (liftModel α) =
       algebraMap (Model k n)[X] (Model k (n + 1)) (evθ k α G) := by
@@ -907,7 +900,7 @@ theorem eval_toZPoly {G : DensePoly (DensePoly (K (nc + n)))} {m : ℕ}
   have hBc : ∀ l i, (B l).coeff i = K.val k ((G.coeff i).coeff l) := by
     intro l i
     rw [hB, coeff_map, coeff_toPolynomial,
-      coeff_ofCoeffs_map (fun c : DensePoly (K (nc + n)) => c.coeff l)
+      coeff_ofCoeffs_map (fun c : DensePoly (K Γ n) => c.coeff l)
           (DensePoly.coeff_zero l) G i]
   have hz : polyVal k (n := n + 1) (toZPoly G m) = (∑ l ∈ Finset.range m, monomial l (B l)).map
       (algebraMap (Model k n)[X] (Model k (n + 1))) := by
@@ -927,7 +920,7 @@ theorem eval_toZPoly {G : DensePoly (DensePoly (K (nc + n)))} {m : ℕ}
   rw [eval_monomial, ← C_pow, coeff_mul_C, hBc, coeff_map, coeff_toPolynomial]
 
 /-- When `val f` is a polynomial in `θ` over the model, the denominator of `split f` is `1`. -/
-theorem split_snd_eq_one {x : K (nc + (n + 1))} {q : (Model k n)[X]}
+theorem split_snd_eq_one {x : K Γ (n + 1)} {q : (Model k n)[X]}
     (h : K.val k x = algebraMap (Model k n)[X] (Model k (n + 1)) q) : (K.split x).2 = 1 := by
   have hval := congrArg (K.val k (n := n + 1)) (K.join_split x)
   rw [K.join, map_div₀, K.val_evalGen, K.val_evalGen, h] at hval
@@ -953,7 +946,7 @@ variable [IsAlgClosed k]
 /-- A polynomial `S` over `F(θ)` that vanishes at no root of a monic `P` over `F` with constant
 coefficients is coprime to `P`. -/
 theorem isCoprime_liftZ (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
-    {P : DensePoly (K (nc + n))} {S : DensePoly (K (nc + (n + 1)))} (hm : P.leadingCoeff = 1)
+    {P : DensePoly (K Γ n)} {S : DensePoly (K Γ (n + 1))} (hm : P.leadingCoeff = 1)
     (hc : ∀ j, K.der w (P.coeff j) = 0)
     (hS : ∀ α ∈ zRoots k P, (polyVal k S).eval (liftModel α) ≠ 0) :
     IsCoprime (toPolynomial S) (toPolynomial (liftZ P)) := by
@@ -980,11 +973,11 @@ end Steps
 
 section Sound
 
-variable {nc n : ℕ} [AlphaFits pα nc] (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+variable {n : ℕ} (w : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 open Hex
 
-theorem logPartWith_spec {a d r : DensePoly (K (nc + n))} {lp : LogPart (nc + n)}
+theorem logPartWith_spec {a d r : DensePoly (K Γ n)} {lp : LogPart Γ n}
     (h : logPartWith w m a d r = some lp) :
     K.join a d = K.evalGen lp.poly + lp.deriv ∧
       logsDeriv (K.der (m.tower w)) lp.terms = some lp.deriv := by
@@ -1005,8 +998,8 @@ theorem logPartWith_spec {a d r : DensePoly (K (nc + n))} {lp : LogPart (nc + n)
 
 /-- The logarithmic part is sound: `h = p + L` for a polynomial `p` in `θ`, with `L` the
 derivative of the log terms. -/
-theorem logPart_spec {nc' : ℕ} {a d : DensePoly (K (nc + n))} {lp : LogPart (nc + n)}
-    (h : logPart (nc := nc') w m a d = some lp) :
+theorem logPart_spec {a d : DensePoly (K Γ n)} {lp : LogPart Γ n}
+    (h : logPart w m a d = some lp) :
     K.join a d = K.evalGen lp.poly + lp.deriv ∧
       logsDeriv (K.der (m.tower w)) lp.terms = some lp.deriv := by
   unfold logPart at h
@@ -1026,24 +1019,24 @@ end Sound
 section Complete
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
-  (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+  {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
+  (w : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 open Hex
 
-theorem evθ_constZ (α : Model k n) (d : DensePoly (K (nc + n))) :
+theorem evθ_constZ (α : Model k n) (d : DensePoly (K Γ n)) :
     evθ k α (constZ d) = (toPolynomial d).map (K.val k) := by
   ext i
   rw [coeff_evθ, coeff_constZ, evZ_C, coeff_map, coeff_toPolynomial]
 
-theorem evθ_subZMul (α : Model k n) (A B : DensePoly (K (nc + n))) :
+theorem evθ_subZMul (α : Model k n) (A B : DensePoly (K Γ n)) :
     evθ k α (subZMul A B) =
       (toPolynomial A).map (K.val k) - C α * (toPolynomial B).map (K.val k) := by
   ext i
   rw [coeff_evθ, coeff_subZMul, evZ_sub, evZ_C, evZ_monomial_one, coeff_sub, coeff_C_mul,
     coeff_map, coeff_map, coeff_toPolynomial, coeff_toPolynomial, mul_comm]
 
-theorem zRoots_toMonic {P : DensePoly (K (nc + n))} (hP : P ≠ 0) :
+theorem zRoots_toMonic {P : DensePoly (K Γ n)} (hP : P ≠ 0) :
     zRoots k (toMonic P) = zRoots k P := by
   have hlc : P.leadingCoeff ≠ 0 := by
     rw [← leadingCoeff_toPolynomial]
@@ -1056,7 +1049,7 @@ variable [IsAlgClosed k]
 /-- A monic divisor of a monic polynomial with constant coefficients has constant coefficients:
 both split over `k`. -/
 theorem der_coeff_of_dvd (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
-    {f P : DensePoly (K (nc + n))} (hf : f.leadingCoeff = 1) (hc : ∀ j, K.der w (f.coeff j) = 0)
+    {f P : DensePoly (K Γ n)} (hf : f.leadingCoeff = 1) (hc : ∀ j, K.der w (f.coeff j) = 0)
     (hP : P.leadingCoeff = 1) (hdvd : toPolynomial P ∣ toPolynomial f) (j : ℕ) :
     K.der w (P.coeff j) = 0 := by
   obtain ⟨hsplit, hmon, hroots⟩ := roots_of_const k w hk hf hc
@@ -1075,7 +1068,7 @@ theorem der_coeff_of_dvd (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
 constant coefficients gives the logarithmic part. -/
 theorem logPartWith_isSome (hk : ConstantsAre k
     (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
-    {a d : DensePoly (K (nc + n))} (hd : d ≠ 0)
+    {a d : DensePoly (K Γ n)} (hd : d ≠ 0)
     (hsep : IsCoprime (toPolynomial d) (toPolynomial d).derivative)
     (hcopD : IsCoprime (toPolynomial d) (toPolynomial (polyD w m d)))
     (hall : ∀ j, K.der w ((monicRes d a (polyD w m d)).coeff j) = 0) :
@@ -1083,7 +1076,7 @@ theorem logPartWith_isSome (hk : ConstantsAre k
   have hk0 : ConstantsAre k (modelDer fun i => K.val k (w i)) :=
     constantsAre_of_admissible w m k hk
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (Γ := Γ) (n := n) k)
   have hb0 := eval_ne_zero_of_isCoprime k hd hcopD
   have hmon := map_monicRes k (A := a) hd hb0
   have hrlc : (monicRes d a (polyD w m d)).leadingCoeff = 1 := by
@@ -1167,7 +1160,7 @@ theorem logPartWith_isSome (hk : ConstantsAre k
   have hδ : polyDelta D t dF = (toPolynomial (polyD w m d)).map (K.val k) :=
     (map_val_polyD w m k d).symm
   set Mp : Multiset (Model k n × (Model k n)[X]) :=
-    (ps : Multiset (DensePoly (K (nc + n)) × DensePoly (DensePoly (K (nc + n))))).bind fun x =>
+    (ps : Multiset (DensePoly (K Γ n) × DensePoly (DensePoly (K Γ n)))).bind fun x =>
       (zRoots k x.1).map fun α => (α, evθ k α x.2) with hMp
   have hmemMp : ∀ y ∈ Mp, ∃ x ∈ ps, y.1 ∈ zRoots k x.1 ∧ y.2 = evθ k y.1 x.2 := by
     intro y hy
@@ -1192,7 +1185,7 @@ theorem logPartWith_isSome (hk : ConstantsAre k
     have h := ((hout x hx).2.2.2 α (isRoot_of_mem_roots hα)).2 (evθ k α x.2)
     rw [evθ_constZ, evθ_subZMul, ← hδ] at h
     exact h.mp dvd_rfl
-  have hmapι : ∀ p : DensePoly (K (nc + n)), (toPolynomial p).map (closureVal k) =
+  have hmapι : ∀ p : DensePoly (K Γ n), (toPolynomial p).map (closureVal k) =
       ((toPolynomial p).map (K.val k)).map
         (algebraMap (Model k n) (AlgebraicClosure (Model k n))) := fun p => by
     rw [Polynomial.map_map]
@@ -1293,10 +1286,10 @@ theorem logPartWith_isSome (hk : ConstantsAre k
 /-- The logarithmic part is complete: in an admissible tower, when the integrand has a Liouville
 form, `logPart` finds the logarithmic part of the simple part of Hermite reduction. -/
 theorem logPart_found (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
-    {nc' : ℕ} {f : K (nc + (n + 1))} {hr : HermiteResult (nc + n)}
+    {f : K Γ (n + 1)} {hr : HermiteResult Γ n}
     (hh : hermiteReduce w m f = some hr)
     (hf : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower w i)) (K.val k f)) :
-    ∃ lp, logPart (nc := nc') w m hr.num hr.den = some lp := by
+    ∃ lp, logPart w m hr.num hr.den = some lp := by
   obtain ⟨-, hden0, hsep, hcopD, -⟩ := hermiteReduce_spec w m hh
   unfold logPart
   split

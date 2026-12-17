@@ -11,7 +11,7 @@ public import Mathlib.RingTheory.UniqueFactorizationDomain.Multiplicity
 
 namespace SympyProofs.Calculus.RischExpLog
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 /-! Normal polynomials, and orders at a normal irreducible, for a step `F(θ)`, a field of fractions
 `L` of `F[θ]`. The derivation of `F[θ]` applies `D` to the coefficients and sends `θ` to `t`:

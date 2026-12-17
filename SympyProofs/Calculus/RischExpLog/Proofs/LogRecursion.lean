@@ -34,7 +34,7 @@ open HexPolyTheory (leadingCoeff_toPolynomial)
 
 namespace SympyProofs.Calculus.RischExpLog
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 open Polynomial
 
@@ -256,36 +256,36 @@ end DerPoly
 
 section Quot
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
 
 open Hex
 
 /-- `g = Q / d` with `deg Q ≤ deg d`, in the model. -/
-def QuotRel (dd : (Model k n)[X]) (g : K (nc + (n + 1))) (Q : DensePoly (K (nc + n))) : Prop :=
+def QuotRel (dd : (Model k n)[X]) (g : K Γ (n + 1)) (Q : DensePoly (K Γ n)) : Prop :=
   K.val k g * algebraMap (Model k n)[X] (Model k (n + 1)) dd =
       algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k Q) ∧
     (polyVal k Q).natDegree ≤ dd.natDegree
 
 variable {k}
 
-theorem QuotRel.zero (dd : (Model k n)[X]) : QuotRel k dd (0 : K (nc + (n + 1))) 0 := by
+theorem QuotRel.zero (dd : (Model k n)[X]) : QuotRel k dd (0 : K Γ (n + 1)) 0 := by
   refine ⟨?_, ?_⟩
   · rw [map_zero, zero_mul, polyVal_zero, map_zero]
   · rw [polyVal_zero, natDegree_zero]
     exact Nat.zero_le _
 
-theorem QuotRel.add {dd : (Model k n)[X]} {g₁ g₂ : K (nc + (n + 1))}
-    {Q₁ Q₂ : DensePoly (K (nc + n))}
+theorem QuotRel.add {dd : (Model k n)[X]} {g₁ g₂ : K Γ (n + 1)}
+    {Q₁ Q₂ : DensePoly (K Γ n)}
     (h₁ : QuotRel k dd g₁ Q₁) (h₂ : QuotRel k dd g₂ Q₂) : QuotRel k dd (g₁ + g₂) (Q₁ + Q₂) := by
   refine ⟨?_, ?_⟩
   · rw [map_add, add_mul, h₁.1, h₂.1, polyVal_add, map_add]
   · rw [polyVal_add]
     exact (natDegree_add_le _ _).trans (max_le h₁.2 h₂.2)
 
-theorem QuotRel.ratCast_mul {dd : (Model k n)[X]} {g : K (nc + (n + 1))}
-    {Q : DensePoly (K (nc + n))}
+theorem QuotRel.ratCast_mul {dd : (Model k n)[X]} {g : K Γ (n + 1)}
+    {Q : DensePoly (K Γ n)}
     (h : QuotRel k dd g Q) (q : ℚ) :
-    QuotRel k dd ((q : K (nc + (n + 1))) * g) (DensePoly.scale (q : K (nc + n)) Q) := by
+    QuotRel k dd ((q : K Γ (n + 1)) * g) (DensePoly.scale (q : K Γ n) Q) := by
   refine ⟨?_, ?_⟩
   · have hq : algebraMap (Model k n)[X] (Model k (n + 1)) (C (q : Model k n)) =
         (q : Model k (n + 1)) :=
@@ -294,8 +294,8 @@ theorem QuotRel.ratCast_mul {dd : (Model k n)[X]} {g : K (nc + (n + 1))}
   · rw [polyVal_scale]
     exact natDegree_C_mul_le _ _ |>.trans h.2
 
-theorem quotRel_ratDot {dd : (Model k n)[X]} : ∀ {ws : List (K (nc + (n + 1)))}
-    {Qs : List (DensePoly (K (nc + n)))}, List.Forall₂ (QuotRel k dd) ws Qs → ∀ N : List ℚ,
+theorem quotRel_ratDot {dd : (Model k n)[X]} : ∀ {ws : List (K Γ (n + 1))}
+    {Qs : List (DensePoly (K Γ n))}, List.Forall₂ (QuotRel k dd) ws Qs → ∀ N : List ℚ,
       QuotRel k dd (ratDot N ws) (ratComb N Qs)
   | [], [], _, N => by cases N <;> simpa [ratDot, ratComb] using QuotRel.zero dd
   | w :: ws, Q :: Qs, List.Forall₂.cons hwQ h, N => by
@@ -308,8 +308,8 @@ theorem quotRel_ratDot {dd : (Model k n)[X]} : ∀ {ws : List (K (nc + (n + 1)))
       exact (hwQ.ratCast_mul q).add ih
 
 /-- The substitution combines the quotients like the elements. -/
-theorem forall₂_subst {dd : (Model k n)[X]} {p : LogProblem nc (nc + (n + 1))}
-    {qs : List (DensePoly (K (nc + n)))} (h : List.Forall₂ (QuotRel k dd) (p.b :: p.ws) qs)
+theorem forall₂_subst {dd : (Model k n)[X]} {p : LogProblem Γ (n + 1)}
+    {qs : List (DensePoly (K Γ n))} (h : List.Forall₂ (QuotRel k dd) (p.b :: p.ws) qs)
     (e : Elim) :
     List.Forall₂ (QuotRel k dd) ((p.subst e).b :: (p.subst e).ws) (substQuots e qs) := by
   cases h with
@@ -320,8 +320,8 @@ theorem forall₂_subst {dd : (Model k n)[X]} {p : LogProblem nc (nc + (n + 1))}
     exact List.forall₂_same.mpr fun N _ => quotRel_ratDot hws N
 
 /-- The extension puts zeros among the quotients. -/
-theorem forall₂_extend {dd : (Model k n)[X]} {p : LogProblem nc (nc + (n + 1))}
-    {qs : List (DensePoly (K (nc + n)))} (h : List.Forall₂ (QuotRel k dd) (p.b :: p.ws) qs)
+theorem forall₂_extend {dd : (Model k n)[X]} {p : LogProblem Γ (n + 1)}
+    {qs : List (DensePoly (K Γ n))} (h : List.Forall₂ (QuotRel k dd) (p.b :: p.ws) qs)
     (E : ℕ) :
     List.Forall₂ (QuotRel k dd) ((p.extend E).b :: (p.extend E).ws) (extendQuots E qs) := by
   cases h with
@@ -333,8 +333,8 @@ theorem forall₂_extend {dd : (Model k n)[X]} {p : LogProblem nc (nc + (n + 1))
     | succ E ih => simpa [List.replicate_succ] using List.Forall₂.cons (QuotRel.zero dd) ih
 
 /-- `Q / d` is `Q_{deg d} / lc d` plus a proper fraction. -/
-theorem polyPart_of_quotRel {d : DensePoly (K (nc + n))} (hd : d ≠ 0) {g : K (nc + (n + 1))}
-    {Q : DensePoly (K (nc + n))} (h : QuotRel k (polyVal k d) g Q) :
+theorem polyPart_of_quotRel {d : DensePoly (K Γ n)} (hd : d ≠ 0) {g : K Γ (n + 1)}
+    {Q : DensePoly (K Γ n)} (h : QuotRel k (polyVal k d) g Q) :
     PolyPart (K.val k g) (K.val k (polyPartQ d Q)) := by
   have hdd := polyVal_ne_zero k hd
   have hdL := algebraMap_ne_zero (A := (Model k n)[X]) (F := Model k (n + 1)) hdd
@@ -345,9 +345,9 @@ theorem polyPart_of_quotRel {d : DensePoly (K (nc + n))} (hd : d ≠ 0) {g : K (
     ← leadingCoeff_polyVal k]
   exact PolyPart.of_div hdd h.2
 
-theorem polyPart_intDot {d : DensePoly (K (nc + n))} (hd : d ≠ 0) : ∀
-    {ws : List (K (nc + (n + 1)))}
-    {Qs : List (DensePoly (K (nc + n)))}, List.Forall₂ (QuotRel k (polyVal k d)) ws Qs →
+theorem polyPart_intDot {d : DensePoly (K Γ n)} (hd : d ≠ 0) : ∀
+    {ws : List (K Γ (n + 1))}
+    {Qs : List (DensePoly (K Γ n))}, List.Forall₂ (QuotRel k (polyVal k d)) ws Qs →
       ∀ μ : List ℤ, PolyPart (K.val k (intDot μ ws)) (K.val k (intDot μ (Qs.map (polyPartQ d))))
   | [], [], _, μ => by
     cases μ <;> simpa [intDot] using PolyPart.of_C (L := Model k (n + 1)) (0 : Model k n)
@@ -362,9 +362,9 @@ theorem polyPart_intDot {d : DensePoly (K (nc + n))} (hd : d ≠ 0) : ∀
       exact ((polyPart_of_quotRel hd hwQ).intCast_mul a).add ih
 
 /-- The polynomial part of `b + Σⱼ μⱼ wⱼ` from the quotients. -/
-theorem polyPart_value {d : DensePoly (K (nc + n))} (hd : d ≠ 0)
-    {p : LogProblem nc (nc + (n + 1))}
-    {qs : List (DensePoly (K (nc + n)))} (h : List.Forall₂ (QuotRel k (polyVal k d))
+theorem polyPart_value {d : DensePoly (K Γ n)} (hd : d ≠ 0)
+    {p : LogProblem Γ (n + 1)}
+    {qs : List (DensePoly (K Γ n))} (h : List.Forall₂ (QuotRel k (polyVal k d))
         (p.b :: p.ws) qs)
     (μ : List ℤ) :
     PolyPart (K.val k (p.b + intDot μ p.ws))
@@ -378,7 +378,7 @@ end Quot
 
 section Lists
 
-variable {nc n : ℕ}
+variable {n : ℕ}
 
 theorem forall₂_mem_right {α β : Type} {P : α → β → Prop} {Q : β → Prop}
     (hPQ : ∀ a b, P a b → Q b) :
@@ -390,7 +390,7 @@ theorem forall₂_mem_right {α β : Type} {P : α → β → Prop} {Q : β → 
     · exact forall₂_mem_right hPQ hl b hb
 
 /-- Unknowns with `w = 0` add nothing to the element. -/
-theorem intDot_replicate_append (E : ℕ) (ws : List (K (nc + n))) :
+theorem intDot_replicate_append (E : ℕ) (ws : List (K Γ n)) :
     ∀ es : List ℤ, intDot es (List.replicate E 0 ++ ws) = intDot (es.drop E) ws := by
   induction E with
   | zero => intro es; rfl
@@ -404,7 +404,7 @@ theorem intDot_replicate_append (E : ℕ) (ws : List (K (nc + n))) :
       simp only [intDot, List.replicate_succ, List.cons_append, List.zipWith_cons_cons,
         List.sum_cons, mul_zero, zero_add, List.drop_succ_cons, h]
 
-theorem intDot_append (ws ws' : List (K (nc + n))) :
+theorem intDot_append (ws ws' : List (K Γ n)) :
     ∀ μ : List ℤ,
       intDot μ (ws ++ ws') = intDot (μ.take ws.length) ws + intDot (μ.drop ws.length) ws' := by
   induction ws with
@@ -421,7 +421,7 @@ theorem intDot_append (ws ws' : List (K (nc + n))) :
       ring
 
 /-- The extended problem has the same elements. -/
-theorem extend_value (p : LogProblem nc (nc + n)) (E : ℕ) (es : List ℤ) :
+theorem extend_value (p : LogProblem Γ n) (E : ℕ) (es : List ℤ) :
     (p.extend E).b + intDot es (p.extend E).ws = p.b + intDot (es.drop E) p.ws := by
   simp only [LogProblem.extend]
   rw [intDot_replicate_append]
@@ -430,14 +430,14 @@ end Lists
 
 section Pieces
 
-variable {nc n : ℕ} (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+variable {n : ℕ} (v : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 open Hex
 
-theorem pieceResidues_length {d Qb : DensePoly (K (nc + n))}
-    {Qs : List (DensePoly (K (nc + n)))} {P : DensePoly (K (nc + n))}
-        {r : K nc × List (K nc)}
-    (h : pieceResidues (nc := nc) v m d Qb Qs P = some r) : r.2.length = Qs.length := by
+theorem pieceResidues_length {d Qb : DensePoly (K Γ n)}
+    {Qs : List (DensePoly (K Γ n))} {P : DensePoly (K Γ n)}
+        {r : K Γ 0 × List (K Γ 0)}
+    (h : pieceResidues v m d Qb Qs P = some r) : r.2.length = Qs.length := by
   unfold pieceResidues at h
   dsimp only at h
   split at h
@@ -456,19 +456,19 @@ end Pieces
 section Unpack
 
 variable
-  {nc n : ℕ} (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+  {n : ℕ} (v : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 open Hex
 
 /-- The steps of a reduction to the level below, with the residue rows `rows`. -/
-structure LogDown.Spec (p : LogProblem nc (nc + (n + 1))) (dn : LogDown nc (nc + n))
-    (rows : List (List (K nc))) : Prop where
+structure LogDown.Spec (p : LogProblem Γ (n + 1)) (dn : LogDown Γ n)
+    (rows : List (List (K Γ 0))) : Prop where
   /-- The shape rows are eliminated. -/
   shape : shapeElim m p = some dn.shape
   /-- The logarithm arguments pass their check after the shape rows. -/
   check : logArgsOk v m (p.subst dn.shape) = true
   /-- The residue rows. -/
-  residue : residueRows (nc := nc) v m (stepShape m (p.b :: p.ws)).d
+  residue : residueRows v m (stepShape m (p.b :: p.ws)).d
     (substQuots dn.shape (stepShape m (p.b :: p.ws)).quots) (p.subst dn.shape).logs = some rows
   /-- One residue unknown for each row. -/
   nres : dn.nres = rows.length
@@ -485,7 +485,7 @@ structure LogDown.Spec (p : LogProblem nc (nc + (n + 1))) (dn : LogDown nc (nc +
     (((p.subst dn.shape).extend rows.length).subst dn.residue).coeffs⟩
 
 /-- A reduction to the level below went through its steps. -/
-theorem logDown_spec {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)}
+theorem logDown_spec {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n}
     (h : logDown v m p = some dn) :
     ∃ rows, dn.Spec v m p rows := by
   unfold logDown at h
@@ -507,10 +507,10 @@ theorem logDown_spec {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n
           exact ⟨rows, ⟨he₁, hc, hrows, rfl, he₂, rfl⟩⟩
 
 /-- A reduction to the level below goes through when its steps do. -/
-theorem logDown_isSome {p : LogProblem nc (nc + (n + 1))} {e₁ e₂ : Elim}
-    {rows : List (List (K nc))}
+theorem logDown_isSome {p : LogProblem Γ (n + 1)} {e₁ e₂ : Elim}
+    {rows : List (List (K Γ 0))}
     (h₁ : shapeElim m p = some e₁) (hc : logArgsOk v m (p.subst e₁) = true)
-    (hr : residueRows (nc := nc) v m (stepShape m (p.b :: p.ws)).d
+    (hr : residueRows v m (stepShape m (p.b :: p.ws)).d
       (substQuots e₁ (stepShape m (p.b :: p.ws)).quots) (p.subst e₁).logs = some rows)
     (h₂ : eliminate (qRows rows) (rows.length + (p.subst e₁).ws.length) = some e₂) :
     ∃ dn, logDown v m p = some dn := by
@@ -519,9 +519,9 @@ theorem logDown_isSome {p : LogProblem nc (nc + (n + 1))} {e₁ e₂ : Elim}
   exact ⟨_, rfl⟩
 
 /-- Each residue row is at `(1, e, λ)`. -/
-theorem residueRows_length {d : DensePoly (K (nc + n))} {quots : List (DensePoly (K (nc + n)))}
-    {logs : List (K (nc + (n + 1)))} {rows : List (List (K nc))}
-    (hr : residueRows (nc := nc) v m d quots logs = some rows) :
+theorem residueRows_length {d : DensePoly (K Γ n)} {quots : List (DensePoly (K Γ n))}
+    {logs : List (K Γ (n + 1))} {rows : List (List (K Γ 0))}
+    (hr : residueRows v m d quots logs = some rows) :
     ∀ row ∈ rows, row.length = 1 + (rows.length + quots.tail.length) := by
   unfold residueRows at hr
   dsimp only at hr
@@ -534,8 +534,8 @@ theorem residueRows_length {d : DensePoly (K (nc + n))} {quots : List (DensePoly
     obtain ⟨⟨i, r⟩, hir, rfl⟩ := List.mem_map.mp hrow
     have hf := mapM_option_forall₂ hrs
     have hr2 : r.2.length = quots.tail.length :=
-      forall₂_mem_right (Q := fun r : K nc × List (K nc) => r.2.length = quots.tail.length)
-        (fun P r (h : pieceResidues (nc := nc) v m d (quots.headD 0) quots.tail P = some r) =>
+      forall₂_mem_right (Q := fun r : K Γ 0 × List (K Γ 0) => r.2.length = quots.tail.length)
+        (fun P r (h : pieceResidues v m d (quots.headD 0) quots.tail P = some r) =>
           pieceResidues_length v m h) hf r (List.of_mem_zip hir).2
     simp only [List.length_append, List.length_cons, List.length_map, unitRow, List.length_range,
       List.length_zip, min_self, hr2]
@@ -546,28 +546,28 @@ end Unpack
 section Facts
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+  {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k] (v : Fin n → K Γ n)
+  (m : Monomial (K Γ n))
 
 open Hex
 
 theorem map_cast_k (xs : List ℤ) :
-    (1 :: xs.map fun a : ℤ => (a : ℚ)).map (fun a : ℚ => algebraMap (K nc) k (a : K nc)) =
+    (1 :: xs.map fun a : ℤ => (a : ℚ)).map (fun a : ℚ => algebraMap (K Γ 0) k (a : K Γ 0)) =
       (1 :: xs).map fun a : ℤ => (a : k) := by
   simp only [List.map_cons, List.map_map, Rat.cast_one, map_one, Int.cast_one]
   congr 1
   exact List.map_congr_left fun a _ => by simp
 
 /-- The quotients after the shape rows are one for `b` and one for each `w`. -/
-theorem shape_quots_tail_length (p : LogProblem nc (nc + (n + 1))) (e : Elim) :
+theorem shape_quots_tail_length (p : LogProblem Γ (n + 1)) (e : Elim) :
     (substQuots e (stepShape m (p.b :: p.ws)).quots).tail.length = (p.subst e).ws.length := by
   obtain ⟨qb, qs, hq, -⟩ := stepShape_quots_cons m p
   rw [hq]
   simp [substQuots, LogProblem.subst]
 
 /-- Back substitution through the residue elimination keeps the element. -/
-theorem residue_back_value {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)}
-    {rows : List (List (K nc))} (hs : dn.Spec v m p rows) {μ eμ : List ℤ}
+theorem residue_back_value {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n}
+    {rows : List (List (K Γ 0))} (hs : dn.Spec v m p rows) {μ eμ : List ℤ}
     (hb : dn.residue.back μ = some eμ) :
     (((p.subst dn.shape).extend rows.length).subst dn.residue).b +
         intDot μ (((p.subst dn.shape).extend rows.length).subst dn.residue).ws =
@@ -582,22 +582,20 @@ theorem residue_back_value {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (
   rw [subst_back he hb, extend_value]
 
 /-- Back substitution through the shape elimination keeps the element. -/
-theorem shape_back_value {p : LogProblem nc (nc + (n + 1))} {e : Elim}
+theorem shape_back_value {p : LogProblem Γ (n + 1)} {e : Elim}
     (he : shapeElim m p = some e)
     {μ ls : List ℤ} (hb : e.back μ = some ls) :
     (p.subst e).b + intDot μ (p.subst e).ws = p.b + intDot ls p.ws :=
   subst_back (rows := qRows (stepShape m (p.b :: p.ws)).rows) he hb
 
-theorem below_ws_length {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)}
-    {rows : List (List (K nc))} (hs : dn.Spec v m p rows) :
+theorem below_ws_length {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n}
+    {rows : List (List (K Γ 0))} (hs : dn.Spec v m p rows) :
     dn.below.ws.length = dn.residue.basis.length := by
   rw [hs.below]
   simp [substQuots, extendQuots]
 
-variable [AlphaFits pα nc]
-
 /-- After the shape rows, the elements are their quotients over `d`. -/
-theorem forall₂_shape {p : LogProblem nc (nc + (n + 1))} {e : Elim}
+theorem forall₂_shape {p : LogProblem Γ (n + 1)} {e : Elim}
     (he : shapeElim m p = some e) :
     List.Forall₂ (QuotRel k (polyVal k (stepShape m (p.b :: p.ws)).d))
       ((p.subst e).b :: (p.subst e).ws) (substQuots e (stepShape m (p.b :: p.ws)).quots) := by
@@ -607,8 +605,8 @@ theorem forall₂_shape {p : LogProblem nc (nc + (n + 1))} {e : Elim}
   simp [LogProblem.subst, substQuots]
 
 /-- After both eliminations, the elements are their quotients over `d`. -/
-theorem forall₂_residue {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)}
-    {rows : List (List (K nc))} (hs : dn.Spec v m p rows) :
+theorem forall₂_residue {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n}
+    {rows : List (List (K Γ 0))} (hs : dn.Spec v m p rows) :
     List.Forall₂ (QuotRel k (polyVal k (stepShape m (p.b :: p.ws)).d))
       ((((p.subst dn.shape).extend rows.length).subst dn.residue).b ::
         (((p.subst dn.shape).extend rows.length).subst dn.residue).ws)
@@ -617,8 +615,8 @@ theorem forall₂_residue {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (n
   forall₂_subst (forall₂_extend (forall₂_shape k m hs.shape) _) _
 
 /-- The value below is the polynomial part of the value after both eliminations. -/
-theorem polyPart_below {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)}
-    {rows : List (List (K nc))} (hs : dn.Spec v m p rows) (μ : List ℤ) :
+theorem polyPart_below {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n}
+    {rows : List (List (K Γ 0))} (hs : dn.Spec v m p rows) (μ : List ℤ) :
     PolyPart (K.val k ((((p.subst dn.shape).extend rows.length).subst dn.residue).b +
         intDot μ (((p.subst dn.shape).extend rows.length).subst dn.residue).ws))
       (K.val k (dn.below.b + intDot μ dn.below.ws)) := by
@@ -626,34 +624,34 @@ theorem polyPart_below {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc +
   exact polyPart_value (stepShape_parts k m (p.b :: p.ws)).2.1 (forall₂_residue k v m hs) μ
 
 /-- The rows over `C` at an integer point from the rows over `ℚ`. -/
-theorem rows_of_qRows {rows : List (List (K nc))} {xs : List ℤ}
+theorem rows_of_qRows {rows : List (List (K Γ 0))} {xs : List ℤ}
     (hlen : ∀ r ∈ rows, r.length = 1 + xs.length)
     (h : ∀ ρ ∈ qRows rows, rowValue ρ (1 :: xs.map fun a : ℤ => (a : ℚ)) = 0) :
-    ∀ r ∈ rows, listDot (r.map (algebraMap (K nc) k)) ((1 :: xs).map fun a : ℤ => (a : k)) =
+    ∀ r ∈ rows, listDot (r.map (algebraMap (K Γ 0) k)) ((1 :: xs).map fun a : ℤ => (a : k)) =
       0 := by
   have h' := (qRows_iff k rows _ fun r hr => by
     rw [hlen r hr, List.length_cons, List.length_map, add_comm]).mp h
   intro r hr
-  rw [← map_cast_k (nc := nc) k]
+  rw [← map_cast_k (Γ := Γ) k]
   exact h' r hr
 
 /-- The rows over `ℚ` at an integer point from the rows over `C`. -/
-theorem qRows_of_rows {rows : List (List (K nc))} {xs : List ℤ}
+theorem qRows_of_rows {rows : List (List (K Γ 0))} {xs : List ℤ}
     (hlen : ∀ r ∈ rows, r.length = 1 + xs.length)
-    (h : ∀ r ∈ rows, listDot (r.map (algebraMap (K nc) k))
+    (h : ∀ r ∈ rows, listDot (r.map (algebraMap (K Γ 0) k))
       ((1 :: xs).map fun a : ℤ => (a : k)) = 0) :
     ∀ ρ ∈ qRows rows, rowValue ρ (1 :: xs.map fun a : ℤ => (a : ℚ)) = 0 :=
   (qRows_iff k rows _ fun r hr => by
     rw [hlen r hr, List.length_cons, List.length_map, add_comm]).mpr fun r hr => by
-      rw [map_cast_k k]
+      rw [map_cast_k (Γ := Γ) k]
       exact h r hr
 
 /-- The residue rows hold at a back substitution. -/
-theorem residue_rows_back {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)}
-    {rows : List (List (K nc))} (hs : dn.Spec v m p rows) {μ eμ : List ℤ}
+theorem residue_rows_back {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n}
+    {rows : List (List (K Γ 0))} (hs : dn.Spec v m p rows) {μ eμ : List ℤ}
     (hμ : μ.length = dn.residue.basis.length) (hb : dn.residue.back μ = some eμ) :
     eμ.length = rows.length + (p.subst dn.shape).ws.length ∧
-      ∀ row ∈ rows, listDot (row.map (algebraMap (K nc) k))
+      ∀ row ∈ rows, listDot (row.map (algebraMap (K Γ 0) k))
         ((1 :: eμ).map fun a : ℤ => (a : k)) = 0 := by
   have hc := back_some hb
   have hlen : eμ.length = rows.length + (p.subst dn.shape).ws.length := by
@@ -670,8 +668,8 @@ end Facts
 section Up
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
-  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+  {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
+  (v : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 open Hex
 
@@ -716,9 +714,9 @@ theorem isLogDeriv_of_tower {y : Model k n}
     exact isLogDeriv_of_hexp h
 
 /-- `x = b + Σⱼ λⱼ wⱼ` is its quotient over `d`. -/
-theorem val_eq_comboPoly {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0)
-    {p : LogProblem nc (nc + (n + 1))}
-    {qs : List (DensePoly (K (nc + n)))} (hq : List.Forall₂ (QuotRel k (polyVal k d))
+theorem val_eq_comboPoly {d : DensePoly (K Γ n)} (hd0 : d ≠ 0)
+    {p : LogProblem Γ (n + 1)}
+    {qs : List (DensePoly (K Γ n))} (hq : List.Forall₂ (QuotRel k (polyVal k d))
         (p.b :: p.ws) qs)
     (ls : List ℤ) :
     K.val k (p.b + intDot ls p.ws) =
@@ -734,13 +732,13 @@ theorem val_eq_comboPoly {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0)
 /-- **Up.** Where the residue rows hold at integers `(1, e, λ)`, `x(λ)` is a logarithmic
 derivative when its polynomial part plus an integer multiple of `θ′/θ` is one below: `x(λ)`
 minus its polynomial part is one up to such a multiple. -/
-theorem isLogDeriv_up {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0)
-    (hd : Squarefree (polyVal k d)) {p : LogProblem nc (nc + (n + 1))}
-        {qs : List (DensePoly (K (nc + n)))}
+theorem isLogDeriv_up {d : DensePoly (K Γ n)} (hd0 : d ≠ 0)
+    (hd : Squarefree (polyVal k d)) {p : LogProblem Γ (n + 1)}
+        {qs : List (DensePoly (K Γ n))}
     (hq : List.Forall₂ (QuotRel k (polyVal k d)) (p.b :: p.ws) qs)
-    {rows : List (List (K nc))} (hr : residueRows (nc := nc) v m d qs p.logs = some rows)
+    {rows : List (List (K Γ 0))} (hr : residueRows v m d qs p.logs = some rows)
     (es ls : List ℤ) (hes : es.length = rows.length)
-    (hrows : ∀ row ∈ rows, listDot (row.map (algebraMap (K nc) k))
+    (hrows : ∀ row ∈ rows, listDot (row.map (algebraMap (K Γ 0) k))
       ((1 :: es ++ ls).map fun a : ℤ => (a : k)) = 0)
     {κ : Model k n} (hκ : PolyPart (K.val k (p.b + intDot ls p.ws)) κ) (t : ℤ)
     (h : IsLogDeriv (modelDer fun i => K.val k (v i)) (κ + t * K.val k m.logDer)) :
@@ -773,13 +771,13 @@ theorem isLogDeriv_up {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0)
 
 /-- **Down.** Where the residue rows hold at integers `(1, e, λ)` and `x(λ)` is a logarithmic
 derivative, so is its polynomial part plus an integer multiple of `θ′/θ` below. -/
-theorem isLogDeriv_down {d : DensePoly (K (nc + n))} (hd0 : d ≠ 0)
-    (hd : Squarefree (polyVal k d)) {p : LogProblem nc (nc + (n + 1))}
-        {qs : List (DensePoly (K (nc + n)))}
+theorem isLogDeriv_down {d : DensePoly (K Γ n)} (hd0 : d ≠ 0)
+    (hd : Squarefree (polyVal k d)) {p : LogProblem Γ (n + 1)}
+        {qs : List (DensePoly (K Γ n))}
     (hq : List.Forall₂ (QuotRel k (polyVal k d)) (p.b :: p.ws) qs)
-    {rows : List (List (K nc))} (hr : residueRows (nc := nc) v m d qs p.logs = some rows)
+    {rows : List (List (K Γ 0))} (hr : residueRows v m d qs p.logs = some rows)
     (es ls : List ℤ) (hes : es.length = rows.length)
-    (hrows : ∀ row ∈ rows, listDot (row.map (algebraMap (K nc) k))
+    (hrows : ∀ row ∈ rows, listDot (row.map (algebraMap (K Γ 0) k))
       ((1 :: es ++ ls).map fun a : ℤ => (a : k)) = 0)
     {κ : Model k n} (hκ : PolyPart (K.val k (p.b + intDot ls p.ws)) κ)
     (h : IsLogDeriv (modelDer fun i => K.val k (n := n + 1) (m.tower v i))
@@ -817,11 +815,11 @@ end Up
 
 section Gen
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-      (m : Monomial (K (nc + n)))
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k] (v : Fin n → K Γ n)
+      (m : Monomial (K Γ n))
 
 /-- The new unknown of the generator: one at `exp u`, none at a primitive `θ`. -/
-def genTail (m : Monomial (K (nc + n))) (t : ℤ) : List ℤ :=
+def genTail (m : Monomial (K Γ n)) (t : ℤ) : List ℤ :=
   match m with
   | .prim _ => []
   | .hexp _ => [t]
@@ -829,14 +827,14 @@ def genTail (m : Monomial (K (nc + n))) (t : ℤ) : List ℤ :=
 theorem headD_drop (μ : List ℤ) (L : ℕ) : (μ.drop L).headD 0 = μ.getD L 0 := by
   rw [List.headD_eq_head?_getD, List.head?_drop, List.getD_eq_getElem?_getD]
 
-theorem intDot_eq_take (ws : List (K (nc + n))) (μ : List ℤ) :
+theorem intDot_eq_take (ws : List (K Γ n)) (μ : List ℤ) :
     intDot μ ws = intDot (μ.take ws.length) ws := by
   have h := intDot_append ws [] μ
   rw [List.append_nil] at h
   rw [h]
   simp [intDot]
 
-theorem intDot_singleton (μ : List ℤ) (w : K (nc + n)) : intDot μ [w] = (μ.headD 0 : K (nc + n))
+theorem intDot_singleton (μ : List ℤ) (w : K Γ n) : intDot μ [w] = (μ.headD 0 : K Γ n)
     * w := by
   cases μ <;> simp [intDot]
 
@@ -848,12 +846,10 @@ theorem length_append_genTail (μ : List ℤ) (t : ℤ) :
     (μ ++ genTail m t).length = μ.length + (genTail m 0).length := by
   cases m <;> simp [genTail]
 
-variable [AlphaFits pα nc]
-
 /-- The problem below with the generator: its value at `μ` is the value of the polynomial parts
 at the first coordinates plus the new unknown times `θ′/θ`. -/
-theorem withGen_spec {B : Level nc (nc + n)} {arg : Option (K (nc + n))}
-    {q₀ q : LogProblem nc (nc + n)}
+theorem withGen_spec {B : Level Γ n} {arg : Option (K Γ n)}
+    {q₀ q : LogProblem Γ n}
     (h : withGen B v m arg q₀ = some q) :
     q.b = q₀.b ∧ q.ws.length = q₀.ws.length + (genTail m 0).length ∧
       ∀ μ : List ℤ, K.val k (q.b + intDot μ q.ws) =
@@ -899,17 +895,17 @@ end Gen
 section Sound
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
-  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+  {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
+  (v : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 open Hex
 
 /-- **Soundness.** An answer of `logRelations` at a step makes `b + Σⱼ λⱼ wⱼ` a logarithmic
 derivative when the answers below are sound: the residue rows hold at the back substitution, and
 the polynomial part plus the new unknown times `θ′/θ` is a logarithmic derivative below. -/
-theorem logRelationsStep_sound {B : Level nc (nc + n)} (hB : B.Spec k v)
-    {arg : Option (K (nc + n))}
-    {p : LogProblem nc (nc + (n + 1))} {ls : List ℤ} (h : logRelationsStep B v m arg p
+theorem logRelationsStep_sound {B : Level Γ n} (hB : B.Spec k v)
+    {arg : Option (K Γ n)}
+    {p : LogProblem Γ (n + 1)} {ls : List ℤ} (h : logRelationsStep B v m arg p
         = some ls) :
     ls.length = p.ws.length ∧
       IsLogDeriv (modelDer fun i => K.val k (n := n + 1) (m.tower v i)) (p.value k ls) := by
@@ -954,29 +950,29 @@ end Sound
 
 section LogCombo
 
-variable {nc n : ℕ}
+variable {n : ℕ}
 
-theorem logCombo_cons (v : Fin n → K (nc + n)) (c : K nc) (cs : List (K nc))
-    (ℓ : K (nc + n))
-    (ls : List (K (nc + n))) :
-    logCombo v (c :: cs) (ℓ :: ls) = K.ofBase (nc + n) c * (K.der v ℓ / ℓ) + logCombo v cs ls := by
+theorem logCombo_cons (v : Fin n → K Γ n) (c : K Γ 0) (cs : List (K Γ 0))
+    (ℓ : K Γ n)
+    (ls : List (K Γ n)) :
+    logCombo v (c :: cs) (ℓ :: ls) = K.ofBase n c * (K.der v ℓ / ℓ) + logCombo v cs ls := by
   simp [logCombo]
 
-theorem K.ofBase_zero (n : ℕ) : K.ofBase (nc + n) (0 : K nc) = 0 := by
+theorem K.ofBase_zero (n : ℕ) : K.ofBase n (0 : K Γ 0) = 0 := by
   rw [← K.ofBaseHom_apply, map_zero]
 
-theorem logCombo_replicate_zero (v : Fin n → K (nc + n)) :
-    ∀ (L : ℕ) (ls : List (K (nc + n))), logCombo v (List.replicate L (0 : K nc)) ls = 0
+theorem logCombo_replicate_zero (v : Fin n → K Γ n) :
+    ∀ (L : ℕ) (ls : List (K Γ n)), logCombo v (List.replicate L (0 : K Γ 0)) ls = 0
   | 0, _ => by simp [logCombo]
   | L + 1, [] => by simp [logCombo]
   | L + 1, ℓ :: ls => by
     rw [List.replicate_succ, logCombo_cons, logCombo_replicate_zero v L ls, K.ofBase_zero, zero_mul,
       add_zero]
 
-theorem logCombo_append_single (v : Fin n → K (nc + n)) :
-    ∀ {cs : List (K nc)} {ls : List (K (nc + n))}, cs.length = ls.length → ∀ (c : K nc)
-        (ℓ : K (nc + n)),
-      logCombo v (cs ++ [c]) (ls ++ [ℓ]) = logCombo v cs ls + K.ofBase (nc + n) c * (K.der v ℓ / ℓ)
+theorem logCombo_append_single (v : Fin n → K Γ n) :
+    ∀ {cs : List (K Γ 0)} {ls : List (K Γ n)}, cs.length = ls.length → ∀ (c : K Γ 0)
+        (ℓ : K Γ n),
+      logCombo v (cs ++ [c]) (ls ++ [ℓ]) = logCombo v cs ls + K.ofBase n c * (K.der v ℓ / ℓ)
   | [], [], _, c, ℓ => by simp [logCombo]
   | c' :: cs, ℓ' :: ls, h, c, ℓ => by
     rw [List.cons_append, List.cons_append, logCombo_cons, logCombo_cons,
@@ -995,7 +991,7 @@ theorem getD_replicate_append_ge {α : Type} {a d : α} {E j : ℕ} (l : List α
     List.getElem?_append_right (by simpa using h), List.length_replicate]
 
 /-- The extension of a well-formed problem is well formed: its new `w` are `0`. -/
-theorem LogProblem.WellFormed.extend {v : Fin n → K (nc + n)} {p : LogProblem nc (nc + n)}
+theorem LogProblem.WellFormed.extend {v : Fin n → K Γ n} {p : LogProblem Γ n}
     (hp : p.WellFormed v)
     (E : ℕ) : (p.extend E).WellFormed v where
   length_coeffs := by simp [LogProblem.extend, hp.length_coeffs]
@@ -1025,17 +1021,15 @@ theorem forall₂_mem_left {α β : Type} {P : α → β → Prop} :
     · obtain ⟨b', hb', h'⟩ := forall₂_mem_left hl a ha
       exact ⟨b', List.mem_cons_of_mem _ hb', h'⟩
 
-variable [AlphaFits pα nc]
-
 /-- A nonzero `ℓ` has a nonzero numerator. -/
-theorem split_fst_ne_zero {ℓ : K (nc + (n + 1))} (hℓ : ℓ ≠ 0) : (K.split ℓ).1 ≠ 0 := by
+theorem split_fst_ne_zero {ℓ : K Γ (n + 1)} (hℓ : ℓ ≠ 0) : (K.split ℓ).1 ≠ 0 := by
   intro h0
   apply hℓ
-  apply K.val_injective (K nc)
+  apply K.val_injective (K Γ 0)
   rw [val_eq_split, h0, polyVal_zero, map_zero, zero_div, map_zero]
 
 /-- A nonzero `ℓ` has a nonzero leading coefficient. -/
-theorem leadCoeffK_ne_zero {ℓ : K (nc + (n + 1))} (hℓ : ℓ ≠ 0) : leadCoeffK ℓ ≠ 0 := by
+theorem leadCoeffK_ne_zero {ℓ : K Γ (n + 1)} (hℓ : ℓ ≠ 0) : leadCoeffK ℓ ≠ 0 := by
   unfold leadCoeffK
   rw [← leadingCoeff_toPolynomial]
   exact leadingCoeff_ne_zero.mpr (toPolynomial_ne_zero.mpr (split_fst_ne_zero hℓ))
@@ -1045,22 +1039,22 @@ end LogCombo
 section Down
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
-  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+  {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
+  (v : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 open Hex
 
 /-- In an admissible tower the residue rows exist and hold at a solution after the shape rows. -/
 theorem residueRows_at_solution (hk : ConstantsAre k
     (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {p : LogProblem nc (nc + (n + 1))} {e : Elim} (he : shapeElim m p = some e)
+    {p : LogProblem Γ (n + 1)} {e : Elim} (he : shapeElim m p = some e)
     (hc : logArgsOk v m (p.subst e) = true) {μ : List ℤ}
     (hsol : IsLogDeriv (modelDer fun i => K.val k (n := n + 1) (m.tower v i))
         ((p.subst e).value k μ)) :
-    ∃ rows, residueRows (nc := nc) v m (stepShape m (p.b :: p.ws)).d
+    ∃ rows, residueRows v m (stepShape m (p.b :: p.ws)).d
         (substQuots e (stepShape m (p.b :: p.ws)).quots) (p.subst e).logs = some rows ∧
       ∃ es : List ℤ, es.length = rows.length ∧ ∀ row ∈ rows,
-        listDot (row.map (algebraMap (K nc) k)) ((1 :: es ++ μ).map fun a : ℤ => (a : k)) = 0 :=
+        listDot (row.map (algebraMap (K Γ 0) k)) ((1 :: es ++ μ).map fun a : ℤ => (a : k)) = 0 :=
   residueRows_complete k v m hk (stepShape_parts k m _).2.1 (squarefree_stepShape_d m _)
     (normalFor_stepShape_d m _) (p.subst e) ((forall₂_shape k m he).imp fun _ _ h => h.1)
     (logArgsOk_spec k v m _ hc).1 (integralAt_of_logArgsOk k v m _ hc) hsol
@@ -1068,7 +1062,7 @@ theorem residueRows_at_solution (hk : ConstantsAre k
 /-- **Down.** At a solution of the problem, the back substitution of some integral `μ` gives it,
 and the value below at `μ` plus a multiple of `θ′/θ` is a logarithmic derivative. -/
 theorem exists_below (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)} {rows : List (List (K nc))}
+    {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n} {rows : List (List (K Γ 0))}
     (hs : dn.Spec v m p rows) {ms : List ℤ} (hms : ms.length = p.ws.length)
     (hsol : IsLogDeriv (modelDer fun i => K.val k (n := n + 1) (m.tower v i)) (p.value k ms)) :
     ∃ μ eμ : List ℤ, μ.length = dn.residue.basis.length ∧ dn.residue.back μ = some eμ ∧
@@ -1111,18 +1105,18 @@ end Down
 section BelowWF
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
-  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+  {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
+  (v : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 open Hex
 
-/-- When the constants of the model are `k`, a constant of `K (nc + n)` is one of `C`, and
+/-- When the constants of the model are `k`, a constant of `K Γ n` is one of `C`, and
 `constValue` finds it. -/
 theorem constValue_of_der (hk0 : ConstantsAre k (modelDer fun i => K.val k (v i)))
-    {c : K (nc + n)}
-    (hc : K.der v c = 0) : ∃ c₀, constValue (nc := nc) c = some c₀ := by
+    {c : K Γ n}
+    (hc : K.der v c = 0) : ∃ c₀, constValue c = some c₀ := by
   obtain ⟨κ, hκ⟩ := hk0 (K.val k c) (by rw [← K.val_der, hc, map_zero])
-  cases h : constValue (nc := nc) c with
+  cases h : constValue c with
   | some c₀ => exact ⟨c₀, rfl⟩
   | none =>
     exfalso
@@ -1141,7 +1135,7 @@ theorem constValue_of_der (hk0 : ConstantsAre k (modelDer fun i => K.val k (v i)
 
 /-- `ℓ′/ℓ` is `(lc ℓ)′/lc ℓ + j θ′/θ` plus a proper fraction, for the leading coefficient `lc ℓ`
 of `ℓ` in `θ` and an integer `j`. -/
-theorem polyPart_logDer_val {ℓ : K (nc + (n + 1))} (hℓ : ℓ ≠ 0) :
+theorem polyPart_logDer_val {ℓ : K Γ (n + 1)} (hℓ : ℓ ≠ 0) :
     ∃ j : ℤ, PolyPart (modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) (K.val k ℓ)
         / K.val k ℓ)
       (modelDer (fun i => K.val k (v i)) (K.val k (leadCoeffK ℓ)) / K.val k (leadCoeffK ℓ) +
@@ -1165,14 +1159,14 @@ theorem polyPart_logDer_val {ℓ : K (nc + (n + 1))} (hℓ : ℓ ≠ 0) :
   push_cast
   ring
 
-theorem val_ofBase_succ (c : K nc) :
-    K.val k (K.ofBase (nc + (n + 1)) c) =
-      algebraMap (Model k n)[X] (Model k (n + 1)) (C (K.val k (K.ofBase (nc + n) c))) := by
+theorem val_ofBase_succ (c : K Γ 0) :
+    K.val k (K.ofBase (n + 1) c) =
+      algebraMap (Model k n)[X] (Model k (n + 1)) (C (K.val k (K.ofBase n c))) := by
   rw [K.val_ofBase, K.val_ofBase, algebraMap_const]
 
 /-- `Σₖ cₖ ℓₖ′/ℓₖ` is `Σₖ cₖ (lc ℓₖ)′/lc ℓₖ + S θ′/θ` plus a proper fraction, for a constant
 `S`. -/
-theorem polyPart_logCombo : ∀ (cs : List (K nc)) (ls : List (K (nc + (n + 1)))),
+theorem polyPart_logCombo : ∀ (cs : List (K Γ 0)) (ls : List (K Γ (n + 1))),
     (∀ ℓ ∈ ls, ℓ ≠ 0) →
     ∃ S : Model k n, modelDer (fun i => K.val k (v i)) S = 0 ∧
       PolyPart (K.val k (n := n + 1) (logCombo (m.tower v) cs ls))
@@ -1184,12 +1178,12 @@ theorem polyPart_logCombo : ∀ (cs : List (K nc)) (ls : List (K (nc + (n + 1)))
   | c :: cs, ℓ :: ls, hl => by
     obtain ⟨S, hS, hpp⟩ := polyPart_logCombo cs ls fun x hx => hl x (List.mem_cons_of_mem ℓ hx)
     obtain ⟨j, hj⟩ := polyPart_logDer_val k v m (hl ℓ List.mem_cons_self)
-    refine ⟨K.val k (K.ofBase (nc + n) c) * j + S, ?_, ?_⟩
+    refine ⟨K.val k (K.ofBase n c) * j + S, ?_, ?_⟩
     · rw [map_add, Derivation.leibniz, Derivation.map_intCast, ← K.val_der, K.der_ofBase,
         map_zero, smul_zero, smul_zero, zero_add, hS, add_zero]
     · rw [List.map_cons, logCombo_cons, logCombo_cons, map_add, map_add, map_mul, map_mul,
         val_ofBase_succ, map_div₀, map_div₀, K.val_der, K.val_der]
-      have h' := (hj.mul_C (K.val k (K.ofBase (nc + n) c))).add hpp
+      have h' := (hj.mul_C (K.val k (K.ofBase n c))).add hpp
       convert h' using 1
       ring
 
@@ -1198,8 +1192,8 @@ end BelowWF
 section BelowDer
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
-  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+  {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
+  (v : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 open Hex
 
@@ -1210,14 +1204,14 @@ the model, for the leading coefficients `lc ℓₖ` and a constant `c`, where `�
 part of `D z` is `D z₀ + c w₀` for a primitive `θ` and `D z₀` for `θ = exp u`. -/
 theorem below_derivative (hk : ConstantsAre k
     (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)} {rows : List (List (K nc))}
-    (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) {w₀ : K (nc + n)}
+    {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n} {rows : List (List (K Γ 0))}
+    (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) {w₀ : K Γ n}
     (hw₀ : m = .prim w₀ ∨ m = .hexp w₀) {j : ℕ} (hj : j < dn.below.ws.length) :
     ∃ y c : Model k n, modelDer (fun i => K.val k (v i)) c = 0 ∧
       K.val k (dn.below.ws.getD j 0 - logCombo v (dn.below.coeffs.getD j []) dn.below.logs) =
         modelDer (fun i => K.val k (v i)) y + c * K.val k w₀ := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (Γ := Γ) (n := n) k)
   set p₂ := ((p.subst dn.shape).extend rows.length).subst dn.residue with hp₂def
   have hp₂ : p₂.WellFormed (m.tower v) :=
     ((hp.subst dn.shape).extend rows.length).subst dn.residue
@@ -1307,18 +1301,18 @@ end BelowDer
 
 section Exact
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
-  (v : Fin n → K (nc + n))
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
+  (v : Fin n → K Γ n)
 
 /-- `logRelations` of a level decides every problem, well formed or not, as at the constants. -/
-def Level.LogExact (B : Level nc (nc + n)) : Prop :=
-  ∀ (p : LogProblem nc (nc + n)) (ls : List ℤ), B.logRelations p = some ls ↔
+def Level.LogExact (B : Level Γ n) : Prop :=
+  ∀ (p : LogProblem Γ n) (ls : List ℤ), B.logRelations p = some ls ↔
     ls.length = p.ws.length ∧ IsLogDeriv (modelDer fun i => K.val k (v i)) (p.value k ls) ∧
       ∀ ms : List ℤ, ms.length = p.ws.length →
         IsLogDeriv (modelDer fun i => K.val k (v i)) (p.value k ms) → ms = ls
 
 /-- The constants decide every problem. -/
-theorem Level.base_logExact (w : Fin 0 → K nc) : (Level.base : Level nc nc).LogExact k w := by
+theorem Level.base_logExact (w : Fin 0 → K Γ 0) : (Level.base : Level Γ 0).LogExact k w := by
   intro p ls
   change logRelationsBase p = some ls ↔ _
   rw [logRelationsBase_iff]
@@ -1333,7 +1327,7 @@ theorem Level.base_logExact (w : Fin 0 → K nc) : (Level.base : Level nc nc).Lo
 /-- What `logRelations` at a step needs of its generator: `θ = exp u`; `θ = log a`, with
 `arg = some a`; or a primitive `θ`, with `arg = none`, over a level that decides every problem,
 as the constants do for `x`. -/
-def LogGen (B : Level nc (nc + n)) (m : Monomial (K (nc + n))) (arg : Option (K (nc + n)))
+def LogGen (B : Level Γ n) (m : Monomial (K Γ n)) (arg : Option (K Γ n))
     : Prop :=
   match m, arg with
   | .hexp w₀, _ => ∃ u, K.der v u = w₀
@@ -1345,8 +1339,8 @@ end Exact
 section Decide
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
-  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+  {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
+  (v : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 open Hex
 
@@ -1364,8 +1358,8 @@ theorem getD_mem {α : Type} {l : List α} {d : α} {j : ℕ} (h : j < l.length)
 
 /-- The problem below has one row of constants for each unknown, one constant for each argument,
 and nonzero arguments. -/
-theorem below_parts {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)}
-    {rows : List (List (K nc))}
+theorem below_parts {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n}
+    {rows : List (List (K Γ 0))}
     (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) :
     dn.below.coeffs.length = dn.below.ws.length ∧
       (∀ c ∈ dn.below.coeffs, c.length = dn.below.logs.length) ∧
@@ -1383,10 +1377,10 @@ theorem below_parts {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)
 
 /-- At `log a` the problem below is well formed: the multiple of `a′/a` from limited integration
 makes each `κⱼ − Σₖ cⱼₖ (lc ℓₖ)′/lc ℓₖ` a derivative. -/
-theorem withGen_wellFormed_log {B : Level nc (nc + n)} (hB : B.Spec k v)
-    {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)} {rows : List (List (K nc))}
-    (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) {w₀ a : K (nc + n)}
-    (hm : m = .prim w₀) (ha0 : a ≠ 0) (hda : K.der v a = w₀ * a) {q : LogProblem nc (nc + n)}
+theorem withGen_wellFormed_log {B : Level Γ n} (hB : B.Spec k v)
+    {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n} {rows : List (List (K Γ 0))}
+    (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) {w₀ a : K Γ n}
+    (hm : m = .prim w₀) (ha0 : a ≠ 0) (hda : K.der v a = w₀ * a) {q : LogProblem Γ n}
     (hq : withGen B v m (some a) dn.below = some q) : q.WellFormed v := by
   obtain ⟨hcl, hrl, hln⟩ := below_parts v m hs hp
   subst hm
@@ -1430,12 +1424,12 @@ theorem withGen_wellFormed_log {B : Level nc (nc + n)} (hB : B.Spec k v)
 
 /-- At `exp u` the problem below is well formed: each `κⱼ − Σₖ cⱼₖ (lc ℓₖ)′/lc ℓₖ = D y + c u′` is a
 derivative, which the Risch equation below finds, and `u′ = D u`. -/
-theorem withGen_wellFormed_hexp {B : Level nc (nc + n)} (hB : B.Spec k v)
+theorem withGen_wellFormed_hexp {B : Level Γ n} (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)} {rows : List (List (K nc))}
-    (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) {w₀ : K (nc + n)}
+    {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n} {rows : List (List (K Γ 0))}
+    (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) {w₀ : K Γ n}
         (hm : m = .hexp w₀)
-    (hu : ∃ u, K.der v u = w₀) {arg : Option (K (nc + n))} {q : LogProblem nc (nc + n)}
+    (hu : ∃ u, K.der v u = w₀) {arg : Option (K Γ n)} {q : LogProblem Γ n}
     (hq : withGen B v m arg dn.below = some q) : q.WellFormed v := by
   obtain ⟨hcl, hrl, hln⟩ := below_parts v m hs hp
   have hder := fun {j : ℕ} (hj : j < dn.below.ws.length) =>
@@ -1453,7 +1447,7 @@ theorem withGen_wellFormed_hexp {B : Level nc (nc + n)} (hB : B.Spec k v)
     rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
     · obtain ⟨y, c, hc0, hyc⟩ := hder hj
       have hmod : modelDer (fun i => K.val k (v i)) (y + c * K.val k u) +
-          K.val k (0 : K (nc + n)) * (y + c * K.val k u) =
+          K.val k (0 : K Γ n) * (y + c * K.val k u) =
           K.val k (dn.below.ws.getD j 0 -
             logCombo v (dn.below.coeffs.getD j []) dn.below.logs) := by
         rw [map_zero, zero_mul, add_zero, hyc, map_add, Derivation.leibniz, smul_eq_mul,
@@ -1471,10 +1465,10 @@ theorem withGen_wellFormed_hexp {B : Level nc (nc + n)} (hB : B.Spec k v)
 
 /-- At `log a` the problem below is formed: limited integration below finds the multiples of
 `a′/a`, which are constants of `C`. -/
-theorem withGen_isSome_log {B : Level nc (nc + n)} (hB : B.Spec k v)
+theorem withGen_isSome_log {B : Level Γ n} (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)} {rows : List (List (K nc))}
-    (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) {w₀ a : K (nc + n)}
+    {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n} {rows : List (List (K Γ 0))}
+    (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) {w₀ a : K Γ n}
     (hm : m = .prim w₀) : ∃ q, withGen B v m (some a) dn.below = some q := by
   have hk0 := constantsAre_of_admissible v m k hk
   have hder := fun {j : ℕ} (hj : j < dn.below.ws.length) =>
@@ -1500,11 +1494,11 @@ theorem withGen_isSome_log {B : Level nc (nc + n)} (hB : B.Spec k v)
 
 /-- The level below decides the problem below: by its specification at `exp u` and `log a`,
 where the problem below is well formed, and by deciding every problem at `x`. -/
-theorem below_decides {B : Level nc (nc + n)} (hB : B.Spec k v)
+theorem below_decides {B : Level Γ n} (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {arg : Option (K (nc + n))} (hgen : LogGen k v B m arg)
-    {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)} {rows : List (List (K nc))}
-    (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) {q : LogProblem nc (nc + n)}
+    {arg : Option (K Γ n)} (hgen : LogGen k v B m arg)
+    {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n} {rows : List (List (K Γ 0))}
+    (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) {q : LogProblem Γ n}
     (hq : withGen B v m arg dn.below = some q) :
     (∀ μ, B.logRelations q = some μ → ∀ μ' : List ℤ, μ'.length = q.ws.length →
       IsLogDeriv (modelDer fun i => K.val k (v i)) (q.value k μ') → μ' = μ) ∧
@@ -1529,9 +1523,9 @@ theorem below_decides {B : Level nc (nc + n)} (hB : B.Spec k v)
 /-- **Uniqueness.** In an admissible tower, an answer of `logRelations` at a step to a well-formed
 problem is its only solution: every solution goes down to a solution of the problem below, which
 the level below decides. -/
-theorem logRelationsStep_unique {B : Level nc (nc + n)} (hB : B.Spec k v)
+theorem logRelationsStep_unique {B : Level Γ n} (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {arg : Option (K (nc + n))} (hgen : LogGen k v B m arg) {p : LogProblem nc (nc + (n + 1))}
+    {arg : Option (K Γ n)} (hgen : LogGen k v B m arg) {p : LogProblem Γ (n + 1)}
     (hp : p.WellFormed (m.tower v)) {ls : List ℤ} (h : logRelationsStep B v m arg p = some ls) :
     ∀ ms : List ℤ, ms.length = p.ws.length →
       IsLogDeriv (modelDer fun i => K.val k (n := n + 1) (m.tower v i)) (p.value k ms) → ms
@@ -1569,17 +1563,17 @@ end Decide
 section Direction
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-  (m : Monomial (K (nc + n)))
+  {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k] (v : Fin n → K Γ n)
+  (m : Monomial (K Γ n))
 
 open Hex
 
 /-- A residue row at `(1, Y)`: `ρ − Yᵢ + Σⱼ γⱼ Y_{L+j}`. -/
-theorem listDot_residueRow_gen {L i : ℕ} (hi : i < L) (ρ : K nc) (γs : List (K nc))
+theorem listDot_residueRow_gen {L i : ℕ} (hi : i < L) (ρ : K Γ 0) (γs : List (K Γ 0))
     (Y : List k) (hY : L ≤ Y.length) :
-    listDot ((ρ :: (unitRow (nc := nc) L i).map (- ·) ++ γs).map (algebraMap (K nc) k)) (1 :: Y) =
-      algebraMap (K nc) k ρ - Y.getD i 0 +
-        listDot (γs.map (algebraMap (K nc) k)) (Y.drop L) := by
+    listDot ((ρ :: (unitRow L i).map (- ·) ++ γs).map (algebraMap (K Γ 0) k)) (1 :: Y) =
+      algebraMap (K Γ 0) k ρ - Y.getD i 0 +
+        listDot (γs.map (algebraMap (K Γ 0) k)) (Y.drop L) := by
   conv_lhs => rw [← List.take_append_drop L Y, ← List.cons_append]
   rw [List.map_append, listDot_append (by simp [unitRow, hY]), List.map_cons, listDot_cons,
     listDot_neg_left, listDot_unitRow hi _ (by simp [hY]), mul_one, List.getD_eq_getElem?_getD,
@@ -1600,15 +1594,13 @@ theorem eq_take_append_genTail {μ : List ℤ} {L : ℕ} (hμ : μ.length = L + 
     rw [← headD_drop, ha]
     rfl
 
-theorem intDot_aff {μ μ' : List ℤ} (hμ : μ.length = μ'.length) (c : ℤ) (ws : List (K (nc + n))) :
+theorem intDot_aff {μ μ' : List ℤ} (hμ : μ.length = μ'.length) (c : ℤ) (ws : List (K Γ n)) :
     intDot (List.zipWith (fun a b => a + c * (b - a)) μ μ') ws =
-      intDot μ ws + (c : K (nc + n)) * (intDot μ' ws - intDot μ ws) := by
+      intDot μ ws + (c : K Γ n) * (intDot μ' ws - intDot μ ws) := by
   rw [← ratDot_intCast, ← ratDot_intCast μ, ← ratDot_intCast μ', map_intCast_zipWith_aff,
     ratDot_aff (by simpa using hμ)]
   push_cast
   ring
-
-variable [AlphaFits pα nc]
 
 theorem getD_zipWith_sub {x y : List ℚ} (h : x.length = y.length) (j : ℕ) :
     (List.zipWith (· - ·) x y).getD j 0 = x.getD j 0 - y.getD j 0 := by
@@ -1668,19 +1660,19 @@ theorem eq_of_aff_eq {x x' : List ℚ} (hx : x.length = x'.length) {c : ℚ} (hc
 
 /-- The residue rows fix the residue unknowns from the others: two rational solutions that
 agree after the first `E` coordinates agree. -/
-theorem residue_eq_of_drop {d : DensePoly (K (nc + n))}
-    {quots : List (DensePoly (K (nc + n)))}
-    {logs : List (K (nc + (n + 1)))} {rows : List (List (K nc))}
-    (hr : residueRows (nc := nc) v m d quots logs = some rows) {Y Y' : List ℚ}
+theorem residue_eq_of_drop {d : DensePoly (K Γ n)}
+    {quots : List (DensePoly (K Γ n))}
+    {logs : List (K Γ (n + 1))} {rows : List (List (K Γ 0))}
+    (hr : residueRows v m d quots logs = some rows) {Y Y' : List ℚ}
     (hY : Y.length = rows.length + quots.tail.length) (hY' : Y'.length = Y.length)
     (h : ∀ ρ ∈ qRows rows, rowValue ρ (1 :: Y) = 0)
     (h' : ∀ ρ ∈ qRows rows, rowValue ρ (1 :: Y') = 0)
     (hd : Y.drop rows.length = Y'.drop rows.length) : Y = Y' := by
   have hlen := residueRows_length v m hr
-  have hk := (qRows_iff (K nc) rows (1 :: Y) fun r hr' => by
+  have hk := (qRows_iff (K Γ 0) rows (1 :: Y) fun r hr' => by
     rw [hlen r hr', List.length_cons, hY]
     ring).mp h
-  have hk' := (qRows_iff (K nc) rows (1 :: Y') fun r hr' => by
+  have hk' := (qRows_iff (K Γ 0) rows (1 :: Y') fun r hr' => by
     rw [hlen r hr', List.length_cons, hY', hY]
     ring).mp h'
   unfold residueRows at hr
@@ -1691,20 +1683,20 @@ theorem residue_eq_of_drop {d : DensePoly (K (nc + n))}
   simp only [Option.some.injEq] at hr
   have hE : rows.length = rs.length := by
     rw [← hr, List.length_map, List.length_zip, List.length_range, min_self]
-  set f : ℚ → K nc := fun a => algebraMap (K nc) (K nc) (a : K nc) with hf
+  set f : ℚ → K Γ 0 := fun a => algebraMap (K Γ 0) (K Γ 0) (a : K Γ 0) with hf
   have hf0 : f 0 = 0 := by simp [hf]
   have hfinj : Function.Injective f := fun a b hab => by simpa [hf] using hab
   have hmap : ∀ Z : List ℚ, (1 :: Z).map f = 1 :: Z.map f := fun Z => by simp [hf]
   refine List.ext_getElem hY'.symm fun i hi hi' => ?_
   by_cases hiE : i < rows.length
   · have hi_rs : i < rs.length := hE ▸ hiE
-    have hmem : rs[i].1 :: (unitRow (nc := nc) rs.length i).map (- ·) ++ rs[i].2 ∈ rows := by
+    have hmem : rs[i].1 :: (unitRow rs.length i).map (- ·) ++ rs[i].2 ∈ rows := by
       rw [← hr]
       exact List.mem_map.mpr
         ⟨(i, rs[i]), List.mem_iff_getElem.mpr ⟨i, by simp [hi_rs], by simp⟩, rfl⟩
     have e1 := hk _ hmem
     have e2 := hk' _ hmem
-    rw [hmap, listDot_residueRow_gen (K nc) hi_rs _ _ _ (by rw [List.length_map]; omega)]
+    rw [hmap, listDot_residueRow_gen (K Γ 0) hi_rs _ _ _ (by rw [List.length_map]; omega)]
       at e1 e2
     have hdrop : (Y.map f).drop rs.length = (Y'.map f).drop rs.length := by
       rw [← List.map_drop, ← List.map_drop, ← hE, hd]
@@ -1724,7 +1716,7 @@ solutions below, a multiple of their difference that clears the denominators of 
 substitutions gives a second solution above, unless they agree. The new unknown at `exp u` is
 unique since `θ` is a new monomial. -/
 theorem below_unique (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)} {rows : List (List (K nc))}
+    {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n} {rows : List (List (K Γ 0))}
     (hs : dn.Spec v m p rows) {ls : List ℤ}
     (huniq : ∀ ms : List ℤ, ms.length = p.ws.length →
       IsLogDeriv (modelDer fun i => K.val k (n := n + 1) (m.tower v i)) (p.value k ms) → ms = ls)
@@ -1854,8 +1846,8 @@ end Direction
 section Complete
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
-  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+  {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
+  (v : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 open Hex
 
@@ -1864,7 +1856,7 @@ the shape rows and the residue rows have a rational solution, and the check of t
 arguments passes. -/
 theorem logDown_succeeds (hk : ConstantsAre k
     (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {p : LogProblem nc (nc + (n + 1))} (hp : p.WellFormed (m.tower v)) {ls : List ℤ}
+    {p : LogProblem Γ (n + 1)} (hp : p.WellFormed (m.tower v)) {ls : List ℤ}
     (hls : ls.length = p.ws.length)
     (hsol : IsLogDeriv (modelDer fun i => K.val k (n := n + 1) (m.tower v i)) (p.value k ls)) :
     ∃ dn, logDown v m p = some dn := by
@@ -1902,10 +1894,10 @@ theorem logDown_succeeds (hk : ConstantsAre k
 
 /-- The problem below is formed: at `exp u` and at `x` at once, and at `log a` by limited
 integration below. -/
-theorem withGen_isSome {B : Level nc (nc + n)} (hB : B.Spec k v)
+theorem withGen_isSome {B : Level Γ n} (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {p : LogProblem nc (nc + (n + 1))} {dn : LogDown nc (nc + n)} {rows : List (List (K nc))}
-    (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) (arg : Option (K (nc + n))) :
+    {p : LogProblem Γ (n + 1)} {dn : LogDown Γ n} {rows : List (List (K Γ 0))}
+    (hs : dn.Spec v m p rows) (hp : p.WellFormed (m.tower v)) (arg : Option (K Γ n)) :
     ∃ q, withGen B v m arg dn.below = some q := by
   cases m with
   | hexp w₀ => exact ⟨_, rfl⟩
@@ -1918,9 +1910,9 @@ theorem withGen_isSome {B : Level nc (nc + n)} (hB : B.Spec k v)
 solution, `logRelations` at the step finds it: the reduction goes through, the solution goes
 down to a solution of the problem below, which is the only one there, and the level below finds
 it. -/
-theorem logRelationsStep_complete {B : Level nc (nc + n)} (hB : B.Spec k v)
+theorem logRelationsStep_complete {B : Level Γ n} (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {arg : Option (K (nc + n))} (hgen : LogGen k v B m arg) {p : LogProblem nc (nc + (n + 1))}
+    {arg : Option (K Γ n)} (hgen : LogGen k v B m arg) {p : LogProblem Γ (n + 1)}
     (hp : p.WellFormed (m.tower v)) {ls : List ℤ} (hls : ls.length = p.ws.length)
     (hsol : IsLogDeriv (modelDer fun i => K.val k (n := n + 1) (m.tower v i)) (p.value k ls))
     (huniq : ∀ ms : List ℤ, ms.length = p.ws.length →

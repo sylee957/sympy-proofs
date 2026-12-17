@@ -490,9 +490,9 @@ theorem Mem.log (hx : J.Mem x) (hln2 : I.Mem (Real.log 2)) :
 end Ival
 
 /-- The constants contain `π` and `log 2`. -/
-def Consts.Valid (c : Consts) : Prop := c.pi.Mem Real.pi ∧ c.ln2.Mem (Real.log 2)
+def BoxConsts.Valid (c : BoxConsts) : Prop := c.pi.Mem Real.pi ∧ c.ln2.Mem (Real.log 2)
 
-theorem Consts.make_valid (p : ℕ) : (Consts.make p).Valid := ⟨Ival.mem_pi p, Ival.mem_ln2 p⟩
+theorem BoxConsts.make_valid (p : ℕ) : (BoxConsts.make p).Valid := ⟨Ival.mem_pi p, Ival.mem_ln2 p⟩
 
 namespace Box
 
@@ -727,7 +727,7 @@ end Ival
 
 namespace Box
 
-variable {A B : Box} {z w : ℂ} {I : Ival} {y : ℝ} {c : Consts} {p : ℕ}
+variable {A B : Box} {z w : ℂ} {I : Ival} {y : ℝ} {c : BoxConsts} {p : ℕ}
 
 theorem mem_cisAt (m : BigFloat) : (cisAt p m).Mem (Complex.exp (Complex.I * m.val)) := by
   unfold cisAt
@@ -860,7 +860,7 @@ end Box
 namespace Expr
 
 /-- The box of an expression at the rational point `t` contains its value there. -/
-theorem boxWith_mem {c : Consts} (hc : c.Valid) (t : ℚ) (p : ℕ) :
+theorem boxWith_mem {c : BoxConsts} (hc : c.Valid) (t : ℚ) (p : ℕ) :
     ∀ e : Expr, (e.boxWith c t p).Mem (e.val t)
   | .x => Box.mem_ofReal (Ival.mem_ofRat t)
   | .rat q => by
@@ -879,7 +879,7 @@ theorem boxWith_mem {c : Consts} (hc : c.Valid) (t : ℚ) (p : ℕ) :
 /-- The box of an expression at the rational point `t` contains its value there. -/
 theorem box_mem (e : Expr) (t : ℚ) (p : ℕ) : (e.box t p).Mem (e.val t) := by
   unfold box
-  exact boxWith_mem (Consts.make_valid p) t p e
+  exact boxWith_mem (BoxConsts.make_valid p) t p e
 
 /-- A box of a constant expression, at any point, contains its value at every point. -/
 theorem box_mem_of_hasX {e : Expr} (he : e.hasX = false) (t : ℚ) (p : ℕ) (s : ℝ) :

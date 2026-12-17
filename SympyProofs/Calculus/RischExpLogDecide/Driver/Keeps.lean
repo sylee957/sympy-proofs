@@ -16,8 +16,6 @@ namespace SympyProofs.Calculus.RischExpLogDecide
 
 open SympyProofs.Calculus.RischExpLog
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
-
 /-- The points where `e` and the right sides of the rules `rs` are regular are open. -/
 theorem isOpen_setOf_rules (e : Expr) (rs : List (Expr × Expr)) :
     IsOpen {s | e.Regular s ∧ ∀ l ∈ rs, l.2.Regular s} := by
@@ -34,34 +32,34 @@ namespace Final
 
 /-- The regular points of the last attempt `c` for an integrand `e`: `e` and the right sides of
 the rules are regular. -/
-def Regular (c : Final pα) (e : Expr) (s : ℝ) : Prop := e.Regular s ∧ ∀ l ∈ c.rules, l.2.Regular s
+def Regular (c : Final) (e : Expr) (s : ℝ) : Prop := e.Regular s ∧ ∀ l ∈ c.rules, l.2.Regular s
 
 /-- The last attempt keeps the values of `e`: `x₀` is a regular point, and on an open
 preconnected `U ∋ x₀` of regular points, the integrand of the last attempt is regular and has
 the values of `e`. -/
-def Keeps (c : Final pα) (e : Expr) : Prop :=
+def Keeps (c : Final) (e : Expr) : Prop :=
   c.Regular e c.x₀ ∧ ∀ U : Set ℝ, IsOpen U → IsPreconnected U → (c.x₀ : ℝ) ∈ U →
     (∀ s ∈ U, c.Regular e s) → ∀ s ∈ U, c.e.Regular s ∧ c.e.val s = e.val s
 
 /-- `I₀` of the last attempt for the input `e`: the connected component of `x₀` among the
 regular points for the integrand of the attempts, `e` with `I` and `π` paired. -/
-noncomputable def interval (c : Final pα) (e : Expr) : Set ℝ :=
+noncomputable def interval (c : Final) (e : Expr) : Set ℝ :=
   connectedComponentIn {s | c.Regular e.pairIPi s} c.x₀
 
-theorem isOpen_setOf_regular (c : Final pα) (e : Expr) : IsOpen {s | c.Regular e s} :=
+theorem isOpen_setOf_regular (c : Final) (e : Expr) : IsOpen {s | c.Regular e s} :=
   isOpen_setOf_rules e c.rules
 
-theorem isOpen_interval (c : Final pα) (e : Expr) : IsOpen (c.interval e) :=
+theorem isOpen_interval (c : Final) (e : Expr) : IsOpen (c.interval e) :=
   (c.isOpen_setOf_regular _).connectedComponentIn
 
-theorem isPreconnected_interval (c : Final pα) (e : Expr) : IsPreconnected (c.interval e) :=
+theorem isPreconnected_interval (c : Final) (e : Expr) : IsPreconnected (c.interval e) :=
   isPreconnected_connectedComponentIn
 
-theorem mem_interval {c : Final pα} {e : Expr} (h : c.Regular e.pairIPi c.x₀) :
+theorem mem_interval {c : Final} {e : Expr} (h : c.Regular e.pairIPi c.x₀) :
     (c.x₀ : ℝ) ∈ c.interval e :=
   mem_connectedComponentIn h
 
-theorem regular_of_mem_interval {c : Final pα} {e : Expr} {s : ℝ} (hs : s ∈ c.interval e) :
+theorem regular_of_mem_interval {c : Final} {e : Expr} {s : ℝ} (hs : s ∈ c.interval e) :
     c.Regular e.pairIPi s :=
   connectedComponentIn_subset _ _ hs
 
@@ -74,8 +72,8 @@ regular at `x₀`. On an open preconnected `U ∋ x₀` where `e` and these are 
 of the last attempt is regular and has the values of `e`. -/
 theorem attemptsAt_keeps (hS : SchanuelConjecture) {real : Expr → Option Bool} {x₀ : ℚ}
     {p : ℕ} (hreal : RealOK real x₀) :
-    ∀ {fuel : ℕ} {rs : List (Expr × Expr)} {e : Expr} {ls : List String} {c : Final pα},
-    e.Regular x₀ → attemptsAt real x₀ p fuel rs e = (ls, .final pα c) →
+    ∀ {fuel : ℕ} {rs : List (Expr × Expr)} {e : Expr} {ls : List String} {c : Final},
+    e.Regular x₀ → attemptsAt real x₀ p fuel rs e = (ls, .final c) →
     ∃ rs', c.rules = rs ++ rs' ∧ (∀ l ∈ rs', l.2.Regular x₀) ∧
       ∀ U : Set ℝ, IsOpen U → IsPreconnected U → (x₀ : ℝ) ∈ U →
         (∀ s ∈ U, e.Regular s ∧ ∀ l ∈ rs', l.2.Regular s) →
@@ -89,18 +87,17 @@ theorem attemptsAt_keeps (hS : SchanuelConjecture) {real : Expr → Option Bool}
     obtain ⟨hval, hreg', hpass⟩ := constants_spec hc hr
     split at h
     · simp only [Prod.mk.injEq, AttemptEnd.final.injEq] at h
-      obtain ⟨-, rfl, h⟩ := h
-      cases h
+      obtain ⟨-, rfl⟩ := h
       exact ⟨[], by simp, by simp, fun U _ _ _ hU s hs => ⟨hreg' s (hU s hs).1, hval s⟩⟩
     · simp at h
     rename_i ls' hb
     split_ifs at h with hls hre
     · simp at h
     · simp at h
-    have h3 : (attemptsAt real x₀ p fuel (rs ++ ls') (Expr.rewrite ls' e')).2 = .final pα c :=
+    have h3 : (attemptsAt real x₀ p fuel (rs ++ ls') (Expr.rewrite ls' e')).2 = .final c :=
       congrArg Prod.snd h
     have h2 : attemptsAt real x₀ p fuel (rs ++ ls') (Expr.rewrite ls' e') =
-        ((attemptsAt real x₀ p fuel (rs ++ ls') (Expr.rewrite ls' e')).1, .final pα c) :=
+        ((attemptsAt real x₀ p fuel (rs ++ ls') (Expr.rewrite ls' e')).1, .final c) :=
       Prod.ext rfl h3
     obtain ⟨rs'', hcr, hx₀'', hkeep⟩ :=
       attemptsAt_keeps hS hreal (Expr.regularAt_spec hS hreal (by simpa using hre)) h2
@@ -111,11 +108,9 @@ theorem attemptsAt_keeps (hS : SchanuelConjecture) {real : Expr → Option Bool}
       · exact hls' l hl
       · exact hx₀'' l hl
     intro U hUo hUc hx₀ hU
-    have := C.alpha
-    have := C.fits
-    have hA : AtomsOK C.pα C.A := pass_atoms (hreg' x₀ hr) hpass
+    have hC := pass_valid (hreg' x₀ hr) hpass
     have hrules : ∀ l ∈ ls', ∀ s ∈ U, l.1.val s = l.2.val s :=
-      build_rules_hold hA hb hUo hUc hx₀ fun s hs =>
+      build_rules_hold hC hb hUo hUc hx₀ fun s hs =>
         ⟨hreg' s (hU s hs).1, fun l hl => (hU s hs).2 l (List.mem_append_left _ hl)⟩
     have hkeep' := hkeep U hUo hUc hx₀ fun s hs =>
       ⟨Expr.regular_rewrite_on hUo (fun l hl s hs =>

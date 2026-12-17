@@ -11,7 +11,7 @@ bound, polynomial solutions, and `solveStep`, which puts them together. -/
 
 namespace SympyProofs.Calculus.RischExpLog
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 open Hex
 
@@ -32,80 +32,80 @@ open Hex
 
 section PolyRdePart
 
-variable {nc n ng : ℕ}
+variable {n : ℕ}
 
 /-- The polynomial solutions of `q′ + b q = Σⱼ cⱼ Gⱼ`: `q = Σₗ dₗ hₗ` for the constants `(c, d)`
 that satisfy the rows. -/
-structure PolySolution (nc n : ℕ) where
+structure PolySolution (Γ : Consts) (n : ℕ) where
   /-- The basis `h₁, …, h_r`. -/
-  basis : List (DensePoly (K n))
+  basis : List (DensePoly (K Γ n))
   /-- Linear equations over `C` in `(c₁, …, cₘ, d₁, …, d_r)`. -/
-  rows : List (List (K nc))
+  rows : List (List (K Γ 0))
 
 /-- `q′ + b q` for `q` in `F[θ]`. -/
-def polyL (v : Fin ng → K n) (m : Monomial (K n)) (b q : DensePoly (K n)) :
-    DensePoly (K n) :=
+def polyL (v : Fin n → K Γ n) (m : Monomial (K Γ n)) (b q : DensePoly (K Γ n)) :
+    DensePoly (K Γ n) :=
   polyD v m q + b * q
 
 /-- The largest size in a list of polynomials. -/
-def maxSize (ps : List (DensePoly (K n))) : ℕ := (ps.map (·.size)).foldr max 0
+def maxSize (ps : List (DensePoly (K Γ n))) : ℕ := (ps.map (·.size)).foldr max 0
 
 /-- `Σⱼ cⱼ pⱼ = 0` in `F[θ]`, as a constant system for every coefficient. -/
-def polyRows (ps : List (DensePoly (K n))) : List (List (K nc)) :=
+def polyRows (ps : List (DensePoly (K Γ n))) : List (List (K Γ 0)) :=
   (List.range (maxSize ps)).flatMap fun i => constRows n (ps.map (·.coeff i))
 
 /-- Division from the top for `deg b ≥ 1`: the coefficients `i − 1, …, 0` of `q`, each cancelling
 the coefficient `i + deg b` of the remainder `r`. -/
-def noCancelLoop (v : Fin ng → K n) (m : Monomial (K n)) (b : DensePoly (K n)) :
-    ℕ → DensePoly (K n) → DensePoly (K n) → DensePoly (K n) × DensePoly (K n)
+def noCancelLoop (v : Fin n → K Γ n) (m : Monomial (K Γ n)) (b : DensePoly (K Γ n)) :
+    ℕ → DensePoly (K Γ n) → DensePoly (K Γ n) → DensePoly (K Γ n) × DensePoly (K Γ n)
   | 0, q, r => (q, r)
   | i + 1, q, r =>
     let t := DensePoly.monomial i (r.coeff (i + (b.size - 1)) / b.leadingCoeff)
     noCancelLoop v m b i (q + t) (r - polyL v m b t)
 
 /-- No cancellation, `deg b ≥ 1`: `q = Σⱼ cⱼ Qⱼ` with `Σⱼ cⱼ rⱼ = 0`. -/
-def noCancelSolution (v : Fin ng → K n) (m : Monomial (K n)) (b : DensePoly (K n))
-    (Gs : List (DensePoly (K n))) (N : ℕ) : PolySolution nc n :=
+def noCancelSolution (v : Fin n → K Γ n) (m : Monomial (K Γ n)) (b : DensePoly (K Γ n))
+    (Gs : List (DensePoly (K Γ n))) (N : ℕ) : PolySolution Γ n :=
   let qr := Gs.map fun G => noCancelLoop v m b (N + 1) 0 G
   ⟨qr.map (·.1), (List.range Gs.length).map (matchRow Gs.length) ++ polyRows (qr.map (·.2))⟩
 
 /-- The coefficients above `N` of `Σⱼ cⱼ Gⱼ` vanish, as a constant system. -/
-def topRows (Gs : List (DensePoly (K n))) (N : ℕ) : List (List (K nc)) :=
+def topRows (Gs : List (DensePoly (K Γ n))) (N : ℕ) : List (List (K Γ 0)) :=
   ((List.range (maxSize Gs)).filter (N < ·)).flatMap fun i => constRows n (Gs.map (·.coeff i))
 
 /-- The row `cₗ − dₗ = 0` for the last `m` of the parameters `d`, past `off` others. -/
-def shiftMatchRow (m off l : ℕ) : List (K nc) :=
+def shiftMatchRow (m off l : ℕ) : List (K Γ 0) :=
   unitRow m l ++ List.replicate off 0 ++ (unitRow m l).map (- ·)
 
 /-- `Σⱼ cⱼ uⱼ` added to every solution: the `uⱼ` join the basis, with parameters equal to `c`. -/
-def PolySolution.addC (s : PolySolution nc n) (m : ℕ) (us : List (DensePoly (K n))) :
-    PolySolution nc n :=
+def PolySolution.addC (s : PolySolution Γ n) (m : ℕ) (us : List (DensePoly (K Γ n))) :
+    PolySolution Γ n :=
   ⟨s.basis ++ us, s.rows.map (·.take (m + s.basis.length)) ++
     (List.range m).map (shiftMatchRow m s.basis.length)⟩
 
 /-- The solutions `Σₗ dₗ hₗ + Σⱼ cⱼ uⱼ` for the `(c, d)` that satisfy the rows, while the
 coefficients `d` are eliminated: `m` parameters `c`, the coefficients `d` of the basis, and rows
 over `C` in `(c, d)`. -/
-structure PolyElim (nc n : ℕ) where
+structure PolyElim (Γ : Consts) (n : ℕ) where
   /-- The basis `h₁, …, h_r`. -/
-  basis : List (DensePoly (K n))
+  basis : List (DensePoly (K Γ n))
   /-- The offsets `u₁, …, uₘ`. -/
-  offsets : List (DensePoly (K n))
+  offsets : List (DensePoly (K Γ n))
   /-- Linear equations over `C` in `(c, d)`. -/
-  rows : List (List (K nc))
+  rows : List (List (K Γ 0))
 
 /-- `h − c u`, for a constant `c`; `h` itself for `c = 0`. -/
-def subScale (h u : DensePoly (K n)) (c : K nc) : DensePoly (K n) :=
+def subScale (h u : DensePoly (K Γ n)) (c : K Γ 0) : DensePoly (K Γ n) :=
   if c == 0 then h else h - DensePoly.scale (K.ofBase n c) u
 
 /-- A row after coordinate `a` is eliminated by `σ`, with `σₐ = 1`: `τ − τₐ σ` without coordinate
 `a`, over the first `L` coordinates; `τ` without it when `τₐ = 0`. -/
-def rowStep (L a : ℕ) (σ τ : List (K nc)) : List (K nc) :=
+def rowStep (L a : ℕ) (σ τ : List (K Γ 0)) : List (K Γ 0) :=
   if τ.getD a 0 == 0 then τ.eraseIdx a
   else ((List.range L).map fun t => τ.getD t 0 - τ.getD a 0 * σ.getD t 0).eraseIdx a
 
 /-- A row with a nonzero coefficient at a coordinate `a` of `d`, with `m ≤ a < L`, and `a`. -/
-def findPivot (m L : ℕ) (rows : List (List (K nc))) : Option (List (K nc) × ℕ) :=
+def findPivot (m L : ℕ) (rows : List (List (K Γ 0))) : Option (List (K Γ 0) × ℕ) :=
   rows.findSome? fun ρ =>
     ((List.range L).find? fun j => m ≤ j && ρ.getD j 0 != 0).map (ρ, ·)
 
@@ -113,7 +113,7 @@ def findPivot (m L : ℕ) (rows : List (List (K nc))) : Option (List (K nc) × �
 solutions have `x_a = −Σ_{j ≠ a} σⱼ xⱼ`: the basis element `h` of `x_a` leaves the basis, every
 other `hₗ` becomes `hₗ − σ_{m+l} h`, every offset `uⱼ` becomes `uⱼ − σⱼ h`, and every row `τ`
 becomes `τ − τₐ σ` without coordinate `a`. Rows that become `0` are dropped. -/
-def PolyElim.step (m : ℕ) (e : PolyElim nc n) (ρ : List (K nc)) (a : ℕ) : PolyElim nc n :=
+def PolyElim.step (m : ℕ) (e : PolyElim Γ n) (ρ : List (K Γ 0)) (a : ℕ) : PolyElim Γ n :=
   let σ := ρ.map (· / ρ.getD a 0)
   let h := e.basis.getD (a - m) 0
   let L := m + e.basis.length
@@ -124,7 +124,7 @@ def PolyElim.step (m : ℕ) (e : PolyElim nc n) (ρ : List (K nc)) (a : ℕ) : P
 
 /-- Elimination while a row has a nonzero coefficient at a coordinate of `d`, at most `fuel`
 times. -/
-def PolyElim.run (m : ℕ) : ℕ → PolyElim nc n → PolyElim nc n
+def PolyElim.run (m : ℕ) : ℕ → PolyElim Γ n → PolyElim Γ n
   | 0, e => e
   | fuel + 1, e =>
     match findPivot m (m + e.basis.length) e.rows with
@@ -135,55 +135,55 @@ def PolyElim.run (m : ℕ) : ℕ → PolyElim nc n → PolyElim nc n
 rows: the basis that remains, the rows other than `0`, and the offsets joined to the basis with
 parameters equal to `c`. The basis then has at most `m` elements more than the solutions have
 free directions. -/
-def PolySolution.reduce (m : ℕ) (s : PolySolution nc n) : PolySolution nc n :=
+def PolySolution.reduce (m : ℕ) (s : PolySolution Γ n) : PolySolution Γ n :=
   let e := PolyElim.run m s.basis.length ⟨s.basis, List.replicate m 0, s.rows⟩
   PolySolution.addC ⟨e.basis, e.rows.filter fun ρ => ρ.any (· != 0)⟩ m e.offsets
 
 /-- One coefficient `i` in the cancellation cases: `qᵢ′ + βᵢ qᵢ = Σⱼ cⱼ Gⱼ,ᵢ + Σₗ dₗ ρᵢ(hₗ)` by
 `solve` below, with the parameters `d` and the basis `h` found so far. -/
-def cancelStepRaw (solve : K n → List (K n) → Solution nc n) (beta : ℕ → K n)
-    (rho : ℕ → DensePoly (K n) → K n) (Gs : List (DensePoly (K n))) (i : ℕ)
-    (acc : PolySolution nc n) : PolySolution nc n :=
+def cancelStepRaw (solve : K Γ n → List (K Γ n) → Solution Γ n) (beta : ℕ → K Γ n)
+    (rho : ℕ → DensePoly (K Γ n) → K Γ n) (Gs : List (DensePoly (K Γ n))) (i : ℕ)
+    (acc : PolySolution Γ n) : PolySolution Γ n :=
   let s := solve (beta i) (Gs.map (·.coeff i) ++ acc.basis.map (rho i))
   ⟨acc.basis ++ s.basis.map (DensePoly.monomial i),
     acc.rows ++ s.rows.map (·.take (Gs.length + acc.basis.length + s.basis.length))⟩
 
 /-- One coefficient `i` in the cancellation cases, reduced: the basis found so far is passed
 below as parameters, so without the reduction it would double with every coefficient. -/
-def cancelStep (solve : K n → List (K n) → Solution nc n) (beta : ℕ → K n)
-    (rho : ℕ → DensePoly (K n) → K n) (Gs : List (DensePoly (K n))) (i : ℕ)
-    (acc : PolySolution nc n) : PolySolution nc n :=
+def cancelStep (solve : K Γ n → List (K Γ n) → Solution Γ n) (beta : ℕ → K Γ n)
+    (rho : ℕ → DensePoly (K Γ n) → K Γ n) (Gs : List (DensePoly (K Γ n))) (i : ℕ)
+    (acc : PolySolution Γ n) : PolySolution Γ n :=
   (cancelStepRaw solve beta rho Gs i acc).reduce Gs.length
 
 /-- The coefficients `i − 1, …, 0` in the cancellation cases. -/
-def cancelLoop (solve : K n → List (K n) → Solution nc n) (beta : ℕ → K n)
-    (rho : ℕ → DensePoly (K n) → K n) (Gs : List (DensePoly (K n))) :
-    ℕ → PolySolution nc n → PolySolution nc n
+def cancelLoop (solve : K Γ n → List (K Γ n) → Solution Γ n) (beta : ℕ → K Γ n)
+    (rho : ℕ → DensePoly (K Γ n) → K Γ n) (Gs : List (DensePoly (K Γ n))) :
+    ℕ → PolySolution Γ n → PolySolution Γ n
   | 0, acc => acc
   | i + 1, acc => cancelLoop solve beta rho Gs i (cancelStep solve beta rho Gs i acc)
 
 /-- The polynomial solutions of `q′ + b q = Σⱼ cⱼ Gⱼ` with `deg q ≤ N`, with `solve` below for
 the cancellation cases. -/
-def polyRde (solve : K n → List (K n) → Solution nc n) (v : Fin ng → K n)
-    (m : Monomial (K n)) (b : DensePoly (K n)) (Gs : List (DensePoly (K n))) (N : ℕ) :
-    PolySolution nc n :=
+def polyRde (solve : K Γ n → List (K Γ n) → Solution Γ n) (v : Fin n → K Γ n)
+    (m : Monomial (K Γ n)) (b : DensePoly (K Γ n)) (Gs : List (DensePoly (K Γ n))) (N : ℕ) :
+    PolySolution Γ n :=
   if 2 ≤ b.size then noCancelSolution v m b Gs N else
   match m with
   | .prim w₀ =>
     cancelLoop solve (fun _ => b.coeff 0)
-      (fun i h => -(((i + 1 : ℕ) : K n) * w₀ * h.coeff (i + 1))) Gs (N + 1)
+      (fun i h => -(((i + 1 : ℕ) : K Γ n) * w₀ * h.coeff (i + 1))) Gs (N + 1)
       ⟨[], topRows Gs N⟩
   | .hexp w₀ =>
-    cancelLoop solve (fun i => b.coeff 0 + (i : K n) * w₀) (fun _ _ => 0) Gs (N + 1)
+    cancelLoop solve (fun i => b.coeff 0 + (i : K Γ n) * w₀) (fun _ _ => 0) Gs (N + 1)
       ⟨[], topRows Gs N⟩
 
 /-- Every solution multiplied by `a`. -/
-def PolySolution.mulBasis (s : PolySolution nc n) (a : DensePoly (K n)) : PolySolution nc n :=
+def PolySolution.mulBasis (s : PolySolution Γ n) (a : DensePoly (K Γ n)) : PolySolution Γ n :=
   ⟨s.basis.map (a * ·), s.rows⟩
 
 /-- Bézout for every `Gⱼ`: `b rⱼ + a sⱼ = Gⱼ` with `rⱼ` reduced modulo `a`. -/
-def bezoutAll (b a : DensePoly (K n)) :
-    List (DensePoly (K n)) → Option (List (DensePoly (K n) × DensePoly (K n)))
+def bezoutAll (b a : DensePoly (K Γ n)) :
+    List (DensePoly (K Γ n)) → Option (List (DensePoly (K Γ n) × DensePoly (K Γ n)))
   | [] => some []
   | G :: Gs =>
     match solveBezout b a G, bezoutAll b a Gs with
@@ -192,16 +192,16 @@ def bezoutAll (b a : DensePoly (K n)) :
 
 /-- Rothstein's SPDE: the polynomial solutions of `a q′ + b q = Σⱼ cⱼ Gⱼ` with `deg q ≤ N`, by
 reduction to `a = 1` and `polyRde`. The fuel bounds the number of steps. -/
-def spde (solve : K n → List (K n) → Solution nc n) (v : Fin ng → K n)
-    (m : Monomial (K n)) :
-    ℕ → DensePoly (K n) → DensePoly (K n) → List (DensePoly (K n)) → ℕ → PolySolution nc n
+def spde (solve : K Γ n → List (K Γ n) → Solution Γ n) (v : Fin n → K Γ n)
+    (m : Monomial (K Γ n)) :
+    ℕ → DensePoly (K Γ n) → DensePoly (K Γ n) → List (DensePoly (K Γ n)) → ℕ → PolySolution Γ n
   | 0, _, _, _, _ => ⟨[], []⟩
   | fuel + 1, a, b, Gs, N =>
     let g := gcdMonic a b
     let a := a / g
     let b := b / g
     let Hs := Gs.map fun G => (G - G % g) / g
-    let X : PolySolution nc n :=
+    let X : PolySolution Γ n :=
       if a.size ≤ 1 then
         let c := (a.coeff 0)⁻¹
         polyRde solve v m (DensePoly.scale c b) (Hs.map (DensePoly.scale c)) N
@@ -220,9 +220,9 @@ def spde (solve : K n → List (K n) → Solution nc n) (v : Fin ng → K n)
     ⟨X.basis, polyRows (Gs.map (· % g)) ++ X.rows⟩
 
 /-- The polynomial solutions of `a q′ + b q = Σⱼ cⱼ Gⱼ` with `deg q ≤ N`. -/
-def polyRdeA (solve : K n → List (K n) → Solution nc n) (v : Fin ng → K n)
-    (m : Monomial (K n)) (a b : DensePoly (K n)) (Gs : List (DensePoly (K n))) (N : ℕ) :
-    PolySolution nc n :=
+def polyRdeA (solve : K Γ n → List (K Γ n) → Solution Γ n) (v : Fin n → K Γ n)
+    (m : Monomial (K Γ n)) (a b : DensePoly (K Γ n)) (Gs : List (DensePoly (K Γ n))) (N : ℕ) :
+    PolySolution Γ n :=
   spde solve v m (N + 1) a b Gs N
 
 end PolyRdePart
@@ -245,42 +245,42 @@ end PolyRdePart
 
 section DenominatorPart
 
-variable {nc n ng : ℕ}
+variable {n : ℕ}
 
 /-- The product of the factors of multiplicity one of `d`: with `g = gcd(d, ∂d)`, the squarefree
 part `d / g` divided by its common factors with `g`. -/
-def simplePart (d : DensePoly (K n)) : DensePoly (K n) :=
+def simplePart (d : DensePoly (K Γ n)) : DensePoly (K Γ n) :=
   let g := gcdMonic d d.derivative
   let s := d / g
   s / gcdMonic s g
 
 /-- `∏ₙ gcd(A − n B, d₁)ⁿ` over the natural numbers `ns`. -/
-def normalizerProd (A B d₁ : DensePoly (K n)) (ns : List ℕ) : DensePoly (K n) :=
+def normalizerProd (A B d₁ : DensePoly (K Γ n)) (ns : List ℕ) : DensePoly (K Γ n) :=
   ns.foldr (fun (c : ℕ) acc =>
-    polyPow (gcdMonic (A - DensePoly.scale (c : K n) B) d₁) c * acc) 1
+    polyPow (gcdMonic (A - DensePoly.scale (c : K Γ n) B) d₁) c * acc) 1
 
 /-- The weak normalizer `q` of `f`: the product of `gcd(A − c B, d₁)ᶜ` over the positive integer
 residues `c` at the simple poles. -/
-def weakNormalizer (v : Fin ng → K n) (m : Monomial (K n))
-    (f : K (n + 1)) : DensePoly (K n) :=
+def weakNormalizer (v : Fin n → K Γ n) (m : Monomial (K Γ n))
+    (f : K Γ (n + 1)) : DensePoly (K Γ n) :=
   let s := K.split f
   let d₁ := simplePart s.2
   let A := s.1 % d₁
   let B := (s.2 / d₁ * polyD v m d₁) % d₁
-  normalizerProd A B d₁ ((natRootsK (nc := nc) (resZ d₁ A B)).filter (0 < ·))
+  normalizerProd A B d₁ ((natRootsK (resZ d₁ A B)).filter (0 < ·))
 
 /-- The normal part of `d`: `d` without its factor `θᵏ`, for a hyperexponential `θ`. -/
-def normalPart (m : Monomial (K n)) (d : DensePoly (K n)) : DensePoly (K n) :=
+def normalPart (m : Monomial (K Γ n)) (d : DensePoly (K Γ n)) : DensePoly (K Γ n) :=
   divTheta (specialOrder m d) d
 
 /-- A common denominator of the `gⱼ`: the lcm of their denominators. -/
-def commonDen (gs : List (K (n + 1))) : DensePoly (K n) :=
+def commonDen (gs : List (K Γ (n + 1))) : DensePoly (K Γ n) :=
   gs.foldr (fun g e => e * ((K.split g).2 / gcdMonic e (K.split g).2)) 1
 
 /-- The normal denominator `h = gcd(e, ∂e) / gcd(p, ∂p)`, with `d` and `e` the normal parts of the
 denominators of `f` and of the `gⱼ`, and `p = gcd(d, e)`. -/
-def normalDen (m : Monomial (K n)) (f : K (n + 1)) (gs : List (K (n + 1))) :
-    DensePoly (K n) :=
+def normalDen (m : Monomial (K Γ n)) (f : K Γ (n + 1)) (gs : List (K Γ (n + 1))) :
+    DensePoly (K Γ n) :=
   let d := normalPart m (K.split f).2
   let e := normalPart m (commonDen gs)
   let p := gcdMonic d e
@@ -288,24 +288,24 @@ def normalDen (m : Monomial (K n)) (f : K (n + 1)) (gs : List (K (n + 1))) :
 
 /-- `y′ + f y = Σⱼ cⱼ gⱼ` after weak normalization and the normal denominator. Every solution is
 `y = z / (h q)`, where `z` solves `a z′ + b z = Σⱼ cⱼ Gⱼ` and has no normal pole. -/
-structure NormalReduction (n : ℕ) where
+structure NormalReduction (Γ : Consts) (n : ℕ) where
   /-- The weak normalizer. -/
-  q : DensePoly (K n)
+  q : DensePoly (K Γ n)
   /-- The normal denominator. -/
-  h : DensePoly (K n)
+  h : DensePoly (K Γ n)
   /-- `a = d h`, for the normal part `d` of the denominator `d θᵏ` of `f₁ = f − q′/q`. -/
-  a : DensePoly (K n)
+  a : DensePoly (K Γ n)
   /-- The numerator of `b = d h f₁ − d h′ = bNum / θᵏ`. -/
-  bNum : DensePoly (K n)
+  bNum : DensePoly (K Γ n)
   /-- The power `k` of `θ` in the denominator of `f₁`. -/
   bExp : ℕ
   /-- `Gⱼ = d h² q gⱼ`. -/
-  Gs : List (K (n + 1))
+  Gs : List (K Γ (n + 1))
 
 /-- Weak normalization, then the normal denominator. -/
-def normalReduce (v : Fin ng → K n) (m : Monomial (K n))
-    (f : K (n + 1)) (gs : List (K (n + 1))) : NormalReduction n :=
-  let q := weakNormalizer (nc := nc) v m f
+def normalReduce (v : Fin n → K Γ n) (m : Monomial (K Γ n))
+    (f : K Γ (n + 1)) (gs : List (K Γ (n + 1))) : NormalReduction Γ n :=
+  let q := weakNormalizer v m f
   let Q := K.evalGen q
   let f₁ := f - K.evalGen (polyD v m q) / Q
   let gs₁ := gs.map (Q * ·)
@@ -331,36 +331,36 @@ of degree `A + deg q` and `A + deg q − 1`, which vanish above `c`.
 * `θ = exp u`, `B < A` or `b = 0`: `c − A`. For `B = A` also `−λ` for the integer `λ` that makes
   `α + λ u′` a logarithmic derivative, from `logRelations` below.
 
-A natural number that is a constant of `K n` is read in `C` by `constValue` and `natValue`. -/
+A natural number that is a constant of `K Γ n` is read in `C` by `constValue` and `natValue`. -/
 
 section BoundPart
 
-variable {nc n : ℕ}
+variable {n : ℕ}
 
-/-- The natural number equal to a constant of `K n`, if there is one. -/
-def natOfConst (c : K n) : Option ℕ :=
-  (constValue (nc := nc) c).bind (natValue (nc := nc))
+/-- The natural number equal to a constant of `K Γ n`, if there is one. -/
+def natOfConst (c : K Γ n) : Option ℕ :=
+  (constValue c).bind (natValue)
 
 /-- The natural number `m` with `γ = z′ + m w`, from limited integration below, or `0`. -/
-def limitedDegree (B : Level nc n) (γ w : K n) : ℕ :=
+def limitedDegree (B : Level Γ n) (γ w : K Γ n) : ℕ :=
   match B.limitedIntegrate γ w with
-  | some (_, c) => (natOfConst (nc := nc) c).getD 0
+  | some (_, c) => (natOfConst c).getD 0
   | none => 0
 
 /-- `−λ` for the integer `λ` that makes `α + λ w` a logarithmic derivative, from `logRelations`
 below, or `0`. -/
-def logDegree (B : Level nc n) (α w : K n) : ℕ :=
+def logDegree (B : Level Γ n) (α w : K Γ n) : ℕ :=
   match B.logRelations ⟨α, [w], [], [[]]⟩ with
   | some [l] => (-l).toNat
   | _ => 0
 
 /-- The coefficient below the top, `0` for a constant. -/
-def prevCoeff (p : DensePoly (K n)) : K n :=
+def prevCoeff (p : DensePoly (K Γ n)) : K Γ n :=
   if p.size ≤ 1 then 0 else p.coeff (p.size - 2)
 
 /-- A bound on `deg q` for the polynomial solutions `q` of `a q′ + b q = Σⱼ cⱼ Gⱼ`. -/
-def degreeBound (B : Level nc n) (m : Monomial (K n))
-    (a b : DensePoly (K n)) (Gs : List (DensePoly (K n))) : ℕ :=
+def degreeBound (B : Level Γ n) (m : Monomial (K Γ n))
+    (a b : DensePoly (K Γ n)) (Gs : List (DensePoly (K Γ n))) : ℕ :=
   let dA := a.size - 1
   let c := maxSize Gs - 1
   if b.size == 0 then
@@ -402,52 +402,52 @@ with no normal pole.
 
 section SpecialPart
 
-variable {nc n : ℕ}
+variable {n : ℕ}
 
 /-- The Laurent part `Q / θᵏ` of `G`, as `(Q, k)`, and its proper fraction with a normal
 denominator, from the canonical representation `G = p + s / θᵏ + c / e`. -/
-def laurentPart (m : Monomial (K n)) (G : K (n + 1)) :
-    DensePoly (K n) × ℕ × K (n + 1) :=
+def laurentPart (m : Monomial (K Γ n)) (G : K Γ (n + 1)) :
+    DensePoly (K Γ n) × ℕ × K Γ (n + 1) :=
   match canonicalRep m (K.split G).1 (K.split G).2 with
   | some c => (c.poly * DensePoly.monomial c.k 1 + c.special, c.k, K.join c.num c.den)
   | none => (0, 0, G)
 
 /-- The order of the pole of `Q / θᵏ` at `θ`. -/
-def poleOrder (Q : DensePoly (K n)) (k : ℕ) : ℕ :=
+def poleOrder (Q : DensePoly (K Γ n)) (k : ℕ) : ℕ :=
   if Q.size == 0 then 0 else k - ordTheta Q
 
 /-- `θ′ / θ` for a hyperexponential `θ`, and `0` for a primitive one. -/
-def Monomial.logDer : Monomial (K n) → K n
+def Monomial.logDer : Monomial (K Γ n) → K Γ n
   | .prim _ => 0
   | .hexp w => w
 
 /-- The equation after the special denominator: every solution is `z = r / θˢ`, with `r` a
 polynomial solving `A r′ + B r = Σⱼ cⱼ Hⱼ` and the `cⱼ` satisfying the rows. -/
-structure SpecialReduction (nc n : ℕ) where
+structure SpecialReduction (Γ : Consts) (n : ℕ) where
   /-- The power of `θ` in the special denominator. -/
   s : ℕ
   /-- `A = θ^{k_b} a`. -/
-  A : DensePoly (K n)
+  A : DensePoly (K Γ n)
   /-- `B = bₙ − s u′ θ^{k_b} a`. -/
-  B : DensePoly (K n)
+  B : DensePoly (K Γ n)
   /-- `Hⱼ = θ^{s + k_b} Qⱼ / θ^{kⱼ}`. -/
-  Hs : List (DensePoly (K n))
+  Hs : List (DensePoly (K Γ n))
   /-- `Σⱼ cⱼ Fⱼ = 0` for the proper fractions `Fⱼ` of the `Gⱼ`, as rows over `C`. -/
-  rows : List (List (K nc))
+  rows : List (List (K Γ 0))
 
 /-- `b = bNum / θ^bExp` as `bₙ / θ^{k_b}` with `θ ∤ bₙ` or `k_b = 0`. -/
-def reduceLaurent (bNum : DensePoly (K n)) (bExp : ℕ) : DensePoly (K n) × ℕ :=
+def reduceLaurent (bNum : DensePoly (K Γ n)) (bExp : ℕ) : DensePoly (K Γ n) × ℕ :=
   let t₀ := if bNum.size == 0 then bExp else min (ordTheta bNum) bExp
   (divTheta t₀ bNum, bExp - t₀)
 
 /-- The largest order of a pole at `θ` among the Laurent parts. -/
-def maxPole (parts : List (DensePoly (K n) × ℕ × K (n + 1))) : ℕ :=
+def maxPole (parts : List (DensePoly (K Γ n) × ℕ × K Γ (n + 1))) : ℕ :=
   (parts.map fun p => poleOrder p.1 p.2.1).foldr max 0
 
 /-- The power `s` of the special denominator, for `b = bₙ / θ^{k_b}` and the largest pole order
 `e` of the right sides: `e − k_b`, and for `θ = exp u` with `k_b = 0` and `bₙ(0) ≠ 0` also the
 integer `t` that makes `−bₙ(0) / a(0) + t u′` a logarithmic derivative below. -/
-def specialExp (B : Level nc n) (m : Monomial (K n)) (a bn : DensePoly (K n)) (kb e : ℕ) :
+def specialExp (B : Level Γ n) (m : Monomial (K Γ n)) (a bn : DensePoly (K Γ n)) (kb e : ℕ) :
     ℕ :=
   match m with
   | .prim _ => e - kb
@@ -458,13 +458,13 @@ def specialExp (B : Level nc n) (m : Monomial (K n)) (a bn : DensePoly (K n)) (k
 
 /-- The special denominator and the polynomial right side of `a z′ + b z = Σⱼ cⱼ Gⱼ`, for
 `b = bNum / θ^bExp`. -/
-def specialReduce (B : Level nc n) (m : Monomial (K n)) (a bNum : DensePoly (K n))
-    (bExp : ℕ) (Gs : List (K (n + 1))) : SpecialReduction nc n :=
+def specialReduce (B : Level Γ n) (m : Monomial (K Γ n)) (a bNum : DensePoly (K Γ n))
+    (bExp : ℕ) (Gs : List (K Γ (n + 1))) : SpecialReduction Γ n :=
   let bk := reduceLaurent bNum bExp
   let parts := Gs.map (laurentPart m)
   let s := specialExp B m a bk.1 bk.2 (maxPole parts)
   let A := DensePoly.monomial bk.2 1 * a
-  ⟨s, A, bk.1 - DensePoly.scale ((s : K n) * m.logDer) A,
+  ⟨s, A, bk.1 - DensePoly.scale ((s : K Γ n) * m.logDer) A,
     parts.map fun p => divTheta p.2.1 (DensePoly.monomial (s + bk.2) 1 * p.1),
     constRows (n + 1) (parts.map (·.2.2))⟩
 
@@ -485,12 +485,12 @@ coefficient equations.
 
 section ParamRdePart
 
-variable {nc n ng : ℕ}
+variable {n : ℕ}
 
 /-- `solve` at the step `F(θ)`, with the level below as oracles. -/
-def solveStep (B : Level nc n) (v : Fin ng → K n)
-    (m : Monomial (K n)) (f : K (n + 1)) (gs : List (K (n + 1))) : Solution nc (n + 1) :=
-  let nr := normalReduce (nc := nc) v m f gs
+def solveStep (B : Level Γ n) (v : Fin n → K Γ n)
+    (m : Monomial (K Γ n)) (f : K Γ (n + 1)) (gs : List (K Γ (n + 1))) : Solution Γ (n + 1) :=
+  let nr := normalReduce v m f gs
   let sr := specialReduce B m nr.a nr.bNum nr.bExp nr.Gs
   let N := degreeBound B m sr.A sr.B sr.Hs
   let ps := polyRdeA B.solve v m sr.A sr.B sr.Hs N

@@ -189,14 +189,14 @@ def log (ln2 : Ival) (p : ℕ) (I : Ival) : Ival :=
 end Ival
 
 /-- The intervals of `π` and of `log 2` that the boxes of one precision share. -/
-structure Consts where
+structure BoxConsts where
   /-- An interval of `π`. -/
   pi : Ival
   /-- An interval of `log 2`. -/
   ln2 : Ival
 
 /-- The constants at precision `p`. -/
-def Consts.make (p : ℕ) : Consts := ⟨Ival.pi p, Ival.ln2 p⟩
+def BoxConsts.make (p : ℕ) : BoxConsts := ⟨Ival.pi p, Ival.ln2 p⟩
 
 /-- A rectangle `re × im` of complex numbers. -/
 structure Box where
@@ -334,12 +334,12 @@ def cis (p : ℕ) (I : Ival) : Box :=
   | none => ball 0
 
 /-- The box of `exp z = exp (re z) · exp (i im z)` for `z` in `Z`. -/
-def exp (c : Consts) (p : ℕ) (Z : Box) : Box := scale p (Ival.exp c.ln2 p Z.re) (cis p Z.im)
+def exp (c : BoxConsts) (p : ℕ) (Z : Box) : Box := scale p (Ival.exp c.ln2 p Z.re) (cis p Z.im)
 
 /-- The interval of the principal argument `arg z` for `z` in `Z`: `arctan (im/re)` when `re > 0`,
 `±π/2 − arctan (re/im)` when `im > 0` or `im < 0`, `π` on the negative real axis, and `[−π, π]`
 for a box that is none of these, such as one that crosses the cut `(−∞, 0]`. -/
-def arg (c : Consts) (p : ℕ) (Z : Box) : Ival :=
+def arg (c : BoxConsts) (p : ℕ) (Z : Box) : Ival :=
   if Z.re.pos then Ival.arctan c.pi p (Z.im.div p Z.re)
   else if Z.im.pos then (c.pi.shift (-1)).sub p (Ival.arctan c.pi p (Z.re.div p Z.im))
   else if Z.im.negative then
@@ -349,7 +349,7 @@ def arg (c : Consts) (p : ℕ) (Z : Box) : Ival :=
 
 /-- The box of the principal logarithm `log z = log |z| + i arg z` for `z` in `Z`, with
 `log |z| = log |z|² / 2`. -/
-def log (c : Consts) (p : ℕ) (Z : Box) : Box :=
+def log (c : BoxConsts) (p : ℕ) (Z : Box) : Box :=
   ⟨(Ival.log c.ln2 p (Z.normSq p)).shift (-1), Z.arg c p⟩
 
 /-- The box does not contain `0`. -/
@@ -363,7 +363,7 @@ end Box
 namespace Expr
 
 /-- The box of the value at `t` at precision `p`, given the constants `c` of that precision. -/
-def boxWith (c : Consts) (t : ℚ) (p : ℕ) : Expr → Box
+def boxWith (c : BoxConsts) (t : ℚ) (p : ℕ) : Expr → Box
   | .x => .ofReal (.ofRat p t)
   | .rat q => .ofReal (.ofRat p q)
   | .I => ⟨.ofInt 0, .ofInt 1⟩
@@ -378,7 +378,7 @@ def boxWith (c : Consts) (t : ℚ) (p : ℕ) : Expr → Box
 
 /-- The box of the value at the rational point `t` at precision `p`. Its body is not
 exposed: a proof elsewhere that reduces a test on a box must not compute the box. -/
-@[no_expose] def box (e : Expr) (t : ℚ) (p : ℕ) : Box := e.boxWith (Consts.make p) t p
+@[no_expose] def box (e : Expr) (t : ℚ) (p : ℕ) : Box := e.boxWith (BoxConsts.make p) t p
 
 /-- The first box of the value at `t` that passes `good`, at the precisions `p`, `2p`, `4p`, …,
 with `fuel` tries. -/

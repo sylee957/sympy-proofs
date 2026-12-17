@@ -31,17 +31,15 @@ namespace SympyProofs.Calculus.RischExpLogDecide
 
 open SympyProofs.Calculus.RischExpLog Filter Topology
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
-
 section ValueRing
 
 open Polynomial
 
-variable {m : ℕ} (v : Fin m → ℂ) (hv : AlphaAt pα v)
+variable {Γ : Consts} {n : ℕ} (v : Fin (Γ.vars n) → ℂ) (hv : AlphaAt Γ v)
 
-/-- The elements of `K m` with a value at `v`, a point that sends `α` to a root: a local subring,
+/-- The elements of `K Γ n` with a value at `v`, a point that sends `α` to a root: a local subring,
 on which the value is a ring hom. -/
-def valueSubring : Subring (K m) where
+def valueSubring : Subring (K Γ n) where
   carrier := {x | ∃ z, HasValue v x z}
   mul_mem' := fun ⟨z, hz⟩ ⟨w, hw⟩ => ⟨z * w, hz.mul hw⟩
   one_mem' := ⟨1, hasValue_one hv⟩
@@ -70,19 +68,19 @@ theorem isUnit_of_valueHom_ne_zero {x : valueSubring v hv} (h : valueHom v hv x 
     IsUnit x := by
   obtain ⟨z, hz⟩ := x.2
   rw [valueHom_apply, hz.valueAt_eq] at h
-  have hx : (x : K m) ≠ 0 := fun h0 => h (by
+  have hx : (x : K Γ n) ≠ 0 := fun h0 => h (by
     rw [h0] at hz
     exact ((hasValue_zero hv).unique hz).symm)
-  refine IsUnit.of_mul_eq_one (⟨(x : K m)⁻¹, ⟨z⁻¹, hz.inv h⟩⟩ : valueSubring v hv)
+  refine IsUnit.of_mul_eq_one (⟨(x : K Γ n)⁻¹, ⟨z⁻¹, hz.inv h⟩⟩ : valueSubring v hv)
     (Subtype.ext ?_)
   rw [Subring.coe_mul, Subring.coe_one]
   exact mul_inv_cancel₀ hx
 
 /-- The polynomial over `ℂ` of the values at `v` of the coefficients of `Q`. -/
-noncomputable def zValue (Q : (K m)[X]) : ℂ[X] :=
+noncomputable def zValue (Q : (K Γ n)[X]) : ℂ[X] :=
   ∑ j ∈ Q.support, monomial j (valueAt v (Q.coeff j))
 
-theorem coeff_zValue (Q : (K m)[X]) (j : ℕ) : (zValue v Q).coeff j = valueAt v (Q.coeff j) := by
+theorem coeff_zValue (Q : (K Γ n)[X]) (j : ℕ) : (zValue v Q).coeff j = valueAt v (Q.coeff j) := by
   rw [zValue, finsetSum_coeff]
   simp only [coeff_monomial, Finsupp.single_apply]
   rw [Finset.sum_ite_eq']
@@ -96,7 +94,7 @@ theorem zValue_map (Q : (valueSubring v hv)[X]) :
   rw [coeff_zValue, coeff_map, coeff_map]
   rfl
 
-theorem exists_lift {Q : (K m)[X]} (h : ∀ j, ∃ z, HasValue v (Q.coeff j) z) :
+theorem exists_lift {Q : (K Γ n)[X]} (h : ∀ j, ∃ z, HasValue v (Q.coeff j) z) :
     ∃ Q' : (valueSubring v hv)[X], Q'.map (valueSubring v hv).subtype = Q :=
   (mem_lifts Q).mp ((lifts_iff_coeff_lifts Q).mpr fun j => ⟨⟨Q.coeff j, h j⟩, rfl⟩)
 
@@ -124,7 +122,7 @@ theorem isCoprime_of_roots {P S : (valueSubring v hv)[X]} (hP : P.Monic)
     one_mul]
   exact hres.ne_zero
 
-theorem lift_monic {P' : (K m)[X]} {PR : (valueSubring v hv)[X]}
+theorem lift_monic {P' : (K Γ n)[X]} {PR : (valueSubring v hv)[X]}
     (h : PR.map (valueSubring v hv).subtype = P') (hm : P'.Monic) : PR.Monic := by
   have hl := leadingCoeff_map_of_injective (valueSubring v hv).subtype_injective PR
   rw [h, hm.leadingCoeff] at hl
@@ -139,8 +137,9 @@ open Polynomial
 /-- **The check of a log term at a point.** Where the coefficients of `P` and `S`, and the
 derivatives of those of `S`, have values, and `S` vanishes at no root of `P`, `logDerivAt` has
 the value `Σ_{P(α) = 0} α S′(α) / S(α)`, over the roots in `ℂ` with multiplicity. -/
-theorem logDerivAt_hasValue {nc n' : ℕ} (w : Fin n' → K (nc + n')) (v : Fin (nc + n') → ℂ)
-    {P S : Hex.DensePoly (K (nc + n'))} {x : K (nc + n')} (h : logDerivAt (K.der w) P S = some x)
+theorem logDerivAt_hasValue {Γ : Consts} {n : ℕ} (w : Fin n → K Γ n)
+    (v : Fin (Γ.vars n) → ℂ)
+    {P S : Hex.DensePoly (K Γ n)} {x : K Γ n} (h : logDerivAt (K.der w) P S = some x)
     (hP : ∀ j, ∃ z, HasValue v (P.coeff j) z) (hS : ∀ j, ∃ z, HasValue v (S.coeff j) z)
     (hDS : ∀ j, ∃ z, HasValue v (K.der w (S.coeff j)) z)
     (hne : ∀ α ∈ (zValue v (toPolynomial P)).roots,
@@ -150,7 +149,7 @@ theorem logDerivAt_hasValue {nc n' : ℕ} (w : Fin n' → K (nc + n')) (v : Fin 
         (Hex.DensePoly.ofCoeffs (S.toArray.map (K.der w))))).eval α /
         (zValue v (toPolynomial S)).eval α).sum) := by
   obtain ⟨hsize, hlc, -, Sinv, hinv, rfl⟩ := logDerivAt_eq_some w h
-  have hv : AlphaAt pα v := (hP 0).choose_spec.alphaAt
+  have hv : AlphaAt Γ v := (hP 0).choose_spec.alphaAt
   set ι := (valueSubring v hv).subtype
   set φ := valueHom v hv
   set P' := toPolynomial P with hP'
@@ -230,30 +229,31 @@ section Answers
 
 open Polynomial
 
-variable {m : ℕ}
+variable {Γ : Consts} {n : ℕ}
 
 /-- The value at `v` of a log term `Σ_{R(α) = 0} α log S(α)`, over the roots of `R` at `v` in
 `ℂ`, with multiplicity. -/
-noncomputable def logTermValue (v : Fin m → ℂ)
-    (p : Hex.DensePoly (K m) × Hex.DensePoly (K m)) : ℂ :=
+noncomputable def logTermValue (v : Fin (Γ.vars n) → ℂ)
+    (p : Hex.DensePoly (K Γ n) × Hex.DensePoly (K Γ n)) : ℂ :=
   ((zValue v (toPolynomial p.1)).roots.map fun α =>
     α * Complex.log ((zValue v (toPolynomial p.2)).eval α)).sum
 
 /-- The value at `v` of an answer `u + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)`. -/
-noncomputable def answerValue (v : Fin m → ℂ) (e : Elementary m) : ℂ :=
+noncomputable def answerValue (v : Fin (Γ.vars n) → ℂ) (e : Elementary Γ n) : ℂ :=
   valueAt v e.rational + (e.logs.map (logTermValue v)).sum
 
 /-- An answer is regular at `t` on a path `P`: its rational part and the coefficients of its log
 terms have values at `P t`, and each logarithm `log S(α)`, at each root `α` of `R` there, is
 regular at `t`. -/
-structure AnswerRegularAt (P : ℝ → Fin m → ℂ) (e : Elementary m) (t : ℝ) : Prop where
+structure AnswerRegularAt (P : ℝ → Fin (Γ.vars n) → ℂ) (e : Elementary Γ n) (t : ℝ) : Prop where
   rational : ∃ z, HasValue (P t) e.rational z
   coeffs : ∀ p ∈ e.logs, ∀ j, (∃ z, HasValue (P t) (p.1.coeff j) z) ∧
     ∃ z, HasValue (P t) (p.2.coeff j) z
   log : ∀ p ∈ e.logs, ∀ α ∈ (zValue (P t) (toPolynomial p.1)).roots,
     LogRegularAt (fun s => (zValue (P s) (toPolynomial p.2)).eval α) t
 
-theorem eval_zValue (v : Fin m → ℂ) (Q : (K m)[X]) (α : ℂ) {N : ℕ} (hN : Q.natDegree < N) :
+theorem eval_zValue (v : Fin (Γ.vars n) → ℂ) (Q : (K Γ n)[X]) (α : ℂ) {N : ℕ}
+    (hN : Q.natDegree < N) :
     (zValue v Q).eval α = ∑ j ∈ Finset.range N, valueAt v (Q.coeff j) * α ^ j := by
   have hd : (zValue v Q).natDegree < N := by
     have hle : (zValue v Q).natDegree ≤ N - 1 := by
@@ -264,7 +264,7 @@ theorem eval_zValue (v : Fin m → ℂ) (Q : (K m)[X]) (α : ℂ) {N : ℕ} (hN 
   rw [eval_eq_sum_range' hd]
   simp only [coeff_zValue]
 
-theorem zValue_congr {v v' : Fin m → ℂ} {Q : (K m)[X]}
+theorem zValue_congr {v v' : Fin (Γ.vars n) → ℂ} {Q : (K Γ n)[X]}
     (h : ∀ j, valueAt v (Q.coeff j) = valueAt v' (Q.coeff j)) : zValue v Q = zValue v' Q := by
   ext j
   rw [coeff_zValue, coeff_zValue, h]
@@ -286,9 +286,9 @@ theorem hasDerivAt_list_sum {α : Type} (l : List α) {f : α → ℝ → ℂ} {
   | cons x l ih =>
     simpa using (h x List.mem_cons_self).fun_add (ih fun y hy => h y (List.mem_cons_of_mem x hy))
 
-theorem logsDeriv_some_mem {D : K m → K m} :
-    ∀ (ts : List (Hex.DensePoly (K m) × Hex.DensePoly (K m))) {y : K m}, logsDeriv D ts = some y →
-      ∀ p ∈ ts, ∃ x, logDerivAt D p.1 p.2 = some x
+theorem logsDeriv_some_mem {D : K Γ n → K Γ n} :
+    ∀ (ts : List (Hex.DensePoly (K Γ n) × Hex.DensePoly (K Γ n))) {y : K Γ n},
+      logsDeriv D ts = some y → ∀ p ∈ ts, ∃ x, logDerivAt D p.1 p.2 = some x
   | [], _, _, p, hp => absurd hp (by simp)
   | (P, S) :: ts, y, h, p, hp => by
     simp only [logsDeriv] at h
@@ -299,12 +299,12 @@ theorem logsDeriv_some_mem {D : K m → K m} :
       · exact logsDeriv_some_mem ts hy p hp
     · cases h
 
-variable {nc n' : ℕ} (w : Fin n' → K (nc + n'))
+variable (w : Fin n → K Γ n)
 
 /-- The sum of the checks of log terms, at a point: the sum over their roots. -/
-theorem logsDeriv_hasValue (v : Fin (nc + n') → ℂ) (hv : AlphaAt pα v)
+theorem logsDeriv_hasValue (v : Fin (Γ.vars n) → ℂ) (hv : AlphaAt Γ v)
     (hder : ∀ x z, HasValue v x z → ∃ z', HasValue v (K.der w x) z') :
-    ∀ (ts : List (Hex.DensePoly (K (nc + n')) × Hex.DensePoly (K (nc + n')))) {y : K (nc + n')},
+    ∀ (ts : List (Hex.DensePoly (K Γ n) × Hex.DensePoly (K Γ n))) {y : K Γ n},
       logsDeriv (K.der w) ts = some y →
       (∀ p ∈ ts, ∀ j, (∃ z, HasValue v (p.1.coeff j) z) ∧ ∃ z, HasValue v (p.2.coeff j) z) →
       (∀ p ∈ ts, ∀ α ∈ (zValue v (toPolynomial p.1)).roots,
@@ -337,12 +337,12 @@ theorem logsDeriv_hasValue (v : Fin (nc + n') → ℂ) (hv : AlphaAt pα v)
 /-- **The derivative of a log term.** On an open preconnected set where its coefficients have
 values, a log term whose check passes has the same roots everywhere, and where its logarithms are
 regular its value has the derivative `Σ_{R(α) = 0} α S′(α) / S(α)`. -/
-theorem logTerm_hasDerivAt {P : ℝ → Fin (nc + n') → ℂ} {I : Set ℝ} (hIo : IsOpen I)
+theorem logTerm_hasDerivAt {P : ℝ → Fin (Γ.vars n) → ℂ} {I : Set ℝ} (hIo : IsOpen I)
     (hIc : IsPreconnected I)
     (hder : ∀ s ∈ I, ∀ x z, HasValue (P s) x z →
       HasValue (P s) (K.der w x) (valueAt (P s) (K.der w x)) ∧
         HasDerivAt (fun r => valueAt (P r) x) (valueAt (P s) (K.der w x)) s)
-    {R S : Hex.DensePoly (K (nc + n'))} {x : K (nc + n')} (hx : logDerivAt (K.der w) R S = some x)
+    {R S : Hex.DensePoly (K Γ n)} {x : K Γ n} (hx : logDerivAt (K.der w) R S = some x)
     (hc : ∀ s ∈ I, ∀ j, (∃ z, HasValue (P s) (R.coeff j) z) ∧ ∃ z, HasValue (P s) (S.coeff j) z)
     {t : ℝ} (ht : t ∈ I)
     (hlog : ∀ α ∈ (zValue (P t) (toPolynomial R)).roots,
@@ -398,12 +398,12 @@ theorem logTerm_hasDerivAt {P : ℝ → Fin (nc + n') → ℂ} {I : Set ℝ} (hI
 /-- **The derivative of an answer.** On an open preconnected set where the derivation is the
 derivative of values and the answer `e` is regular, `e.deriv D = some f` gives `f` a value, and
 the value of `e` has, along the path, the value of `f` as its derivative. -/
-theorem answerValue_hasDerivAt {P : ℝ → Fin (nc + n') → ℂ} {I : Set ℝ} (hIo : IsOpen I)
+theorem answerValue_hasDerivAt {P : ℝ → Fin (Γ.vars n) → ℂ} {I : Set ℝ} (hIo : IsOpen I)
     (hIc : IsPreconnected I)
     (hder : ∀ s ∈ I, ∀ x z, HasValue (P s) x z →
       HasValue (P s) (K.der w x) (valueAt (P s) (K.der w x)) ∧
         HasDerivAt (fun r => valueAt (P r) x) (valueAt (P s) (K.der w x)) s)
-    {e : Elementary (nc + n')} (he : ∀ s ∈ I, AnswerRegularAt P e s) {f : K (nc + n')}
+    {e : Elementary Γ n} (he : ∀ s ∈ I, AnswerRegularAt P e s) {f : K Γ n}
     (hf : e.deriv (K.der w) = some f) {t : ℝ} (ht : t ∈ I) :
     HasValue (P t) f (valueAt (P t) f) ∧
       HasDerivAt (fun s => answerValue (P s) e) (valueAt (P t) f) t := by

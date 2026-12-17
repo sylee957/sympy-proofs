@@ -27,7 +27,7 @@ open HexPolyTheory (coeff_toPolynomial toPolynomial toPolynomial_C toPolynomial_
 
 namespace SympyProofs.Calculus.RischExpLog
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 open Polynomial
 
@@ -392,78 +392,76 @@ end Abstract
 
 section PolyVal
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
 
 open Hex
 
-theorem toPolynomial_gcd_ne_zero_right {p q : DensePoly (K (nc + n))}
+theorem toPolynomial_gcd_ne_zero_right {p q : DensePoly (K Γ n)}
     (hq : q ≠ 0) :
     toPolynomial (gcdMonic p q) ≠ 0 := fun h0 =>
   toPolynomial_ne_zero.mpr hq (zero_dvd_iff.mp (h0 ▸ toPolynomial_gcd_dvd_right p q))
 
-theorem gcd_ne_zero_left {p q : DensePoly (K (nc + n))} (hp : p ≠ 0) : gcdMonic p q ≠ 0 :=
+theorem gcd_ne_zero_left {p q : DensePoly (K Γ n)} (hp : p ≠ 0) : gcdMonic p q ≠ 0 :=
   toPolynomial_ne_zero.mp (toPolynomial_gcd_ne_zero (toPolynomial_ne_zero.mpr hp))
 
-theorem toPolynomial_div_dvd {p q : DensePoly (K (nc + n))} (hq : q ≠ 0)
+theorem toPolynomial_div_dvd {p q : DensePoly (K Γ n)} (hq : q ≠ 0)
     (h : toPolynomial q ∣ toPolynomial p) :
     toPolynomial (p / q) ∣ toPolynomial p := by
   rw [toPolynomial_div (toPolynomial_ne_zero.mpr hq) h]
   exact Dvd.intro_left _ (EuclideanDomain.mul_div_cancel' (toPolynomial_ne_zero.mpr hq) h)
 
-variable [AlphaFits pα nc]
-
-theorem polyVal_ne_zero {p : DensePoly (K (nc + n))} (hp : p ≠ 0) : polyVal k p ≠ 0 :=
+theorem polyVal_ne_zero {p : DensePoly (K Γ n)} (hp : p ≠ 0) : polyVal k p ≠ 0 :=
   Polynomial.map_ne_zero (toPolynomial_ne_zero.mpr hp)
 
-theorem polyVal_mod (p q : DensePoly (K (nc + n))) :
+theorem polyVal_mod (p q : DensePoly (K Γ n)) :
     polyVal k (p % q) = polyVal k p % polyVal k q := by
   rw [polyVal, toPolynomial_mod, Polynomial.map_mod, polyVal, polyVal]
 
-theorem polyVal_div {p q : DensePoly (K (nc + n))} (hq : q ≠ 0)
+theorem polyVal_div {p q : DensePoly (K Γ n)} (hq : q ≠ 0)
     (h : toPolynomial q ∣ toPolynomial p) :
     polyVal k (p / q) = polyVal k p / polyVal k q := by
   rw [polyVal, toPolynomial_div (toPolynomial_ne_zero.mpr hq) h, Polynomial.map_div, polyVal,
     polyVal]
 
-theorem polyVal_mul_div {p q : DensePoly (K (nc + n))} (hq : q ≠ 0)
+theorem polyVal_mul_div {p q : DensePoly (K Γ n)} (hq : q ≠ 0)
     (h : toPolynomial q ∣ toPolynomial p) :
     polyVal k q * polyVal k (p / q) = polyVal k p := by
   rw [polyVal_div k hq h]
   exact EuclideanDomain.mul_div_cancel' (polyVal_ne_zero k hq) (Polynomial.map_dvd _ h)
 
-theorem polyVal_polyPow (v : DensePoly (K (nc + n))) (i : ℕ) :
+theorem polyVal_polyPow (v : DensePoly (K Γ n)) (i : ℕ) :
     polyVal k (polyPow v i) = polyVal k v ^ i := by
   rw [polyVal, toPolynomial_polyPow, Polynomial.map_pow, polyVal]
 
-theorem polyVal_gcd_associated [DecidableEq (Model k n)] (p q : DensePoly (K (nc + n))) :
+theorem polyVal_gcd_associated [DecidableEq (Model k n)] (p q : DensePoly (K Γ n)) :
     Associated (polyVal k (gcdMonic p q))
       (EuclideanDomain.gcd (polyVal k p) (polyVal k q)) := by
   rw [polyVal, polyVal, polyVal, gcd_map]
   exact (toPolynomial_gcdMonic_associated p q).map (Polynomial.mapRingHom (K.val k))
 
 /-- An exact quotient of a nonzero polynomial is nonzero. -/
-theorem div_ne_zero_of_dvd {p q : DensePoly (K (nc + n))} (hp : p ≠ 0) (hq : q ≠ 0)
+theorem div_ne_zero_of_dvd {p q : DensePoly (K Γ n)} (hp : p ≠ 0) (hq : q ≠ 0)
     (h : toPolynomial q ∣ toPolynomial p) : p / q ≠ 0 := by
   intro h0
-  have := polyVal_mul_div (K nc) hq h
+  have := polyVal_mul_div (K Γ 0) hq h
   rw [h0, polyVal_zero, mul_zero] at this
-  exact polyVal_ne_zero (K nc) hp this.symm
+  exact polyVal_ne_zero (K Γ 0) hp this.symm
 
 /-- The value of `f` from its numerator and denominator. -/
-theorem val_eq_split (f : K (nc + (n + 1))) :
+theorem val_eq_split (f : K Γ (n + 1)) :
     K.val k f = algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k (K.split f).1) /
       algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k (K.split f).2) := by
   conv_lhs => rw [← K.join_split f]
   rw [K.join, map_div₀, K.val_evalGen_polyVal, K.val_evalGen_polyVal]
 
-theorem split_snd_ne_zero (f : K (nc + (n + 1))) : (K.split f).2 ≠ 0 :=
+theorem split_snd_ne_zero (f : K Γ (n + 1)) : (K.split f).2 ≠ 0 :=
   toPolynomial_ne_zero.mp (K.split_snd_monic f).ne_zero
 
-theorem isCoprime_polyVal_split (f : K (nc + (n + 1))) :
+theorem isCoprime_polyVal_split (f : K Γ (n + 1)) :
     IsCoprime (polyVal k (K.split f).1) (polyVal k (K.split f).2) :=
   (K.split_isCoprime f).map (Polynomial.mapRingHom (K.val k))
 
-theorem val_evalGen_ne_zero {p : DensePoly (K (nc + n))} (hp : p ≠ 0) :
+theorem val_evalGen_ne_zero {p : DensePoly (K Γ n)} (hp : p ≠ 0) :
     K.val k (n := n + 1) (K.evalGen p) ≠ 0 := by
   rw [K.val_evalGen_polyVal]
   exact algebraMap_ne_zero (polyVal_ne_zero k hp)
@@ -472,11 +470,11 @@ end PolyVal
 
 section Mult
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
 
 open Hex
 
-theorem mult_polyVal_gcd {p q : DensePoly (K (nc + n))} (hp : p ≠ 0) (hq : q ≠ 0)
+theorem mult_polyVal_gcd {p q : DensePoly (K Γ n)} (hp : p ≠ 0) (hq : q ≠ 0)
     (t : AlgebraicClosure (Model k n)) :
     mult t (polyVal k (gcdMonic p q)) =
       min (mult t (polyVal k p)) (mult t (polyVal k q)) := by
@@ -484,7 +482,7 @@ theorem mult_polyVal_gcd {p q : DensePoly (K (nc + n))} (hp : p ≠ 0) (hq : q �
   rw [mult_eq_of_associated (polyVal_gcd_associated k p q),
     mult_gcd (polyVal_ne_zero k hp) (polyVal_ne_zero k hq)]
 
-theorem mult_polyVal_div {p q : DensePoly (K (nc + n))} (hp : p ≠ 0) (hq : q ≠ 0)
+theorem mult_polyVal_div {p q : DensePoly (K Γ n)} (hp : p ≠ 0) (hq : q ≠ 0)
     (h : toPolynomial q ∣ toPolynomial p) (t : AlgebraicClosure (Model k n)) :
     mult t (polyVal k (p / q)) = mult t (polyVal k p) - mult t (polyVal k q) := by
   rw [polyVal_div k hq h]
@@ -493,7 +491,7 @@ theorem mult_polyVal_div {p q : DensePoly (K (nc + n))} (hp : p ≠ 0) (hq : q �
 variable [CharZero (Model k n)]
 
 /-- `gcd(p, ∂p)` lowers every multiplicity by one. -/
-theorem mult_polyVal_gcd_derivative {p : DensePoly (K (nc + n))} (hp : p ≠ 0)
+theorem mult_polyVal_gcd_derivative {p : DensePoly (K Γ n)} (hp : p ≠ 0)
     (t : AlgebraicClosure (Model k n)) :
     mult t (polyVal k (gcdMonic p p.derivative)) = mult t (polyVal k p) - 1 := by
   by_cases hd : p.derivative = 0
@@ -505,7 +503,7 @@ theorem mult_polyVal_gcd_derivative {p : DensePoly (K (nc + n))} (hp : p ≠ 0)
       mult_eq_zero_of_natDegree_eq_zero (derivative_eq_zero.mp h0)]
   · rw [mult_polyVal_gcd k hp hd, polyVal_derivative, mult_derivative_min]
 
-theorem simplePart_parts {d : DensePoly (K (nc + n))} (hd : d ≠ 0) :
+theorem simplePart_parts {d : DensePoly (K Γ n)} (hd : d ≠ 0) :
     let g := gcdMonic d d.derivative
     g ≠ 0 ∧ toPolynomial g ∣ toPolynomial d ∧ d / g ≠ 0 ∧
       gcdMonic (d / g) g ≠ 0 ∧
@@ -515,17 +513,17 @@ theorem simplePart_parts {d : DensePoly (K (nc + n))} (hd : d ≠ 0) :
   have hs0 := div_ne_zero_of_dvd hd hg0 hgd
   ⟨hg0, hgd, hs0, gcd_ne_zero_left hs0, toPolynomial_gcd_dvd_left _ _⟩
 
-theorem simplePart_ne_zero {d : DensePoly (K (nc + n))} (hd : d ≠ 0) : simplePart d ≠ 0 := by
+theorem simplePart_ne_zero {d : DensePoly (K Γ n)} (hd : d ≠ 0) : simplePart d ≠ 0 := by
   obtain ⟨-, -, hs0, hG0, hGs⟩ := simplePart_parts hd
   exact div_ne_zero_of_dvd hs0 hG0 hGs
 
-theorem simplePart_dvd {d : DensePoly (K (nc + n))} (hd : d ≠ 0) :
+theorem simplePart_dvd {d : DensePoly (K Γ n)} (hd : d ≠ 0) :
     toPolynomial (simplePart d) ∣ toPolynomial d := by
   obtain ⟨hg0, hgd, -, hG0, hGs⟩ := simplePart_parts hd
   exact (toPolynomial_div_dvd hG0 hGs).trans (toPolynomial_div_dvd hg0 hgd)
 
 /-- The simple part has the roots of multiplicity one, each simple. -/
-theorem mult_simplePart {d : DensePoly (K (nc + n))} (hd : d ≠ 0)
+theorem mult_simplePart {d : DensePoly (K Γ n)} (hd : d ≠ 0)
     (t : AlgebraicClosure (Model k n)) :
     mult t (polyVal k (simplePart d)) = if mult t (polyVal k d) = 1 then 1 else 0 := by
   obtain ⟨hg0, hgd, hs0, hG0, hGs⟩ := simplePart_parts hd
@@ -539,18 +537,16 @@ end Mult
 
 section Normal
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
 
 open Hex
 
-theorem normalPart_ne_zero (m : Monomial (K (nc + n))) {d : DensePoly (K (nc + n))}
+theorem normalPart_ne_zero (m : Monomial (K Γ n)) {d : DensePoly (K Γ n)}
     (hd : d ≠ 0) :
     normalPart m d ≠ 0 :=
   toPolynomial_ne_zero.mp (normalPart_spec m hd).1
 
-variable [AlphaFits pα nc]
-
-theorem polyVal_normalPart_mul (m : Monomial (K (nc + n))) {d : DensePoly (K (nc + n))}
+theorem polyVal_normalPart_mul (m : Monomial (K Γ n)) {d : DensePoly (K Γ n)}
     (hd : d ≠ 0) :
     polyVal k (normalPart m d) * X ^ specialOrder m d = polyVal k d := by
   conv_rhs => rw [← divTheta_mul_monomial (specialOrder_low m hd)]
@@ -558,7 +554,7 @@ theorem polyVal_normalPart_mul (m : Monomial (K (nc + n))) {d : DensePoly (K (nc
   rfl
 
 /-- Away from `0`, or for a primitive `θ`, the normal part has the multiplicities of `d`. -/
-theorem mult_normalPart (m : Monomial (K (nc + n))) {d : DensePoly (K (nc + n))} (hd : d ≠ 0)
+theorem mult_normalPart (m : Monomial (K Γ n)) {d : DensePoly (K Γ n)} (hd : d ≠ 0)
     {t : AlgebraicClosure (Model k n)} (ht : specialOrder m d = 0 ∨ t ≠ 0) :
     mult t (polyVal k (normalPart m d)) = mult t (polyVal k d) := by
   rw [← polyVal_normalPart_mul k m hd, mult_mul (polyVal_ne_zero k (normalPart_ne_zero m hd))
@@ -572,7 +568,7 @@ theorem mult_normalPart (m : Monomial (K (nc + n))) {d : DensePoly (K (nc + n))}
     rw [this, mul_zero, add_zero]
 
 /-- For `θ = exp u`, a normal irreducible has no root `0`. -/
-theorem root_ne_zero_of_normal_hexp (v : Fin n → K (nc + n)) {w₀ : K (nc + n)}
+theorem root_ne_zero_of_normal_hexp (v : Fin n → K Γ n) {w₀ : K Γ n}
     {P : (Model k n)[X]} (hP : Irreducible P)
     (hn : ¬ P ∣ polyDelta (modelDer fun i => K.val k (v i))
       (polyVal k (Monomial.hexp w₀).deriv) P)
@@ -598,40 +594,38 @@ end Normal
 
 section Parts
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
 
 open Hex
 
-theorem normalizerProd_ne_zero {A B d₁ : DensePoly (K (nc + n))} (hd₁ : d₁ ≠ 0) :
+theorem normalizerProd_ne_zero {A B d₁ : DensePoly (K Γ n)} (hd₁ : d₁ ≠ 0) :
     ∀ ns : List ℕ, normalizerProd A B d₁ ns ≠ 0
   | [] => dense_one_ne_zero
   | c :: ns => by
     have ih := normalizerProd_ne_zero (A := A) (B := B) hd₁ ns
-    change polyPow (gcdMonic (A - DensePoly.scale (c : K (nc + n)) B) d₁) c *
+    change polyPow (gcdMonic (A - DensePoly.scale (c : K Γ n) B) d₁) c *
       normalizerProd A B d₁ ns ≠ 0
     refine toPolynomial_ne_zero.mp ?_
     rw [toPolynomial_mul, toPolynomial_polyPow]
     exact mul_ne_zero (pow_ne_zero _ (toPolynomial_gcd_ne_zero_right hd₁))
       (toPolynomial_ne_zero.mpr ih)
 
-variable [AlphaFits pα nc]
-
 /-- Each factor `gcd(A − c B, d₁)ᶜ` divides the product. -/
-theorem factor_dvd_normalizerProd (A B d₁ : DensePoly (K (nc + n))) {c : ℕ} :
+theorem factor_dvd_normalizerProd (A B d₁ : DensePoly (K Γ n)) {c : ℕ} :
     ∀ {ns : List ℕ}, c ∈ ns →
-      polyVal k (gcdMonic (A - DensePoly.scale (c : K (nc + n)) B) d₁) ^ c ∣
+      polyVal k (gcdMonic (A - DensePoly.scale (c : K Γ n) B) d₁) ^ c ∣
         polyVal k (normalizerProd A B d₁ ns)
   | [], h => absurd h List.not_mem_nil
   | c' :: ns, h => by
     change _ ∣ polyVal k (polyPow
-        (gcdMonic (A - DensePoly.scale (c' : K (nc + n)) B) d₁) c' *
+        (gcdMonic (A - DensePoly.scale (c' : K Γ n) B) d₁) c' *
       normalizerProd A B d₁ ns)
     rw [polyVal_mul, polyVal_polyPow]
     rcases List.mem_cons.mp h with rfl | h
     · exact dvd_mul_right _ _
     · exact dvd_mul_of_dvd_right (factor_dvd_normalizerProd A B d₁ h) _
 
-theorem closureVal_eval (p : DensePoly (K (nc + n))) (β : AlgebraicClosure (Model k n)) :
+theorem closureVal_eval (p : DensePoly (K Γ n)) (β : AlgebraicClosure (Model k n)) :
     ((toPolynomial p).map (closureVal k)).eval β = aeval β (polyVal k p) := by
   rw [eval_map, aeval_def, polyVal, eval₂_map]
   rfl
@@ -644,13 +638,12 @@ theorem aeval_ne_zero_of_isCoprime {F : Type} [Field F] {x y : F[X]} (h : IsCopr
   rw [map_add, map_mul, map_mul, hx, hy, mul_zero, mul_zero, add_zero, map_one] at this
   exact zero_ne_one this
 
-
 /-- At a common root `β` of `d₁` and `A − c B`, the resultant `res_θ(d₁, A − z B)` vanishes at
 `z = c`. -/
-theorem resultant_eval_eq_zero {d₁ A B : DensePoly (K (nc + n))} (hd₁ : d₁ ≠ 0)
+theorem resultant_eval_eq_zero {d₁ A B : DensePoly (K Γ n)} (hd₁ : d₁ ≠ 0)
     {β : AlgebraicClosure (Model k n)} (hβd : aeval β (polyVal k d₁) = 0) {c : ℕ}
     (hβ : aeval β (polyVal k A) = (c : AlgebraicClosure (Model k n)) * aeval β (polyVal k B)) :
-    (toPolynomial (DensePoly.resultant (constZ d₁) (subZMul A B))).eval (c : K (nc + n))
+    (toPolynomial (DensePoly.resultant (constZ d₁) (subZMul A B))).eval (c : K Γ n)
         = 0 := by
   have hres := map_resultant k d₁ A B
   have hroot : β ∈ ((toPolynomial d₁).map (closureVal k)).roots := by
@@ -658,7 +651,7 @@ theorem resultant_eval_eq_zero {d₁ A B : DensePoly (K (nc + n))} (hd₁ : d₁
       closureVal_eval]
     exact hβd
   have h0 : ((toPolynomial (DensePoly.resultant (constZ d₁) (subZMul A B))).map
-      (closureVal k)).eval (closureVal k (c : K (nc + n))) = 0 := by
+      (closureVal k)).eval (closureVal k (c : K Γ n)) = 0 := by
     rw [hres, eval_mul, eval_multiset_prod, Multiset.prod_eq_zero, mul_zero]
     rw [Multiset.map_map]
     refine Multiset.mem_map.mpr ⟨β, hroot, ?_⟩
@@ -669,7 +662,7 @@ theorem resultant_eval_eq_zero {d₁ A B : DensePoly (K (nc + n))} (hd₁ : d₁
 
 /-- The resultant is nonzero: at a root `β` of `d₁ ∣ d₀`, `A(β) = a₀(β) ≠ 0` for `a₀` coprime
 to `d₀`. -/
-theorem resultant_ne_zero {a₀ d₀ d₁ A B : DensePoly (K (nc + n))} (hd₁ : d₁ ≠ 0)
+theorem resultant_ne_zero {a₀ d₀ d₁ A B : DensePoly (K Γ n)} (hd₁ : d₁ ≠ 0)
     (hcop : IsCoprime (polyVal k a₀) (polyVal k d₀)) (hdvd : polyVal k d₁ ∣ polyVal k d₀)
     (hA : polyVal k d₁ ∣ polyVal k A - polyVal k a₀) :
     DensePoly.resultant (constZ d₁) (subZMul A B) ≠ 0 := by
@@ -699,12 +692,12 @@ end Parts
 
 section Common
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
 
 open Hex
 
 /-- The common denominator is nonzero and a multiple of every denominator. -/
-theorem commonDen_spec : ∀ gs : List (K (nc + (n + 1))), commonDen gs ≠ 0 ∧
+theorem commonDen_spec : ∀ gs : List (K Γ (n + 1)), commonDen gs ≠ 0 ∧
     ∀ g ∈ gs, toPolynomial (K.split g).2 ∣ toPolynomial (commonDen gs)
   | [] => ⟨dense_one_ne_zero, by simp⟩
   | g :: gs => by
@@ -734,7 +727,7 @@ theorem commonDen_spec : ∀ gs : List (K (nc + (n + 1))), commonDen gs ≠ 0 �
       rw [he', mul_comm _ e', mul_assoc, EuclideanDomain.mul_div_cancel' hG0 hGd, mul_comm]
     · exact dvd_mul_of_dvd_left (hdiv g' hg') _
 
-theorem commonDen_ne_zero (gs : List (K (nc + (n + 1)))) : commonDen gs ≠ 0 :=
+theorem commonDen_ne_zero (gs : List (K Γ (n + 1))) : commonDen gs ≠ 0 :=
     (commonDen_spec gs).1
 
 theorem algebraMap_const (c : k) :
@@ -743,7 +736,7 @@ theorem algebraMap_const (c : k) :
   rw [algebraMap_step, stepEmbed_C, liftModel_algebraMap_const]
 
 /-- `e g` is a polynomial for the common denominator `e` and `g = Σⱼ cⱼ gⱼ`. -/
-theorem commonDen_mul (gs : List (K (nc + (n + 1)))) (cs : List k) :
+theorem commonDen_mul (gs : List (K Γ (n + 1))) (cs : List k) :
     ∃ G : (Model k n)[X], algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k (commonDen gs)) *
       listDot (cs.map (algebraMap k (Model k (n + 1)))) (gs.map (K.val k)) =
         algebraMap (Model k n)[X] (Model k (n + 1)) G := by
@@ -782,13 +775,13 @@ end Common
 
 section Spec
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-      (m : Monomial (K (nc + n)))
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k] (v : Fin n → K Γ n)
+      (m : Monomial (K Γ n))
 
 open Hex
 
 /-- `gcd(p, ∂p) ∣ gcd(e, ∂e)` when `p ∣ e`. -/
-theorem gcd_derivative_dvd {p e : DensePoly (K (nc + n))}
+theorem gcd_derivative_dvd {p e : DensePoly (K Γ n)}
     (hpe : toPolynomial p ∣ toPolynomial e) :
     toPolynomial (gcdMonic p p.derivative) ∣
       toPolynomial (gcdMonic e e.derivative) := by
@@ -800,8 +793,6 @@ theorem gcd_derivative_dvd {p e : DensePoly (K (nc + n))}
   rw [hw, derivative_mul]
   exact dvd_add (dvd_mul_of_dvd_left h1 _) (dvd_mul_of_dvd_left (toPolynomial_gcd_dvd_left p _) _)
 
-variable [AlphaFits pα nc]
-
 /-- The derivation of the tower in the model on polynomials in `θ`. -/
 theorem modelDer_tower_algebraMap (p : (Model k n)[X]) :
     modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) (algebraMap (Model k n)[X]
@@ -812,7 +803,7 @@ theorem modelDer_tower_algebraMap (p : (Model k n)[X]) :
   exact stepDer_algebraMap_delta _ _ p
 
 /-- `q′ / q` in the model. -/
-theorem val_logDer (q : DensePoly (K (nc + n))) :
+theorem val_logDer (q : DensePoly (K Γ n)) :
     K.val k (n := n + 1) (K.evalGen (polyD v m q) / K.evalGen q) =
       modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) (K.val k (n := n + 1) (K.evalGen q)) /
         K.val k (n := n + 1) (K.evalGen q) := by
@@ -820,21 +811,21 @@ theorem val_logDer (q : DensePoly (K (nc + n))) :
     polyVal_polyD]
 
 /-- `D h` in the model, for a polynomial `h` in `θ`. -/
-theorem val_evalGen_polyD (h : DensePoly (K (nc + n))) :
+theorem val_evalGen_polyD (h : DensePoly (K Γ n)) :
     K.val k (n := n + 1) (K.evalGen (polyD v m h)) =
       modelDer (fun i => K.val k (n := n + 1) (m.tower v i))
           (K.val k (n := n + 1) (K.evalGen h)) := by
   rw [K.val_evalGen_polyVal, K.val_evalGen_polyVal, modelDer_tower_algebraMap, polyVal_polyD]
 
 /-- Weak normalization: `f − q′/q` is weakly normalized at every normal irreducible. -/
-theorem weakNormalizer_spec (f : K (nc + (n + 1))) {P : (Model k n)[X]}
+theorem weakNormalizer_spec (f : K Γ (n + 1)) {P : (Model k n)[X]}
         (hP : Irreducible P)
     (hn : ¬ P ∣ polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv) P) :
     WeaklyNormalizedAt (polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv)) P
-      (K.val k (f - K.evalGen (polyD v m (weakNormalizer (nc := nc) v m f)) /
-        K.evalGen (weakNormalizer (nc := nc) v m f))) := by
+      (K.val k (f - K.evalGen (polyD v m (weakNormalizer v m f)) /
+        K.evalGen (weakNormalizer v m f))) := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (Γ := Γ) (n := n) k)
   have hD := modelDer_tower_algebraMap k v m
   unfold weakNormalizer
   dsimp only
@@ -843,7 +834,7 @@ theorem weakNormalizer_spec (f : K (nc + (n + 1))) {P : (Model k n)[X]}
   set A := s.1 % d₁ with hAdef
   set B := s.2 / d₁ * polyD v m d₁ % d₁ with hBdef
   set r := DensePoly.resultant (constZ d₁) (subZMul A B) with hr
-  set q := normalizerProd A B d₁ ((natRootsK (nc := nc) (resZ d₁ A B)).filter (0 < ·)) with hq
+  set q := normalizerProd A B d₁ ((natRootsK (resZ d₁ A B)).filter (0 < ·)) with hq
   have hd0 : s.2 ≠ 0 := split_snd_ne_zero f
   have hd₁0 : d₁ ≠ 0 := simplePart_ne_zero hd0
   have hd₁dvd := simplePart_dvd hd0
@@ -888,9 +879,9 @@ theorem weakNormalizer_spec (f : K (nc + (n + 1))) {P : (Model k n)[X]}
     have hr0 : r ≠ 0 := resultant_ne_zero k hd₁0 (isCoprime_polyVal_split k f)
       (Polynomial.map_dvd _ hd₁dvd) hA
     have hrc := resultant_eval_eq_zero k hd₁0 hβd hβAB
-    have hmem : c ∈ (natRootsK (nc := nc) (resZ d₁ A B)).filter (0 < ·) :=
+    have hmem : c ∈ (natRootsK (resZ d₁ A B)).filter (0 < ·) :=
       List.mem_filter.mpr ⟨(natRootsK_mem hr0 c).mpr hrc, by simpa using hc⟩
-    have hPg : P ∣ polyVal k (gcdMonic (A - DensePoly.scale (c : K (nc + n)) B) d₁) := by
+    have hPg : P ∣ polyVal k (gcdMonic (A - DensePoly.scale (c : K Γ n) B) d₁) := by
       classical
       refine dvd_trans ?_ (polyVal_gcd_associated k _ _).symm.dvd
       refine EuclideanDomain.dvd_gcd ?_ hPd
@@ -898,7 +889,7 @@ theorem weakNormalizer_spec (f : K (nc + (n + 1))) {P : (Model k n)[X]}
       exact hPAB
     exact (pow_dvd_pow_of_dvd hPg c).trans (factor_dvd_normalizerProd k A B d₁ hmem)
 
-theorem normalDen_parts (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1)))) :
+theorem normalDen_parts (f : K Γ (n + 1)) (gs : List (K Γ (n + 1))) :
     let d := normalPart m (K.split f).2
     let e := normalPart m (commonDen gs)
     d ≠ 0 ∧ e ≠ 0 ∧ gcdMonic d e ≠ 0 ∧ gcdMonic e e.derivative ≠ 0 ∧
@@ -911,14 +902,14 @@ theorem normalDen_parts (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1)))) :
   ⟨hd, he, hp, gcd_ne_zero_left he, gcd_ne_zero_left hp,
     gcd_derivative_dvd (toPolynomial_gcd_dvd_right _ _)⟩
 
-theorem normalDen_ne_zero (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1))))
+theorem normalDen_ne_zero (f : K Γ (n + 1)) (gs : List (K Γ (n + 1)))
     : normalDen m f gs ≠ 0 := by
   obtain ⟨-, -, -, he, hp, hdvd⟩ := normalDen_parts m f gs
   exact div_ne_zero_of_dvd he hp hdvd
 
 /-- The multiplicities of `h = gcd(e, ∂e) / gcd(p, ∂p)`: `(ε − 1) − (min(Δ, ε) − 1)`. -/
-theorem mult_normalDen [CharZero (Model k n)] (f : K (nc + (n + 1)))
-    (gs : List (K (nc + (n + 1))))
+theorem mult_normalDen [CharZero (Model k n)] (f : K Γ (n + 1))
+    (gs : List (K Γ (n + 1)))
     (t : AlgebraicClosure (Model k n)) :
     mult t (polyVal k (normalDen m f gs)) =
       (mult t (polyVal k (normalPart m (commonDen gs))) - 1) -
@@ -932,7 +923,7 @@ theorem mult_normalDen [CharZero (Model k n)] (f : K (nc + (n + 1)))
 
 /-- The normal denominator: for `f` weakly normalized at a normal irreducible `P`, every solution
 `y` of `y′ + f y = Σⱼ cⱼ gⱼ` has `h y` integral at `P`. -/
-theorem normalDen_spec (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1))))
+theorem normalDen_spec (f : K Γ (n + 1)) (gs : List (K Γ (n + 1)))
     {P : (Model k n)[X]} (hP : Irreducible P)
     (hn : ¬ P ∣ polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv) P)
     (hw : WeaklyNormalizedAt (polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv)) P
@@ -943,12 +934,12 @@ theorem normalDen_spec (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1))))
     IntegralAt P
       (algebraMap (Model k n)[X] (Model k (n + 1)) (polyVal k (normalDen m f gs)) * y) := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (Γ := Γ) (n := n) k)
   obtain ⟨β, hβ⟩ := exists_root_closure hP
   have hd₀ := split_snd_ne_zero f
   have he₀ := commonDen_ne_zero gs
   obtain ⟨G, hG⟩ := commonDen_mul k gs cs
-  have hβ0 : ∀ d : DensePoly (K (nc + n)), specialOrder m d = 0 ∨ β ≠ 0 := by
+  have hβ0 : ∀ d : DensePoly (K Γ n), specialOrder m d = 0 ∨ β ≠ 0 := by
     intro d
     cases m with
     | prim w₀ => exact Or.inl rfl
@@ -963,17 +954,15 @@ end Spec
 
 section Reduce
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-      (m : Monomial (K (nc + n)))
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k] (v : Fin n → K Γ n)
+      (m : Monomial (K Γ n))
 
 open Hex
 
-theorem normalReduce_Gs_length (f : K (nc + (n + 1)))
-    (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v m f gs).Gs.length
+theorem normalReduce_Gs_length (f : K Γ (n + 1))
+    (gs : List (K Γ (n + 1))) : (normalReduce v m f gs).Gs.length
         = gs.length := by
   simp [normalReduce]
-
-variable [AlphaFits pα nc]
 
 /-- `Q y` solves the equation with `f − Q′/Q` and right side `Q g`. -/
 theorem rde_mul_logDer {L : Type} [Field L] (D : Derivation ℤ L L) {Q : L} (hQ : Q ≠ 0)
@@ -992,62 +981,62 @@ theorem rde_normal {L : Type} [Field L] (D : Derivation ℤ L L) {Q : L} (hQ : Q
   field_simp
   ring
 
-theorem weakNormalizer_ne_zero (f : K (nc + (n + 1))) :
-    weakNormalizer (nc := nc) v m f ≠ 0 :=
+theorem weakNormalizer_ne_zero (f : K Γ (n + 1)) :
+    weakNormalizer v m f ≠ 0 :=
   normalizerProd_ne_zero (simplePart_ne_zero (split_snd_ne_zero f)) _
 
 /-- The reduction is exact: for `z = h q y`, `y′ + f y = Σⱼ cⱼ gⱼ` holds exactly when
 `a z′ + b z = Σⱼ cⱼ Gⱼ`. -/
-theorem normalReduce_iff (f : K (nc + (n + 1)))
-    (gs : List (K (nc + (n + 1)))) (y : Model k (n + 1)) (cs : List k) :
+theorem normalReduce_iff (f : K Γ (n + 1))
+    (gs : List (K Γ (n + 1))) (y : Model k (n + 1)) (cs : List k) :
     modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) y + K.val k f * y =
         listDot (cs.map (algebraMap k (Model k (n + 1)))) (gs.map (K.val k)) ↔
-      K.val k (n := n + 1) (K.evalGen (normalReduce (nc := nc) v m f gs).a) *
+      K.val k (n := n + 1) (K.evalGen (normalReduce v m f gs).a) *
           modelDer (fun i => K.val k (n := n + 1) (m.tower v i))
             (K.val k (n := n + 1) (K.evalGen
-                ((normalReduce (nc := nc) v m f gs).h * (normalReduce (nc := nc)
+                ((normalReduce v m f gs).h * (normalReduce
                 v m f gs).q)) * y) +
-        K.val k (n := n + 1) (K.join (normalReduce (nc := nc) v m f gs).bNum
-            (DensePoly.monomial (normalReduce (nc := nc) v m f gs).bExp 1)) *
+        K.val k (n := n + 1) (K.join (normalReduce v m f gs).bNum
+            (DensePoly.monomial (normalReduce v m f gs).bExp 1)) *
           (K.val k (n := n + 1) (K.evalGen
-              ((normalReduce (nc := nc) v m f gs).h * (normalReduce (nc := nc) v m f gs).q)) * y) =
+              ((normalReduce v m f gs).h * (normalReduce v m f gs).q)) * y) =
         listDot (cs.map (algebraMap k (Model k (n + 1))))
-          ((normalReduce (nc := nc) v m f gs).Gs.map (K.val k)) := by
+          ((normalReduce v m f gs).Gs.map (K.val k)) := by
   set D := modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) with hDdef
   have hQ := val_evalGen_ne_zero k (weakNormalizer_ne_zero v m f)
   have hH := val_evalGen_ne_zero k (normalDen_ne_zero m
-    (f - K.evalGen (polyD v m (weakNormalizer (nc := nc) v m f)) / K.evalGen
-        (weakNormalizer (nc := nc) v m f))
-    (gs.map (K.evalGen (weakNormalizer (nc := nc) v m f) * ·)))
+    (f - K.evalGen (polyD v m (weakNormalizer v m f)) / K.evalGen
+        (weakNormalizer v m f))
+    (gs.map (K.evalGen (weakNormalizer v m f) * ·)))
   have hE := val_evalGen_ne_zero k (normalPart_ne_zero m (split_snd_ne_zero
-    (f - K.evalGen (polyD v m (weakNormalizer (nc := nc) v m f)) / K.evalGen
-        (weakNormalizer (nc := nc) v m f))))
-  have hf₁ : K.val k (f - K.evalGen (polyD v m (weakNormalizer (nc := nc) v m f)) /
-      K.evalGen (weakNormalizer (nc := nc) v m f)) = K.val k f -
-        D (K.val k (n := n + 1) (K.evalGen (weakNormalizer (nc := nc) v m f))) /
-          K.val k (n := n + 1) (K.evalGen (weakNormalizer (nc := nc) v m f)) := by
+    (f - K.evalGen (polyD v m (weakNormalizer v m f)) / K.evalGen
+        (weakNormalizer v m f))))
+  have hf₁ : K.val k (f - K.evalGen (polyD v m (weakNormalizer v m f)) /
+      K.evalGen (weakNormalizer v m f)) = K.val k f -
+        D (K.val k (n := n + 1) (K.evalGen (weakNormalizer v m f))) /
+          K.val k (n := n + 1) (K.evalGen (weakNormalizer v m f)) := by
     rw [map_sub, val_logDer]
   simp only [normalReduce]
-  generalize f - K.evalGen (polyD v m (weakNormalizer (nc := nc) v m f)) /
-    K.evalGen (weakNormalizer (nc := nc) v m f) = f₁ at hH hE hf₁ ⊢
-  generalize weakNormalizer (nc := nc) v m f = q at hQ hH hE hf₁ ⊢
+  generalize f - K.evalGen (polyD v m (weakNormalizer v m f)) /
+    K.evalGen (weakNormalizer v m f) = f₁ at hH hE hf₁ ⊢
+  generalize weakNormalizer v m f = q at hQ hH hE hf₁ ⊢
   generalize normalDen m f₁ (gs.map (K.evalGen q * ·)) = h at hH ⊢
   have hsplit : K.val k f₁ = algebraMap (Model k n)[X] (Model k (n + 1))
-      (polyVal k (K.split (n := nc + n) f₁).1) / (algebraMap (Model k n)[X] (Model k (n + 1))
-        (polyVal k (normalPart m (K.split (n := nc + n) f₁).2)) *
+      (polyVal k (K.split (n := n) f₁).1) / (algebraMap (Model k n)[X] (Model k (n + 1))
+        (polyVal k (normalPart m (K.split (n := n) f₁).2)) *
           algebraMap (Model k n)[X] (Model k (n + 1)) X ^
-            specialOrder m (K.split (n := nc + n) f₁).2) := by
+            specialOrder m (K.split (n := n) f₁).2) := by
     rw [val_eq_split, ← polyVal_normalPart_mul k m (split_snd_ne_zero f₁), map_mul, map_pow]
-  generalize (K.split (n := nc + n) f₁).1 = a₁ at hsplit ⊢
-  generalize specialOrder m (K.split (n := nc + n) f₁).2 = kk at hsplit ⊢
-  generalize normalPart m (K.split (n := nc + n) f₁).2 = d at hE hsplit ⊢
+  generalize (K.split (n := n) f₁).1 = a₁ at hsplit ⊢
+  generalize specialOrder m (K.split (n := n) f₁).2 = kk at hsplit ⊢
+  generalize normalPart m (K.split (n := n) f₁).2 = d at hE hsplit ⊢
   have hva : K.val k (n := n + 1) (K.evalGen (d * h)) = K.val k (n := n + 1) (K.evalGen d) * K.val k
       (n := n + 1) (K.evalGen h) := by
     rw [K.evalGen_mul, map_mul]
   have hvz : K.val k (n := n + 1) (K.evalGen (h * q)) = K.val k (n := n + 1) (K.evalGen h) * K.val k
       (n := n + 1) (K.evalGen q) := by
     rw [K.evalGen_mul, map_mul]
-  have hvb : K.val k (n := n + 1) (K.join (n := nc + n)
+  have hvb : K.val k (n := n + 1) (K.join (n := n)
       (h * a₁ - DensePoly.monomial kk 1 * (d * polyD v m h)) (DensePoly.monomial kk 1)) =
       K.val k (n := n + 1) (K.evalGen d) * K.val k (n := n + 1) (K.evalGen h) * K.val k f₁ -
         K.val k (n := n + 1) (K.evalGen d) * D (K.val k (n := n + 1) (K.evalGen h)) := by
@@ -1079,8 +1068,8 @@ theorem normalReduce_iff (f : K (nc + (n + 1)))
 
 /-- The normal denominator has a nonzero constant coefficient for `θ = exp u`: it divides the
 normal part of the common denominator. -/
-theorem normalDen_coeff_zero {w₀ : K (nc + n)} (f : K (nc + (n + 1)))
-    (gs : List (K (nc + (n + 1)))) :
+theorem normalDen_coeff_zero {w₀ : K Γ n} (f : K Γ (n + 1))
+    (gs : List (K Γ (n + 1))) :
     (normalDen (.hexp w₀) f gs).coeff 0 ≠ 0 := by
   obtain ⟨-, he, -, hee, hpp, hdvd⟩ := normalDen_parts (.hexp w₀) f gs
   have hdvd' : toPolynomial (normalDen (.hexp w₀) f gs) ∣
@@ -1094,9 +1083,9 @@ theorem normalDen_coeff_zero {w₀ : K (nc + n)} (f : K (nc + (n + 1)))
   exact (X_dvd_iff.mpr (by rw [coeff_toPolynomial]; exact h0)).trans hdvd'
 
 /-- For `θ = exp u`, `a = d h` has a nonzero constant coefficient. -/
-theorem normalReduce_a_coeff_zero {w₀ : K (nc + n)}
-    (f : K (nc + (n + 1)))
-    (gs : List (K (nc + (n + 1)))) : (normalReduce (nc := nc) v (.hexp w₀) f gs).a.coeff 0
+theorem normalReduce_a_coeff_zero {w₀ : K Γ n}
+    (f : K Γ (n + 1))
+    (gs : List (K Γ (n + 1))) : (normalReduce v (.hexp w₀) f gs).a.coeff 0
         ≠ 0 := by
   simp only [normalReduce]
   rw [← coeff_toPolynomial, toPolynomial_mul, mul_coeff_zero,
@@ -1106,7 +1095,7 @@ theorem normalReduce_a_coeff_zero {w₀ : K (nc + n)}
 
 /-- Every solution is within the normal denominator: `h q y` has no pole at a normal
 irreducible. -/
-theorem normalReduce_integralAt (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1))))
+theorem normalReduce_integralAt (f : K Γ (n + 1)) (gs : List (K Γ (n + 1)))
     {y : Model k (n + 1)} {cs : List k}
     (hy : modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) y + K.val k f * y =
       listDot (cs.map (algebraMap k (Model k (n + 1)))) (gs.map (K.val k)))
@@ -1114,9 +1103,9 @@ theorem normalReduce_integralAt (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 
     (hn : ¬ P ∣ polyDelta (modelDer fun i => K.val k (v i)) (polyVal k m.deriv) P) :
     IntegralAt P
       (K.val k (n := n + 1) (K.evalGen
-          ((normalReduce (nc := nc) v m f gs).h * (normalReduce (nc := nc) v m f gs).q)) * y) := by
+          ((normalReduce v m f gs).h * (normalReduce v m f gs).q)) * y) := by
   set D := modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) with hDdef
-  set q := weakNormalizer (nc := nc) v m f
+  set q := weakNormalizer v m f
   have hQ := val_evalGen_ne_zero k (weakNormalizer_ne_zero v m f)
   have hy₁ : D (K.val k (n := n + 1) (K.evalGen q) * y) +
       K.val k (f - K.evalGen (polyD v m q) / K.evalGen q) * (K.val k (n := n + 1)
@@ -1133,15 +1122,15 @@ theorem normalReduce_integralAt (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 
   ring
 
 /-- For a primitive `θ` in an admissible tower, `h q y` is a polynomial for every solution. -/
-theorem normalReduce_prim {w₀ : K (nc + n)}
+theorem normalReduce_prim {w₀ : K Γ n}
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i)))
-    (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1)))) {y : Model k (n + 1)} {cs : List k}
+    (f : K Γ (n + 1)) (gs : List (K Γ (n + 1))) {y : Model k (n + 1)} {cs : List k}
     (hy : modelDer (fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i)) y
         + K.val k f * y =
       listDot (cs.map (algebraMap k (Model k (n + 1)))) (gs.map (K.val k))) :
     ∃ p : (Model k n)[X], K.val k (n := n + 1) (K.evalGen
-        ((normalReduce (nc := nc) v (.prim w₀) f gs).h *
-      (normalReduce (nc := nc) v (.prim w₀) f gs).q)) * y =
+        ((normalReduce v (.prim w₀) f gs).h *
+      (normalReduce v (.prim w₀) f gs).q)) * y =
         algebraMap (Model k n)[X] (Model k (n + 1)) p := by
   have hc := noNewConstants_of_admissible v (.prim w₀) k hk
   have ht : (toPolynomial (Monomial.prim w₀).deriv).map (K.val k) = C (K.val k w₀) := by
@@ -1153,15 +1142,15 @@ theorem normalReduce_prim {w₀ : K (nc + n)}
 
 /-- For `θ = exp u` in an admissible tower, `h q y` is a polynomial over a power of `θ` for every
 solution. -/
-theorem normalReduce_hexp {w₀ : K (nc + n)}
+theorem normalReduce_hexp {w₀ : K Γ n}
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i)))
-    (f : K (nc + (n + 1))) (gs : List (K (nc + (n + 1)))) {y : Model k (n + 1)} {cs : List k}
+    (f : K Γ (n + 1)) (gs : List (K Γ (n + 1))) {y : Model k (n + 1)} {cs : List k}
     (hy : modelDer (fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i)) y
         + K.val k f * y =
       listDot (cs.map (algebraMap k (Model k (n + 1)))) (gs.map (K.val k))) :
     ∃ (p : (Model k n)[X]) (s : ℕ), K.val k (n := n + 1) (K.evalGen
-        ((normalReduce (nc := nc) v (.hexp w₀) f gs).h *
-      (normalReduce (nc := nc) v (.hexp w₀) f gs).q)) * y =
+        ((normalReduce v (.hexp w₀) f gs).h *
+      (normalReduce v (.hexp w₀) f gs).q)) * y =
         algebraMap (Model k n)[X] (Model k (n + 1)) p /
           algebraMap (Model k n)[X] (Model k (n + 1)) X ^ s := by
   have hc := noNewConstants_of_admissible v (.hexp w₀) k hk

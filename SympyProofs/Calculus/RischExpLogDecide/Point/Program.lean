@@ -33,12 +33,12 @@ namespace SympyProofs.Calculus.RischExpLogDecide
 namespace Expr
 
 /-- The box of `e` at `t` at precision `p`, with the constants `c`, excludes `0`. -/
-def nonzeroAt (e : Expr) (c : Consts) (t : ℚ) (p : ℕ) : Bool := (e.boxWith c t p).nonzero
+def nonzeroAt (e : Expr) (c : BoxConsts) (t : ℚ) (p : ℕ) : Bool := (e.boxWith c t p).nonzero
 
 /-- `e` is nonzero at `t`: by its box at precision `p`, or by its form, as an exponential, or a
 product, power, inverse or negation of nonzero ones. A value such as `exp(−exp(exp 20))`, tinier
 than any endpoint, has a box that contains `0`. -/
-def nonzeroCert (c : Consts) (t : ℚ) (p : ℕ) (e : Expr) : Bool :=
+def nonzeroCert (c : BoxConsts) (t : ℚ) (p : ℕ) (e : Expr) : Bool :=
   e.nonzeroAt c t p ||
     match e with
     | .exp _ => true
@@ -62,14 +62,13 @@ def atPoint (q : ℚ) : Expr → Expr
 
 end Expr
 
-/-- The constant `c` decided in the tower of its constants: `some true` when it is `0` in `K` of
-its atoms after the constants pass, `some false` when it is not, which makes it nonzero under
+/-- The constant `c` decided in the tower of its constants: `some true` when it is `0` in
+their field after the constants pass, `some false` when it is not, which makes it nonzero under
 Schanuel's conjecture, and `none` when the pass refuses `c`. -/
 def zeroConst? (c : Expr) : Option Bool :=
   match constants 30 c with
   | .ok (c', C) =>
-    have := C.alpha
-    (constK (pα := C.pα) C.A c').map fun k => decide (k = 0)
+    (C.constK c').map fun k => decide (k = 0)
   | .error _ => none
 
 /-- A check of `certify` that fails at the argument `a`. -/
@@ -86,7 +85,7 @@ namespace Expr
 
 /-- The check that `a`, with the result `r` of its own checks, is nonzero at `t`: by its box or
 its form, or else in the tower of the constant `a(t)`. -/
-def nonzeroCheck (c : Consts) (t : ℚ) (p : ℕ) (a : Expr) (r : Bool) : Except Failure Bool :=
+def nonzeroCheck (c : BoxConsts) (t : ℚ) (p : ℕ) (a : Expr) (r : Bool) : Except Failure Bool :=
   if a.nonzeroCert c t p then .ok r else
   match zeroConst? (a.atPoint t) with
   | some true => .error (.zero a)
@@ -102,7 +101,7 @@ def logFailure (t : ℚ) (a : Expr) : Failure :=
 logarithm of an argument whose box is in the slit plane becomes the logarithm of the conjugate,
 and the logarithm of any other argument `a`, which `certify` passes only when `a` is real and
 negative near `t`, becomes `log a − 2 log(−1)`. -/
-def conjE (c : Consts) (t : ℚ) (p : ℕ) : Expr → Expr
+def conjE (c : BoxConsts) (t : ℚ) (p : ℕ) : Expr → Expr
   | .I => .neg .I
   | .add a b => .add (a.conjE c t p) (b.conjE c t p)
   | .mul a b => .mul (a.conjE c t p) (b.conjE c t p)
@@ -119,7 +118,7 @@ def conjE (c : Consts) (t : ℚ) (p : ℕ) : Expr → Expr
 of negative real parts around the real line at `t`. `a(t)` is real when `(a − ā)(t)` is `0` in
 the tower of its constants; then `a` must be real near `t`, by `r`, by being constant, or by the
 oracle `real`, and is on the cut when `real` decides that it is not. -/
-def cutCheck (c : Consts) (t : ℚ) (p : ℕ) (real : Expr → Option Bool) (a : Expr) (r : Bool) :
+def cutCheck (c : BoxConsts) (t : ℚ) (p : ℕ) (real : Expr → Option Bool) (a : Expr) (r : Bool) :
     Except Failure Bool :=
   if r then .ok false else
   match zeroConst? ((Expr.add a (.neg (a.conjE c t p))).atPoint t) with
@@ -136,7 +135,7 @@ def cutCheck (c : Consts) (t : ℚ) (p : ℕ) (real : Expr → Option Bool) (a :
 real near `t`; `error` with the first failed check, innermost first. The constants `c` are those
 of the precision `p`, computed once for all the boxes, and `real` may decide whether an argument
 on the cut is real near `t`. -/
-def certify (c : Consts) (t : ℚ) (p : ℕ) (real : Expr → Option Bool) :
+def certify (c : BoxConsts) (t : ℚ) (p : ℕ) (real : Expr → Option Bool) :
     Expr → Except Failure Bool
   | .x => .ok true
   | .rat _ => .ok true
@@ -158,7 +157,7 @@ def certify (c : Consts) (t : ℚ) (p : ℕ) (real : Expr → Option Bool) :
 
 /-- `e` is decided regular at `t` at precision `p`, with the oracle `real`. -/
 def regularAt (e : Expr) (t : ℚ) (p : ℕ) (real : Expr → Option Bool) : Bool :=
-  (e.certify (Consts.make p) t p real).toBool
+  (e.certify (BoxConsts.make p) t p real).toBool
 
 end Expr
 

@@ -1,13 +1,12 @@
 module
 
-public import SympyProofs.Calculus.RischExpLogDecide.Semantics.Tower
+public import SympyProofs.Calculus.RischExpLogDecide.Semantics.Constants
 
 /-! The rules of a dependent generator keep values on an open interval `U` around `x₀` where the
 integrand and the right sides of the rules are regular.
 
-* **Constants.** `exprOfK` of a constant has its value where it is regular
-  (`exprOfK_hasValue`). A rule's constant is read in `K` as `ofBase` of a constant of the atoms,
-  so its value at every point of the tower is the value of that expression.
+* **Constants.** A rule's constant is read in `K` as `ofBase` of a constant of the field, so its
+  value at every point of the tower is the value of the expression `constE` of that constant.
 * **Branches.** A logarithm `g` with `exp(d (g − Σⱼ cⱼ ηⱼ))` equal to a constant on `U` differs
   from `Σⱼ cⱼ ηⱼ` by a constant there (`eq_of_exp_mul_eq`): its derivative is `0`. That constant
   is its value at `x₀`, which `kappaAt` fixed. So the rules of dependent logarithms and of
@@ -20,212 +19,6 @@ integrand and the right sides of the rules are regular.
 namespace SympyProofs.Calculus.RischExpLogDecide
 
 open SympyProofs.Calculus.RischExpLog HexPolyTheory Filter Topology
-
-
-namespace Expr
-
-theorem regular_of_addE {a b : Expr} {s : ℝ} (h : (addE a b).Regular s) :
-    a.Regular s ∧ b.Regular s := by
-  unfold addE at h
-  split_ifs at h with ha hb
-  · subst ha; exact ⟨trivial, h⟩
-  · subst hb; exact ⟨h, trivial⟩
-  · exact h
-
-theorem regular_of_mulE {a b : Expr} {s : ℝ} (h : (mulE a b).Regular s) :
-    a.Regular s ∧ b.Regular s := by
-  unfold mulE at h
-  split_ifs at h with ha hb
-  · subst ha; exact ⟨trivial, h⟩
-  · subst hb; exact ⟨h, trivial⟩
-  · exact h
-
-theorem regular_of_scaleE {q : ℚ} {a : Expr} {s : ℝ} (hq : q ≠ 0) (h : (scaleE q a).Regular s) :
-    a.Regular s := by
-  unfold scaleE at h
-  split_ifs at h with h0 h1
-  · exact absurd h0 hq
-  · exact h
-  · split at h
-    · trivial
-    · split_ifs at h
-      · exact ⟨trivial, h⟩
-      · exact ⟨trivial, h.2⟩
-    · exact h.2
-
-theorem regular_of_sumE {es : List Expr} {s : ℝ} (h : (sumE es).Regular s) :
-    ∀ e ∈ es, e.Regular s := by
-  induction es with
-  | nil => simp
-  | cons e es ih =>
-    have h' := regular_of_addE (by simpa [sumE] using h)
-    intro e' he'
-    rcases List.mem_cons.1 he' with rfl | he'
-    · exact h'.1
-    · exact ih (by simpa [sumE] using h'.2) e' he'
-
-theorem regular_of_powE {a : Expr} {k : ℤ} {s : ℝ} (hk : k ≠ 0) (h : (powE a k).Regular s) :
-    a.Regular s ∧ (k < 0 → a.val s ≠ 0) := by
-  unfold powE at h
-  split_ifs at h with h0 h1
-  · exact absurd h0 hk
-  · subst h1; exact ⟨h, by omega⟩
-  · exact h
-
-end Expr
-
-variable {pα : Hex.DensePoly ℤ}
-
-section Constants
-
-theorem pointOf_atoms (A : List Expr) (s : ℝ) :
-    atomVal A s = (pointOf A s : Fin A.length → ℂ) := by
-  funext i
-  simp [atomVal, pointOf, List.getD_eq_getElem?_getD]
-
-theorem pointOf_succ (as : List Expr) {N : ℕ} (s : ℝ) (i : Fin N) :
-    pointOf as s i.succ = pointOf as.tail (N := N) s i := by
-  cases as <;> simp [pointOf, List.getD_eq_getElem?_getD]
-
-variable [Alpha pα]
-
-/-- `alphaCoords` gives back the constant of `ℚ(α)`, evaluated at `α`. -/
-theorem evalGen_alphaCoords (h : 0 < alphaDeg pα) (c : K 1) :
-    K.evalGen (alphaCoords c) = c := by
-  have := Alpha.root h
-  have hP : toPolynomial (alphaCoords c) = (K.coordPoly c).map (Rat.castHom (K 0)) := by
-    ext i
-    rw [HexPolyTheory.coeff_toPolynomial, alphaCoords, Hex.DensePoly.coeff_ofCoeffs,
-      Polynomial.coeff_map, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
-      List.getElem?_map]
-    by_cases hi : i < alphaDeg pα
-    · rw [List.getElem?_range hi, Option.map_some, Option.getD_some, K.coords_getD c hi]
-      rfl
-    · rw [List.getElem?_eq_none (by simpa using hi), Option.map_none, Option.getD_none,
-        Polynomial.coeff_eq_zero_of_natDegree_lt (by have := (K.coordPoly_spec c).2; omega),
-        map_zero]
-      rfl
-  rw [K.evalGen_eq_eval₂, hP, Polynomial.eval₂_map]
-  conv_rhs => rw [← (K.coordPoly_spec c).1, Polynomial.aeval_def]
-  congr 1
-  exact RingHom.ext_rat _ _
-
-/-- `splitK` gives an element back as a fraction. -/
-theorem join_splitK : ∀ {n : ℕ} (c : K (n + 1)),
-    K.evalGen (splitK c).1 / K.evalGen (splitK c).2 = c
-  | 0, c => by
-    unfold splitK
-    split_ifs with h
-    · rw [evalGen_alphaCoords h, show K.evalGen (1 : Hex.DensePoly (K 0)) = 1 by
-        simp [K.evalGen_eq_eval₂], div_one]
-    · have : AlphaFits pα 0 := ⟨Or.inl (by omega)⟩
-      exact K.join_split c
-  | _ + 1, c => K.join_split c
-
-/-- The value of `polyE` of a polynomial over `K n`, at the newest generator. -/
-theorem polyE_hasValue {n : ℕ} {as : List Expr} {s : ℝ}
-    (hv : AlphaAt pα (pointOf as s : Fin (n + 1) → ℂ))
-    (ih : ∀ c : K n, (exprOfK n as.tail c).Regular s →
-      HasValue (pointOf as.tail s) c ((exprOfK n as.tail c).val s))
-    (Q : Hex.DensePoly (K n)) (h : (polyE (exprOfK n as.tail) (as.headD (.rat 0)) Q).Regular s) :
-    HasValue (pointOf as s) (K.evalGen Q)
-      ((polyE (exprOfK n as.tail) (as.headD (.rat 0)) Q).val s) := by
-  rw [K.evalGen_eq_sum, polyE, Expr.val_sumE]
-  have key : ∀ m, (∀ e ∈ (List.range m).filterMap (fun i => if Q.coeff i = 0 then none else
-      some (Expr.mulE (exprOfK n as.tail (Q.coeff i)) (Expr.powE (as.headD (.rat 0)) i))),
-      e.Regular s) →
-      HasValue (pointOf as s) (∑ i ∈ Finset.range m, K.lift (Q.coeff i) * K.gen 0 ^ i)
-        (((List.range m).filterMap (fun i => if Q.coeff i = 0 then none else
-          some (Expr.mulE (exprOfK n as.tail (Q.coeff i)) (Expr.powE (as.headD (.rat 0)) i)))).map
-          fun e => e.val s).sum := by
-    intro m
-    induction m with
-    | zero => intro _; simpa using hasValue_zero hv
-    | succ m ihm =>
-      intro hr
-      rw [Finset.sum_range_succ, List.range_succ, List.filterMap_append, List.map_append,
-        List.sum_append]
-      rw [List.range_succ, List.filterMap_append] at hr
-      refine (ihm fun e he => hr e (List.mem_append_left _ he)).add ?_
-      by_cases hq : Q.coeff m = 0
-      · have h0 : K.lift (0 : K n) = 0 := map_zero K.liftHom
-        simp only [hq, h0, zero_mul, ↓reduceIte, List.filterMap_cons, List.filterMap_nil,
-          List.map_nil, List.sum_nil]
-        exact hasValue_zero hv
-      · have hm := hr (Expr.mulE (exprOfK n as.tail (Q.coeff m))
-          (Expr.powE (as.headD (.rat 0)) m)) (List.mem_append_right _ (by simp [hq]))
-        simp only [List.filterMap_cons, List.filterMap_nil, hq, ↓reduceIte, List.map_cons,
-          List.map_nil, List.sum_cons, List.sum_nil, add_zero, Expr.val_mulE, Expr.val_powE]
-        have hm' := Expr.regular_of_mulE hm
-        refine (HasValue.map K.liftHom Fin.succ
-          (fun i => by rw [K.liftHom_apply, K.lift_gen]) (fun i => pointOf_succ as s i) hv
-          (ih _ hm'.1)).mul ?_
-        have hg := (hasValue_gen hv (0 : Fin (n + 1))).pow m
-        refine hg.congr ?_
-        cases as <;> simp [pointOf]
-  exact key _ (Expr.regular_of_sumE h)
-
-/-- **Values of `exprOfK`.** Where the expression of a constant is regular, it has its value. -/
-theorem exprOfK_hasValue : ∀ (n : ℕ) (as : List Expr) (c : K n) {s : ℝ},
-    AlphaAt pα (pointOf as s : Fin n → ℂ) → (exprOfK n as c).Regular s →
-      HasValue (pointOf as s) c ((exprOfK n as c).val s)
-  | 0, as, c, s, hv, _ => by
-    simp only [exprOfK, Expr.val]
-    have h := hasValue_ratCast hv (K.toRat c)
-    rwa [K.ratCast_toRat] at h
-  | n + 1, as, c, s, hα, h => by
-    have ih := fun c => exprOfK_hasValue n as.tail c (s := s)
-      (by convert hα.tail using 1; exact funext fun i => (pointOf_succ as s i).symm)
-    have hc := join_splitK c
-    unfold exprOfK at h ⊢
-    dsimp only at h ⊢
-    split_ifs at h ⊢ with h1
-    · have hv := polyE_hasValue hα ih _ h
-      rw [h1, show K.evalGen (1 : Hex.DensePoly (K n)) = 1 by
-        simp [K.evalGen_eq_eval₂], div_one] at hc
-      rwa [hc] at hv
-    · have hv := (polyE_hasValue hα ih _ h.1).div (polyE_hasValue hα ih _ h.2.1) h.2.2
-      rw [hc] at hv
-      exact hv
-
-/-- `exprOfK` of a constant over the atoms has no `x`. -/
-theorem hasX_exprOfK : ∀ (n : ℕ) (as : List Expr), (∀ a ∈ as, a.hasX = false) →
-    ∀ c : K n, (exprOfK n as c).hasX = false
-  | 0, _, _, _ => rfl
-  | n + 1, as, has, c => by
-    have hhead : (as.headD (.rat 0)).hasX = false := by
-      cases as with
-      | nil => rfl
-      | cons a as => exact has a List.mem_cons_self
-    have htail : ∀ a ∈ as.tail, a.hasX = false := fun a ha => has a (List.mem_of_mem_tail ha)
-    have hpoly : ∀ Q : Hex.DensePoly (K n),
-        (polyE (exprOfK n as.tail) (as.headD (.rat 0)) Q).hasX = false := by
-      intro Q
-      refine Expr.hasX_sumE fun e he => ?_
-      obtain ⟨i, -, hi⟩ := List.mem_filterMap.1 he
-      split_ifs at hi
-      cases hi
-      unfold Expr.mulE Expr.powE
-      split_ifs <;> simp only [Expr.hasX, hasX_exprOfK n as.tail htail, hhead, Bool.or_self]
-    unfold exprOfK
-    dsimp only
-    split_ifs
-    · exact hpoly _
-    · simp only [Expr.hasX, hpoly, Bool.or_self]
-
-/-- A constant of the atoms in the field of a tower has the value of its expression. -/
-theorem ofBase_hasValue_exprOfK {A gens : List Expr} [AlphaFits pα A.length] {n : ℕ}
-    (hlen : gens.length = n) (c : K A.length) {s : ℝ} (hα : AlphaAt pα (atomVal A s))
-    (h : (exprOfK A.length A c).Regular s) :
-    HasValue (pointOf (gens ++ [Expr.x] ++ A) s) (K.ofBase (A.length + (n + 1)) c)
-      ((exprOfK A.length A c).val s) := by
-  subst hlen
-  refine (exprOfK_hasValue A.length A c (pointOf_atoms A s ▸ hα) h).ofBase fun i => ?_
-  simp only [pointOf, Fin.val_addNat]
-  rw [getD_vars_atom]
-  simp [List.getD_eq_getElem?_getD]
-
-end Constants
 
 section Branches
 
@@ -282,7 +75,7 @@ end Branches
 
 section Relation
 
-variable [Alpha pα] {A : List Expr}
+variable {C : ConstField}
 
 theorem mapM_ok {α β ε : Type} {f : α → Except ε β} :
     ∀ {l : List α} {vs : List β}, l.mapM f = .ok vs →
@@ -308,14 +101,14 @@ theorem mapM_ok {α β ε : Type} {f : α → Except ε β} :
 
 /-- A term of a relation over a tower: its generator is generator `j`, and `v` is the value of
 its argument. -/
-def RelTerm.Good (A : List Expr) (b : Built A.length) (t : RelTerm A.length b.n) : Prop :=
-  b.gens[t.j]? = some t.gen ∧ evalIn A (n := b.n) b.gens t.gen.arg = .ok t.v
+def RelTerm.Good (C : ConstField) (b : Built C.Γ) (t : RelTerm C.Γ b.n) : Prop :=
+  b.gens[t.j]? = some t.gen ∧ evalIn C (n := b.n) b.gens t.gen.arg = .ok t.v
 
 /-- How `extend` stops with rules: the argument read in the field below, and the rules of the
 relation. -/
-theorem Built.extend_rules {x₀ : ℚ} {b : Built A.length} {g : Expr} {ls : List (Expr × Expr)}
-    (h : b.extend A x₀ g = .error (.rules ls)) :
-    ∃ a, evalIn A (n := b.n) b.gens g.arg = .ok a ∧ b.relation A x₀ g a = .ok ls := by
+theorem Built.extend_rules {x₀ : ℚ} {b : Built C.Γ} {g : Expr} {ls : List (Expr × Expr)}
+    (h : b.extend C x₀ g = .error (.rules ls)) :
+    ∃ a, evalIn C (n := b.n) b.gens g.arg = .ok a ∧ b.relation C x₀ g a = .ok ls := by
   unfold Built.extend at h
   split at h
   · simp at h
@@ -331,16 +124,16 @@ theorem Built.extend_rules {x₀ : ℚ} {b : Built A.length} {g : Expr} {ls : Li
           exact ⟨a, ha, hrs⟩
         · simp at h
 
-theorem Built.Steps.foldlM_rules {x₀ : ℚ} : ∀ (gs : List Expr) {b : Built A.length}
-    {ls : List (Expr × Expr)}, Built.Steps A b → (∀ g ∈ gs, g.IsGen ∧ g.hasX = true) →
+theorem Built.Steps.foldlM_rules {x₀ : ℚ} : ∀ (gs : List Expr) {b : Built C.Γ}
+    {ls : List (Expr × Expr)}, Built.Steps C b → (∀ g ∈ gs, g.IsGen ∧ g.hasX = true) →
     gs.Nodup → (∀ g ∈ gs, g ∉ b.gens) →
-    gs.foldlM (fun b g => b.extend A x₀ g) b = .error (.rules ls) →
-    ∃ (b' : Built A.length) (g : Expr), Built.Steps A b' ∧
-      (∀ g' ∈ b'.gens, g' ∈ b.gens ∨ g' ∈ gs) ∧ g ∈ gs ∧ b'.extend A x₀ g = .error (.rules ls)
+    gs.foldlM (fun b g => b.extend C x₀ g) b = .error (.rules ls) →
+    ∃ (b' : Built C.Γ) (g : Expr), Built.Steps C b' ∧
+      (∀ g' ∈ b'.gens, g' ∈ b.gens ∨ g' ∈ gs) ∧ g ∈ gs ∧ b'.extend C x₀ g = .error (.rules ls)
   | [], b, ls, hb, _, _, _, h => by simp [List.foldlM, pure, Except.pure] at h
   | g :: gs, b, ls, hb, hgs, hnd, hng, h => by
     simp only [List.foldlM_cons, Bind.bind, Except.bind] at h
-    cases hx : b.extend A x₀ g with
+    cases hx : b.extend C x₀ g with
     | error e =>
       simp only [hx, Except.error.injEq] at h
       subst h
@@ -363,11 +156,11 @@ theorem Built.Steps.foldlM_rules {x₀ : ℚ} : ∀ (gs : List Expr) {b : Built 
 /-- **How `build` stops with rules**: a tower of generators of the integrand, a generator `g`
 of it that fails its check, and the rules of its relation. -/
 theorem build_rules {x₀ : ℚ} {e : Expr} {ls : List (Expr × Expr)}
-    (h : build A x₀ e = .error (.rules ls)) :
-    ∃ (b : Built A.length) (g : Expr) (a : K (A.length + (b.n + 1))), Built.Steps A b ∧
+    (h : build C x₀ e = .error (.rules ls)) :
+    ∃ (b : Built C.Γ) (g : Expr) (a : K C.Γ (b.n + 1)), Built.Steps C b ∧
       (∀ g' ∈ b.gens, g'.IsGen ∧ ∀ t, e.Regular t → g'.Regular t) ∧
       g.IsGen ∧ (∀ t, e.Regular t → g.Regular t) ∧
-      evalIn A (n := b.n) b.gens g.arg = .ok a ∧ b.relation A x₀ g a = .ok ls := by
+      evalIn C (n := b.n) b.gens g.arg = .ok a ∧ b.relation C x₀ g a = .ok ls := by
   unfold build at h
   have hgen : ∀ g ∈ e.generators [], g.IsGen ∧ ∀ t, e.Regular t → g.Regular t := fun g hg =>
     (Expr.mem_generators e hg).resolve_left (by simp)
@@ -387,12 +180,12 @@ theorem build_rules {x₀ : ℚ} {e : Expr} {ls : List (Expr × Expr)}
 
 /-- **The terms of a relation**: each is a generator of the tower with the value of its
 argument; the rules are those of an exponential or of a logarithm. -/
-theorem Built.relation_ok {x₀ : ℚ} {b : Built A.length} {g : Expr}
-    {a : K (A.length + (b.n + 1))} {ls : List (Expr × Expr)}
-    (h : b.relation A x₀ g a = .ok ls) :
-    ∃ terms : List (RelTerm A.length b.n), (∀ t ∈ terms, t.Good A b) ∧
-      (g.isExp = true ∧ expRules A x₀ b.gens g a terms = .ok ls ∨
-        g.isExp = false ∧ logRules A x₀ g a terms = .ok ls) := by
+theorem Built.relation_ok {x₀ : ℚ} {b : Built C.Γ} {g : Expr}
+    {a : K C.Γ (b.n + 1)} {ls : List (Expr × Expr)}
+    (h : b.relation C x₀ g a = .ok ls) :
+    ∃ terms : List (RelTerm C.Γ b.n), (∀ t ∈ terms, t.Good C b) ∧
+      (g.isExp = true ∧ expRules C x₀ b.gens g a terms = .ok ls ∨
+        g.isExp = false ∧ logRules C x₀ g a terms = .ok ls) := by
   unfold Built.relation at h
   simp only [Bind.bind, Except.bind] at h
   split at h
@@ -401,9 +194,9 @@ theorem Built.relation_ok {x₀ : ℚ} {b : Built A.length} {g : Expr}
     split at h
     · cases h
     · rename_i x hx
-      refine ⟨List.map (fun x : (Expr × K (A.length + (b.n + 1)) × ℚ) × ℕ =>
-        (⟨x.1.1, x.1.2.1, x.1.2.2, x.2⟩ : RelTerm A.length b.n))
-        (b.gens.zip (vs.zip (List.map (fun s => -K.toRat s) (List.drop 1 x)))).zipIdx,
+      refine ⟨List.map (fun x : (Expr × K C.Γ (b.n + 1) × ℚ) × ℕ =>
+        (⟨x.1.1, x.1.2.1, x.1.2.2, x.2⟩ : RelTerm C.Γ b.n))
+        (b.gens.zip (vs.zip (List.map (fun s => -s) (List.drop 1 x)))).zipIdx,
         fun t ht => ?_, ?_⟩
       · obtain ⟨⟨⟨h', v, c⟩, j⟩, hp, rfl⟩ := List.mem_map.1 ht
         have hz := List.mem_zipIdx_iff_getElem?.1 hp
@@ -418,59 +211,59 @@ end Relation
 
 section Terms
 
-variable [Alpha pα] {A : List Expr} {b : Built A.length} {t : RelTerm A.length b.n} {s : ℝ}
+variable {C : ConstField} {b : Built C.Γ} {t : RelTerm C.Γ b.n} {s : ℝ}
 
-theorem RelTerm.Good.isGen (ht : t.Good A b) (hgens : ∀ g ∈ b.gens, g.IsGen) : t.gen.IsGen :=
+theorem RelTerm.Good.isGen (ht : t.Good C b) (hgens : ∀ g ∈ b.gens, g.IsGen) : t.gen.IsGen :=
   hgens _ (List.mem_of_getElem? ht.1)
 
-theorem RelTerm.Good.regular (ht : t.Good A b) (hreg : ∀ g ∈ b.gens, g.Regular s) :
+theorem RelTerm.Good.regular (ht : t.Good C b) (hreg : ∀ g ∈ b.gens, g.Regular s) :
     t.gen.Regular s :=
   hreg _ (List.mem_of_getElem? ht.1)
 
 /-- The variable of a generator has its value. -/
-theorem RelTerm.Good.hasValue_var [AlphaFits pα A.length] (hb : Built.Steps A b)
-    (hα : AlphaAt pα (atomVal A s)) (ht : t.Good A b) :
-    HasValue (pointOf (b.gens ++ [Expr.x] ++ A) s)
-      (K.gen (Fin.ofNat (A.length + b.n + 1) t.j)) (t.gen.val s) := by
+theorem RelTerm.Good.hasValue_var (hb : Built.Steps C b)
+    (hC : C.Valid) (ht : t.Good C b) :
+    HasValue (pointOf (b.gens ++ [Expr.x] ++ C.names) s)
+      (K.gen (Fin.ofNat _ t.j) : K C.Γ (b.n + 1)) (t.gen.val s) := by
   have hj : t.j < b.gens.length := (List.getElem?_eq_some_iff.1 ht.1).1
-  refine (hasValue_gen (pointOf_alpha hb.length hα) _).congr ?_
+  refine (hasValue_gen (pointOf_alpha hC hb.length s) _).congr ?_
   simp only [pointOf, Fin.val_ofNat]
-  rw [Nat.mod_eq_of_lt (by have := hb.length; omega), getD_vars_gen hj]
+  rw [Nat.mod_eq_of_lt (by have := hb.length; unfold Consts.vars; omega), getD_vars_gen hj]
   rw [(List.getElem?_eq_some_iff.1 ht.1).2]
 
-theorem RelTerm.Good.hasValue_v [AlphaFits pα A.length] (hb : Built.Steps A b)
-    (hα : AlphaAt pα (atomVal A s)) (ht : t.Good A b)
+theorem RelTerm.Good.hasValue_v (hb : Built.Steps C b)
+    (hC : C.Valid) (ht : t.Good C b)
     (hr : t.gen.arg.Regular s) :
-    HasValue (pointOf (b.gens ++ [Expr.x] ++ A) s) t.v (t.gen.arg.val s) :=
-  evalIn_hasValue A hb.length hα _ ht.2 hr
+    HasValue (pointOf (b.gens ++ [Expr.x] ++ C.names) s) t.v (t.gen.arg.val s) :=
+  evalIn_hasValue hC hb.length _ ht.2 hr
 
 /-- `η` of a term has the value of its expression. -/
-theorem RelTerm.Good.hasValue_eta [AlphaFits pα A.length] (hb : Built.Steps A b)
-    (hα : AlphaAt pα (atomVal A s)) (ht : t.Good A b) (hg : t.gen.IsGen)
+theorem RelTerm.Good.hasValue_eta (hb : Built.Steps C b)
+    (hC : C.Valid) (ht : t.Good C b) (hg : t.gen.IsGen)
     (hr : t.gen.Regular s) :
-    HasValue (pointOf (b.gens ++ [Expr.x] ++ A) s) t.eta (t.etaE.val s) := by
+    HasValue (pointOf (b.gens ++ [Expr.x] ++ C.names) s) t.eta (t.etaE.val s) := by
   unfold RelTerm.eta RelTerm.etaE
   rcases hg with ⟨u, hu⟩ | ⟨u, hu⟩
   · simp only [hu, Expr.isExp, ↓reduceIte]
     rw [← hu]
-    exact ht.hasValue_v (s := s) hb hα (by rw [hu]; rw [hu] at hr; exact hr)
+    exact ht.hasValue_v (s := s) hb hC (by rw [hu]; rw [hu] at hr; exact hr)
   · simp only [hu, Expr.isExp, Bool.false_eq_true, ↓reduceIte]
     rw [← hu]
-    exact ht.hasValue_var hb hα
+    exact ht.hasValue_var hb hC
 
 /-- `e^η` of a term has the value of its expression. -/
-theorem RelTerm.Good.hasValue_expEta [AlphaFits pα A.length] (hb : Built.Steps A b)
-    (hα : AlphaAt pα (atomVal A s)) (ht : t.Good A b)
+theorem RelTerm.Good.hasValue_expEta (hb : Built.Steps C b)
+    (hC : C.Valid) (ht : t.Good C b)
     (hg : t.gen.IsGen) (hr : t.gen.Regular s) :
-    HasValue (pointOf (b.gens ++ [Expr.x] ++ A) s) t.expEta (t.expEtaE.val s) := by
+    HasValue (pointOf (b.gens ++ [Expr.x] ++ C.names) s) t.expEta (t.expEtaE.val s) := by
   unfold RelTerm.expEta RelTerm.expEtaE
   rcases hg with ⟨u, hu⟩ | ⟨u, hu⟩
   · simp only [hu, Expr.isExp, ↓reduceIte]
     rw [← hu]
-    exact ht.hasValue_var hb hα
+    exact ht.hasValue_var hb hC
   · simp only [hu, Expr.isExp, Bool.false_eq_true, ↓reduceIte]
     rw [← hu]
-    exact ht.hasValue_v (s := s) hb hα (by rw [hu]; rw [hu] at hr; exact hr.1)
+    exact ht.hasValue_v (s := s) hb hC (by rw [hu]; rw [hu] at hr; exact hr.1)
 
 theorem RelTerm.exp_etaE (hg : t.gen.IsGen) (hr : t.gen.Regular s) :
     Complex.exp (t.etaE.val s) = t.expEtaE.val s := by
@@ -490,9 +283,9 @@ end Terms
 
 section Den
 
-variable [Alpha pα] {m n : ℕ}
+variable {Γ : Consts} {n : ℕ}
 
-theorem foldl_lcm_dvd : ∀ (l : List (RelTerm m n)) (acc : ℕ),
+theorem foldl_lcm_dvd : ∀ (l : List (RelTerm Γ n)) (acc : ℕ),
     acc ∣ l.foldl (fun l t => Nat.lcm l t.c.den) acc ∧
       ∀ t ∈ l, t.c.den ∣ l.foldl (fun l t => Nat.lcm l t.c.den) acc
   | [], acc => ⟨dvd_rfl, by simp⟩
@@ -503,15 +296,15 @@ theorem foldl_lcm_dvd : ∀ (l : List (RelTerm m n)) (acc : ℕ),
     · exact (Nat.dvd_lcm_right _ _).trans h1
     · exact h2 t' ht'
 
-theorem foldl_lcm_ne_zero : ∀ (l : List (RelTerm m n)) (acc : ℕ), acc ≠ 0 →
+theorem foldl_lcm_ne_zero : ∀ (l : List (RelTerm Γ n)) (acc : ℕ), acc ≠ 0 →
     l.foldl (fun l t => Nat.lcm l t.c.den) acc ≠ 0
   | [], _, h => h
   | t :: l, _, h => foldl_lcm_ne_zero l _ (Nat.lcm_ne_zero h t.c.den_nz)
 
-theorem relDen_ne_zero (terms : List (RelTerm m n)) : relDen terms ≠ 0 :=
+theorem relDen_ne_zero (terms : List (RelTerm Γ n)) : relDen terms ≠ 0 :=
   foldl_lcm_ne_zero terms 1 one_ne_zero
 
-theorem den_dvd_relDen {terms : List (RelTerm m n)} {t : RelTerm m n} (ht : t ∈ terms) :
+theorem den_dvd_relDen {terms : List (RelTerm Γ n)} {t : RelTerm Γ n} (ht : t ∈ terms) :
     t.c.den ∣ relDen terms :=
   (foldl_lcm_dvd terms 1).2 t ht
 
@@ -533,10 +326,10 @@ end Den
 
 section LogRule
 
-variable [Alpha pα] {A : List Expr} {b : Built A.length}
+variable {C : ConstField} {b : Built C.Γ}
 
 /-- `exp(−d Σⱼ cⱼ ηⱼ)` is `Πⱼ (e^{ηⱼ})^{−d cⱼ}` when `d` is a common denominator. -/
-theorem exp_neg_sum_terms {d : ℕ} {s : ℝ} : ∀ (l : List (RelTerm A.length b.n)),
+theorem exp_neg_sum_terms {d : ℕ} {s : ℝ} : ∀ (l : List (RelTerm C.Γ b.n)),
     (∀ t ∈ l, t.c.den ∣ d ∧ t.gen.IsGen ∧ t.gen.Regular s) →
     Complex.exp (-(d * (l.map fun t => (t.c : ℂ) * t.etaE.val s).sum)) =
       (l.map fun t => t.expEtaE.val s ^ (-(t.c * (d : ℚ)).num)).prod
@@ -551,7 +344,7 @@ theorem exp_neg_sum_terms {d : ℕ} {s : ℝ} : ∀ (l : List (RelTerm A.length 
     ring
 
 /-- The value of a sum of terms `Σⱼ cⱼ ηⱼ`. -/
-theorem val_sum_terms (l : List (RelTerm A.length b.n)) (s : ℝ) :
+theorem val_sum_terms (l : List (RelTerm C.Γ b.n)) (s : ℝ) :
     (Expr.sumE (l.map fun t => Expr.scaleE t.c t.etaE)).val s =
       (l.map fun t => (t.c : ℂ) * t.etaE.val s).sum := by
   rw [Expr.val_sumE, List.map_map]
@@ -560,32 +353,31 @@ theorem val_sum_terms (l : List (RelTerm A.length b.n)) (s : ℝ) :
   intro t _
   simp [Expr.val_scaleE]
 
-/-- The value of a constant `λ` of a rule: `exp R` for `R = log (exprOfK λ)`, or `0` when
+/-- The value of a constant `λ` of a rule: `exp R` for `R = log (constE λ)`, or `0` when
 `λ = 1`, where the rule is regular. -/
-theorem hasValue_ofBase_const [AlphaFits pα A.length] (hA : AtomsOK pα A) (hb : Built.Steps A b)
-    {lc : K A.length}
-    {x₀ s : ℝ} (hR : (if lc = 1 then Expr.rat 0 else .log (exprOfK A.length A lc)).Regular x₀) :
-    HasValue (pointOf (b.gens ++ [Expr.x] ++ A) s) (K.ofBase (A.length + (b.n + 1)) lc)
-      (Complex.exp ((if lc = 1 then Expr.rat 0 else .log (exprOfK A.length A lc)).val x₀)) := by
+theorem hasValue_ofBase_const (hC : C.Valid) (hb : Built.Steps C b)
+    {lc : K C.Γ 0}
+    {x₀ s : ℝ} (hR : (if lc = 1 then Expr.rat 0 else .log (constE C lc)).Regular x₀) :
+    HasValue (pointOf (b.gens ++ [Expr.x] ++ C.names) s) (K.ofBase (b.n + 1) lc)
+      (Complex.exp ((if lc = 1 then Expr.rat 0 else .log (constE C lc)).val x₀)) := by
   split_ifs at hR ⊢ with h1
   · subst h1
     rw [← K.ofBaseHom_apply, map_one]
-    simpa [Expr.val] using hasValue_one (pointOf_alpha hb.length (hA.alpha s))
-  · have hAx : ∀ a ∈ A, a.hasX = false := fun a h => (hA.const a h).1
-    have hE := hasX_exprOfK A.length A hAx lc
-    have hv := ofBase_hasValue_exprOfK hb.length lc (hA.alpha s)
+    simpa [Expr.val] using hasValue_one (pointOf_alpha hC hb.length s)
+  · have hE := hasX_constE hC.names_hasX lc
+    have hv := ofBase_hasValue_constE hC hb.length lc
       (Expr.Regular.of_hasX _ hE hR.1 (s := s))
     rw [Expr.val_eq_of_hasX _ hE s x₀] at hv
     simpa [Expr.val, Complex.exp_log (LogRegularAt.ne_zero hR.2)] using hv
 
 /-- **The rule of a dependent logarithm** `log a = Σⱼ cⱼ ηⱼ + κ` holds on an open preconnected
 `U` around `x₀` where the generators and the rule are regular. -/
-theorem logRules_holds [AlphaFits pα A.length] (hA : AtomsOK pα A) (hb : Built.Steps A b)
+theorem logRules_holds (hC : C.Valid) (hb : Built.Steps C b)
     (hgens : ∀ g ∈ b.gens, g.IsGen)
-    {x₀ : ℚ} {g : Expr} {a : K (A.length + (b.n + 1))} {terms : List (RelTerm A.length b.n)}
-    (hterms : ∀ t ∈ terms, t.Good A b) (hg : g.isExp = false) (hgg : g.IsGen)
-    (ha : evalIn A (n := b.n) b.gens g.arg = .ok a) {ls : List (Expr × Expr)}
-    (h : logRules A x₀ g a terms = .ok ls) {U : Set ℝ} (hU : IsOpen U)
+    {x₀ : ℚ} {g : Expr} {a : K C.Γ (b.n + 1)} {terms : List (RelTerm C.Γ b.n)}
+    (hterms : ∀ t ∈ terms, t.Good C b) (hg : g.isExp = false) (hgg : g.IsGen)
+    (ha : evalIn C (n := b.n) b.gens g.arg = .ok a) {ls : List (Expr × Expr)}
+    (h : logRules C x₀ g a terms = .ok ls) {U : Set ℝ} (hU : IsOpen U)
     (hc : IsPreconnected U) (hx₀ : (x₀ : ℝ) ∈ U)
     (hreg : ∀ s ∈ U, (∀ g' ∈ b.gens, g'.Regular s) ∧ g.Regular s ∧ ∀ l ∈ ls, l.2.Regular s) :
     ∀ l ∈ ls, ∀ s ∈ U, l.1.val s = l.2.val s := by
@@ -605,26 +397,25 @@ theorem logRules_holds [AlphaFits pα A.length] (hA : AtomsOK pα A) (hb : Built
       intro l hl s hs
       simp only [List.mem_singleton] at hl
       subst hl
-      have hAx : ∀ a ∈ A, a.hasX = false := fun a h => (hA.const a h).1
-      have hRx : (if lc = 1 then Expr.rat 0 else .log (exprOfK A.length A lc)).hasX = false := by
+      have hRx : (if lc = 1 then Expr.rat 0 else .log (constE C lc)).hasX = false := by
         split_ifs
         · rfl
-        · simpa [Expr.hasX] using hasX_exprOfK A.length A hAx lc
+        · simpa [Expr.hasX] using hasX_constE hC.names_hasX lc
       have hRr := regular_of_kappaAt (relDen_ne_zero terms) hκ
         (Expr.regular_of_addE ((hreg x₀ hx₀).2.2 _ List.mem_cons_self)).2
       refine rule_of_exp_eq hU hc hx₀ (relDen_ne_zero terms) hκ hRx
         (fun r hr => ⟨(hreg r hr).2.1, (hreg r hr).2.2 _ List.mem_cons_self⟩) (fun r hr => ?_) s hs
       obtain ⟨hgr, hur, -⟩ := hreg r hr
-      have hvR := hasValue_ofBase_const (s := r) hA hb hRr
+      have hvR := hasValue_ofBase_const (s := r) hC hb hRr
       rw [constValue_some hlc] at hvR
       refine (HasValue.unique ?_ hvR)
       unfold logLam
-      refine (((evalIn_hasValue A hb.length (hA.alpha r) _ ha hur.1).pow _).mul
+      refine (((evalIn_hasValue hC hb.length _ ha hur.1).pow _).mul
         (HasValue.list_prod hvR.alphaAt (g := fun t =>
           t.expEtaE.val r ^ (-(t.c * (relDen terms : ℚ)).num)) fun t ht => ?_)).congr ?_
       · have hgt := (hterms t ht).isGen hgens
         have hrt := (hterms t ht).regular hgr
-        exact ((hterms t ht).hasValue_expEta hb (hA.alpha r) hgt hrt).zpow _
+        exact ((hterms t ht).hasValue_expEta hb hC hgt hrt).zpow _
           fun _ => RelTerm.expEtaE_ne_zero hgt hrt
       · rw [val_sum_terms, ← exp_neg_sum_terms terms fun t ht =>
           ⟨den_dvd_relDen ht, (hterms t ht).isGen hgens, (hterms t ht).regular hgr⟩,
@@ -640,7 +431,7 @@ end LogRule
 
 section RadicalRule
 
-variable [Alpha pα] {A : List Expr} {b : Built A.length}
+variable {C : ConstField} {b : Built C.Γ}
 
 /-- A product of powers is regular where the factors with nonzero exponents are regular and
 nonzero. -/
@@ -726,10 +517,10 @@ theorem radical_prod {x₀ : ℚ} {s : ℝ} : ∀ (L : List (Expr × ℤ)) (Z : 
 
 /-- **The rule of a radical** `log a = Σᵢ kᵢ log(ζᵢ fᵢ) + Σⱼ eⱼ uⱼ + κ` holds on an open
 preconnected `U` around `x₀` where `log a` and the rule are regular. -/
-theorem radicalRule_holds [AlphaFits pα A.length] (hA : AtomsOK pα A) (hb : Built.Steps A b)
+theorem radicalRule_holds (hC : C.Valid) (hb : Built.Steps C b)
     {x₀ : ℚ} {u : Expr}
-    {v : K (A.length + (b.n + 1))} (hv : evalIn A (n := b.n) b.gens u = .ok v)
-    {l : Expr × Expr} (h : radicalRule A x₀ (n := b.n) b.gens (.log u) v = .ok l) {U : Set ℝ}
+    {v : K C.Γ (b.n + 1)} (hv : evalIn C (n := b.n) b.gens u = .ok v)
+    {l : Expr × Expr} (h : radicalRule C x₀ (n := b.n) b.gens (.log u) v = .ok l) {U : Set ℝ}
     (hU : IsOpen U) (hc : IsPreconnected U) (hx₀ : (x₀ : ℝ) ∈ U)
     (hreg : ∀ s ∈ U, (Expr.log u).Regular s ∧ l.2.Regular s) :
     ∀ s ∈ U, l.1.val s = l.2.val s := by
@@ -747,13 +538,12 @@ theorem radicalRule_holds [AlphaFits pα A.length] (hA : AtomsOK pα A) (hb : Bu
         · rename_i κ hκ
           simp only [pure, Except.pure, Except.ok.injEq] at h
           subst h
-          have hAx : ∀ a ∈ A, a.hasX = false := fun a h => (hA.const a h).1
           have hRr := regular_of_kappaAt one_ne_zero hκ (Expr.regular_of_addE (hreg x₀ hx₀).2).2
           refine rule_of_exp_eq hU hc hx₀ one_ne_zero hκ ?_ (fun r hr => hreg r hr)
             (fun r hr => ?_)
           · split_ifs
             · rfl
-            · simpa [Expr.hasX] using hasX_exprOfK A.length A hAx _
+            · simpa [Expr.hasX] using hasX_constE hC.names_hasX _
           obtain ⟨hur, hlr⟩ := hreg r hr
           have hS := (Expr.regular_of_addE hlr).1
           have hS1 := Expr.regular_of_sumE (Expr.regular_of_addE hS).1
@@ -770,19 +560,19 @@ theorem radicalRule_holds [AlphaFits pα A.length] (hA : AtomsOK pα A) (hb : Bu
             · exact hL f hf h0
             · obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hf
               exact ⟨hE p hp h0, Complex.exp_ne_zero _⟩
-          have hw' := evalIn_hasValue A hb.length (hA.alpha r) _ hw hback
-          have hv' := evalIn_hasValue A hb.length (hA.alpha r) _ hv hur.1
-          have hc' := hasValue_ofBase_const (s := r) hA hb hRr
+          have hw' := evalIn_hasValue hC hb.length _ hw hback
+          have hv' := evalIn_hasValue hC hb.length _ hv hur.1
+          have hc' := hasValue_ofBase_const (s := r) hC hb hRr
           set neg := (zs.filter fun z => z.1.2 && z.2 % 2 != 0).length
-          have hsq : ((-1 : K A.length) ^ neg) * (-1) ^ neg = 1 := by
+          have hsq : ((-1 : K C.Γ 0) ^ neg) * (-1) ^ neg = 1 := by
             rw [← mul_pow]; simp
-          have hFc : K.ofBase (A.length + (b.n + 1)) F.c =
-              K.ofBase (A.length + (b.n + 1)) (F.c * (-1) ^ neg) * (-1) ^ neg := by
+          have hFc : K.ofBase (b.n + 1) F.c =
+              K.ofBase (b.n + 1) (F.c * (-1) ^ neg) * (-1) ^ neg := by
             rw [← K.ofBaseHom_apply, ← K.ofBaseHom_apply,
-              show (-1 : K (A.length + (b.n + 1))) = K.ofBaseHom (b.n + 1) (-1) by simp,
+              show (-1 : K C.Γ (b.n + 1)) = K.ofBaseHom (b.n + 1) (-1) by simp,
               ← map_pow, ← map_mul, mul_assoc, hsq, mul_one]
-          have hm1 : HasValue (pointOf (b.gens ++ [Expr.x] ++ A) r)
-              ((-1 : K (A.length + (b.n + 1))) ^ neg) ((-1) ^ neg) := by
+          have hm1 : HasValue (pointOf (b.gens ++ [Expr.x] ++ C.names) r)
+              ((-1 : K C.Γ (b.n + 1)) ^ neg) ((-1) ^ neg) := by
             simpa using (hasValue_intCast hw'.alphaAt (-1)).pow neg
           rw [hFc] at hcheck
           have hu := hv'.unique (hcheck ▸ (hc'.mul hm1).mul hw')
@@ -827,8 +617,6 @@ theorem radicalRule_holds [AlphaFits pα A.length] (hA : AtomsOK pα A) (hb : Bu
 end RadicalRule
 
 section ExpRule
-
-variable [Alpha pα]
 
 theorem mapM_ok_mem {α β ε : Type} {f : α → Except ε β} :
     ∀ {l : List α} {vs : List β}, l.mapM f = .ok vs → ∀ v ∈ vs, ∃ a ∈ l, f a = .ok v
@@ -909,7 +697,8 @@ theorem latticeCoords_spec {L k : ℕ} {B : Array (Array ℤ)} {target : List �
   intro j hj
   exact beq_iff_eq.1 (List.all_eq_true.1 hall j (List.mem_range.2 hj))
 
-theorem val_latticePsi {m n : ℕ} (L : ℕ) (frac : List (RelTerm m n)) (row : Array ℤ) (s : ℝ) :
+theorem val_latticePsi {Γ : Consts} {n : ℕ} (L : ℕ) (frac : List (RelTerm Γ n)) (row : Array ℤ)
+    (s : ℝ) :
     (latticePsi L frac row).val s = Complex.exp ((frac.zipIdx.map fun q =>
       (((row.getD q.2 0 : ℚ) / L : ℚ) : ℂ) * q.1.etaE.val s).sum) := by
   simp only [latticePsi, Expr.val, Expr.val_sumE, List.map_map]
@@ -920,9 +709,9 @@ theorem val_latticePsi {m n : ℕ} (L : ℕ) (frac : List (RelTerm m n)) (row : 
 
 /-- A product of powers of the `ψᵢ` with coordinates checked by `latticeCoords` is
 `exp(Σⱼ eⱼ uⱼ)`. -/
-theorem val_latticePows {m n : ℕ} {L k : ℕ} {B : Array (Array ℤ)} {target : List ℤ}
+theorem val_latticePows {Γ : Consts} {n : ℕ} {L k : ℕ} {B : Array (Array ℤ)} {target : List ℤ}
     {e : ℕ → ℚ} {t : List ℤ} (hc : latticeCoords L k B target e = some t)
-    {frac : List (RelTerm m n)} (hk : frac.length ≤ k) (s : ℝ) :
+    {frac : List (RelTerm Γ n)} (hk : frac.length ≤ k) (s : ℝ) :
     (Expr.prodPow ((B.toList.map (latticePsi L frac)).zip t)).val s =
       Complex.exp ((frac.zipIdx.map fun q => (e q.2 : ℂ) * q.1.etaE.val s).sum) := by
   have hall := latticeCoords_spec hc
@@ -958,8 +747,8 @@ theorem val_latticePows {m n : ℕ} {L k : ℕ} {B : Array (Array ℤ)} {target 
 /-- The rules from `latticeRules`: each exponential of `frac` is a product of powers of the `ψᵢ`
 of the same value, and `g` is `eκ` times such a product of value `exp(Σⱼ cⱼ uⱼ)` times the whole
 factors. -/
-theorem latticeRules_spec {m n : ℕ} {g eκ : Expr} {whole : List (Expr × ℤ)}
-    {frac : List (RelTerm m n)} {rs : List (Expr × Expr)}
+theorem latticeRules_spec {Γ : Consts} {n : ℕ} {g eκ : Expr} {whole : List (Expr × ℤ)}
+    {frac : List (RelTerm Γ n)} {rs : List (Expr × Expr)}
     (h : latticeRules g eκ whole frac = some rs) (s : ℝ) :
     ∀ l ∈ rs, (∃ t ∈ frac, l.1 = t.gen ∧ l.2.val s = Complex.exp (t.etaE.val s)) ∨
       (l.1 = g ∧ ∃ P : Expr, l.2 = Expr.mulE eκ (Expr.mulE P (Expr.prodPow whole)) ∧
@@ -976,7 +765,7 @@ theorem latticeRules_spec {m n : ℕ} {g eκ : Expr} {whole : List (Expr × ℤ)
     refine ⟨t, List.fst_mem_of_mem_zipIdx hq, rfl, ?_⟩
     rw [val_latticePows hc le_rfl s]
     exact congrArg Complex.exp
-      (sum_zipIdx_single (fun t : RelTerm m n => t.etaE.val s) frac 0 hq)
+      (sum_zipIdx_single (fun t : RelTerm Γ n => t.etaE.val s) frac 0 hq)
   · right
     rw [List.mem_singleton] at hl
     subst hl
@@ -990,38 +779,38 @@ theorem latticeRules_spec {m n : ℕ} {g eκ : Expr} {whole : List (Expr × ℤ)
     have : frac[q.2]? = some q.1 := List.mem_zipIdx_iff_getElem?.1 hq
     simp [this]
 
-variable {A : List Expr} {b : Built A.length}
+variable {C : ConstField} {b : Built C.Γ}
 
 /-- The constant `κ = u − Σⱼ cⱼ ηⱼ` of a dependent exponential: its exponential is `e^κ`, where
 `e^κ` and the generators are regular. -/
-theorem exp_kappa [AlphaFits pα A.length] (hb : Built.Steps A b) (hgens : ∀ g ∈ b.gens, g.IsGen)
-    {terms : List (RelTerm A.length b.n)} (hterms : ∀ t ∈ terms, t.Good A b) {g : Expr}
-    {a : K (A.length + (b.n + 1))} (ha : evalIn A (n := b.n) b.gens g.arg = .ok a)
-    {κc : K A.length} (hκ : constValue (nc := A.length) (relKappa a terms) = some κc) {s : ℝ}
-    (hα : AlphaAt pα (atomVal A s))
+theorem exp_kappa (hb : Built.Steps C b) (hgens : ∀ g ∈ b.gens, g.IsGen)
+    {terms : List (RelTerm C.Γ b.n)} (hterms : ∀ t ∈ terms, t.Good C b) {g : Expr}
+    {a : K C.Γ (b.n + 1)} (ha : evalIn C (n := b.n) b.gens g.arg = .ok a)
+    {κc : K C.Γ 0} (hκ : constValue (Γ := C.Γ) (relKappa a terms) = some κc) {s : ℝ}
+    (hC : C.Valid)
     (hgr : ∀ g' ∈ b.gens, g'.Regular s) (hur : g.arg.Regular s)
-    (heκ : (if κc = 0 then Expr.rat 1 else .exp (exprOfK A.length A κc)).Regular s) :
+    (heκ : (if κc = 0 then Expr.rat 1 else .exp (constE C κc)).Regular s) :
     Complex.exp (g.arg.val s - (terms.map fun t => (t.c : ℂ) * t.etaE.val s).sum) =
-      (if κc = 0 then Expr.rat 1 else .exp (exprOfK A.length A κc)).val s := by
-  have hv : HasValue (pointOf (b.gens ++ [Expr.x] ++ A) s) (relKappa a terms)
+      (if κc = 0 then Expr.rat 1 else .exp (constE C κc)).val s := by
+  have hv : HasValue (pointOf (b.gens ++ [Expr.x] ++ C.names) s) (relKappa a terms)
       (g.arg.val s - (terms.map fun t => (t.c : ℂ) * t.etaE.val s).sum) :=
-    (evalIn_hasValue A hb.length hα _ ha hur).sub (HasValue.list_sum (pointOf_alpha hb.length hα)
-      fun t ht => (hasValue_ratCast (pointOf_alpha hb.length hα) t.c).mul
-        ((hterms t ht).hasValue_eta hb hα ((hterms t ht).isGen hgens)
+    (evalIn_hasValue hC hb.length _ ha hur).sub (HasValue.list_sum (pointOf_alpha hC hb.length s)
+      fun t ht => (hasValue_ratCast (pointOf_alpha hC hb.length s) t.c).mul
+        ((hterms t ht).hasValue_eta hb hC ((hterms t ht).isGen hgens)
         ((hterms t ht).regular hgr)))
   rw [← constValue_some hκ] at hv
   split_ifs at heκ ⊢ with h0
   · subst h0
-    have h0' : K.ofBase (A.length + (b.n + 1)) (0 : K A.length) = 0 := by
+    have h0' : K.ofBase (b.n + 1) (0 : K C.Γ 0) = 0 := by
       rw [← K.ofBaseHom_apply, map_zero]
     rw [h0'] at hv
     rw [hv.unique (hasValue_zero hv.alphaAt)]
     simp [Expr.val]
-  · rw [hv.unique (ofBase_hasValue_exprOfK hb.length κc hα heκ)]
+  · rw [hv.unique (ofBase_hasValue_constE hC hb.length κc heκ)]
     rfl
 
 /-- `exp (Σⱼ cⱼ ηⱼ)` is `Πⱼ (e^{ηⱼ})^{cⱼ}` for integer coefficients. -/
-theorem exp_sum_whole {s : ℝ} : ∀ (l : List (RelTerm A.length b.n)),
+theorem exp_sum_whole {s : ℝ} : ∀ (l : List (RelTerm C.Γ b.n)),
     (∀ t ∈ l, t.c.den = 1 ∧ t.gen.IsGen ∧ t.gen.Regular s) →
     Complex.exp (l.map fun t => (t.c : ℂ) * t.etaE.val s).sum =
       (l.map fun t => t.expEtaE.val s ^ t.c.num).prod
@@ -1036,15 +825,15 @@ theorem exp_sum_whole {s : ℝ} : ∀ (l : List (RelTerm A.length b.n)),
 
 /-- The value of a dependent exponential `exp u`: `e^κ` times `exp(Σⱼ cⱼ ηⱼ)` over the
 fractional coefficients times the whole factors. -/
-theorem exp_dep_val [AlphaFits pα A.length] (hb : Built.Steps A b) (hgens : ∀ g ∈ b.gens, g.IsGen)
-    {terms : List (RelTerm A.length b.n)} (hterms : ∀ t ∈ terms, t.Good A b) {u : Expr}
-    {a : K (A.length + (b.n + 1))} (ha : evalIn A (n := b.n) b.gens u = .ok a)
-    {κc : K A.length} (hκ : constValue (nc := A.length) (relKappa a terms) = some κc) {s : ℝ}
-    (hα : AlphaAt pα (atomVal A s))
+theorem exp_dep_val (hb : Built.Steps C b) (hgens : ∀ g ∈ b.gens, g.IsGen)
+    {terms : List (RelTerm C.Γ b.n)} (hterms : ∀ t ∈ terms, t.Good C b) {u : Expr}
+    {a : K C.Γ (b.n + 1)} (ha : evalIn C (n := b.n) b.gens u = .ok a)
+    {κc : K C.Γ 0} (hκ : constValue (Γ := C.Γ) (relKappa a terms) = some κc) {s : ℝ}
+    (hC : C.Valid)
     (hgr : ∀ g' ∈ b.gens, g'.Regular s) (hur : u.Regular s)
-    (heκ : (if κc = 0 then Expr.rat 1 else .exp (exprOfK A.length A κc)).Regular s) :
+    (heκ : (if κc = 0 then Expr.rat 1 else .exp (constE C κc)).Regular s) :
     Complex.exp (u.val s) =
-      (if κc = 0 then Expr.rat 1 else .exp (exprOfK A.length A κc)).val s *
+      (if κc = 0 then Expr.rat 1 else .exp (constE C κc)).val s *
         (Complex.exp (((terms.filter fun t => t.c.den ≠ 1).map
           fun t => (t.c : ℂ) * t.etaE.val s).sum) * (Expr.prodPow (wholeFactors terms)).val s) := by
   have hw : (Expr.prodPow (wholeFactors terms)).val s = Complex.exp (((terms.filter
@@ -1054,7 +843,7 @@ theorem exp_dep_val [AlphaFits pα A.length] (hb : Built.Steps A b) (hgens : ∀
       (hterms t (List.mem_filter.1 ht).1).regular hgr⟩, Expr.val_prodPow, wholeFactors,
       List.map_map]
     rfl
-  rw [hw, ← exp_kappa (g := .exp u) hb hgens hterms ha hκ hα hgr hur heκ, ← Complex.exp_add,
+  rw [hw, ← exp_kappa (g := .exp u) hb hgens hterms ha hκ hC hgr hur heκ, ← Complex.exp_add,
     ← Complex.exp_add]
   congr 1
   rw [add_comm (List.sum _), List.sum_map_filter_add_sum_map_filter_not]
@@ -1062,12 +851,12 @@ theorem exp_dep_val [AlphaFits pα A.length] (hb : Built.Steps A b) (hgens : ∀
 
 /-- **The rules of a dependent exponential** hold on `U`: the radicals by `radicalRule_holds`,
 and the others at every point where they are regular. -/
-theorem expRules_holds [AlphaFits pα A.length] (hA : AtomsOK pα A) (hb : Built.Steps A b)
+theorem expRules_holds (hC : C.Valid) (hb : Built.Steps C b)
     (hgens : ∀ g ∈ b.gens, g.IsGen)
-    {x₀ : ℚ} {g : Expr} {a : K (A.length + (b.n + 1))} {terms : List (RelTerm A.length b.n)}
-    (hterms : ∀ t ∈ terms, t.Good A b) (hg : g.isExp = true) (hgg : g.IsGen)
-    (ha : evalIn A (n := b.n) b.gens g.arg = .ok a) {ls : List (Expr × Expr)}
-    (h : expRules A x₀ b.gens g a terms = .ok ls) {U : Set ℝ} (hU : IsOpen U)
+    {x₀ : ℚ} {g : Expr} {a : K C.Γ (b.n + 1)} {terms : List (RelTerm C.Γ b.n)}
+    (hterms : ∀ t ∈ terms, t.Good C b) (hg : g.isExp = true) (hgg : g.IsGen)
+    (ha : evalIn C (n := b.n) b.gens g.arg = .ok a) {ls : List (Expr × Expr)}
+    (h : expRules C x₀ b.gens g a terms = .ok ls) {U : Set ℝ} (hU : IsOpen U)
     (hc : IsPreconnected U) (hx₀ : (x₀ : ℝ) ∈ U)
     (hreg : ∀ s ∈ U, (∀ g' ∈ b.gens, g'.Regular s) ∧ g.Regular s ∧ ∀ l ∈ ls, l.2.Regular s) :
     ∀ l ∈ ls, ∀ s ∈ U, l.1.val s = l.2.val s := by
@@ -1104,14 +893,14 @@ theorem expRules_holds [AlphaFits pα A.length] (hA : AtomsOK pα A) (hb : Built
       rcases hgood.isGen hgens with ⟨w, hw⟩ | ⟨w, hw⟩
       · rw [hw] at ht'm; simp [Expr.isExp] at ht'm
       · exact ⟨w, hw⟩
-    have hv : evalIn A (n := b.n) b.gens w = .ok t'.v := by
+    have hv : evalIn C (n := b.n) b.gens w = .ok t'.v := by
       have := hgood.2
       rw [hw] at this
       exact this
-    have hr'' : radicalRule A x₀ (n := b.n) b.gens (.log w) t'.v = .ok l := by
+    have hr'' : radicalRule C x₀ (n := b.n) b.gens (.log w) t'.v = .ok l := by
       rw [← hw]
       exact hr'
-    refine radicalRule_holds hA hb hv hr'' hU hc hx₀ (fun r hr => ⟨?_, (hreg r hr).2.2 l hl⟩) s hs
+    refine radicalRule_holds hC hb hv hr'' hU hc hx₀ (fun r hr => ⟨?_, (hreg r hr).2.2 l hl⟩) s hs
     rw [← hw]
     exact hgood.regular (hreg r hr).1
   · rename_i hfrac
@@ -1123,13 +912,13 @@ theorem expRules_holds [AlphaFits pα A.length] (hA : AtomsOK pα A) (hb : Built
       rw [hfrac] at this
       simp at this
     have hval : ∀ s ∈ U,
-        (if κc = 0 then Expr.rat 1 else .exp (exprOfK A.length A κc)).Regular s →
+        (if κc = 0 then Expr.rat 1 else .exp (constE C κc)).Regular s →
         (Expr.exp u).val s =
-          (if κc = 0 then Expr.rat 1 else .exp (exprOfK A.length A κc)).val s *
+          (if κc = 0 then Expr.rat 1 else .exp (constE C κc)).val s *
             (Complex.exp (((terms.filter fun t => t.c.den ≠ 1).map
               fun t => (t.c : ℂ) * t.etaE.val s).sum) *
               (Expr.prodPow (wholeFactors terms)).val s) :=
-      fun s hs heκ => exp_dep_val hb hgens hterms ha hκ (hA.alpha s) (hreg s hs).1 (hreg s hs).2.1
+      fun s hs heκ => exp_dep_val hb hgens hterms ha hκ hC (hreg s hs).1 (hreg s hs).2.1
         heκ
     by_cases hempty : (terms.filter fun t => t.c.den ≠ 1).isEmpty = true
     · rw [ite_eq_left hempty] at h
@@ -1165,13 +954,13 @@ end ExpRule
 
 section Build
 
-variable [Alpha pα] {A : List Expr}
+variable {C : ConstField}
 
 /-- **The rules of a dependent generator hold**: every rule that `build` returns holds on an
 open preconnected `U ∋ x₀` where the integrand and the right sides of the rules are regular. -/
-theorem build_rules_hold [AlphaFits pα A.length] (hA : AtomsOK pα A) {x₀ : ℚ} {e : Expr}
+theorem build_rules_hold (hC : C.Valid) {x₀ : ℚ} {e : Expr}
     {ls : List (Expr × Expr)}
-    (h : build A x₀ e = .error (.rules ls)) {U : Set ℝ} (hU : IsOpen U)
+    (h : build C x₀ e = .error (.rules ls)) {U : Set ℝ} (hU : IsOpen U)
     (hc : IsPreconnected U) (hx₀ : (x₀ : ℝ) ∈ U)
     (hreg : ∀ s ∈ U, e.Regular s ∧ ∀ l ∈ ls, l.2.Regular s) :
     ∀ l ∈ ls, ∀ s ∈ U, l.1.val s = l.2.val s := by
@@ -1182,8 +971,8 @@ theorem build_rules_hold [AlphaFits pα A.length] (hA : AtomsOK pα A) {x₀ : �
     ⟨fun g' hg' => (hgens g' hg').2 s (hreg s hs).1, hgr s (hreg s hs).1, (hreg s hs).2⟩
   have hgens' : ∀ g' ∈ b.gens, g'.IsGen := fun g' hg' => (hgens g' hg').1
   rcases hcase with ⟨hexp, hr⟩ | ⟨hlog, hr⟩
-  · exact expRules_holds hA hb hgens' hterms hexp hgg ha hr hU hc hx₀ hreg'
-  · exact logRules_holds hA hb hgens' hterms hlog hgg ha hr hU hc hx₀ hreg'
+  · exact expRules_holds hC hb hgens' hterms hexp hgg ha hr hU hc hx₀ hreg'
+  · exact logRules_holds hC hb hgens' hterms hlog hgg ha hr hU hc hx₀ hreg'
 
 end Build
 

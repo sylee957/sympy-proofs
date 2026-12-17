@@ -16,8 +16,8 @@ public import SympyProofs.Calculus.RischExpLogDecide.Elem.Proof
   `θ − θ'` a constant, which a variable of `MvPolynomial` is not. Likewise no logarithm has the
   argument `0` (`Built.Steps.log_arg_ne_zero`).
 * **Terms** (`Built.Steps.toElemAt_spec`). An expression that `evalIn` reads is a term with the
-  atoms as constants of `k`, valid under the valuation by values of the generators, with the
-  value that `evalIn` gives.
+  leaves of the constants as constants of `k`, valid under the valuation by values of the
+  generators, with the value that `evalIn` gives.
 * **Answers as terms** (`answerTerm_spec`). An element of the model is a quotient of
   polynomials in the terms of the variables (`fracTerm`), and an answer
   `v + Σⱼ Σ_{Rⱼ(β) = 0} β log Sⱼ(β)` that integrates `f` is a valid term (`answerTerm`), with
@@ -29,58 +29,49 @@ namespace SympyProofs.Calculus.RischExpLogDecide
 
 open SympyProofs.Calculus.RischExpLog
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
-
 section Cons
 
-variable {A : List Expr}
+variable {C : ConstField}
+
+/-- A leaf read in the field below is read again, lifted, after a generator `g` in `x` that is not
+a generator below. -/
+theorem evalLeaf_cons (hC : C.IsConst) {n : ℕ} {gens : List Expr} (hlen : gens.length = n)
+    {g : Expr} (hg : g ∉ gens) (hx : g.hasX = true) {e : Expr} {v : K C.Γ (n + 1)}
+    (h : evalLeaf C gens e = .ok v) :
+    evalLeaf C (n := n + 1) (g :: gens) e = .ok (K.lift v) := by
+  subst hlen
+  unfold evalLeaf at h ⊢
+  split at h
+  · rename_i j hj
+    cases h
+    obtain ⟨hjl, hje, -⟩ := List.idxOf?_eq_some_iff.1 hj
+    have hge : g ≠ e := fun h => hg (h ▸ hje ▸ List.getElem_mem hjl)
+    rw [List.idxOf?_cons, beq_false_of_ne hge]
+    simp only [Bool.false_eq_true, ↓reduceIte, hj, Option.map_some, pure, Except.pure,
+      Except.ok.injEq]
+    rw [K.lift_gen]
+    congr 1
+    ext
+    simp only [Fin.val_ofNat, Fin.val_succ]
+    rw [Nat.mod_eq_of_lt (by unfold Consts.vars; omega),
+      Nat.mod_eq_of_lt (by unfold Consts.vars; omega)]
+  · split at h
+    · rename_i _ hj _ c hc
+      cases h
+      have hge : g ≠ e := fun h => by simp [h, hC.leaf hc] at hx
+      rw [List.idxOf?_cons, beq_false_of_ne hge]
+      simp only [Bool.false_eq_true, ↓reduceIte, hj, Option.map_none]
+      rfl
+    · cases h
 
 /-- **Pushing a generator.** A value that `evalIn` reads in the field below is read again,
-lifted, after a generator `g` that is neither a generator below nor an atom. -/
-theorem evalIn_cons {n : ℕ} {gens : List Expr} (hlen : gens.length = n) {g : Expr}
-    (hg : g ∉ gens) (hgA : g ∉ A) : ∀ (e : Expr) {v : K (A.length + (n + 1))},
-      evalIn A gens e = .ok v → evalIn A (n := n + 1) (g :: gens) e = .ok (K.lift v) := by
-  subst hlen
-  have hother : ∀ (e : Expr) {v : K (A.length + (gens.length + 1))},
-      (match gens.idxOf? e with
-        | some j => (pure (K.gen (Fin.ofNat (A.length + gens.length + 1) j)) :
-            Except String (K (A.length + (gens.length + 1))))
-        | none =>
-          match A.finIdxOf? e with
-          | some i => pure (K.ofBase (A.length + (gens.length + 1)) (K.gen i))
-          | none => throw s!"a constant that is not an atom, {e.toStr}") = .ok v →
-      (match (g :: gens).idxOf? e with
-        | some j => (pure (K.gen (Fin.ofNat (A.length + (gens.length + 1) + 1) j)) :
-            Except String (K (A.length + (gens.length + 1 + 1))))
-        | none =>
-          match A.finIdxOf? e with
-          | some i => pure (K.ofBase (A.length + (gens.length + 1 + 1)) (K.gen i))
-          | none => throw s!"a constant that is not an atom, {e.toStr}") =
-        .ok (K.lift v) := by
-    intro e v h
-    split at h
-    · rename_i j hj
-      cases h
-      obtain ⟨hjl, hje, -⟩ := List.idxOf?_eq_some_iff.1 hj
-      have hge : g ≠ e := fun h => hg (h ▸ hje ▸ List.getElem_mem hjl)
-      rw [List.idxOf?_cons, beq_false_of_ne hge]
-      simp only [Bool.false_eq_true, ↓reduceIte, hj, Option.map_some, pure, Except.pure,
-        Except.ok.injEq]
-      rw [K.lift_gen]
-      congr 1
-      ext
-      simp only [Fin.val_ofNat, Fin.val_succ]
-      rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
-    · split at h
-      · rename_i _ hj _ i hi
-        cases h
-        have hie := (List.finIdxOf?_eq_some_iff.1 hi).1
-        have hge : g ≠ e := fun h => hgA (h ▸ hie ▸ List.getElem_mem _)
-        rw [List.idxOf?_cons, beq_false_of_ne hge]
-        simp only [Bool.false_eq_true, ↓reduceIte, hj, Option.map_none, pure, Except.pure,
-          Except.ok.injEq]
-        exact K.ofBase_succ (nc := A.length) _ (gens.length + 1)
-      · cases h
+lifted, after a generator `g` in `x` that is not a generator below. -/
+theorem evalIn_cons (hC : C.IsConst) {n : ℕ} {gens : List Expr} (hlen : gens.length = n)
+    {g : Expr} (hg : g ∉ gens) (hgx : g.hasX = true) : ∀ (e : Expr) {v : K C.Γ (n + 1)},
+      evalIn C gens e = .ok v → evalIn C (n := n + 1) (g :: gens) e = .ok (K.lift v) := by
+  have hother : ∀ (e : Expr) {v : K C.Γ (n + 1)}, evalLeaf C gens e = .ok v →
+      evalLeaf C (n := n + 1) (g :: gens) e = .ok (K.lift v) :=
+    fun _ _ h => evalLeaf_cons hC hlen hg hgx h
   intro e
   induction e with
   | x =>
@@ -91,7 +82,8 @@ theorem evalIn_cons {n : ℕ} {gens : List Expr} (hlen : gens.length = n) {g : E
     congr 1
     ext
     simp only [Fin.val_ofNat, Fin.val_succ]
-    rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+    rw [Nat.mod_eq_of_lt (by unfold Consts.vars; omega),
+      Nat.mod_eq_of_lt (by unfold Consts.vars; omega)]
   | rat q =>
     intro v h
     simp only [evalIn, pure, Except.pure, Except.ok.injEq] at h ⊢
@@ -162,12 +154,11 @@ end Cons
 
 namespace Built
 
-variable {A : List Expr}
+variable {C : ConstField}
 
 /-- The derivation of a step extends the one below. -/
-theorem der_stepTower_lift [AlphaFits pα A.length] {k : ℕ} (t : Tower A.length (k + 1))
-    (isExp : Bool)
-    (a y : K (A.length + (k + 1))) :
+theorem der_stepTower_lift {k : ℕ} (t : Tower C.Γ (k + 1)) (isExp : Bool)
+    (a y : K C.Γ (k + 1)) :
     K.der (stepTower t isExp a).der (K.lift y) = K.lift (K.der t.der y) := by
   unfold stepTower
   split
@@ -175,8 +166,8 @@ theorem der_stepTower_lift [AlphaFits pα A.length] {k : ℕ} (t : Tower A.lengt
   · exact Tower.der_log_lift t a y
 
 /-- The derivative of the new generator of a step: `u′ θ` or `a′ / a`. -/
-theorem der_stepTower_zero {k : ℕ} (t : Tower A.length (k + 1)) (isExp : Bool)
-    (a : K (A.length + (k + 1))) :
+theorem der_stepTower_zero {k : ℕ} (t : Tower C.Γ (k + 1)) (isExp : Bool)
+    (a : K C.Γ (k + 1)) :
     (stepTower t isExp a).der 0 =
       if isExp then K.lift (K.der t.der a) * K.gen 0 else K.lift (K.der t.der a / a) := by
   cases isExp
@@ -186,8 +177,8 @@ theorem der_stepTower_zero {k : ℕ} (t : Tower A.length (k + 1)) (isExp : Bool)
     exact Tower.der_spec.exp_der t a
 
 /-- Below the new generator of a step, the generators keep their derivatives. -/
-theorem der_stepTower_succ {k : ℕ} (t : Tower A.length (k + 1)) (isExp : Bool)
-    (a : K (A.length + (k + 1))) (i : Fin (k + 1)) :
+theorem der_stepTower_succ {k : ℕ} (t : Tower C.Γ (k + 1)) (isExp : Bool)
+    (a : K C.Γ (k + 1)) (i : Fin (k + 1)) :
     (stepTower t isExp a).der i.succ = K.lift (t.der i) := by
   unfold stepTower
   split
@@ -195,13 +186,13 @@ theorem der_stepTower_succ {k : ℕ} (t : Tower A.length (k + 1)) (isExp : Bool)
   · exact Tower.der_spec.log_below _ _ i
 
 /-- The generators of a tower that `build` makes are distinct. -/
-theorem Steps.nodup {b : Built A.length} (hb : Steps A b) : b.gens.Nodup := by
+theorem Steps.nodup {b : Built C.Γ} (hb : Steps C b) : b.gens.Nodup := by
   induction hb with
   | x => exact List.nodup_nil
   | push _ _ _ hn _ ih => exact List.nodup_cons.2 ⟨hn, ih⟩
 
 /-- The generators of a tower that `build` makes are in `x`. -/
-theorem Steps.hasX {b : Built A.length} (hb : Steps A b) : ∀ g ∈ b.gens, g.hasX = true := by
+theorem Steps.hasX {b : Built C.Γ} (hb : Steps C b) : ∀ g ∈ b.gens, g.hasX = true := by
   induction hb with
   | x => exact fun _ h => absurd h List.not_mem_nil
   | push _ _ hx _ _ ih =>
@@ -211,7 +202,7 @@ theorem Steps.hasX {b : Built A.length} (hb : Steps A b) : ∀ g ∈ b.gens, g.h
     · exact ih g' hg'
 
 /-- In a tower that `build` makes, `x` has derivative `1`. -/
-theorem Steps.der_x {b : Built A.length} (hb : Steps A b) :
+theorem Steps.der_x {b : Built C.Γ} (hb : Steps C b) :
     b.tower.der ⟨b.n, by omega⟩ = 1 := by
   induction hb with
   | x => exact Tower.der_spec.x_der
@@ -222,23 +213,22 @@ theorem Steps.der_x {b : Built A.length} (hb : Steps A b) :
 
 /-- **The generators of a tower that `build` makes.** Generator `j` is `exp u` or `log a`, the
 value `w` of its argument is read by `evalIn`, and its derivative is `w′ θⱼ` or `w′ / w`. -/
-theorem Steps.gen_der [AlphaFits pα A.length] (hA : AtomsConst A) {b : Built A.length}
-    (hb : Steps A b) :
-    ∀ (j : ℕ) (g : Expr), b.gens[j]? = some g → ∃ (hj : j < b.n) (w : K (A.length + (b.n + 1))),
-      g.IsGen ∧ evalIn A (n := b.n) b.gens g.arg = .ok w ∧
-      b.tower.der ⟨j, by omega⟩ = if g.isExp then K.der b.tower.der w * K.gen ⟨j, by omega⟩
-        else K.der b.tower.der w / w := by
+theorem Steps.gen_der (hC : C.IsConst) {b : Built C.Γ}
+    (hb : Steps C b) :
+    ∀ (j : ℕ) (g : Expr), b.gens[j]? = some g → ∃ (hj : j < b.n) (w : K C.Γ (b.n + 1)),
+      g.IsGen ∧ evalIn C (n := b.n) b.gens g.arg = .ok w ∧
+      b.tower.der ⟨j, by omega⟩ = if g.isExp then K.der b.tower.der w *
+        K.gen ⟨j, by unfold Consts.vars; omega⟩ else K.der b.tower.der w / w := by
   induction hb with
   | x => intro j g h; simp at h
   | @push b g a hb hg hx hn ha ih =>
     have hlen := hb.length
-    have hgA : g ∉ A := fun h => by simp [hA g h] at hx
     intro j g' hj
     cases j with
     | zero =>
       simp only [List.getElem?_cons_zero, Option.some.injEq] at hj
       subst hj
-      refine ⟨Nat.succ_pos _, K.lift a, hg, evalIn_cons hlen hn hgA _ ha, ?_⟩
+      refine ⟨Nat.succ_pos _, K.lift a, hg, evalIn_cons hC hlen hn hx _ ha, ?_⟩
       change (stepTower b.tower g.isExp a).der 0 =
         if g.isExp then K.der (stepTower b.tower g.isExp a).der (K.lift a) * K.gen 0
         else K.der (stepTower b.tower g.isExp a).der (K.lift a) / K.lift a
@@ -249,11 +239,11 @@ theorem Steps.gen_der [AlphaFits pα A.length] (hA : AtomsConst A) {b : Built A.
     | succ j =>
       simp only [List.getElem?_cons_succ] at hj
       obtain ⟨hj', w, hg', hw, hd⟩ := ih j g' hj
-      refine ⟨Nat.succ_lt_succ hj', K.lift w, hg', evalIn_cons hlen hn hgA _ hw, ?_⟩
+      refine ⟨Nat.succ_lt_succ hj', K.lift w, hg', evalIn_cons hC hlen hn hx _ hw, ?_⟩
       change (stepTower b.tower g.isExp a).der (⟨j, by omega⟩ : Fin (b.n + 1)).succ = _
       rw [der_stepTower_succ, hd, der_stepTower_lift]
       split_ifs
-      · rw [show ∀ x y : K (A.length + (b.n + 1)), K.lift (x * y) = K.lift x * K.lift y from
+      · rw [show ∀ x y : K C.Γ (b.n + 1), K.lift (x * y) = K.lift x * K.lift y from
           map_mul K.liftHom, K.lift_gen]
         rfl
       · exact map_div₀ K.liftHom _ _
@@ -264,7 +254,7 @@ section Model
 
 open MvPolynomial
 
-variable {k : Type} [Field k] {nc N : ℕ}
+variable {k : Type} [Field k] {Γ : Consts} {N : ℕ}
 
 theorem model_X_ne_const (i : Fin N) (c : k) :
     algebraMap (MvPolynomial (Fin N) k) (Model k N) (X i) ≠ algebraMap k (Model k N) c := by
@@ -294,11 +284,11 @@ theorem model_X_sub_X_ne_const {i i' : Fin N} (hi : i ≠ i') (c : k) :
   have h0 : (0 : Fin N →₀ ℕ) ≠ Finsupp.single i 1 := (Finsupp.single_ne_zero.2 one_ne_zero).symm
   simp [coeff_X, coeff_C, Finsupp.single_left_inj one_ne_zero, Ne.symm hi, h0] at h'
 
-variable (k) [AlphaFits pα nc] [Algebra (K nc) k]
+variable (k) [Algebra (K Γ 0) k]
 
 /-- A generator of the tower is its variable of the model. -/
 theorem K.val_gen_lt (j : ℕ) (hj : j < N) :
-    K.val k (n := N) (K.gen (⟨j, by omega⟩ : Fin (nc + N))) =
+    K.val k (n := N) (K.gen (⟨j, by unfold Consts.vars; omega⟩ : Fin (Γ.vars N))) =
       algebraMap (MvPolynomial (Fin N) k) (Model k N) (X ⟨j, hj⟩) := by
   rw [K.val_gen, mvVal_X]
   simp only [hj, ↓reduceDIte]
@@ -309,31 +299,33 @@ namespace Built
 
 open MvPolynomial
 
-variable {A : List Expr} [AlphaFits pα A.length] (k : Type) [Field k] [Algebra (K A.length) k]
+variable {C : ConstField} (k : Type) [Field k] [Algebra (K C.Γ 0) k]
 
 /-- The derivation of the tower on a value is the value of the derivation in `K`. -/
-theorem derivation_val (b : Built A.length) (y : K (A.length + (b.n + 1))) :
+theorem derivation_val (b : Built C.Γ) (y : K C.Γ (b.n + 1)) :
     b.tower.derivation k (K.val k y) = K.val k (K.der b.tower.der y) := by
   rw [Tower.derivation_eq_modelDer, K.val_der]
 
 /-- The derivation of the tower on a generator is its derivative in `K`. -/
-theorem derivation_gen (b : Built A.length) (j : ℕ) (hj : j < b.n + 1) :
-    b.tower.derivation k (K.val k (K.gen (⟨j, by omega⟩ : Fin (A.length + (b.n + 1))))) =
+theorem derivation_gen (b : Built C.Γ) (j : ℕ) (hj : j < b.n + 1) :
+    b.tower.derivation k (K.val k
+        (K.gen (⟨j, by unfold Consts.vars; omega⟩ : Fin (C.Γ.vars (b.n + 1))))) =
       K.val k (b.tower.der ⟨j, hj⟩) := by
-  rw [derivation_val, K.der_gen, K.varDer_of_lt _ _ hj (isAlphaVar_of_lt _ hj)]
+  rw [derivation_val]
+  exact congrArg _ (K.der_gen b.tower.der ⟨j, hj⟩)
 
 variable {k}
 
 /-- **Generators are distinct.** In a tower that `build` makes, two generators of the same kind
 with arguments of the same value are the same: otherwise their quotient or difference would be a
 new constant. -/
-theorem Steps.gen_unique (hA : AtomsConst A) {b : Built A.length} (hb : Steps A b)
+theorem Steps.gen_unique (hC : C.IsConst) {b : Built C.Γ} (hb : Steps C b)
     (hk : ConstantsAre k (b.tower.derivation k)) {j j' : ℕ} {g g' : Expr}
-    {w : K (A.length + (b.n + 1))} (h : b.gens[j]? = some g) (h' : b.gens[j']? = some g')
-    (hw : evalIn A (n := b.n) b.gens g.arg = .ok w)
-    (hw' : evalIn A (n := b.n) b.gens g'.arg = .ok w) (hE : g.isExp = g'.isExp) : j = j' := by
-  obtain ⟨hj, w₁, -, hw₁, hd⟩ := hb.gen_der hA j g h
-  obtain ⟨hj', w₂, -, hw₂, hd'⟩ := hb.gen_der hA j' g' h'
+    {w : K C.Γ (b.n + 1)} (h : b.gens[j]? = some g) (h' : b.gens[j']? = some g')
+    (hw : evalIn C (n := b.n) b.gens g.arg = .ok w)
+    (hw' : evalIn C (n := b.n) b.gens g'.arg = .ok w) (hE : g.isExp = g'.isExp) : j = j' := by
+  obtain ⟨hj, w₁, -, hw₁, hd⟩ := hb.gen_der hC j g h
+  obtain ⟨hj', w₂, -, hw₂, hd'⟩ := hb.gen_der hC j' g' h'
   rw [hw] at hw₁
   rw [hw'] at hw₂
   cases hw₁
@@ -367,11 +359,11 @@ theorem Steps.gen_unique (hA : AtomsConst A) {b : Built A.length} (hb : Steps A 
     exact model_X_sub_X_ne_const hne' c hc.symm
 
 /-- **A logarithm of `0` is not a generator**: its derivative would be `0`. -/
-theorem Steps.log_arg_ne_zero (hA : AtomsConst A) {b : Built A.length} (hb : Steps A b)
+theorem Steps.log_arg_ne_zero (hC : C.IsConst) {b : Built C.Γ} (hb : Steps C b)
     (hk : ConstantsAre k (b.tower.derivation k)) {j : ℕ} {g : Expr}
-    {w : K (A.length + (b.n + 1))} (h : b.gens[j]? = some g)
-    (hw : evalIn A (n := b.n) b.gens g.arg = .ok w) (hE : g.isExp = false) : w ≠ 0 := by
-  obtain ⟨hj, w₁, -, hw₁, hd⟩ := hb.gen_der hA j g h
+    {w : K C.Γ (b.n + 1)} (h : b.gens[j]? = some g)
+    (hw : evalIn C (n := b.n) b.gens g.arg = .ok w) (hE : g.isExp = false) : w ≠ 0 := by
+  obtain ⟨hj, w₁, -, hw₁, hd⟩ := hb.gen_der hC j g h
   rw [hw] at hw₁
   cases hw₁
   intro h0
@@ -387,60 +379,61 @@ namespace Built
 
 open MvPolynomial Differential
 
-variable {A : List Expr} [AlphaFits pα A.length] (k : Type) [Field k] [Algebra (K A.length) k]
+variable {C : ConstField} (k : Type) [Field k] [Algebra (K C.Γ 0) k]
 
-/-- The atoms as constants of `k`: atom `i` is variable `i` of `K A.length`. -/
-noncomputable def atomOf (A : List Expr) [Algebra (K A.length) k] : Expr → Option k :=
-  fun e => (A.finIdxOf? e).map fun i => algebraMap (K A.length) k (K.gen i)
+/-- The leaves of the constants as constants of `k`. -/
+noncomputable def atomOf (C : ConstField) [Algebra (K C.Γ 0) k] : Expr → Option k :=
+  fun e => (C.leaf e).map fun c => algebraMap (K C.Γ 0) k (K.mk c)
 
 /-- The value of `x` in the model of a tower. -/
-noncomputable def xVal (b : Built A.length) : Model k (b.n + 1) :=
-  K.val k (K.gen (Fin.ofNat (A.length + b.n + 1) b.n) : K (A.length + (b.n + 1)))
+noncomputable def xVal (b : Built C.Γ) : Model k (b.n + 1) :=
+  K.val k (K.gen (Fin.ofNat _ b.n) : K C.Γ (b.n + 1))
 
 /-- The value of the argument of generator `j`, read by `evalIn`, in the model of a tower. -/
-noncomputable def genArg (b : Built A.length) (j : ℕ) : Model k (b.n + 1) :=
-  match evalIn A (n := b.n) b.gens (b.gens.getD j (.rat 0)).arg with
+noncomputable def genArg (b : Built C.Γ) (j : ℕ) : Model k (b.n + 1) :=
+  match evalIn C (n := b.n) b.gens (b.gens.getD j (.rat 0)).arg with
   | .ok w => K.val k w
   | .error _ => 0
 
 /-- The generators of a tower in a field `E` over its model. -/
-noncomputable def genVals (b : Built A.length) {E : Type} [Field E]
+noncomputable def genVals (b : Built C.Γ) {E : Type} [Field E]
     (φ : Model k (b.n + 1) →+* E) : Elem.GenVals E b.n where
   isExp j := (b.gens.getD j (.rat 0)).isExp
   arg j := φ (b.genArg k j)
-  θ j := φ (K.val k (K.gen (⟨j, by omega⟩ : Fin (A.length + (b.n + 1)))))
+  θ j := φ (K.val k (K.gen (⟨j, by unfold Consts.vars; omega⟩ : Fin (C.Γ.vars (b.n + 1)))))
 
 /-- The valuation by values of the terms of a tower in `E`, with `lg` for other logarithms. -/
-noncomputable def valuation (b : Built A.length) {E : Type} [Field E]
+noncomputable def valuation (b : Built C.Γ) {E : Type} [Field E]
     (φ : Model k (b.n + 1) →+* E) (lg : E → E) : Elem k → E :=
   Elem.valOf (φ.comp (algebraMap k _)) (φ (b.xVal k)) (b.genVals k φ) lg
 
 variable {k}
 
-theorem genArg_eq {b : Built A.length} {j : ℕ} {w : K (A.length + (b.n + 1))}
-    (h : evalIn A (n := b.n) b.gens (b.gens.getD j (.rat 0)).arg = .ok w) :
+theorem genArg_eq {b : Built C.Γ} {j : ℕ} {w : K C.Γ (b.n + 1)}
+    (h : evalIn C (n := b.n) b.gens (b.gens.getD j (.rat 0)).arg = .ok w) :
     b.genArg k j = K.val k w := by
   rw [genArg, h]
 
 /-- The constants of `k` have derivative `0` in the model of a tower. -/
-theorem derivation_algebraMap (b : Built A.length) (a : k) :
+theorem derivation_algebraMap (b : Built C.Γ) (a : k) :
     b.tower.derivation k (algebraMap k (Model k (b.n + 1)) a) = 0 := by
   rw [Tower.derivation_eq_modelDer, modelDer_const]
 
 /-- `x′ = 1` in the model of a tower that `build` makes. -/
-theorem Steps.derivation_xVal {b : Built A.length} (hb : Steps A b) :
+theorem Steps.derivation_xVal {b : Built C.Γ} (hb : Steps C b) :
     b.tower.derivation k (b.xVal k) = 1 := by
-  have hx : Fin.ofNat (A.length + b.n + 1) b.n = ⟨b.n, by omega⟩ := by
+  have hx : (Fin.ofNat _ b.n : Fin (C.Γ.vars (b.n + 1))) =
+      ⟨b.n, by unfold Consts.vars; omega⟩ := by
     ext
     simp only [Fin.val_ofNat]
-    exact Nat.mod_eq_of_lt (by omega)
+    exact Nat.mod_eq_of_lt (by unfold Consts.vars; omega)
   rw [xVal, hx, derivation_gen k b b.n (by omega), hb.der_x, map_one]
 
 variable {E : Type} [Field E] [Differential E]
 
 /-- **The generators of a tower solve their equations** in a differential field over its model
 that adds no constants. -/
-theorem Steps.genVals_spec (hA : AtomsConst A) {b : Built A.length} (hb : Steps A b)
+theorem Steps.genVals_spec (hC : C.IsConst) {b : Built C.Γ} (hb : Steps C b)
     (hk : ConstantsAre k (b.tower.derivation k)) (φ : Model k (b.n + 1) →+* E)
     (hφ : ∀ y, (φ y)′ = φ (b.tower.derivation k y)) : (b.genVals k φ).Spec := by
   have hget : ∀ j : Fin b.n, b.gens[(j : ℕ)]? = some (b.gens.getD j (.rat 0)) := fun j => by
@@ -449,66 +442,66 @@ theorem Steps.genVals_spec (hA : AtomsConst A) {b : Built A.length} (hb : Steps 
     rfl
   refine ⟨fun j => ?_, fun j => ?_, fun j hE => ?_, fun j j' hE ha => ?_⟩
   · simp only [genVals]
-    rw [K.val_gen_lt (nc := A.length) (N := b.n + 1) k j (by omega)]
+    rw [K.val_gen_lt (Γ := C.Γ) (N := b.n + 1) k j (by omega)]
     have := model_X_ne_const (k := k) (⟨j, by omega⟩ : Fin (b.n + 1)) 0
     rw [map_zero] at this
     exact (map_ne_zero φ).2 this
-  · obtain ⟨hj, w, -, hw, hd⟩ := hb.gen_der hA j _ (hget j)
+  · obtain ⟨hj, w, -, hw, hd⟩ := hb.gen_der hC j _ (hget j)
     simp only [genVals]
     rw [hφ, derivation_gen k b j (by omega), hd, genArg_eq hw, hφ, derivation_val]
     by_cases hE : (b.gens.getD j (.rat 0)).isExp = true
     · simp only [hE, ↓reduceIte, map_mul]
     · simp only [hE, Bool.false_eq_true, ↓reduceIte, map_div₀]
-  · obtain ⟨hj, w, -, hw, hd⟩ := hb.gen_der hA j _ (hget j)
+  · obtain ⟨hj, w, -, hw, hd⟩ := hb.gen_der hC j _ (hget j)
     simp only [genVals]
     rw [genArg_eq hw]
-    exact (map_ne_zero φ).2 ((map_ne_zero (K.val k)).2 (hb.log_arg_ne_zero hA hk (hget j) hw hE))
-  · obtain ⟨-, w, -, hw, -⟩ := hb.gen_der hA j _ (hget j)
-    obtain ⟨-, w', -, hw', -⟩ := hb.gen_der hA j' _ (hget j')
+    exact (map_ne_zero φ).2 ((map_ne_zero (K.val k)).2 (hb.log_arg_ne_zero hC hk (hget j) hw hE))
+  · obtain ⟨-, w, -, hw, -⟩ := hb.gen_der hC j _ (hget j)
+    obtain ⟨-, w', -, hw', -⟩ := hb.gen_der hC j' _ (hget j')
     simp only [genVals] at hE ha
     rw [genArg_eq hw, genArg_eq hw'] at ha
     have hww := K.val_injective k (φ.injective ha)
     subst hww
-    exact Fin.ext (hb.gen_unique hA hk (hget j) (hget j') hw hw' hE)
+    exact Fin.ext (hb.gen_unique hC hk (hget j) (hget j') hw hw' hE)
 
 /-- **The terms of a tower.** An expression that `evalIn` reads in the field of a tower that
-`build` makes is a term, with the atoms as constants, for which the valuation by values is
-valid, and its value is the value in the model. -/
-theorem Steps.toElemAt_spec (hA : AtomsConst A) {b : Built A.length} (hb : Steps A b)
+`build` makes is a term, with the leaves of the constants as constants, for which the valuation by
+values is valid, and its value is the value in the model. -/
+theorem Steps.toElemAt_spec (hC : C.IsConst) {b : Built C.Γ} (hb : Steps C b)
     (hk : ConstantsAre k (b.tower.derivation k)) (φ : Model k (b.n + 1) →+* E)
     (hφ : ∀ y, (φ y)′ = φ (b.tower.derivation k y)) (lg : E → E) :
-    ∀ (e : Expr) {v : K (A.length + (b.n + 1))}, evalIn A (n := b.n) b.gens e = .ok v →
-      (e.toElemAt (atomOf k A)).Valid (φ.comp (algebraMap k _)) (φ (b.xVal k))
+    ∀ (e : Expr) {v : K C.Γ (b.n + 1)}, evalIn C (n := b.n) b.gens e = .ok v →
+      (e.toElemAt (atomOf k C)).Valid (φ.comp (algebraMap k _)) (φ (b.xVal k))
         (b.valuation k φ lg) ∧
-      b.valuation k φ lg (e.toElemAt (atomOf k A)) = φ (K.val k v) := by
-  have hγ := hb.genVals_spec hA hk φ hφ
+      b.valuation k φ lg (e.toElemAt (atomOf k C)) = φ (K.val k v) := by
+  have hγ := hb.genVals_spec hC hk φ hφ
   have hlen := hb.length
-  -- an atom is a constant
-  have hatom : ∀ (e : Expr) {i : Fin A.length}, A.finIdxOf? e = some i →
-      atomOf k A e = some (algebraMap (K A.length) k (K.gen i)) := fun e i h => by
+  -- a leaf is a constant
+  have hatom : ∀ {e : Expr} {c : Frac C.Γ 0}, C.leaf e = some c →
+      atomOf k C e = some (algebraMap (K C.Γ 0) k (K.mk c)) := fun {e c} h => by
     rw [atomOf, h, Option.map_some]
-  have hconst : ∀ i : Fin A.length,
-      b.valuation k φ lg (.const (algebraMap (K A.length) k (K.gen i))) =
-        φ (K.val k (K.ofBase (A.length + (b.n + 1)) (K.gen i))) := fun i => by
+  have hconst : ∀ c : K C.Γ 0, b.valuation k φ lg (.const (algebraMap (K C.Γ 0) k c)) =
+      φ (K.val k (K.ofBase (b.n + 1) c)) := fun c => by
     rw [valuation, Elem.valOf, RingHom.comp_apply, K.val_ofBase]
-  -- a generator is not an atom
+  -- a generator is not a leaf
   have hgen : ∀ (e : Expr) {j : ℕ}, b.gens.idxOf? e = some j →
-      ∃ hj : j < b.n, b.gens[j]? = some e ∧ atomOf k A e = none := fun e j h => by
+      ∃ hj : j < b.n, b.gens[j]? = some e ∧ atomOf k C e = none := fun e j h => by
     obtain ⟨hjl, hje, -⟩ := List.idxOf?_eq_some_iff.1 h
     refine ⟨hlen ▸ hjl, hje ▸ List.getElem?_eq_getElem hjl, ?_⟩
-    rw [atomOf, Option.map_eq_none_iff, List.finIdxOf?_eq_none_iff]
-    intro hm
-    have h1 := hA e hm
+    rw [atomOf, Option.map_eq_none_iff]
+    by_contra hm
+    obtain ⟨c, hc⟩ := Option.ne_none_iff_exists'.1 hm
+    have h1 := hC.leaf hc
     rw [hb.hasX e (hje ▸ List.getElem_mem hjl)] at h1
     cases h1
   have hval : ∀ {e : Expr} {j : ℕ} (hj : j < b.n), b.gens[j]? = some e →
-      φ (K.val k (K.gen (Fin.ofNat (A.length + b.n + 1) j) : K (A.length + (b.n + 1)))) =
+      φ (K.val k (K.gen (Fin.ofNat _ j) : K C.Γ (b.n + 1))) =
         (b.genVals k φ).θ ⟨j, hj⟩ := fun {e j} hj _ => by
     simp only [genVals]
     congr 3
     ext
     simp only [Fin.val_ofNat]
-    exact Nat.mod_eq_of_lt (by omega)
+    exact Nat.mod_eq_of_lt (by unfold Consts.vars; omega)
   intro e
   induction e with
   | x =>
@@ -524,65 +517,50 @@ theorem Steps.toElemAt_spec (hA : AtomsConst A) {b : Built A.length} (hb : Steps
     simp only [Expr.toElemAt, valuation, Elem.valOf, map_ratCast]
   | I =>
     intro v h
-    change (match b.gens.idxOf? Expr.I with
-      | some j => (pure (K.gen (Fin.ofNat (A.length + b.n + 1) j)) :
-          Except String (K (A.length + (b.n + 1))))
-      | none =>
-        match A.finIdxOf? Expr.I with
-        | some i => pure (K.ofBase (A.length + (b.n + 1)) (K.gen i))
-        | none => throw s!"a constant that is not an atom, {Expr.I.toStr}") = .ok v at h
+    change evalLeaf C b.gens Expr.I = .ok v at h
+    unfold evalLeaf at h
     split at h
     · rename_i j hj
       obtain ⟨hj', hg, -⟩ := hgen _ hj
-      obtain ⟨-, -, hG, -⟩ := hb.gen_der hA j _ hg
+      obtain ⟨-, -, hG, -⟩ := hb.gen_der hC j _ hg
       rcases hG with ⟨u, hu⟩ | ⟨u, hu⟩ <;> cases hu
     · split at h
       · rename_i i hi
         cases h
         refine ⟨trivial, ?_⟩
-        simp only [Expr.toElemAt, hatom _ hi, Option.getD_some]
-        exact hconst i
+        simp only [Expr.toElemAt, hatom hi, Option.getD_some]
+        exact hconst _
       · cases h
   | pi =>
     intro v h
-    change (match b.gens.idxOf? Expr.pi with
-      | some j => (pure (K.gen (Fin.ofNat (A.length + b.n + 1) j)) :
-          Except String (K (A.length + (b.n + 1))))
-      | none =>
-        match A.finIdxOf? Expr.pi with
-        | some i => pure (K.ofBase (A.length + (b.n + 1)) (K.gen i))
-        | none => throw s!"a constant that is not an atom, {Expr.pi.toStr}") = .ok v at h
+    change evalLeaf C b.gens Expr.pi = .ok v at h
+    unfold evalLeaf at h
     split at h
     · rename_i j hj
       obtain ⟨hj', hg, -⟩ := hgen _ hj
-      obtain ⟨-, -, hG, -⟩ := hb.gen_der hA j _ hg
+      obtain ⟨-, -, hG, -⟩ := hb.gen_der hC j _ hg
       rcases hG with ⟨u, hu⟩ | ⟨u, hu⟩ <;> cases hu
     · split at h
       · rename_i i hi
         cases h
         refine ⟨trivial, ?_⟩
-        simp only [Expr.toElemAt, hatom _ hi, Option.getD_some]
-        exact hconst i
+        simp only [Expr.toElemAt, hatom hi, Option.getD_some]
+        exact hconst _
       · cases h
   | exp a ih =>
     intro v h
-    change (match b.gens.idxOf? (Expr.exp a) with
-      | some j => (pure (K.gen (Fin.ofNat (A.length + b.n + 1) j)) :
-          Except String (K (A.length + (b.n + 1))))
-      | none =>
-        match A.finIdxOf? (Expr.exp a) with
-        | some i => pure (K.ofBase (A.length + (b.n + 1)) (K.gen i))
-        | none => throw s!"a constant that is not an atom, {(Expr.exp a).toStr}") = .ok v at h
+    change evalLeaf C b.gens (Expr.exp a) = .ok v at h
+    unfold evalLeaf at h
     split at h
     · rename_i j hj
       cases h
       obtain ⟨hj', hg, hn⟩ := hgen _ hj
-      obtain ⟨-, w, -, hw, -⟩ := hb.gen_der hA j _ hg
+      obtain ⟨-, w, -, hw, -⟩ := hb.gen_der hC j _ hg
       obtain ⟨ihv, ihe⟩ := ih hw
       have hgd : b.gens.getD j (.rat 0) = .exp a := by
         rw [List.getD_eq_getElem?_getD, hg, Option.getD_some]
       have hE : (b.genVals k φ).isExp ⟨j, hj'⟩ = true := by simp only [genVals, hgd]; rfl
-      have ha : (b.genVals k φ).arg ⟨j, hj'⟩ = b.valuation k φ lg (a.toElemAt (atomOf k A)) := by
+      have ha : (b.genVals k φ).arg ⟨j, hj'⟩ = b.valuation k φ lg (a.toElemAt (atomOf k C)) := by
         simp only [genVals]
         rw [genArg_eq (by rw [hgd]; exact hw), ihe]
       simp only [Expr.toElemAt, hn]
@@ -591,28 +569,23 @@ theorem Steps.toElemAt_spec (hA : AtomsConst A) {b : Built A.length} (hb : Steps
     · split at h
       · rename_i i hi
         cases h
-        simp only [Expr.toElemAt, hatom _ hi]
-        exact ⟨trivial, hconst i⟩
+        simp only [Expr.toElemAt, hatom hi]
+        exact ⟨trivial, hconst _⟩
       · cases h
   | log a ih =>
     intro v h
-    change (match b.gens.idxOf? (Expr.log a) with
-      | some j => (pure (K.gen (Fin.ofNat (A.length + b.n + 1) j)) :
-          Except String (K (A.length + (b.n + 1))))
-      | none =>
-        match A.finIdxOf? (Expr.log a) with
-        | some i => pure (K.ofBase (A.length + (b.n + 1)) (K.gen i))
-        | none => throw s!"a constant that is not an atom, {(Expr.log a).toStr}") = .ok v at h
+    change evalLeaf C b.gens (Expr.log a) = .ok v at h
+    unfold evalLeaf at h
     split at h
     · rename_i j hj
       cases h
       obtain ⟨hj', hg, hn⟩ := hgen _ hj
-      obtain ⟨-, w, -, hw, -⟩ := hb.gen_der hA j _ hg
+      obtain ⟨-, w, -, hw, -⟩ := hb.gen_der hC j _ hg
       obtain ⟨ihv, ihe⟩ := ih hw
       have hgd : b.gens.getD j (.rat 0) = .log a := by
         rw [List.getD_eq_getElem?_getD, hg, Option.getD_some]
       have hE : (b.genVals k φ).isExp ⟨j, hj'⟩ = false := by simp only [genVals, hgd]; rfl
-      have ha : (b.genVals k φ).arg ⟨j, hj'⟩ = b.valuation k φ lg (a.toElemAt (atomOf k A)) := by
+      have ha : (b.genVals k φ).arg ⟨j, hj'⟩ = b.valuation k φ lg (a.toElemAt (atomOf k C)) := by
         simp only [genVals]
         rw [genArg_eq (by rw [hgd]; exact hw), ihe]
       simp only [Expr.toElemAt, hn]
@@ -624,8 +597,8 @@ theorem Steps.toElemAt_spec (hA : AtomsConst A) {b : Built A.length} (hb : Steps
     · split at h
       · rename_i i hi
         cases h
-        simp only [Expr.toElemAt, hatom _ hi]
-        exact ⟨trivial, hconst i⟩
+        simp only [Expr.toElemAt, hatom hi]
+        exact ⟨trivial, hconst _⟩
       · cases h
   | add a c iha ihc =>
     intro v h
@@ -692,9 +665,9 @@ theorem Steps.toElemAt_spec (hA : AtomsConst A) {b : Built A.length} (hb : Steps
       split_ifs at h with h0
       cases h
       obtain ⟨h1, h2⟩ := ih hx
-      have hnp : ∀ n, (Elem.npow (a.toElemAt (atomOf k A)) n).Valid (φ.comp (algebraMap k _))
+      have hnp : ∀ n, (Elem.npow (a.toElemAt (atomOf k C)) n).Valid (φ.comp (algebraMap k _))
           (φ (b.xVal k)) (b.valuation k φ lg) ∧
-          b.valuation k φ lg (Elem.npow (a.toElemAt (atomOf k A)) n) =
+          b.valuation k φ lg (Elem.npow (a.toElemAt (atomOf k C)) n) =
             φ (K.val k x) ^ n := fun n =>
         ⟨Elem.valid_npow h1 n, by simp only [valuation] at h2 ⊢; rw [Elem.valOf_npow, h2]⟩
       rw [map_zpow₀, map_zpow₀]
@@ -718,38 +691,28 @@ end Built
 
 namespace Built
 
-variable {A : List Expr}
+variable {C : ConstField}
 
 /-- `evalIn` reads a generator as its variable. -/
 theorem evalIn_of_idxOf {n : ℕ} {gens : List Expr} {e : Expr} (he : e.IsGen) {j : ℕ}
     (h : gens.idxOf? e = some j) :
-    evalIn A (n := n) gens e = .ok (K.gen (Fin.ofNat (A.length + n + 1) j)) := by
+    evalIn C (n := n) gens e = .ok (K.gen (Fin.ofNat _ j)) := by
   rcases he with ⟨u, rfl⟩ | ⟨u, rfl⟩
-  · change (match gens.idxOf? (Expr.exp u) with
-      | some j => (pure (K.gen (Fin.ofNat (A.length + n + 1) j)) :
-          Except String (K (A.length + (n + 1))))
-      | none =>
-        match A.finIdxOf? (Expr.exp u) with
-        | some i => pure (K.ofBase (A.length + (n + 1)) (K.gen i))
-        | none => throw s!"a constant that is not an atom, {(Expr.exp u).toStr}") = _
+  · change evalLeaf C gens (Expr.exp u) = _
+    unfold evalLeaf
     rw [h]
     rfl
-  · change (match gens.idxOf? (Expr.log u) with
-      | some j => (pure (K.gen (Fin.ofNat (A.length + n + 1) j)) :
-          Except String (K (A.length + (n + 1))))
-      | none =>
-        match A.finIdxOf? (Expr.log u) with
-        | some i => pure (K.ofBase (A.length + (n + 1)) (K.gen i))
-        | none => throw s!"a constant that is not an atom, {(Expr.log u).toStr}") = _
+  · change evalLeaf C gens (Expr.log u) = _
+    unfold evalLeaf
     rw [h]
     rfl
 
 /-- `evalIn` reads the variables of a tower, the generators and `x`, as its variables. -/
-theorem Steps.evalIn_var [AlphaFits pα A.length] (hA : AtomsConst A) {b : Built A.length}
-    (hb : Steps A b)
+theorem Steps.evalIn_var (hC : C.IsConst) {b : Built C.Γ}
+    (hb : Steps C b)
     (i : Fin (b.n + 1)) :
-    evalIn A (n := b.n) b.gens ((b.gens ++ [Expr.x]).getD i (.rat 0)) =
-      .ok (K.gen (⟨i, by omega⟩ : Fin (A.length + (b.n + 1)))) := by
+    evalIn C (n := b.n) b.gens ((b.gens ++ [Expr.x]).getD i (.rat 0)) =
+      .ok (K.gen (⟨i, by unfold Consts.vars; omega⟩ : Fin (C.Γ.vars (b.n + 1)))) := by
   have hlen := hb.length
   by_cases hi : (i : ℕ) < b.n
   · have hi' : (i : ℕ) < b.gens.length := by omega
@@ -759,13 +722,13 @@ theorem Steps.evalIn_var [AlphaFits pα A.length] (hA : AtomsConst A) {b : Built
       List.idxOf?_eq_some_iff.2 ⟨hi', rfl, fun j hj h => by
         have := (List.Nodup.getElem_inj_iff hb.nodup).1 h
         omega⟩
-    have hval : (K.gen (Fin.ofNat (A.length + b.n + 1) i) : K (A.length + (b.n + 1))) =
-        K.gen ⟨i, by omega⟩ := by
+    have hval : (K.gen (Fin.ofNat _ i) : K C.Γ (b.n + 1)) =
+        K.gen ⟨i, by unfold Consts.vars; omega⟩ := by
       congr 1
       ext
       simp only [Fin.val_ofNat]
-      exact Nat.mod_eq_of_lt (by omega)
-    obtain ⟨-, -, hG, -⟩ := hb.gen_der hA i _ hget
+      exact Nat.mod_eq_of_lt (by unfold Consts.vars; omega)
+    obtain ⟨-, -, hG, -⟩ := hb.gen_der hC i _ hget
     rw [evalIn_of_idxOf hG hidx, hval]
   · have hi' : (i : ℕ) = b.n := by omega
     rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hlen,
@@ -775,7 +738,7 @@ theorem Steps.evalIn_var [AlphaFits pα A.length] (hA : AtomsConst A) {b : Built
     congr 1
     ext
     simp only [Fin.val_ofNat]
-    rw [Nat.mod_eq_of_lt (by omega), hi']
+    rw [Nat.mod_eq_of_lt (by unfold Consts.vars; omega), hi']
 
 end Built
 

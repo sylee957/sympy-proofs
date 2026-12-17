@@ -9,7 +9,7 @@ public import Mathlib.FieldTheory.Differential.Liouville
 
 namespace SympyProofs.Calculus.RischExpLog
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 /-! Liouville's theorem: an element with an antiderivative in an elementary extension has a
 Liouville form. Elementary extensions, `IsElementary`, are defined in `Proofs/Model`.

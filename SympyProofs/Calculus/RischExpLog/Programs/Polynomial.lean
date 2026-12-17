@@ -137,6 +137,8 @@ def ofLast {n : ℕ} (p : DensePoly (Poly n)) : Poly (n + 1) :=
 /-- The degree in the last variable. -/
 def degLast {n : ℕ} (p : Poly (n + 1)) : ℕ := MvPoly.degreeOf (Fin.last n) p
 
+/-- The same polynomial, for two spellings of the number of variables. -/
+def cast {a b : ℕ} (h : a = b) (p : Poly a) : Poly b := h ▸ p
 
 /-- `acc` plus the quotient of `r` by `q`, with `mq` and `cq` the leading term of `q` and `bound`
 the degrees of a quotient. A step divides the leading term of `r` by that of `q` and subtracts
@@ -177,7 +179,6 @@ def exactDiv : (n : ℕ) → Poly n → Poly n → Poly n
       | none => 0
       | some bound =>
         sparseDivLoop q mq cq bound (bound.toList.foldl (fun a b => a * (b + 1)) 1 + 1) 0 p
-
 
 /-- Whether `p` is `1`: one term, with coefficient `1` and every exponent `0`. -/
 def isOne {n : ℕ} (p : Poly n) : Bool :=
@@ -312,11 +313,10 @@ end PolyPart
 /-! The primes of the coprimality test modulo a prime, and roots modulo a prime.
 
 * `modPrime` is `2³¹ − 1`, the largest modulus that Hex's `ZMod64` takes.
-* With an algebraic constant `α`, the test sends `α` to a root of its minimal polynomial modulo a
-  prime. `rootMod` finds one by Cantor–Zassenhaus: the linear factors of `f` over `𝔽_q` are
-  `g = gcd(Xᵠ − X, f)`, and `gcd((X + a)^((q − 1)/2) − 1, g)` for `a = 1, 2, …` splits `g` until
-  one factor is linear. The root is checked by evaluation, so nothing about the splitting needs
-  a proof. -/
+* The test sends `α` to a root of its minimal polynomial modulo a prime. `rootMod` finds one by
+  Cantor–Zassenhaus: the linear factors of `f` over `𝔽_q` are `g = gcd(Xᵠ − X, f)`, and
+  `gcd((X + a)^((q − 1)/2) − 1, g)` for `a = 1, 2, …` splits `g` until one factor is linear. The
+  root is checked by evaluation, so nothing about the splitting needs a proof. -/
 
 section ModularPart
 
@@ -353,19 +353,14 @@ def splitRoot (g : DensePoly (ZMod64 q)) : Nat → Nat → Option (ZMod64 q)
       splitRoot (if 2 * h.size ≤ g.size + 1 then h else g / h) fuel (a + 1)
     else splitRoot g fuel (a + 1)
 
-/-- `pα` modulo `q`. -/
-def polyMod (q : Nat) [ZMod64.Bounds q] (pα : DensePoly Int) : DensePoly (ZMod64 q) :=
-  DensePoly.ofCoeffs (pα.toArray.map fun c : Int => (c : ZMod64 q))
-
-/-- A root `r` of `pα` modulo `q`, as an integer, once `pα(r) ≡ 0` checks: `0` for `pα = 0`, and
-otherwise from the linear factors `gcd(Xᵠ − X, pα)` over `𝔽_q`, split by `splitRoot`. `none` when
-`pα` has no root modulo `q`, or when the splitting does not find one within 64 steps. -/
-def rootMod (q : Nat) [ZMod64.Bounds q] (pα : DensePoly Int) : Option Int :=
-  if pα.size == 0 then some 0 else
-  let f := polyMod q pα
+/-- A root of the monic `f` modulo `q`, as an integer, once it checks: of `f` itself when it is
+linear, and otherwise from the linear factors `gcd(Xᵠ − X, f)` over `𝔽_q`, split by `splitRoot`.
+`none` when `f` has no root modulo `q`, or when the splitting does not find one within 64
+steps. -/
+def rootMod (q : Nat) [ZMod64.Bounds q] (f : DensePoly Int) : Option Int :=
+  let f : DensePoly (ZMod64 q) := DensePoly.ofCoeffs (f.toArray.map fun c : Int => (c : ZMod64 q))
   let x : DensePoly (ZMod64 q) := DensePoly.ofList [0, 1]
-  let g := DensePoly.gcd (powMod f x q - x) f
-  match splitRoot g 64 1 with
+  match splitRoot (if f.size == 2 then f else DensePoly.gcd (powMod f x q - x) f) 64 1 with
   | some c =>
     let r : Int := (c.toNat : Int)
     if DensePoly.eval f (r : ZMod64 q) == 0 then some r else none

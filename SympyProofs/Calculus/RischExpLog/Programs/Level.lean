@@ -12,7 +12,7 @@ from those of the level below, and the solvers of a tower. -/
 
 namespace SympyProofs.Calculus.RischExpLog
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 /-! The check that a step `F(θ)` adds no constants, by the level below.
 
@@ -24,11 +24,11 @@ variable {pα : Hex.DensePoly ℤ} [Alpha pα]
 
 section AdmissiblePart
 
-variable {nc n : ℕ}
+variable {n : ℕ}
 
 /-- The step `F(θ)` adds no constants, by the level below: for `θ′ = w`, `y′ = w` has no
 solution; for `θ′ = w θ`, the only integer `λ` with `λ w` a logarithmic derivative is `0`. -/
-def stepAdmissible (B : Level nc n) (m : Monomial (K n)) : Bool :=
+def stepAdmissible (B : Level Γ n) (m : Monomial (K Γ n)) : Bool :=
   match m with
   | .prim w => (B.risch 0 w).isNone
   | .hexp w => B.logRelations ⟨0, [w], [], [[]]⟩ == some [0]
@@ -47,55 +47,55 @@ next level from the one below, used as oracles.
 
 section LevelPart
 
-variable {nc n ng : ℕ}
+variable {n : ℕ}
 
 /-- The level after a step `F(θ)`, with `θ` the monomial `m`, the level below as oracles, and the
 logarithm argument `arg` at `log a`. -/
-def Level.step (B : Level nc n) (v : Fin ng → K n)
-    (m : Monomial (K n)) (arg : Option (K n)) : Level nc (n + 1) where
+def Level.step (B : Level Γ n) (v : Fin n → K Γ n)
+    (m : Monomial (K Γ n)) (arg : Option (K Γ n)) : Level Γ (n + 1) where
   integrate := integrateStep B v m
   solve := solveStep B v m
   logRelations := logRelationsStep B v m arg
 
 /-- The level of `x`: the primitive step with `x′ = 1` over the constants. -/
-def Level.x : Level nc (nc + 1) :=
+def Level.x : Level Γ 1 :=
   Level.step Level.base Fin.elim0 (.prim 1) none
 
 /-- The level of a tower, each step from the level below as oracles: at `log a` the primitive
 step with `θ′ = a′ / a` and the argument `a`, which `logRelations` adds below; at `exp u` the
 hyperexponential step with `θ′ = u′ θ`. -/
-def Tower.level : {ng : ℕ} → Tower nc ng → Level nc (nc + ng)
+def Tower.level : {n : ℕ} → Tower Γ n → Level Γ n
   | _, .x => Level.x
-  | _, .log (ng := ng) t a =>
+  | _, .log (n := n) t a =>
     let d := t.derArray
-    let v : Fin (ng + 1) → K (nc + (ng + 1)) := fun i => d.getD i 0
+    let v : Fin (n + 1) → K Γ (n + 1) := fun i => d.getD i 0
     Level.step t.level v (.prim (K.der v a / a)) (some a)
-  | _, .exp (ng := ng) t u =>
+  | _, .exp (n := n) t u =>
     let d := t.derArray
-    let v : Fin (ng + 1) → K (nc + (ng + 1)) := fun i => d.getD i 0
+    let v : Fin (n + 1) → K Γ (n + 1) := fun i => d.getD i 0
     Level.step t.level v (.hexp (K.der v u)) none
 
 /-- The check that no step of a tower adds constants, each from the level below. -/
-def Tower.admissible : {ng : ℕ} → Tower nc ng → Bool
-  | _, .x => stepAdmissible (Level.base : Level nc nc) (.prim 1)
-  | _, .log (ng := ng) t a =>
+def Tower.admissible : {n : ℕ} → Tower Γ n → Bool
+  | _, .x => stepAdmissible (Level.base : Level Γ 0) (.prim 1)
+  | _, .log (n := n) t a =>
     let d := t.derArray
-    let v : Fin (ng + 1) → K (nc + (ng + 1)) := fun i => d.getD i 0
+    let v : Fin (n + 1) → K Γ (n + 1) := fun i => d.getD i 0
     t.admissible && stepAdmissible t.level (.prim (K.der v a / a))
-  | _, .exp (ng := ng) t u =>
+  | _, .exp (n := n) t u =>
     let d := t.derArray
-    let v : Fin (ng + 1) → K (nc + (ng + 1)) := fun i => d.getD i 0
+    let v : Fin (n + 1) → K Γ (n + 1) := fun i => d.getD i 0
     t.admissible && stepAdmissible t.level (.hexp (K.der v u))
 
 /-- Integration in the field of a tower: an elementary integral, checked by differentiating, or
 `nonelementary`. -/
-def Tower.integrate (t : Tower nc ng) (f : K (nc + ng)) :
-    Result (nc + ng) :=
+def Tower.integrate (t : Tower Γ n) (f : K Γ n) :
+    Result Γ n :=
   t.level.integrate f
 
 /-- The parametric Risch equation `y′ + f y = Σⱼ cⱼ gⱼ` in the field of a tower. -/
-def Tower.solve (t : Tower nc ng) (f : K (nc + ng))
-    (gs : List (K (nc + ng))) : Solution nc (nc + ng) :=
+def Tower.solve (t : Tower Γ n) (f : K Γ n)
+    (gs : List (K Γ n)) : Solution Γ n :=
   t.level.solve f gs
 
 end LevelPart

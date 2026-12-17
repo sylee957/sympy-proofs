@@ -6,8 +6,9 @@ public import SympyProofs.Calculus.RischExpLogDecide.Tower.Proof
 /-! Values of the elements of `K` at a point of `ℂ`, through ring maps and the derivation.
 
 * **Polynomials.** `mvK` sends Mathlib's polynomials over `ℤ` into `K`, with `Xᵢ` the generator
-  `i`, and `K.ofPoly p` is `mvK` of `p` in Mathlib's terms (`mvK_toMv`). So a ring map of `K`
-  that sends generators to generators keeps values (`HasValue.map`), as `lift` and `ofBase` do.
+  `i`, and `K.ofPoly p` is `mvK` of `p` in Mathlib's terms (`mvK_toMv`).
+* **Constants.** `K.ofBase` keeps values, at a point whose last variables are the point below
+  (`HasValue.ofBase`).
 * **Derivatives** (`HasValue.hasDerivAt`). Along a path `γ` of points, with derivative `γ'`, let
   the derivative `K.der v (gen i)` of each generator have the value `γ' i` at `γ t`. If `y` has
   the value `φ s` at `γ s` for every `s` near `t`, then `K.der v y` has the value `φ' t`: the
@@ -21,28 +22,30 @@ namespace SympyProofs.Calculus.RischExpLogDecide
 
 open SympyProofs.Calculus.RischExpLog Filter Topology
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 section Maps
 
-variable {m m' : ℕ}
+variable {n : ℕ}
 
-/-- Mathlib's polynomials over `ℤ` in `K m`, with `Xᵢ` the generator `i`. -/
-noncomputable def mvK : MvPolynomial (Fin m) ℤ →+* K m :=
-  MvPolynomial.eval₂Hom (Int.castRingHom (K m)) K.gen
+/-- Mathlib's polynomials over `ℤ` in `K Γ n`, with `Xᵢ` the generator `i`. -/
+noncomputable def mvK : MvPolynomial (Fin (Γ.vars n)) ℤ →+* K Γ n :=
+  MvPolynomial.eval₂Hom (Int.castRingHom (K Γ n)) K.gen
 
-theorem mvK_X (i : Fin m) : mvK (MvPolynomial.X i) = K.gen i := by
+theorem mvK_X (i : Fin (Γ.vars n)) : mvK (MvPolynomial.X i) = (K.gen i : K Γ n) := by
   simp [mvK]
 
 /-- `K.ofPoly p` is `mvK` of `p` in Mathlib's terms. -/
-theorem mvK_toMv (p : Poly m) : mvK (HexMvPolyTheory.toMvPolynomial p) = K.ofPoly p := by
-  suffices h : ∀ P : MvPolynomial (Fin m) ℤ, ∀ p : Poly m,
+theorem mvK_toMv (p : RischExpLog.Poly (Γ.vars n)) :
+    mvK (HexMvPolyTheory.toMvPolynomial p) = K.ofPoly p := by
+  suffices h : ∀ P : MvPolynomial (Fin (Γ.vars n)) ℤ, ∀ p : RischExpLog.Poly (Γ.vars n),
       HexMvPolyTheory.toMvPolynomial p = P → mvK P = K.ofPoly p from h _ p rfl
   intro P
   induction P using MvPolynomial.induction_on with
   | C c =>
     intro p hp
-    have : p = (c : Poly m) := HexMvPolyTheory.toMvPolynomial_injective (by simp [hp])
+    have : p = (c : RischExpLog.Poly (Γ.vars n)) :=
+      HexMvPolyTheory.toMvPolynomial_injective (by simp [hp])
     subst this
     rw [← K.ofPolyHom_apply, map_intCast]
     simp [mvK]
@@ -61,70 +64,35 @@ theorem mvK_toMv (p : Poly m) : mvK (HexMvPolyTheory.toMvPolynomial p) = K.ofPol
     rw [map_mul, hP p₁ rfl, K.ofPoly_mul, mvK_X]
     rw [K.gen_eq_ofPoly]
 
-/-- A ring map of `K` that sends each generator `i` to the generator `σ i` keeps values, at
-points `v'` with `v' (σ i) = v i`. -/
-theorem HasValue.map {v : Fin m → ℂ} {v' : Fin m' → ℂ} (φ : K m →+* K m') (σ : Fin m → Fin m')
-    (hφ : ∀ i, φ (K.gen i) = K.gen (σ i)) (hv : ∀ i, v' (σ i) = v i) (hα : AlphaAt pα v') {x : K m}
-    {z : ℂ}
-    (h : HasValue v x z) : HasValue v' (φ x) z := by
-  have hcomp : φ.comp mvK = mvK.comp (MvPolynomial.rename σ).toRingHom :=
-    MvPolynomial.ringHom_ext (fun c => by simp [mvK]) (fun i => by simp [mvK, hφ])
-  have key : ∀ p : Poly m, ∃ p' : Poly m',
-      φ (K.ofPoly p) = K.ofPoly p' ∧ polyAt v' p' = polyAt v p := by
-    intro p
-    obtain ⟨p', hp'⟩ := HexMvPolyTheory.toMvPolynomial_surjective (cmp := lexArray)
-      (MvPolynomial.rename σ (HexMvPolyTheory.toMvPolynomial p))
-    refine ⟨p', ?_, ?_⟩
-    · rw [← mvK_toMv, ← mvK_toMv, hp']
-      exact RingHom.congr_fun hcomp _
-    · have hv' : v' ∘ σ = v := funext hv
-      simp only [polyAt, hp', MvPolynomial.aeval_rename, hv']
-  obtain ⟨-, p, q, hq, rfl, rfl⟩ := h
-  obtain ⟨p', hp, hpv⟩ := key p
-  obtain ⟨q', hq', hqv⟩ := key q
-  exact ⟨hα, p', q', hqv ▸ hq, by rw [map_div₀, hp, hq'], by rw [hpv, hqv]⟩
+/-- The variable of a constant, `n` places after its own in the field of the constants. -/
+def constVar (n : ℕ) (i : Fin (Γ.vars 0)) : Fin (Γ.vars n) :=
+  ⟨i + n, by have := i.isLt; unfold Consts.vars at *; omega⟩
 
-/-- `lift` keeps values, at a point whose variables after the newest are the point below. -/
-theorem HasValue.lift [AlphaFits pα m] {v : Fin m → ℂ} {v' : Fin (m + 1) → ℂ}
-    (hv : ∀ i, v' i.succ = v i)
-    {x : K m} {z : ℂ} (h : HasValue v x z) : HasValue v' (K.lift x) z :=
-  h.map K.liftHom Fin.succ (fun i => by rw [K.liftHom_apply, K.lift_gen]) hv
-    (AlphaAt.of_tail ((funext hv : Fin.tail v' = v) ▸ h.alphaAt))
-
-/-- `ofBase` of a generator is the generator `n` places further. -/
-theorem K.ofBase_gen {nc : ℕ} (i : Fin nc) : ∀ n : ℕ,
-    K.ofBase (nc + n) (K.gen i) = K.gen (Fin.addNat i n)
-  | 0 => K.ofBase_self _
-  | n + 1 => by
-    rw [K.ofBase_succ, K.ofBase_gen i n, K.lift_gen]
-    rfl
-
-omit [Alpha pα] in
-/-- A point whose last variables are a point that sends `α` to a root does so too. -/
-theorem AlphaAt.ofBase {nc n : ℕ} [AlphaFits pα nc] {v : Fin nc → ℂ} {v' : Fin (nc + n) → ℂ}
-    (hv : ∀ i, v' (Fin.addNat i n) = v i) (h : AlphaAt pα v) : AlphaAt pα v' := by
-  obtain ⟨a, ha, hx⟩ := h
-  refine ⟨a, ha, fun i hi => ?_⟩
-  have hn : ¬ i.val < n := fun hlt => by
-    rw [isAlphaVar_of_lt i hlt] at hi
-    exact Bool.false_ne_true hi
-  rw [isAlphaVar_inr i hn] at hi
-  rw [← hx _ hi, ← hv]
-  exact congrArg v' (Fin.ext (by simp only [Fin.val_addNat]; omega))
+/-- A point sends `α` to a root when its last variables are a point that does. -/
+theorem AlphaAt.ofBase {v : Fin (Γ.vars 0) → ℂ} (h : AlphaAt Γ (n := 0) v) : ∀ {n : ℕ}
+    {v' : Fin (Γ.vars n) → ℂ}, (∀ i, v' (constVar n i) = v i) → AlphaAt Γ v'
+  | 0, v', hv => by rwa [show v' = v from funext hv]
+  | n + 1, v', hv => alphaAt_succ.2 (h.ofBase hv)
 
 /-- `ofBase` keeps values, at a point whose last variables are the point below. -/
-theorem HasValue.ofBase {nc n : ℕ} [AlphaFits pα nc] {v : Fin nc → ℂ} {v' : Fin (nc + n) → ℂ}
-    (hv : ∀ i, v' (Fin.addNat i n) = v i) {x : K nc} {z : ℂ} (h : HasValue v x z) :
-    HasValue v' (K.ofBase (nc + n) x) z := by
-  rw [← K.ofBaseHom_apply]
-  exact h.map (K.ofBaseHom n) (Fin.addNat · n)
-    (fun i => by rw [K.ofBaseHom_apply, K.ofBase_gen]) hv (h.alphaAt.ofBase hv)
+theorem HasValue.ofBase {v : Fin (Γ.vars 0) → ℂ} {x : K Γ 0} {z : ℂ}
+    (h : HasValue (n := 0) v x z) : ∀ {n : ℕ} {v' : Fin (Γ.vars n) → ℂ},
+      (∀ i, v' (constVar n i) = v i) → HasValue v' (K.ofBase n x) z
+  | 0, v', hv => by rwa [show v' = v from funext hv]
+  | n + 1, v', hv => (h.ofBase (v' := Fin.tail v') hv).lift
+
+/-- An element below a new generator keeps its value, at a point whose other variables are the
+point below. -/
+theorem HasValue.lift_of {w : Fin (Γ.vars n) → ℂ} {x : K Γ n} {z : ℂ} (h : HasValue w x z)
+    {v : Fin (Γ.vars (n + 1)) → ℂ} (hv : ∀ i : Fin (Γ.vars n), v i.succ = w i) :
+    HasValue (n := n + 1) v (K.lift x) z :=
+  HasValue.lift (show HasValue (Fin.tail v) x z by rwa [show Fin.tail v = w from funext hv])
 
 end Maps
 
 section ValueAt
 
-variable {m : ℕ} {v : Fin m → ℂ} {x : K m} {z : ℂ}
+variable {n : ℕ} {v : Fin (Γ.vars n) → ℂ} {x : K Γ n} {z : ℂ}
 
 theorem HasValue.hasValue_valueAt (h : HasValue v x z) : HasValue v x (valueAt v x) :=
   h.congr h.valueAt_eq.symm
@@ -133,10 +101,11 @@ end ValueAt
 
 section Deriv
 
-variable {m ng : ℕ} {γ : ℝ → Fin m → ℂ} {γ' : Fin m → ℂ} {t : ℝ} {v : Fin ng → K m}
+variable {n : ℕ} {γ : ℝ → Fin (Γ.vars n) → ℂ} {γ' : Fin (Γ.vars n) → ℂ} {t : ℝ}
+  {v : Fin n → K Γ n}
 
 /-- The quotient rule of `K.der`. -/
-theorem K.der_div (x y : K m) (hy : y ≠ 0) :
+theorem K.der_div (x y : K Γ n) (hy : y ≠ 0) :
     K.der v (x / y) = (K.der v x * y - x * K.der v y) / y ^ 2 := by
   have h := K.der_mul v (x / y) y
   have hxy : x / y * y = x := div_mul_cancel₀ x hy
@@ -146,14 +115,14 @@ theorem K.der_div (x y : K m) (hy : y ≠ 0) :
 
 /-- The chain rule on polynomials: along a path whose generators have derivatives with the
 values of `K.der v` on them, `K.der v` of a polynomial has the value of the derivative. -/
-theorem hasDerivAt_mvK (hα : AlphaAt pα (γ t)) (hγ : ∀ i, HasDerivAt (fun s => γ s i) (γ' i) t)
-    (hv : ∀ i, HasValue (γ t) (K.der v (K.gen i)) (γ' i)) (P : MvPolynomial (Fin m) ℤ) :
+theorem hasDerivAt_mvK (hα : AlphaAt Γ (γ t)) (hγ : ∀ i, HasDerivAt (fun s => γ s i) (γ' i) t)
+    (hv : ∀ i, HasValue (γ t) (K.der v (K.gen i)) (γ' i)) (P : MvPolynomial (Fin (Γ.vars n)) ℤ) :
     ∃ z, HasValue (γ t) (K.der v (mvK P)) z ∧
       HasDerivAt (fun s => MvPolynomial.aeval (γ s) P) z t := by
   induction P using MvPolynomial.induction_on with
   | C c =>
     refine ⟨0, ?_, ?_⟩
-    · have : mvK (MvPolynomial.C c : MvPolynomial (Fin m) ℤ) = K.ofInt c := by
+    · have : mvK (MvPolynomial.C c : MvPolynomial (Fin (Γ.vars n)) ℤ) = K.ofInt c := by
         simp [mvK]
         rfl
       rw [this, K.der_ofInt]
@@ -182,7 +151,7 @@ theorem hasDerivAt_mvK (hα : AlphaAt pα (γ t)) (hγ : ∀ i, HasDerivAt (fun 
 of `K.der v` on them: if `y` has the value `φ s` at `γ s` for `s` near `t`, then `K.der v y` has
 the value of the derivative of `φ` at `t`. -/
 theorem HasValue.hasDerivAt (hγ : ∀ i, HasDerivAt (fun s => γ s i) (γ' i) t)
-    (hv : ∀ i, HasValue (γ t) (K.der v (K.gen i)) (γ' i)) {y : K m} {φ : ℝ → ℂ}
+    (hv : ∀ i, HasValue (γ t) (K.der v (K.gen i)) (γ' i)) {y : K Γ n} {φ : ℝ → ℂ}
     (hy : ∀ᶠ s in 𝓝 t, HasValue (γ s) y (φ s)) :
     ∃ z, HasValue (γ t) (K.der v y) z ∧ HasDerivAt φ z t := by
   obtain ⟨hα, p, q, hq, rfl, -⟩ := hy.self_of_nhds
@@ -202,9 +171,9 @@ theorem HasValue.hasDerivAt (hγ : ∀ i, HasDerivAt (fun s => γ s i) (γ' i) t
 /-- **Derivatives of values**, at one point. Along a path `γ` whose generators have derivatives
 with the values of `K.der v` on them: if `y` has a value at `γ t`, it has one at `γ s` for `s`
 near `t`, and `K.der v y` has the value at `γ t` of the derivative of the value of `y`. -/
-theorem HasValue.hasDerivAt_valueAt (hα : ∀ᶠ s in 𝓝 t, AlphaAt pα (γ s))
+theorem HasValue.hasDerivAt_valueAt (hα : ∀ᶠ s in 𝓝 t, AlphaAt Γ (γ s))
     (hγ : ∀ i, HasDerivAt (fun s => γ s i) (γ' i) t)
-    (hv : ∀ i, HasValue (γ t) (K.der v (K.gen i)) (γ' i)) {y : K m} {z : ℂ}
+    (hv : ∀ i, HasValue (γ t) (K.der v (K.gen i)) (γ' i)) {y : K Γ n} {z : ℂ}
     (hy : HasValue (γ t) y z) :
     HasValue (γ t) (K.der v y) (valueAt (γ t) (K.der v y)) ∧
       HasDerivAt (fun s => valueAt (γ s) y) (valueAt (γ t) (K.der v y)) t := by

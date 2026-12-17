@@ -9,25 +9,24 @@ public import Mathlib.FieldTheory.RatFunc.Basic
 public import Mathlib.Tactic.Ring
 import all SympyProofs.Calculus.RischExpLog.Programs.Step
 
-/-! One step `K (n + 1)` over `K n`: `split`, `join` and `evalGen`, with the laws of the monic gcd
-and of the resultant in `z`. -/
+/-! One step `K Γ (n + 1)` over `K Γ n`: `split`, `join` and `evalGen`, with the laws of the monic
+gcd and of the resultant in `z`. -/
 
 @[expose] public section
 
 namespace SympyProofs.Calculus.RischExpLog
 
-/-! One step of a tower. An element of `K (n + 1)` is a quotient of two polynomials in the
-newest generator, variable `0`, over `K n`. `split` computes the coprime numerator and the
+/-! One step of a tower. An element of `K Γ (n + 1)` is a quotient of two polynomials in the
+newest generator, variable `0`, over `K Γ n`. `split` computes the coprime numerator and the
 monic denominator, and `join` evaluates them back. Both are specified through the injective
-`stepHom : K (n + 1) →+* RatFunc (K n)`: `split` gives `RatFunc.num` and `RatFunc.denom`. The
-newest generator is not `α` (`AlphaFits`). -/
+`stepHom : K Γ (n + 1) →+* RatFunc (K Γ n)`: `split` gives `RatFunc.num` and `RatFunc.denom`. -/
 
 section StepLawsPart
 
 open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial natDegree_toPolynomial toPolynomial
   toPolynomial_C toPolynomial_gcd_associated toPolynomial_scale toPolynomial_zero)
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 open Hex
 open scoped HexMvPolyTheory HexModArithTheory.ZMod64
@@ -36,41 +35,41 @@ variable {n : ℕ}
 
 namespace K
 
-/-- Polynomials in `n + 1` variables as rational functions in variable `0` over `K n`. -/
-noncomputable def ratMv : MvPolynomial (Fin (n + 1)) ℤ →+* RatFunc (K (pα := pα) n) :=
-  (algebraMap (Polynomial (K n)) (RatFunc (K n))).comp
-    ((Polynomial.mapRingHom polyEmbed).comp (MvPolynomial.finSuccEquiv ℤ n).toRingHom)
+/-- Polynomials in `n + 1` variables as rational functions in variable `0` over `K Γ n`. -/
+noncomputable def ratMv : MvPolynomial (Fin (Γ.vars (n + 1))) ℤ →+* RatFunc (K Γ n) :=
+  (algebraMap (Polynomial (K Γ n)) (RatFunc (K Γ n))).comp
+    ((Polynomial.mapRingHom polyEmbed).comp (MvPolynomial.finSuccEquiv ℤ (Γ.vars n)).toRingHom)
 
-theorem toPolynomial_polyView (p : Poly (n + 1)) :
+theorem toPolynomial_polyView (p : Poly (Γ.vars (n + 1))) :
     toPolynomial (polyView p) =
       Polynomial.map ofPolyHom (toPolynomial (Poly.toUni p)) := by
   rw [← Bridge.toPolynomial_ofCoeffs_map]
   rfl
 
-theorem ratMv_toMvPolynomial (p : Poly (n + 1)) :
-    ratMv (pα := pα) (HexMvPolyTheory.toMvPolynomial p) =
+theorem ratMv_toMvPolynomial (p : Poly (Γ.vars (n + 1))) :
+    ratMv (Γ := Γ) (HexMvPolyTheory.toMvPolynomial p) =
       algebraMap _ _ (toPolynomial (polyView p)) := by
   change algebraMap _ _ (Polynomial.map polyEmbed
-    (MvPolynomial.finSuccEquiv ℤ n (HexMvPolyTheory.toMvPolynomial p))) = _
+    (MvPolynomial.finSuccEquiv ℤ (Γ.vars n) (HexMvPolyTheory.toMvPolynomial p))) = _
   congr 1
   rw [← HexMvPolyTheory.recursiveMap_toUnivariate (cmp' := lexArray), Bridge.recursiveMap_eq,
     Polynomial.map_map, polyEmbed_comp, toPolynomial_polyView]
   rfl
 
-/-- The constants `K n` as constant rational functions. -/
-noncomputable def cst : K n →+* RatFunc (K n) :=
-  (algebraMap (Polynomial (K n)) (RatFunc (K n))).comp Polynomial.C
+/-- The constants `K Γ n` as constant rational functions. -/
+noncomputable def cst : K Γ n →+* RatFunc (K Γ n) :=
+  (algebraMap (Polynomial (K Γ n)) (RatFunc (K Γ n))).comp Polynomial.C
 
-theorem toPolynomial_polyView_lift (p : Poly n) :
+theorem toPolynomial_polyView_lift (p : Poly (Γ.vars n)) :
     toPolynomial (polyView (Poly.lift p)) = Polynomial.C (ofPoly p) := by
   rw [toPolynomial_polyView, Poly.lift, Poly.toUni, Poly.ofUni,
     MvPoly.toUnivariate_ofUnivariate, toPolynomial_C, Polynomial.map_C]
   rfl
 
-theorem canonical_spec (P Q : DensePoly (K n)) :
-    toPolynomial (canonical P Q).1 = (algebraMap _ (RatFunc (K n))
+theorem canonical_spec (P Q : DensePoly (K Γ n)) :
+    toPolynomial (canonical P Q).1 = (algebraMap _ (RatFunc (K Γ n))
         (toPolynomial P) / algebraMap _ _ (toPolynomial Q)).num ∧
-      toPolynomial (canonical P Q).2 = (algebraMap _ (RatFunc (K n))
+      toPolynomial (canonical P Q).2 = (algebraMap _ (RatFunc (K Γ n))
         (toPolynomial P) / algebraMap _ _ (toPolynomial Q)).denom := by
   unfold canonical
   split
@@ -100,7 +99,7 @@ theorem canonical_spec (P Q : DensePoly (K n)) :
       (Associated.dvd_iff_dvd_left ⟨u, hu⟩).mpr (gcd_dvd_right _ _)
     have hg' : toPolynomial (DensePoly.gcd P Q) ≠ 0 := fun h0 => hG (by rw [← hu, h0,
       zero_mul])
-    have key : ∀ A : Polynomial (K n), gcd P' Q' ∣ A →
+    have key : ∀ A : Polynomial (K Γ n), gcd P' Q' ∣ A →
         A / toPolynomial (DensePoly.gcd P Q) = A / gcd P' Q' * ↑u := by
       intro A hA
       symm
@@ -116,7 +115,7 @@ theorem canonical_spec (P Q : DensePoly (K n)) :
     rw [← hcu, Polynomial.leadingCoeff_mul, Polynomial.leadingCoeff_C, mul_inv,
       Polynomial.C_mul]
     have hc0 : c ≠ 0 := hc.ne_zero
-    have hcancel : ∀ (a : K n) (A : Polynomial (K n)),
+    have hcancel : ∀ (a : K Γ n) (A : Polynomial (K Γ n)),
         Polynomial.C a * Polynomial.C c⁻¹ * (A * Polynomial.C c) = Polynomial.C a * A := by
       intro a A
       calc Polynomial.C a * Polynomial.C c⁻¹ * (A * Polynomial.C c)
@@ -125,9 +124,9 @@ theorem canonical_spec (P Q : DensePoly (K n)) :
           rw [← Polynomial.C_mul, inv_mul_cancel₀ hc0, Polynomial.C_1, mul_one]
     exact ⟨by convert hcancel _ _, by convert hcancel _ _⟩
 
-/-- Polynomials over a ring inside `K n` whose resultant is not `0`, the second not `0`, are
-coprime over `K n`. -/
-theorem isCoprime_map_of_resultant {R : Type} [CommRing R] (ι : R →+* K n)
+/-- Polynomials over a ring inside `K Γ n` whose resultant is not `0`, the second not `0`, are
+coprime over `K Γ n`. -/
+theorem isCoprime_map_of_resultant {R : Type} [CommRing R] (ι : R →+* K Γ n)
     (hι : Function.Injective ι) {f g : Polynomial R} (hg : g ≠ 0)
     (h : f.resultant g f.natDegree g.natDegree ≠ 0) :
     IsCoprime (f.map ι) (g.map ι) ∧ g.map ι ≠ 0 := by
@@ -140,59 +139,96 @@ theorem isCoprime_map_of_resultant {R : Type} [CommRing R] (ι : R →+* K n)
   exact h ((map_eq_zero_iff _ hι).mp hF)
 
 /-- `Poly.val` as a ring homomorphism. -/
-noncomputable def valHom : Poly n →+* RepRing pα n :=
-  (RepRing.mk pα n).comp HexMvPolyTheory.equiv.toRingHom
+noncomputable def valHom : Poly (Γ.vars n) →+* RepRing Γ n :=
+  (RepRing.mk Γ n).comp HexMvPolyTheory.equiv.toRingHom
 
-/-- `RepRing p n` inside `K n`. -/
-noncomputable def repHom : RepRing pα n →+* K n :=
-  (equiv (n := n)).symm.toRingHom.comp (algebraMap (RepRing pα n) (KModel pα n))
+/-- `RepRing Γ n` inside `K Γ n`. -/
+noncomputable def repHom : RepRing Γ n →+* K Γ n :=
+  (equiv (n := n)).symm.toRingHom.comp (algebraMap (RepRing Γ n) (KModel Γ n))
 
-theorem repHom_injective : Function.Injective (repHom (pα := pα) (n := n)) :=
+theorem repHom_injective : Function.Injective (repHom (Γ := Γ) (n := n)) :=
   (equiv (n := n)).symm.injective.comp (IsFractionRing.injective _ _)
 
-theorem repHom_comp_valHom : (repHom (pα := pα) (n := n)).comp valHom = ofPolyHom :=
+theorem repHom_comp_valHom : (repHom (Γ := Γ) (n := n)).comp valHom = ofPolyHom :=
   polyEmbed_comp
 
-/-- The value at `point r` modulo `q` on `RepRing p n`, for a root `r` of `p` modulo `q`:
-`α` goes to `r`, so the multiples of `p(α)` go to `0`. -/
-noncomputable def modAlphaHom (q : ℕ) [ZMod64.Bounds q] (r : ℤ)
-    (hr : Polynomial.eval₂ (Int.castRingHom (ZMod64 q)) (r : ZMod64 q) (toPolynomial pα) = 0) :
-    RepRing pα n →+* ZMod64 q :=
-  RepRing.evalAt (r : ZMod64 q) (hr.trans Nat.cast_zero)
-    (fun i => ((point (pα := pα) r i : ℤ) : ZMod64 q)) fun i hi => by simp [point, hi]
+/-- The evaluation of `lastEquiv`: the last variable at `r`, and the others at `x`. -/
+theorem eval₂_lastCases {k : ℕ} {S : Type} [CommRing S] (r : S) (x : Fin k → S)
+    (P : MvPolynomial (Fin (k + 1)) ℤ) :
+    MvPolynomial.eval₂Hom (Int.castRingHom S) (Fin.lastCases r x) P =
+      (lastEquiv ℤ P).eval₂ (MvPolynomial.eval₂Hom (Int.castRingHom S) x) r := by
+  have h : MvPolynomial.eval₂Hom (Int.castRingHom S) (Fin.lastCases r x) =
+      (Polynomial.eval₂RingHom (MvPolynomial.eval₂Hom (Int.castRingHom S) x) r).comp
+        (lastEquiv ℤ).toRingHom := by
+    refine MvPolynomial.ringHom_ext' (RingHom.ext_int _ _) fun i => ?_
+    change _ = Polynomial.eval₂ _ r (lastEquiv ℤ (MvPolynomial.X i))
+    refine Fin.lastCases ?_ (fun j => ?_) i
+    · simp [lastEquiv_X_last]
+    · simp [lastEquiv_X_castSucc]
+  exact RingHom.congr_fun h P
 
-/-- What `coprimeMod` shows: `P` and `Q`, read over `K n`, are coprime, and the second is not
+/-- Hex's evaluation at integers is Mathlib's. -/
+theorem eval_eq {k : ℕ} (x : Fin k → ℤ) (c : Poly k) : MvPoly.eval x c =
+    MvPolynomial.eval₂Hom (RingHom.id ℤ) x (HexMvPolyTheory.toMvPolynomial c) := by
+  rw [← HexMvPolyTheory.equiv_apply]
+  exact (HexMvPolyTheory.eval₂MathlibHom_apply (RingHom.id ℤ) _ c).symm
+
+/-- Hex's evaluation at integers, modulo `q`. -/
+theorem intCast_eval {k : ℕ} (q : ℕ) [ZMod64.Bounds q] (x : Fin k → ℤ) (c : Poly k) :
+    ((MvPoly.eval x c : ℤ) : ZMod64 q) = MvPolynomial.eval₂Hom (Int.castRingHom (ZMod64 q))
+      (fun i => (x i : ZMod64 q)) (HexMvPolyTheory.toMvPolynomial c) := by
+  rw [eval_eq, MvPolynomial.coe_eval₂Hom, MvPolynomial.coe_eval₂Hom,
+    ← eq_intCast (Int.castRingHom (ZMod64 q)), MvPolynomial.eval₂_comp_left, RingHom.comp_id]
+  rfl
+
+/-- The value of `modAt` as a ring map from `RepRing Γ n`, for `r` a root of `constsAt` modulo
+`q`: the multiples of `p(α)` go to `0`. -/
+noncomputable def modHom (q : ℕ) [ZMod64.Bounds q] (r : ℤ)
+    (hr : Polynomial.eval₂ (Int.castRingHom (ZMod64 q)) (r : ZMod64 q)
+      (toPolynomial (constsAt Γ n)) = 0) : RepRing Γ n →+* ZMod64 q :=
+  RepRing.eval (MvPolynomial.eval₂Hom (Int.castRingHom (ZMod64 q))
+      (Fin.lastCases (r : ZMod64 q) fun i => ((11 + 2 * (i.val : ℤ) : ℤ) : ZMod64 q))) (by
+    have hmap : ∀ i, (toPolynomial (constsAt Γ n)).coeff i =
+        MvPoly.eval (fun i => 11 + 2 * (i.val : ℤ)) ((Poly.toLast (Γ.poly n)).coeff i) :=
+      fun i => by
+      rw [constsAt, Bridge.coeff_toPolynomial_ofCoeffs_map _ (by rw [eval_eq]; simp),
+        coeff_toPolynomial]
+    rw [eval₂_lastCases, Γ.lastEquiv_mv, Bridge.recursiveMap_eq, Polynomial.eval₂_map]
+    refine Eq.trans ?_ (hr.trans Nat.cast_zero)
+    rw [← Polynomial.eval_map, ← Polynomial.eval_map]
+    congr 1
+    ext i : 2
+    rw [Polynomial.coeff_map, Polynomial.coeff_map, hmap, coeff_toPolynomial, eq_intCast,
+      intCast_eval, RingHom.comp_apply, RingEquiv.toRingHom_eq_coe, RingEquiv.coe_toRingHom,
+      HexMvPolyTheory.equiv_apply])
+
+/-- What `coprimeMod` shows: `P` and `Q`, read over `K Γ n`, are coprime, and the second is not
 `0`. -/
 theorem coprimeMod_spec (q : ℕ) [ZMod64.Bounds q] [ZMod64.PrimeModulus q]
-    {P Q : DensePoly (Poly n)} (h : coprimeMod (pα := pα) q P Q = some true) :
-    IsCoprime ((toPolynomial P).map (ofPolyHom (pα := pα)))
-        ((toPolynomial Q).map (ofPolyHom (pα := pα))) ∧
-      (toPolynomial Q).map (ofPolyHom (pα := pα)) ≠ 0 := by
+    {P Q : DensePoly (Poly (Γ.vars n))} (h : coprimeMod (Γ := Γ) q P Q = some true) :
+    IsCoprime ((toPolynomial P).map (ofPolyHom (Γ := Γ)))
+        ((toPolynomial Q).map (ofPolyHom (Γ := Γ))) ∧
+      (toPolynomial Q).map (ofPolyHom (Γ := Γ)) ≠ 0 := by
   obtain ⟨r, hr, h⟩ := Option.map_eq_some_iff.mp h
   · have hroot := rootMod_spec hr
     dsimp only at h
     simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq, ne_eq] at h
     obtain ⟨⟨⟨hQ0, hsP⟩, hsQ⟩, hres⟩ := h
-    have hφ : ⇑((modAlphaHom (n := n) q r hroot).comp valHom) = modAt (pα := pα) q r := by
+    have hφ : ⇑((modHom (n := n) q r hroot).comp valHom) = modAt q r := by
       funext c
-      have h1 : (MvPoly.eval (point (pα := pα) r) c : ℤ) =
-          MvPolynomial.eval₂Hom (RingHom.id ℤ) (point (pα := pα) r)
-            (HexMvPolyTheory.equiv c) :=
-        (HexMvPolyTheory.eval₂MathlibHom_apply (RingHom.id ℤ) _ c).symm
-      have hmk : ∀ P, modAlphaHom q r hroot (RepRing.mk pα n P) = MvPolynomial.eval₂Hom
-          (Int.castRingHom (ZMod64 q)) (fun i => ((point (pα := pα) r i : ℤ) : ZMod64 q)) P :=
-        fun P => RepRing.evalAt_mk _ _ _ _ P
-      rw [modAt, h1, valHom, RingHom.comp_apply, RingHom.comp_apply, hmk,
-        RingEquiv.toRingHom_eq_coe,
-        RingHom.coe_coe, MvPolynomial.coe_eval₂Hom, MvPolynomial.coe_eval₂Hom,
-        ← eq_intCast (Int.castRingHom (ZMod64 q)), MvPolynomial.eval₂_comp_left, RingHom.comp_id]
-      rfl
+      rw [RingHom.comp_apply, valHom, RingHom.comp_apply, RingEquiv.toRingHom_eq_coe,
+        RingEquiv.coe_toRingHom, HexMvPolyTheory.equiv_apply, modHom, RepRing.eval_mk, modAt,
+        intCast_eval]
+      refine congrArg (fun x => MvPolynomial.eval₂Hom (Int.castRingHom (ZMod64 q)) x
+        (HexMvPolyTheory.toMvPolynomial c)) ?_
+      funext i
+      refine Fin.lastCases ?_ (fun j => ?_) i <;> simp
     rw [← hφ] at hsP hsQ hres
-    have hR := resultant_ne_zero_of_map valHom (modAlphaHom (n := n) q r hroot) hsP hsQ hres
-    have hQR : (toPolynomial Q).map (valHom (pα := pα)) ≠ 0 := by
+    have hR := resultant_ne_zero_of_map valHom (modHom (n := n) q r hroot) hsP hsQ hres
+    have hQR : (toPolynomial Q).map (valHom (Γ := Γ)) ≠ 0 := by
       intro h0
       have hB : DensePoly.ofCoeffs
-          (Q.toArray.map ((modAlphaHom (n := n) q r hroot).comp valHom)) = 0 := by
+          (Q.toArray.map ((modHom (n := n) q r hroot).comp valHom)) = 0 := by
         apply Bridge.toPolynomial_injective
         rw [Bridge.toPolynomial_ofCoeffs_map, ← Polynomial.map_map, h0, Polynomial.map_zero,
           toPolynomial_zero]
@@ -201,13 +237,13 @@ theorem coprimeMod_spec (q : ℕ) [ZMod64.Bounds q] [ZMod64.PrimeModulus q]
     have hc := isCoprime_map_of_resultant repHom repHom_injective hQR hR
     rwa [Polynomial.map_map, Polynomial.map_map, repHom_comp_valHom] at hc
 
-/-- What `coprimeAt` shows: the two parts are coprime over `K n`, and the second is not `0`. -/
-theorem coprimeAt_spec {p q : Poly (n + 1)} (h : coprimeAt (pα := pα) p q = true) :
-    IsCoprime (toPolynomial (polyView (pα := pα) p)) (toPolynomial (polyView q)) ∧
-      polyView (pα := pα) q ≠ 0 := by
-  have hspec : IsCoprime ((toPolynomial (Poly.toUni p)).map (ofPolyHom (pα := pα)))
-        ((toPolynomial (Poly.toUni q)).map (ofPolyHom (pα := pα))) ∧
-      (toPolynomial (Poly.toUni q)).map (ofPolyHom (pα := pα)) ≠ 0 := by
+/-- What `coprimeAt` shows: the two parts are coprime over `K Γ n`, and the second is not `0`. -/
+theorem coprimeAt_spec {p q : Poly (Γ.vars (n + 1))} (h : coprimeAt (Γ := Γ) p q = true) :
+    IsCoprime (toPolynomial (polyView (Γ := Γ) p)) (toPolynomial (polyView q)) ∧
+      polyView (Γ := Γ) q ≠ 0 := by
+  have hspec : IsCoprime ((toPolynomial (Poly.toUni p)).map (ofPolyHom (Γ := Γ)))
+        ((toPolynomial (Poly.toUni q)).map (ofPolyHom (Γ := Γ))) ∧
+      (toPolynomial (Poly.toUni q)).map (ofPolyHom (Γ := Γ)) ≠ 0 := by
     have hor : ∀ {a b : Option Bool}, (a <|> b) = some true → a = some true ∨ b = some true := by
       rintro (_ | _) b h <;> simp_all
     have h' := (Option.getD_eq_iff.mp h).resolve_right (by simp)
@@ -223,10 +259,10 @@ theorem coprimeAt_spec {p q : Poly (n + 1)} (h : coprimeAt (pα := pα) p q = tr
 
 /-- The numerator and denominator of `P / Q` for coprime `P` and `Q`: each divided by the leading
 coefficient of `Q`. -/
-theorem num_denom_of_isCoprime {P Q : Polynomial (K n)} (h : IsCoprime P Q) (hQ : Q ≠ 0) :
-    (algebraMap _ (RatFunc (K n)) P / algebraMap _ _ Q).num =
+theorem num_denom_of_isCoprime {P Q : Polynomial (K Γ n)} (h : IsCoprime P Q) (hQ : Q ≠ 0) :
+    (algebraMap _ (RatFunc (K Γ n)) P / algebraMap _ _ Q).num =
         Polynomial.C Q.leadingCoeff⁻¹ * P ∧
-      (algebraMap _ (RatFunc (K n)) P / algebraMap _ _ Q).denom =
+      (algebraMap _ (RatFunc (K Γ n)) P / algebraMap _ _ Q).denom =
         Polynomial.C Q.leadingCoeff⁻¹ * Q := by
   have hg : gcd P Q = 1 := by
     rw [← normalize_gcd, normalize_eq_one]
@@ -240,11 +276,11 @@ theorem num_denom_of_isCoprime {P Q : Polynomial (K n)} (h : IsCoprime P Q) (hQ 
   rw [RatFunc.num_div, RatFunc.denom_div _ hQ]
   exact ⟨by convert e1, by convert e2⟩
 
-theorem fracSplit_spec (a : Frac (n + 1)) :
-    toPolynomial (fracSplit a).1 = (algebraMap _ (RatFunc (K n))
+theorem fracSplit_spec (a : Frac Γ (n + 1)) :
+    toPolynomial (fracSplit a).1 = (algebraMap _ (RatFunc (K Γ n))
         (toPolynomial (polyView a.num)) /
           algebraMap _ _ (toPolynomial (polyView a.den))).num ∧
-      toPolynomial (fracSplit a).2 = (algebraMap _ (RatFunc (K n))
+      toPolynomial (fracSplit a).2 = (algebraMap _ (RatFunc (K Γ n))
         (toPolynomial (polyView a.num)) /
           algebraMap _ _ (toPolynomial (polyView a.den))).denom := by
   unfold fracSplit
@@ -258,84 +294,72 @@ theorem fracSplit_spec (a : Frac (n + 1)) :
     exact ⟨toPolynomial_scale _ _, toPolynomial_scale _ _⟩
   · exact canonical_spec _ _
 
-section Fits
+/-- `ratMv` sends only the multiples of `p(α)` to `0`. -/
+theorem ratMv_eq_zero {P : MvPolynomial (Fin (Γ.vars (n + 1))) ℤ} :
+    ratMv P = 0 ↔ Γ.mv (n + 1) ∣ P := by
+  change algebraMap _ (RatFunc (K Γ n))
+    (Polynomial.map polyEmbed (MvPolynomial.finSuccEquiv ℤ (Γ.vars n) P)) = 0 ↔ _
+  rw [map_eq_zero_iff _ (IsFractionRing.injective _ _), Γ.mv_succ,
+    ← map_dvd_iff (MvPolynomial.finSuccEquiv ℤ (Γ.vars n))]
+  refine Iff.trans ?_ (Iff.symm (Eq.to_iff (congrArg (· ∣ _) (Poly.finSuccEquiv_mvLift _))))
+  rw [Polynomial.C_dvd_iff_dvd_coeff]
+  refine ⟨fun h i => polyEmbed_eq_zero.mp ?_, fun h => ?_⟩
+  · rw [← Polynomial.coeff_map, h, Polynomial.coeff_zero]
+  · ext i : 2
+    rw [Polynomial.coeff_map, Polynomial.coeff_zero]
+    exact polyEmbed_eq_zero.mpr (h i)
 
-variable [AlphaFits pα n]
+/-- Values in `RepRing Γ (n + 1)` as rational functions in variable `0` over `K Γ n`. -/
+noncomputable def ratEmbed : RepRing Γ (n + 1) →+* RatFunc (K Γ n) :=
+  RepRing.eval ratMv (ratMv_eq_zero.mpr dvd_rfl)
 
-/-- `ratMv` has the kernel of the value over `ℤ[α]`, when variable `0` is not `α`. -/
-theorem ratMv_eq_zero {P : MvPolynomial (Fin (n + 1)) ℤ} :
-    ratMv (pα := pα) P = 0 ↔ repEval pα (n + 1) P = 0 := by
-  have e : ratMv (pα := pα) P = algebraMap _ (RatFunc (K n))
-      (Polynomial.map polyEmbed (MvPolynomial.finSuccEquiv ℤ n P)) := rfl
-  rw [e, map_eq_zero_iff _ (IsFractionRing.injective _ _),
-    ← map_eq_zero_iff _ (MvPolynomial.finSuccEquiv (ZAlpha pα) n).injective,
-    finSuccEquiv_repEval]
-  constructor
-  · intro h
-    ext i : 2
-    have hi := congrArg (fun q : Polynomial _ => q.coeff i) h
-    simp only [Polynomial.coeff_map, Polynomial.coeff_zero] at hi ⊢
-    exact polyEmbed_eq_zero.mp hi
-  · intro h
-    ext i : 2
-    have hi := congrArg (fun q : Polynomial _ => q.coeff i) h
-    simp only [Polynomial.coeff_map, Polynomial.coeff_zero] at hi ⊢
-    exact polyEmbed_eq_zero.mpr hi
+theorem ratEmbed_mk (P : MvPolynomial (Fin (Γ.vars (n + 1))) ℤ) :
+    ratEmbed (RepRing.mk Γ (n + 1) P) = ratMv P :=
+  RepRing.eval_mk _ _ _
 
-/-- Values in `RepRing p (n + 1)` as rational functions in variable `0` over `K n`. -/
-noncomputable def ratEmbed : RepRing pα (n + 1) →+* RatFunc (K (pα := pα) n) :=
-  Ideal.Quotient.lift _ ratMv fun _ hP => ratMv_eq_zero.mpr (RingHom.mem_ker.mp hP)
+theorem ratEmbed_injective : Function.Injective (ratEmbed (Γ := Γ) (n := n)) :=
+  RepRing.eval_injective _ fun _ => ratMv_eq_zero.mp
 
-theorem ratEmbed_mk (P : MvPolynomial (Fin (n + 1)) ℤ) :
-    ratEmbed (RepRing.mk pα (n + 1) P) = ratMv P :=
-  Ideal.Quotient.lift_mk _ _ _
-
-theorem ratEmbed_injective : Function.Injective (ratEmbed (pα := pα) (n := n)) := by
-  refine (injective_iff_map_eq_zero _).mpr fun z hz => ?_
-  obtain ⟨P, rfl⟩ := RepRing.mk_surjective z
-  rw [ratEmbed_mk, ratMv_eq_zero] at hz
-  exact RepRing.mk_eq_zero.mpr hz
-
-/-- The step view: `K (n + 1)` as rational functions in the newest generator over `K n`. -/
-noncomputable def stepHom : K (n + 1) →+* RatFunc (K n) :=
+/-- The step view: `K Γ (n + 1)` as rational functions in the newest generator over `K Γ n`. -/
+noncomputable def stepHom : K Γ (n + 1) →+* RatFunc (K Γ n) :=
   (IsFractionRing.lift ratEmbed_injective).comp toModelHom
 
-theorem stepHom_injective : Function.Injective (stepHom (pα := pα) (n := n)) := by
+theorem stepHom_injective : Function.Injective (stepHom (Γ := Γ) (n := n)) := by
   intro x y h
   apply toModel_injective
-  exact (IsFractionRing.lift (K := KModel pα (n + 1))
+  exact (IsFractionRing.lift (K := KModel Γ (n + 1))
     (ratEmbed_injective (n := n))).injective h
 
-theorem stepHom_mk (a : Frac (n + 1)) :
+theorem stepHom_mk (a : Frac Γ (n + 1)) :
     stepHom (mk a) = algebraMap _ _ (toPolynomial (polyView a.num)) /
       algebraMap _ _ (toPolynomial (polyView a.den)) := by
   simp only [stepHom, RingHom.comp_apply, toModelHom_apply, toModel_mk, Frac.toModel,
     Poly.toModel, Poly.val, map_div₀, IsFractionRing.lift_algebraMap, ratEmbed_mk,
     ratMv_toMvPolynomial]
 
-theorem stepHom_ofPoly (p : Poly (n + 1)) :
-    stepHom (ofPoly p) = ratMv (pα := pα) (HexMvPolyTheory.toMvPolynomial p) := by
+theorem stepHom_ofPoly (p : Poly (Γ.vars (n + 1))) :
+    stepHom (ofPoly p) = ratMv (Γ := Γ) (HexMvPolyTheory.toMvPolynomial p) := by
   simp only [stepHom, RingHom.comp_apply, toModelHom_apply, toModel_ofPoly, Poly.toModel,
     Poly.val, IsFractionRing.lift_algebraMap, ratEmbed_mk]
 
 theorem stepHom_gen_zero :
-    stepHom (gen 0 : K (pα := pα) (n + 1)) =
-      algebraMap (Polynomial (K n)) (RatFunc (K n)) Polynomial.X := by
+    stepHom (gen 0 : K Γ (n + 1)) =
+      algebraMap (Polynomial (K Γ n)) (RatFunc (K Γ n)) Polynomial.X := by
   rw [gen, stepHom_ofPoly]
-  change algebraMap _ _ (Polynomial.map polyEmbed (MvPolynomial.finSuccEquiv ℤ n
+  change algebraMap _ _ (Polynomial.map polyEmbed (MvPolynomial.finSuccEquiv ℤ (Γ.vars n)
     (HexMvPolyTheory.toMvPolynomial (Poly.X 0)))) = _
   simp [Poly.X, MvPolynomial.finSuccEquiv_X_zero]
 
-theorem stepHom_mk_lift (a : Frac n) :
+theorem stepHom_mk_lift (a : Frac Γ n) :
     stepHom (mk ⟨Poly.lift a.num, Poly.lift a.den⟩) = cst (mk a) := by
   rw [stepHom_mk, toPolynomial_polyView_lift, toPolynomial_polyView_lift, mk_eq_div, map_div₀]
   rfl
 
-theorem stepHom_lift (x : K n) : stepHom (lift x) = cst x := by
+theorem stepHom_lift (x : K Γ n) : stepHom (lift x) = cst x := by
   induction x using ind with
   | h a => rw [lift_mk]; exact stepHom_mk_lift a
 
-theorem stepHom_evalGen (P : DensePoly (K n)) :
+theorem stepHom_evalGen (P : DensePoly (K Γ n)) :
     stepHom (evalGen P) = algebraMap _ _ (toPolynomial P) := by
   have hsum : toPolynomial P =
       ∑ i ∈ Finset.range P.size, Polynomial.C (P.coeff i) * Polynomial.X ^ i := by
@@ -350,13 +374,13 @@ theorem stepHom_evalGen (P : DensePoly (K n)) :
   rw [map_mul, map_pow, stepHom_lift, stepHom_gen_zero, map_mul, map_pow]
   rfl
 
-theorem stepHom_join (N D : DensePoly (K n)) :
-    stepHom (join N D) = algebraMap _ (RatFunc (K n)) (toPolynomial N) /
+theorem stepHom_join (N D : DensePoly (K Γ n)) :
+    stepHom (join N D) = algebraMap _ (RatFunc (K Γ n)) (toPolynomial N) /
       algebraMap _ _ (toPolynomial D) := by
   rw [join, map_div₀, stepHom_evalGen, stepHom_evalGen]
 
 /-- `fracSplit` gives the same parts on fractions with the same value. -/
-theorem fracSplit_congr {a b : Frac (n + 1)} (h : a.sameValue pα b = true) :
+theorem fracSplit_congr {a b : Frac Γ (n + 1)} (h : a.sameValue b = true) :
     fracSplit a = fracSplit b := by
   have e : stepHom (mk a) = stepHom (mk b) := congrArg stepHom (Quotient.sound h)
   rw [stepHom_mk, stepHom_mk] at e
@@ -366,26 +390,15 @@ theorem fracSplit_congr {a b : Frac (n + 1)} (h : a.sameValue pα b = true) :
   exact Prod.ext (Bridge.toPolynomial_injective (h1.trans h3.symm))
     (Bridge.toPolynomial_injective (h2.trans h4.symm))
 
-end Fits
+/-- An element of `K Γ (n + 1)` as its coprime numerator and monic denominator in the newest
+generator over `K Γ n`. -/
+def split (f : K Γ (n + 1)) : DensePoly (K Γ n) × DensePoly (K Γ n) :=
+  Quotient.lift fracSplit (fun _ _ hab => fracSplit_congr hab) f
 
-/-- An element of `K (n + 1)` as its coprime numerator and monic denominator in the newest
-generator over `K n`; `(0, 1)` when the newest variable is `α`, which is algebraic over `K n`. -/
-def split (f : K (pα := pα) (n + 1)) : DensePoly (K n) × DensePoly (K n) :=
-  if h : alphaDeg pα = 0 ∨ 0 < n then
-    haveI : AlphaFits pα n := ⟨h⟩
-    Quotient.lift fracSplit (fun _ _ hab => fracSplit_congr hab) f
-  else (0, DensePoly.C 1)
-
-section Fits
-
-variable [AlphaFits pα n]
-
-theorem split_mk (a : Frac (n + 1)) : split (mk (pα := pα) a) = fracSplit a := by
-  simp only [split, AlphaFits.fits, ↓reduceDIte]
-  rfl
+theorem split_mk (a : Frac Γ (n + 1)) : split (mk a) = fracSplit a := rfl
 
 /-- `split` gives Mathlib's numerator and denominator of the rational function. -/
-theorem toPolynomial_split (f : K (n + 1)) :
+theorem toPolynomial_split (f : K Γ (n + 1)) :
     toPolynomial (split f).1 = (stepHom f).num ∧
       toPolynomial (split f).2 = (stepHom f).denom := by
   induction f using ind with
@@ -393,33 +406,31 @@ theorem toPolynomial_split (f : K (n + 1)) :
     rw [stepHom_mk, split_mk]
     exact fracSplit_spec _
 
-theorem split_snd_monic (f : K (n + 1)) : (toPolynomial (split f).2).Monic := by
+theorem split_snd_monic (f : K Γ (n + 1)) : (toPolynomial (split f).2).Monic := by
   rw [(toPolynomial_split f).2]
   exact RatFunc.monic_denom _
 
-theorem split_isCoprime (f : K (n + 1)) :
+theorem split_isCoprime (f : K Γ (n + 1)) :
     IsCoprime (toPolynomial (split f).1) (toPolynomial (split f).2) := by
   rw [(toPolynomial_split f).1, (toPolynomial_split f).2]
   exact RatFunc.isCoprime_num_denom _
 
-theorem join_split (f : K (n + 1)) : join (split f).1 (split f).2 = f :=
+theorem join_split (f : K Γ (n + 1)) : join (split f).1 (split f).2 = f :=
   stepHom_injective (by
     rw [stepHom_join, (toPolynomial_split f).1, (toPolynomial_split f).2, RatFunc.num_div_denom])
-
-end Fits
 
 end K
 
 end StepLawsPart
 
-/-! `evalGen` reads a polynomial in the newest generator `θ` over `F = K n` as an element of
-`F(θ) = K (n + 1)`. Its body is `@[no_expose]`: other components see `evalGen` only through this
+/-! `evalGen` reads a polynomial in the newest generator `θ` over `F = K Γ n` as an element of
+`F(θ) = K Γ (n + 1)`. Its body is `@[no_expose]`: other components see `evalGen` only through this
 file, which sees the body with `import all`.
 
 It is evaluation at `θ`: a map that adds and multiplies and takes each coefficient `a` to `lift a`
 and `θ` to `gen 0` (`EvalGenSpec`), and the only one (`evalGen_unique`). Through
 `toPolynomial` it is Mathlib's `eval₂ liftHom (gen 0)` (`evalGen_eq_eval₂`), so it is
-`Σᵢ lift (P.coeff i) θⁱ` (`evalGen_eq_sum`), and its laws follow, stated over `K (nc + n)` as the
+`Σᵢ lift (P.coeff i) θⁱ` (`evalGen_eq_sum`), and its laws follow, stated over `K Γ n` as the
 steps use them. It is injective (`evalGen_eq_zero`), since under `stepHom` it is the inclusion of
 `F[θ]` in `F(θ)`. -/
 
@@ -430,7 +441,7 @@ open HexPolyTheory (eval₂_toPolynomial ofPolynomial ofPolynomial_C ofPolynomia
   toPolynomial_add toPolynomial_monomial toPolynomial_mul toPolynomial_neg toPolynomial_one
   toPolynomial_scale toPolynomial_sub toPolynomial_zero)
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 open Hex Polynomial
 
@@ -441,31 +452,31 @@ section Spec
 variable {n : ℕ}
 
 /-- `evalGen` is Mathlib's evaluation at the newest generator, with the coefficients lifted. -/
-theorem evalGen_eq_eval₂ (P : DensePoly (K n)) :
+theorem evalGen_eq_eval₂ (P : DensePoly (K Γ n)) :
     evalGen P = (toPolynomial P).eval₂ liftHom (gen 0) :=
   (eval₂_toPolynomial liftHom P (gen 0)).symm
 
 /-- The coefficient expansion: `evalGen P = Σᵢ lift (P.coeff i) θⁱ`. -/
-theorem evalGen_eq_sum (P : DensePoly (K n)) :
+theorem evalGen_eq_sum (P : DensePoly (K Γ n)) :
     evalGen P = ∑ i ∈ Finset.range P.size, lift (P.coeff i) * gen 0 ^ i := by
   simp only [evalGen_eq_eval₂, eval₂_toPolynomial, liftHom_apply]
 
-/-- **Evaluation at the newest generator** `θ`, from polynomials in `θ` over `F = K n` to
-`F(θ) = K (n + 1)`: it adds and multiplies, takes each coefficient `a` to `lift a`, and takes `θ`
+/-- **Evaluation at the newest generator** `θ`, from polynomials in `θ` over `F = K Γ n` to
+`F(θ) = K Γ (n + 1)`: it adds and multiplies, takes each coefficient `a` to `lift a`, and takes `θ`
 to the newest generator. -/
-structure EvalGenSpec (φ : DensePoly (K n) → K (n + 1)) : Prop where
+structure EvalGenSpec (φ : DensePoly (K Γ n) → K Γ (n + 1)) : Prop where
   /-- It adds. -/
-  map_add (p q : DensePoly (K n)) : φ (p + q) = φ p + φ q
+  map_add (p q : DensePoly (K Γ n)) : φ (p + q) = φ p + φ q
   /-- It multiplies. -/
-  map_mul (p q : DensePoly (K n)) : φ (p * q) = φ p * φ q
+  map_mul (p q : DensePoly (K Γ n)) : φ (p * q) = φ p * φ q
   /-- It takes a coefficient `a` to `lift a`. -/
-  map_C (a : K n) : φ (DensePoly.C a) = lift a
+  map_C (a : K Γ n) : φ (DensePoly.C a) = lift a
   /-- It takes `θ` to the newest generator. -/
   map_X : φ (DensePoly.monomial 1 1) = gen 0
 
 /-- **What `evalGen` is.** `evalGen` meets the specification of evaluation at the newest
 generator. -/
-theorem evalGen_spec : EvalGenSpec (evalGen (n := n)) where
+theorem evalGen_spec : EvalGenSpec (evalGen (Γ := Γ) (n := n)) where
   map_add p q := by simp only [evalGen_eq_eval₂, toPolynomial_add, eval₂_add]
   map_mul p q := by simp only [evalGen_eq_eval₂, toPolynomial_mul, eval₂_mul]
   map_C a := by rw [evalGen_eq_eval₂, toPolynomial_C, eval₂_C, liftHom_apply]
@@ -474,8 +485,8 @@ theorem evalGen_spec : EvalGenSpec (evalGen (n := n)) where
 
 /-- **`evalGen` is unique.** A map that meets the specification is `evalGen`: the two agree on
 the coefficients, and so, adding and multiplying by `θ`, on every polynomial. -/
-theorem evalGen_unique {φ : DensePoly (K n) → K (n + 1)} (h : EvalGenSpec φ) : φ = evalGen := by
-  have hX : ofPolynomial (X : (K n)[X]) = DensePoly.monomial 1 1 := by
+theorem evalGen_unique {φ : DensePoly (K Γ n) → K Γ (n + 1)} (h : EvalGenSpec φ) : φ = evalGen := by
+  have hX : ofPolynomial (X : (K Γ n)[X]) = DensePoly.monomial 1 1 := by
     rw [← monomial_one_one_eq_X, ofPolynomial_monomial]
   funext P
   obtain ⟨p, rfl⟩ : ∃ p, ofPolynomial p = P := ⟨_, ofPolynomial_toPolynomial P⟩
@@ -487,54 +498,52 @@ theorem evalGen_unique {φ : DensePoly (K n) → K (n + 1)} (h : EvalGenSpec φ)
       h.map_X, evalGen_spec.map_X]
 
 /-- `evalGen` is characterized by the specification. -/
-theorem evalGenSpec_iff {φ : DensePoly (K n) → K (n + 1)} : EvalGenSpec φ ↔ φ = evalGen :=
+theorem evalGenSpec_iff {φ : DensePoly (K Γ n) → K Γ (n + 1)} : EvalGenSpec φ ↔ φ = evalGen :=
   ⟨evalGen_unique, fun h => h ▸ evalGen_spec⟩
 
 end Spec
 
 section Laws
 
-variable {nc n : ℕ}
+variable {n : ℕ}
 
-theorem evalGen_add (p q : DensePoly (K (nc + n))) : evalGen (p + q) = evalGen p + evalGen q :=
+theorem evalGen_add (p q : DensePoly (K Γ n)) : evalGen (p + q) = evalGen p + evalGen q :=
   evalGen_spec.map_add p q
 
-theorem evalGen_mul (p q : DensePoly (K (nc + n))) : evalGen (p * q) = evalGen p * evalGen q :=
+theorem evalGen_mul (p q : DensePoly (K Γ n)) : evalGen (p * q) = evalGen p * evalGen q :=
   evalGen_spec.map_mul p q
 
-theorem evalGen_C (a : K (nc + n)) : evalGen (DensePoly.C a) = lift a :=
+theorem evalGen_C (a : K Γ n) : evalGen (DensePoly.C a) = lift a :=
   evalGen_spec.map_C a
 
-theorem evalGen_zero : evalGen (0 : DensePoly (K (nc + n))) = 0 := by
+theorem evalGen_zero : evalGen (0 : DensePoly (K Γ n)) = 0 := by
   rw [evalGen_eq_eval₂, toPolynomial_zero, eval₂_zero]
 
-theorem evalGen_one : evalGen (1 : DensePoly (K (nc + n))) = 1 := by
+theorem evalGen_one : evalGen (1 : DensePoly (K Γ n)) = 1 := by
   rw [evalGen_eq_eval₂, toPolynomial_one, eval₂_one]
 
-theorem evalGen_neg (p : DensePoly (K (nc + n))) : evalGen (-p) = -evalGen p := by
+theorem evalGen_neg (p : DensePoly (K Γ n)) : evalGen (-p) = -evalGen p := by
   simp only [evalGen_eq_eval₂, toPolynomial_neg, eval₂_neg]
 
-theorem evalGen_sub (p q : DensePoly (K (nc + n))) : evalGen (p - q) = evalGen p - evalGen q := by
+theorem evalGen_sub (p q : DensePoly (K Γ n)) : evalGen (p - q) = evalGen p - evalGen q := by
   simp only [evalGen_eq_eval₂, toPolynomial_sub, eval₂_sub]
 
-theorem evalGen_scale (c : K (nc + n)) (p : DensePoly (K (nc + n))) :
+theorem evalGen_scale (c : K Γ n) (p : DensePoly (K Γ n)) :
     evalGen (DensePoly.scale c p) = lift c * evalGen p := by
   simp only [evalGen_eq_eval₂, toPolynomial_scale, eval₂_mul, eval₂_C, liftHom_apply]
 
-theorem evalGen_monomial (k : ℕ) (c : K (nc + n)) :
-    evalGen (DensePoly.monomial k c) = lift c * (gen 0 : K (nc + (n + 1))) ^ k := by
+theorem evalGen_monomial (k : ℕ) (c : K Γ n) :
+    evalGen (DensePoly.monomial k c) = lift c * (gen 0 : K Γ (n + 1)) ^ k := by
   rw [evalGen_eq_eval₂, toPolynomial_monomial, eval₂_monomial, liftHom_apply]
 
-variable [AlphaFits pα nc]
-
 /-- `evalGen` is injective: under `stepHom` it is the inclusion of `F[θ]` in `F(θ)`. -/
-theorem evalGen_eq_zero {p : DensePoly (K (nc + n))} : evalGen p = 0 ↔ p = 0 := by
+theorem evalGen_eq_zero {p : DensePoly (K Γ n)} : evalGen p = 0 ↔ p = 0 := by
   constructor
   · intro h
     have h1 := congrArg stepHom h
     rw [stepHom_evalGen, map_zero] at h1
     have h2 : toPolynomial p = 0 :=
-      (IsFractionRing.injective (K (nc + n))[X] (RatFunc (K (nc + n))))
+      (IsFractionRing.injective (K Γ n)[X] (RatFunc (K Γ n)))
           (h1.trans (map_zero _).symm)
     exact Bridge.toPolynomial_injective (h2.trans toPolynomial_zero.symm)
   · rintro rfl
@@ -743,24 +752,24 @@ section ResultantPart
 open HexPolyTheory (coeff_toPolynomial natDegree_toPolynomial toPolynomial toPolynomial_C
   toPolynomial_monomial toPolynomial_mul toPolynomial_sub toPolynomial_zero)
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 open Hex Polynomial
 
 variable {n : ℕ}
 
-theorem dense_C_zero : DensePoly.C (0 : K n) = 0 := by
+theorem dense_C_zero : DensePoly.C (0 : K Γ n) = 0 := by
   apply DensePoly.ext_coeff
   intro j
   rw [DensePoly.coeff_C, DensePoly.coeff_zero]
   split_ifs <;> rfl
 
-theorem dense_C_eq_zero {c : K n} (h : DensePoly.C c = 0) : c = 0 := by
+theorem dense_C_eq_zero {c : K Γ n} (h : DensePoly.C c = 0) : c = 0 := by
   have := congrArg (fun p => p.coeff 0) h
   simp only [DensePoly.coeff_C, ite_true, DensePoly.coeff_zero] at this
   exact this
 
-theorem coeff_constZ (d : DensePoly (K n)) (j : ℕ) :
+theorem coeff_constZ (d : DensePoly (K Γ n)) (j : ℕ) :
     (constZ d).coeff j = DensePoly.C (d.coeff j) := by
   unfold constZ
   rw [DensePoly.coeff_ofCoeffs, Array.getD_eq_getD_getElem?, Array.getElem?_map]
@@ -773,7 +782,7 @@ theorem coeff_constZ (d : DensePoly (K n)) (j : ℕ) :
       DensePoly.coeff_eq_zero_of_size_le d (by omega)]
     exact dense_C_zero.symm
 
-theorem coeff_subZMul (A B : DensePoly (K n)) (j : ℕ) :
+theorem coeff_subZMul (A B : DensePoly (K Γ n)) (j : ℕ) :
     (subZMul A B).coeff j = DensePoly.C (A.coeff j) - DensePoly.monomial 1 (B.coeff j) := by
   unfold subZMul
   rw [DensePoly.coeff_ofCoeffs, Array.getD_eq_getD_getElem?, Array.getElem?_map]
@@ -789,13 +798,13 @@ theorem coeff_subZMul (A B : DensePoly (K n)) (j : ℕ) :
     rw [toPolynomial_zero]
     simp
 
-theorem specialize_constZ (d : DensePoly (K n)) (a : K n) :
+theorem specialize_constZ (d : DensePoly (K Γ n)) (a : K Γ n) :
     Hex.DensePoly.specialize (constZ d) a = toPolynomial d := by
   ext j
   rw [Hex.DensePoly.coeff_specialize, coeff_toPolynomial, coeff_constZ,
     Hex.DensePoly.eval_toPolynomial, toPolynomial_C, eval_C]
 
-theorem specialize_subZMul (A B : DensePoly (K n)) (a : K n) :
+theorem specialize_subZMul (A B : DensePoly (K Γ n)) (a : K Γ n) :
     Hex.DensePoly.specialize (subZMul A B) a =
       toPolynomial A - C a * toPolynomial B := by
   ext j
@@ -804,7 +813,7 @@ theorem specialize_subZMul (A B : DensePoly (K n)) (a : K n) :
     eval_C, eval_monomial, pow_one, coeff_sub, coeff_C_mul, coeff_toPolynomial,
     coeff_toPolynomial, mul_comm]
 
-theorem size_constZ (d : DensePoly (K n)) : (constZ d).size = d.size := by
+theorem size_constZ (d : DensePoly (K Γ n)) : (constZ d).size = d.size := by
   apply le_antisymm
   · by_contra h
     rw [not_le] at h
@@ -818,7 +827,7 @@ theorem size_constZ (d : DensePoly (K n)) : (constZ d).size = d.size := by
     rw [coeff_constZ] at h2
     exact h1 (dense_C_eq_zero h2)
 
-theorem natDegree_constZ (d : DensePoly (K n)) :
+theorem natDegree_constZ (d : DensePoly (K Γ n)) :
     (constZ d).natDegree = (toPolynomial d).natDegree := by
   rw [natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one,
     DensePoly.natDegree_eq_size_sub_one, size_constZ]

@@ -14,7 +14,7 @@ meets its specification. -/
 
 namespace SympyProofs.Calculus.RischExpLog
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 /-! The check of a step is equivalent to no new constants, when the constants below are `k`.
 
@@ -152,8 +152,8 @@ end Abstract
 
 section Model
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
-  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
+  (v : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 open Hex
 
@@ -179,8 +179,8 @@ end Model
 section Check
 
 variable
-  {nc : ℕ} {n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
-  (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+  {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
+  (v : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 open Hex
 
@@ -188,13 +188,13 @@ open Hex
 specification, the step adds no constants exactly when `stepAdmissible` passes: for a primitive
 `θ′ = w`, exactly when `w` is not a derivative below, and for `θ = exp u`, exactly when only
 `λ = 0` makes `λ u′` a logarithmic derivative below. -/
-theorem stepAdmissible_iff {B : Level nc (nc + n)} (hB : B.Spec k v)
+theorem stepAdmissible_iff {B : Level Γ n} (hB : B.Spec k v)
     (hk0 : ConstantsAre k (modelDer fun i => K.val k (v i)))
     (hw : ∀ w₀, m = .hexp w₀ → ∃ u, K.der v u = w₀) :
     stepAdmissible B m = true ↔ ConstantsAre k (modelDer fun i => K.val k (n := n + 1)
         (m.tower v i)) := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (Γ := Γ) (n := n) k)
   rw [constantsAre_tower_iff k v m hk0]
   cases m with
   | prim w₀ =>
@@ -215,12 +215,12 @@ theorem stepAdmissible_iff {B : Level nc (nc + n)} (hB : B.Spec k v)
         exact prim_not_der hc (K.val k y) (by rw [← K.val_der, h])
   | hexp w₀ =>
     obtain ⟨u, hu⟩ := hw w₀ rfl
-    have hwf := LogProblem.wellFormed_single v (0 : K (nc + n)) (w := w₀) ⟨u, hu⟩
+    have hwf := LogProblem.wellFormed_single v (0 : K Γ n) (w := w₀) ⟨u, hu⟩
     have e : polyVal k (Monomial.hexp w₀).deriv = C (K.val k w₀) * X := by
       change polyVal k (DensePoly.monomial 1 w₀) = _
       rw [polyVal_monomial, C_mul_X_eq_monomial]
     rw [e]
-    have hval : ∀ j : ℤ, (⟨0, [w₀], [], [[]]⟩ : LogProblem nc (nc + n)).value k [j] =
+    have hval : ∀ j : ℤ, (⟨0, [w₀], [], [[]]⟩ : LogProblem Γ n).value k [j] =
         (j : Model k n) * K.val k w₀ := fun j => by
       simp [LogProblem.value]
     simp only [stepAdmissible, beq_iff_eq]
@@ -260,22 +260,22 @@ open Polynomial
 
 section Derivatives
 
-variable {nc n : ℕ}
+variable {n : ℕ}
 
-theorem Tower.level_log (t : Tower nc (n + 1)) (a : K (nc + (n + 1))) :
+theorem Tower.level_log (t : Tower Γ (n + 1)) (a : K Γ (n + 1)) :
     (t.log a).level = Level.step t.level t.der (.prim (K.der t.der a / a)) (some a) := by
   simp only [Tower.level, Tower.derArray_fn]
 
-theorem Tower.level_exp (t : Tower nc (n + 1)) (u : K (nc + (n + 1))) :
+theorem Tower.level_exp (t : Tower Γ (n + 1)) (u : K Γ (n + 1)) :
     (t.exp u).level = Level.step t.level t.der (.hexp (K.der t.der u)) none := by
   simp only [Tower.level, Tower.derArray_fn]
 
-theorem Tower.admissible_log (t : Tower nc (n + 1)) (a : K (nc + (n + 1))) :
+theorem Tower.admissible_log (t : Tower Γ (n + 1)) (a : K Γ (n + 1)) :
     (t.log a).admissible =
       (t.admissible && stepAdmissible t.level (.prim (K.der t.der a / a))) := by
   simp only [Tower.admissible, Tower.derArray_fn]
 
-theorem Tower.admissible_exp (t : Tower nc (n + 1)) (u : K (nc + (n + 1))) :
+theorem Tower.admissible_exp (t : Tower Γ (n + 1)) (u : K Γ (n + 1)) :
     (t.exp u).admissible =
       (t.admissible && stepAdmissible t.level (.hexp (K.der t.der u))) := by
   simp only [Tower.admissible, Tower.derArray_fn]
@@ -284,30 +284,28 @@ end Derivatives
 
 section Spec
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
 
 open Hex
 
-theorem Level.step_solve (B : Level nc (nc + n))
-    (v : Fin n → K (nc + n))
-    (m : Monomial (K (nc + n))) (arg : Option (K (nc + n))) :
+theorem Level.step_solve (B : Level Γ n)
+    (v : Fin n → K Γ n)
+    (m : Monomial (K Γ n)) (arg : Option (K Γ n)) :
     (Level.step B v m arg).solve = solveStep B v m := rfl
 
-theorem Level.step_logRelations (B : Level nc (nc + n))
-    (v : Fin n → K (nc + n))
-    (m : Monomial (K (nc + n))) (arg : Option (K (nc + n))) :
+theorem Level.step_logRelations (B : Level Γ n)
+    (v : Fin n → K Γ n)
+    (m : Monomial (K Γ n)) (arg : Option (K Γ n)) :
     (Level.step B v m arg).logRelations = logRelationsStep B v m arg := by
   simp only [Level.step]
-
-variable [AlphaFits pα nc]
 
 /-- **One step.** When the level below meets its specification and the step is admissible, the
 level after the step meets its specification: for `θ` primitive over the constants or a
 logarithm, and for `θ = exp u`. -/
 theorem Level.step_spec [IsAlgClosed k]
-    {B : Level nc (nc + n)} {v : Fin n → K (nc + n)}
+    {B : Level Γ n} {v : Fin n → K Γ n}
         (hB : B.Spec k v)
-    {m : Monomial (K (nc + n))} {arg : Option (K (nc + n))}
+    {m : Monomial (K Γ n)} {arg : Option (K Γ n)}
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
     (hgen : LogGen k v B m arg)
     (hm : StepGen v m) : (Level.step B v m arg).Spec k (m.tower v) where
@@ -328,7 +326,7 @@ theorem Level.step_spec [IsAlgClosed k]
     exact logRelationsStep_complete k v m hB hk hgen hp hls h hu
 
 /-- An admissible logarithm has a nonzero argument: `log 0` has `θ′ = 0`, a new constant. -/
-theorem log_arg_ne_zero {v : Fin n → K (nc + n)} {a : K (nc + n)}
+theorem log_arg_ne_zero {v : Fin n → K Γ n} {a : K Γ n}
     (hk : ConstantsAre k (modelDer fun i =>
       K.val k ((Monomial.prim (K.der v a / a)).tower v i))) : a ≠ 0 := by
   rintro rfl
@@ -344,7 +342,7 @@ variable [IsAlgClosed k]
 
 /-- **The induction.** Every level of an admissible tower meets its specification: the level
 below does, and an admissible step adds no constants. At `log a` the argument is nonzero. -/
-theorem Tower.level_spec : ∀ {n : ℕ} (t : Tower nc n), Admissible k t → t.level.Spec k t.der
+theorem Tower.level_spec : ∀ {n : ℕ} (t : Tower Γ n), Admissible k t → t.level.Spec k t.der
   | _, .x, hk => by
     rw [Tower.admissible_iff_modelDer] at hk
     rw [Tower.der_x] at hk ⊢
@@ -371,11 +369,11 @@ end Spec
 
 section Tower
 
-variable {nc n : ℕ}
+variable {n : ℕ}
 
 /-- An elementary answer in a tower has passed the check of its derivative, whatever the tower. -/
 theorem Tower.integrate_check :
-    ∀ {n : ℕ} (t : Tower nc n) {f : K (nc + n)} {e : Elementary (nc + n)},
+    ∀ {n : ℕ} (t : Tower Γ n) {f : K Γ n} {e : Elementary Γ n},
       t.integrate f = .elementary e → e.deriv (K.der t.der) = some f
   | _, .x, _, _, h => by
     simp only [Tower.integrate, Tower.level, Level.x] at h
@@ -390,11 +388,11 @@ theorem Tower.integrate_check :
     rw [Tower.der_exp]
     exact integrateStep_sound h
 
-variable (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc] [IsAlgClosed k]
+variable (k : Type) [Field k] [Algebra (K Γ 0) k] [IsAlgClosed k]
 
 /-- One step of the check, for the monomial `m` of the newest generator over `t`: when the check
 of `t` is exact, so is the check of the step. -/
-theorem admissible_and_iff {t : Tower nc (n + 1)} (m : Monomial (K (nc + (n + 1))))
+theorem admissible_and_iff {t : Tower Γ (n + 1)} (m : Monomial (K Γ (n + 1)))
     (hm : ∀ w₀, m = .hexp w₀ → ∃ u, K.der t.der u = w₀)
     (ht : t.admissible = true ↔ Admissible k t) :
     (t.admissible && stepAdmissible t.level m) = true ↔
@@ -413,7 +411,7 @@ theorem admissible_and_iff {t : Tower nc (n + 1)} (m : Monomial (K (nc + (n + 1)
 
 /-- **The check of a tower.** A tower is admissible over an algebraically closed `k`, its
 constants exactly `k`, exactly when no step adds constants by its check from the level below. -/
-theorem Tower.admissible_iff : ∀ {n : ℕ} (t : Tower nc n), t.admissible = true
+theorem Tower.admissible_iff : ∀ {n : ℕ} (t : Tower Γ n), t.admissible = true
     ↔ Admissible k t
   | _, .x => by
     rw [Tower.admissible_iff_modelDer]
@@ -430,11 +428,11 @@ theorem Tower.admissible_iff : ∀ {n : ℕ} (t : Tower nc n), t.admissible = tr
     exact admissible_and_iff k _ (fun _ h => ⟨u, Monomial.hexp.inj h⟩) (Tower.admissible_iff t)
 
 /-- `x` over the constants is admissible: `y′ = 1` has no solution at the constants. -/
-theorem Tower.admissible_x : Admissible k (Tower.x : Tower nc 1) := by
+theorem Tower.admissible_x : Admissible k (Tower.x : Tower Γ 1) := by
   refine (Tower.admissible_iff k Tower.x).mp ?_
-  change stepAdmissible (Level.base : Level nc nc) (.prim 1) = true
+  change stepAdmissible (Level.base : Level Γ 0) (.prim 1) = true
   simp only [stepAdmissible, Option.isNone_iff_eq_none]
-  cases hr : (Level.base : Level nc nc).risch 0 1 with
+  cases hr : (Level.base : Level Γ 0).risch 0 1 with
   | none => rfl
   | some y =>
     exfalso

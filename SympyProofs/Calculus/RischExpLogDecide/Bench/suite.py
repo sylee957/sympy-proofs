@@ -10,10 +10,10 @@ the next point is tried after `not regular` or a refusal for the point. The row 
 the point of the last run.
 
 The executable prints the phases `building`, `integrating` and `checking` as they start,
-information lines (`integrand:`, `tower:`, `reason:`, `answer:`, `zero:`, `cut:`, and the lists
-`rewrite:`, `atom:`, `generator:`), and one final status. Building and integrating get `--timeout`
-seconds each, and checking gets `--check-timeout`, so checking time is not charged to the
-integrator. Results go to stdout as JSON Lines, and the totals, with the refusals by reason, to
+information lines (`integrand:`, `tower:`, `reason:`, `answer:`, `zero:`, `cut:`, `algebraic:`, and
+the lists `rewrite:`, `atom:`, `generator:`), and one final status. Building and integrating get
+`--timeout` seconds each, and checking gets `--check-timeout`, so checking time is not charged to
+the integrator. Results go to stdout as JSON Lines, and the totals, with the refusals by reason, to
 stderr. The exit code is `1` after a wrong derivative, a failed process, a `nonelementary` with
 `--all-elementary`, or an answer that differs from a known one.
 """
@@ -31,7 +31,7 @@ from time import monotonic
 
 PHASES = ("building", "integrating", "checking")
 ANSWERS = ("elementary", "nonelementary", "not regular")
-INFO = ("integrand: ", "tower: ", "reason: ", "answer: ", "zero: ", "cut: ")
+INFO = ("integrand: ", "tower: ", "reason: ", "answer: ", "zero: ", "cut: ", "algebraic: ")
 POINTS = "1,2,1/2,3,1/3,-1,-2,-1/2,-3,-1/3"
 LISTS = {"rewrite: ": "rewrites", "atom: ": "atoms", "generator: ": "generators"}
 

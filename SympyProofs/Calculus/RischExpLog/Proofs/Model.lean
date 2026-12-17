@@ -276,7 +276,7 @@ by `extendFrac`; that body is `@[no_expose]`. -/
 
 section ModelDerPart
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 section ModelDer
 
@@ -560,164 +560,178 @@ open HexPolyTheory (coeff_toPolynomial toPolynomial toPolynomial_C toPolynomial_
   toPolynomial_derivative toPolynomial_monomial toPolynomial_mul toPolynomial_one toPolynomial_sub
   toPolynomial_zero)
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 open Hex
 open scoped HexMvPolyTheory
 
-
 section Val
 
-variable {nc : ℕ}
+variable (k : Type) [Field k] [Algebra (K Γ 0) k] {n : ℕ}
 
-/-- `ℤ` inside the constants `K nc`. -/
-noncomputable def K.constHom : ℤ →+* K nc := (K.polyEmbed (n := nc)).comp MvPolynomial.C
-
-variable (k : Type) [Field k] [Algebra (K nc) k] {n : ℕ}
-
-/-- `ℤ` inside `k`, through the constants `K nc`. -/
-noncomputable def coeffHom : ℤ →+* k := (algebraMap (K nc) k).comp K.constHom
-
-/-- The polynomials over `ℤ` in the generators and the constants, read over `k`: the generators
-are the variables of the model, and each constant variable is its value in `k`. -/
-noncomputable def mvVal : MvPolynomial (Fin (nc + n)) ℤ →+* MvPolynomial (Fin n) k :=
-  (MvPolynomial.map ((algebraMap (K nc) k).comp (K.polyEmbed (n := nc)))).comp
-    ((MvPolynomial.sumAlgEquiv ℤ (Fin n) (Fin nc)).toRingEquiv.toRingHom.comp
-      (MvPolynomial.rename splitVar).toRingHom)
+/-- The polynomials over `ℤ` in the variables of `K Γ n`, read over `k`: the generators are the
+variables of the model, and each constant variable is its value in `k`. -/
+noncomputable def mvVal : MvPolynomial (Fin (Γ.vars n)) ℤ →+* MvPolynomial (Fin n) k :=
+  MvPolynomial.eval₂Hom (Int.castRingHom _) fun i =>
+    if h : i.val < n then MvPolynomial.X ⟨i, h⟩
+    else MvPolynomial.C (algebraMap (K Γ 0) k
+      (K.gen ⟨i - n, by have := i.isLt; unfold Consts.vars at *; omega⟩))
 
 theorem mvVal_C (r : ℤ) :
-    mvVal k (MvPolynomial.C r : MvPolynomial (Fin (nc + n)) ℤ) =
-      MvPolynomial.C (coeffHom (nc := nc) k r) := by
-  simp [mvVal, coeffHom, K.constHom]
+    mvVal k (MvPolynomial.C r : MvPolynomial (Fin (Γ.vars n)) ℤ) = MvPolynomial.C (r : k) := by
+  simp [mvVal]
 
-theorem mvVal_X (i : Fin (nc + n)) :
-    mvVal k (MvPolynomial.X i : MvPolynomial (Fin (nc + n)) ℤ) =
+theorem mvVal_X (i : Fin (Γ.vars n)) :
+    mvVal k (MvPolynomial.X i : MvPolynomial (Fin (Γ.vars n)) ℤ) =
       if h : i.val < n then MvPolynomial.X ⟨i, h⟩
-      else MvPolynomial.C (algebraMap (K nc) k (K.gen ⟨i - n, by have := i.isLt; omega⟩)) := by
-  simp only [mvVal, RingHom.comp_apply, AlgHom.toRingHom_eq_coe, AlgHom.coe_toRingHom,
-    MvPolynomial.rename_X, RingEquiv.toRingHom_eq_coe, RingEquiv.coe_toRingHom,
-    AlgEquiv.coe_toRingEquiv]
-  unfold splitVar
-  split_ifs with h
-  · simp [MvPolynomial.sumAlgEquiv_X_inl]
-  · simp [MvPolynomial.sumAlgEquiv_X_inr, K.polyEmbed_X]
+      else MvPolynomial.C (algebraMap (K Γ 0) k
+        (K.gen ⟨i - n, by have := i.isLt; unfold Consts.vars at *; omega⟩)) :=
+  MvPolynomial.eval₂Hom_X' _ _ _
 
-theorem mvMap_eq_zero_iff {σ A B C : Type} [CommSemiring A] [CommSemiring B] [CommSemiring C]
-    {f : A →+* B} {g : A →+* C} (h : ∀ a, f a = 0 ↔ g a = 0) (Q : MvPolynomial σ A) :
-    MvPolynomial.map f Q = 0 ↔ MvPolynomial.map g Q = 0 := by
-  constructor <;> intro hQ <;> ext m <;>
-    simpa [MvPolynomial.coeff_map, h] using congrArg (fun Q => Q.coeff m) hQ
+theorem mvVal_genVar (j : Fin n) :
+    mvVal k (MvPolynomial.X (Γ.genVar j)) = MvPolynomial.X (R := k) j := by
+  rw [mvVal_X, dite_eq_left (show (Γ.genVar j).val < n from j.isLt)]
+  rfl
 
-theorem pderiv_mvVal_X (j : Fin n) (i : Fin (nc + n)) :
-    MvPolynomial.pderiv (R := k) j
-        (mvVal (nc := nc) k (MvPolynomial.X i : MvPolynomial (Fin (nc + n)) ℤ)) =
-      mvVal (nc := nc) k (MvPolynomial.pderiv (Fin.castLE (Nat.le_add_left n nc) j)
-        (MvPolynomial.X i : MvPolynomial (Fin (nc + n)) ℤ)) := by
-  rw [mvVal_X, MvPolynomial.pderiv_X, Pi.single_apply]
-  by_cases h : i.val < n
-  · simp only [h, dite_true, MvPolynomial.pderiv_X, Pi.single_apply]
-    by_cases hij : i = Fin.castLE (Nat.le_add_left n nc) j
-    · simp [hij]
-    · have e : (⟨i, h⟩ : Fin n) ≠ j := fun h' => hij (Fin.ext (by rw [← h']; rfl))
-      simp [e, hij]
-  · simp only [h, dite_false, MvPolynomial.pderiv_C]
-    have hij : i ≠ Fin.castLE (Nat.le_add_left n nc) j := fun h' =>
-      h (by rw [h']; exact j.isLt)
-    simp [hij]
+/-- `mvVal` commutes with the new variable `0` of a step. -/
+theorem mvVal_mvLift (q : MvPolynomial (Fin (Γ.vars n)) ℤ) :
+    mvVal (Γ := Γ) k (n := n + 1) (Poly.mvLift q) = Poly.mvLift (mvVal k q) := by
+  have h : (mvVal (Γ := Γ) k (n := n + 1)).comp (Poly.mvLift (n := Γ.vars n)) =
+      (Poly.mvLift (R := k) (n := n)).comp (mvVal k) :=
+    MvPolynomial.ringHom_ext (fun r => by
+      simp only [RingHom.comp_apply, Poly.mvLift_C]
+      exact (mvVal_C k r).trans (((congrArg _ (mvVal_C k r)).trans (Poly.mvLift_C _)).symm))
+      fun i => by
+      simp only [RingHom.comp_apply, Poly.mvLift_X]
+      refine (mvVal_X (Γ := Γ) k (n := n + 1) i.succ).trans ?_
+      rw [mvVal_X]
+      by_cases hi : i.val < n
+      · have h1 : (Fin.succ i).val < n + 1 := by simpa using hi
+        simp only [h1, hi, dite_true, Poly.mvLift_X]
+        rfl
+      · have h1 : ¬ (Fin.succ i).val < n + 1 := by simpa using hi
+        simp only [h1, hi, dite_false, Poly.mvLift_C]
+        congr 3
+        simp
+  exact RingHom.congr_fun h q
+
+/-- `mvVal` commutes with `finSuccEquiv`, which takes the newest generator out. -/
+theorem finSuccEquiv_mvVal (q : MvPolynomial (Fin (Γ.vars (n + 1))) ℤ) :
+    MvPolynomial.finSuccEquiv k n (mvVal k q) =
+      (MvPolynomial.finSuccEquiv ℤ (Γ.vars n) q).map (mvVal k) := by
+  have h : (MvPolynomial.finSuccEquiv k n).toRingHom.comp (mvVal (Γ := Γ) k (n := n + 1)) =
+      (Polynomial.mapRingHom (mvVal k (n := n))).comp
+        (MvPolynomial.finSuccEquiv ℤ (Γ.vars n)).toRingHom := by
+    refine MvPolynomial.ringHom_ext' (RingHom.ext_int _ _) fun i => ?_
+    change MvPolynomial.finSuccEquiv k n (mvVal k (MvPolynomial.X i)) =
+      Polynomial.map (mvVal k) (MvPolynomial.finSuccEquiv ℤ (Γ.vars n) (MvPolynomial.X i))
+    refine Fin.cases ?_ (fun j => ?_) i
+    · rw [MvPolynomial.finSuccEquiv_X_zero, Polynomial.map_X]
+      exact (congrArg _ (mvVal_genVar k 0)).trans MvPolynomial.finSuccEquiv_X_zero
+    · rw [MvPolynomial.finSuccEquiv_X_succ, Polynomial.map_C, ← Poly.finSuccEquiv_mvLift,
+        ← mvVal_mvLift, Poly.mvLift_X]
+  exact RingHom.congr_fun h q
+
+/-- At height `0` every variable is a constant. -/
+theorem mvVal_zero (q : MvPolynomial (Fin (Γ.vars 0)) ℤ) :
+    mvVal k q = MvPolynomial.C (algebraMap (K Γ 0) k (K.polyEmbed q)) := by
+  have h : mvVal (Γ := Γ) k (n := 0) =
+      MvPolynomial.C.comp ((algebraMap (K Γ 0) k).comp K.polyEmbed) := by
+    refine MvPolynomial.ringHom_ext' (RingHom.ext_int _ _) fun i => ?_
+    rw [RingHom.comp_apply, RingHom.comp_apply, K.polyEmbed_X, mvVal_X,
+      dite_eq_right (Nat.not_lt_zero _)]
+    rfl
+  exact RingHom.congr_fun h q
+
+/-- `mvVal` sends only the multiples of `p(α)` to `0`. -/
+theorem mvVal_eq_zero : ∀ {n : ℕ} {P : MvPolynomial (Fin (Γ.vars n)) ℤ},
+    mvVal k P = 0 ↔ Γ.mv n ∣ P
+  | 0, P => by
+    rw [mvVal_zero, MvPolynomial.C_eq_zero, map_eq_zero_iff _ (algebraMap (K Γ 0) k).injective,
+      K.polyEmbed_eq_zero]
+  | n + 1, P => by
+    rw [← map_eq_zero_iff _ (MvPolynomial.finSuccEquiv k n).injective, finSuccEquiv_mvVal,
+      Γ.mv_succ, ← map_dvd_iff (MvPolynomial.finSuccEquiv ℤ (Γ.vars n))]
+    refine Iff.trans ?_ (Iff.symm (Eq.to_iff (congrArg (· ∣ _) (Poly.finSuccEquiv_mvLift _))))
+    rw [Polynomial.C_dvd_iff_dvd_coeff]
+    refine ⟨fun h i => mvVal_eq_zero.mp ?_, fun h => ?_⟩
+    · rw [← Polynomial.coeff_map, h, Polynomial.coeff_zero]
+    · ext i : 2
+      rw [Polynomial.coeff_map, Polynomial.coeff_zero]
+      exact mvVal_eq_zero.mpr (h i)
 
 /-- The chain rule at a generator: a constant variable has derivative `0` in the model. -/
-theorem pderiv_mvVal (j : Fin n) (P : MvPolynomial (Fin (nc + n)) ℤ) :
+theorem pderiv_mvVal (j : Fin n) (P : MvPolynomial (Fin (Γ.vars n)) ℤ) :
     MvPolynomial.pderiv (R := k) j (mvVal k P) =
-      mvVal k (MvPolynomial.pderiv (Fin.castLE (Nat.le_add_left n nc) j) P) := by
+      mvVal k (MvPolynomial.pderiv (Γ.genVar j) P) := by
+  have hX : ∀ i, MvPolynomial.pderiv (R := k) j (mvVal k (MvPolynomial.X i)) =
+      mvVal k (MvPolynomial.pderiv (Γ.genVar j) (MvPolynomial.X i)) := fun i => by
+    rw [mvVal_X, MvPolynomial.pderiv_X, Pi.single_apply]
+    by_cases h : i.val < n
+    · have e : i = Γ.genVar j ↔ (⟨i, h⟩ : Fin n) = j := by simp [Consts.genVar, Fin.ext_iff]
+      simp only [h, dite_true, MvPolynomial.pderiv_X, Pi.single_apply, e]
+      split <;> simp
+    · have e : i ≠ Γ.genVar j := fun h' => h (h' ▸ j.isLt)
+      simp [h, e]
   induction P using MvPolynomial.induction_on with
   | C a => rw [mvVal_C, MvPolynomial.pderiv_C, MvPolynomial.pderiv_C, map_zero]
   | add p q hp hq => rw [map_add, map_add, hp, hq, map_add, map_add]
   | mul_X p i hp =>
-    rw [map_mul, Derivation.leibniz, Derivation.leibniz, hp, pderiv_mvVal_X, smul_eq_mul,
+    rw [map_mul, Derivation.leibniz, Derivation.leibniz, hp, hX, smul_eq_mul,
       smul_eq_mul, smul_eq_mul, smul_eq_mul, map_add, map_mul, map_mul]
 
-variable [AlphaFits pα nc]
+/-- Values in `RepRing Γ n`, read over `k`. -/
+noncomputable def repVal : RepRing Γ n →+* MvPolynomial (Fin n) k :=
+  RepRing.eval (mvVal k) ((mvVal_eq_zero k).mpr dvd_rfl)
 
-/-- `mvVal` has the kernel of the value over `ℤ[α]`. -/
-theorem mvVal_eq_zero {P : MvPolynomial (Fin (nc + n)) ℤ} :
-    mvVal (nc := nc) k P = 0 ↔ repEval pα (nc + n) P = 0 := by
-  have hf : ∀ c, ((algebraMap (K nc) k).comp (K.polyEmbed (n := nc))) c = 0 ↔
-      repEval pα nc c = 0 := fun c => by
-    rw [RingHom.comp_apply, map_eq_zero_iff _ (algebraMap (K nc) k).injective, K.polyEmbed_eq_zero]
-  change MvPolynomial.map _ _ = 0 ↔ _
-  rw [mvMap_eq_zero_iff hf, RingHom.comp_apply]
-  simp only [RingEquiv.toRingHom_eq_coe, RingEquiv.coe_toRingHom, AlgEquiv.coe_toRingEquiv,
-    AlgHom.toRingHom_eq_coe, AlgHom.coe_toRingHom]
-  rw [map_repEval_sumAlgEquiv, map_eq_zero_iff _ (AlgEquiv.injective _),
-    map_eq_zero_iff _ (MvPolynomial.rename_injective _ splitVar_injective)]
+theorem repVal_mk (q : MvPolynomial (Fin (Γ.vars n)) ℤ) :
+    repVal k (RepRing.mk Γ n q) = mvVal k q :=
+  RepRing.eval_mk _ _ _
 
-/-- Values in `RepRing p (nc + n)`, read over `k`. -/
-noncomputable def repVal : RepRing pα (nc + n) →+* MvPolynomial (Fin n) k :=
-  Ideal.Quotient.lift _ (mvVal k) fun _ hP => (mvVal_eq_zero k).mpr (RingHom.mem_ker.mp hP)
+theorem repVal_injective : Function.Injective (repVal (Γ := Γ) k (n := n)) :=
+  RepRing.eval_injective _ fun _ => (mvVal_eq_zero k).mp
 
-theorem repVal_mk (q : MvPolynomial (Fin (nc + n)) ℤ) :
-    repVal k (RepRing.mk pα (nc + n) q) = mvVal k q :=
-  Ideal.Quotient.lift_mk _ _ _
-
-theorem repVal_injective : Function.Injective (repVal (pα := pα) (nc := nc) k (n := n)) := by
-  refine (injective_iff_map_eq_zero _).mpr fun z hz => ?_
-  obtain ⟨q, rfl⟩ := RepRing.mk_surjective z
-  rw [repVal_mk, mvVal_eq_zero] at hz
-  exact RepRing.mk_eq_zero.mpr hz
-
-/-- The model of `K (nc + n)` inside the model over `k`. -/
-noncomputable def modelMap : KModel pα (nc + n) →+* Model k n :=
-  IsFractionRing.lift (A := RepRing pα (nc + n))
+/-- The model of `K Γ n` inside the model over `k`. -/
+noncomputable def modelMap : KModel Γ n →+* Model k n :=
+  IsFractionRing.lift (A := RepRing Γ n)
     (g := (algebraMap (MvPolynomial (Fin n) k) (Model k n)).comp (repVal k))
     ((IsFractionRing.injective _ (Model k n)).comp (repVal_injective k))
 
-theorem modelMap_algebraMap (q : MvPolynomial (Fin (nc + n)) ℤ) :
-    modelMap k (algebraMap _ (KModel pα (nc + n)) (RepRing.mk pα (nc + n) q)) =
+theorem modelMap_algebraMap (q : MvPolynomial (Fin (Γ.vars n)) ℤ) :
+    modelMap k (algebraMap _ (KModel Γ n) (RepRing.mk Γ n q)) =
       algebraMap _ (Model k n) (mvVal k q) := by
   rw [modelMap, IsFractionRing.lift_algebraMap, RingHom.comp_apply, repVal_mk]
 
 /-- The value of an element of the tower in the model over `k`. -/
-noncomputable def K.val : K (nc + n) →+* Model k n := (modelMap k).comp K.toModelHom
+noncomputable def K.val : K Γ n →+* Model k n := (modelMap k).comp K.toModelHom
 
 /-- `K.val` is injective, as a homomorphism of fields. -/
-theorem K.val_injective : Function.Injective (K.val (pα := pα) (nc := nc) k (n := n)) :=
-  (K.val (nc := nc) k (n := n)).injective
+theorem K.val_injective : Function.Injective (K.val (Γ := Γ) k (n := n)) :=
+  (K.val k (n := n)).injective
 
-theorem K.val_ofPoly (p : Poly (nc + n)) :
+theorem K.val_ofPoly (p : Poly (Γ.vars n)) :
     K.val k (K.ofPoly p) =
       algebraMap _ (Model k n) (mvVal k (HexMvPolyTheory.toMvPolynomial p)) := by
   rw [K.val, RingHom.comp_apply, K.toModelHom_apply, K.toModel_ofPoly, Poly.toModel, Poly.val,
     modelMap_algebraMap]
 
 /-- A generator is its variable of the model, and a constant variable is its value in `k`. -/
-theorem K.val_gen (i : Fin (nc + n)) :
-    K.val k (K.gen i : K (nc + n)) =
+theorem K.val_gen (i : Fin (Γ.vars n)) :
+    K.val k (K.gen i : K Γ n) =
       algebraMap (MvPolynomial (Fin n) k) (Model k n)
-        (mvVal k (MvPolynomial.X i : MvPolynomial (Fin (nc + n)) ℤ)) := by
+        (mvVal k (MvPolynomial.X i : MvPolynomial (Fin (Γ.vars n)) ℤ)) := by
   rw [K.gen, K.val_ofPoly]
   simp [Poly.X]
 
-theorem K.val_polyDer (v : Fin n → K (nc + n)) (p : Poly (nc + n)) :
+theorem K.val_polyDer (v : Fin n → K Γ n) (p : Poly (Γ.vars n)) :
     K.val k (K.polyDer v p) = modelDer (fun i => K.val k (v i)) (K.val k (K.ofPoly p)) := by
-  rw [K.val_ofPoly, modelDer_algebraMap, mkDerivation_eq_sum, K.polyDer_eq_sum, map_sum]
-  have hsub : ∑ i : Fin (nc + n), K.val k (K.ofPoly (MvPoly.derivative i p) * K.varDer v i) =
-      ∑ j : Fin n, K.val k (K.ofPoly (MvPoly.derivative (Fin.castLE (Nat.le_add_left n nc) j) p) *
-        K.varDer v (Fin.castLE (Nat.le_add_left n nc) j)) := by
-    refine (Fintype.sum_of_injective (Fin.castLE (Nat.le_add_left n nc))
-      (Fin.castLE_injective _) _ _ (fun i hi => ?_) fun j => rfl).symm
-    have hn : n ≤ i.val := by
-      by_contra hlt
-      exact hi ⟨⟨i, by omega⟩, Fin.ext rfl⟩
-    rw [K.varDer_of_le v i hn, mul_zero, map_zero]
-  rw [hsub]
+  rw [K.val_ofPoly, modelDer_algebraMap, mkDerivation_eq_sum, K.polyDer, map_sum]
   refine Finset.sum_congr rfl fun j _ => ?_
-  rw [map_mul, K.val_ofPoly, Poly.toMvPolynomial_derivative, ← pderiv_mvVal,
-    K.varDer_of_lt v _ (by simp) (isAlphaVar_castLE _)]
-  rfl
+  rw [map_mul, K.val_ofPoly, Poly.toMvPolynomial_derivative, ← pderiv_mvVal]
 
 /-- `K.val` commutes with the derivation: `val (der v f)` is the derivative of `val f` in the
 model whose generator `i` has derivative `val (v i)`. -/
-theorem K.val_der (v : Fin n → K (nc + n)) (f : K (nc + n)) :
+theorem K.val_der (v : Fin n → K Γ n) (f : K Γ n) :
     K.val k (K.der v f) = modelDer (fun i => K.val k (v i)) (K.val k f) := by
   induction f using K.ind with
   | h a =>
@@ -730,39 +744,39 @@ section PolyVal
 
 open Polynomial
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
 
-/-- A polynomial over `K (nc + n)`, its coefficients sent into the model by `K.val k`. -/
-noncomputable def polyVal (p : DensePoly (K (nc + n))) : (Model k n)[X] :=
+/-- A polynomial over `K Γ n`, its coefficients sent into the model by `K.val k`. -/
+noncomputable def polyVal (p : DensePoly (K Γ n)) : (Model k n)[X] :=
   (toPolynomial p).map (K.val k)
 
-theorem coeff_polyVal (p : DensePoly (K (nc + n))) (i : ℕ) :
+theorem coeff_polyVal (p : DensePoly (K Γ n)) (i : ℕ) :
     (polyVal k p).coeff i = K.val k (p.coeff i) := by
   rw [polyVal, coeff_map, coeff_toPolynomial]
 
-theorem polyVal_zero : polyVal k (0 : DensePoly (K (nc + n))) = 0 := by
+theorem polyVal_zero : polyVal k (0 : DensePoly (K Γ n)) = 0 := by
   rw [polyVal, toPolynomial_zero, Polynomial.map_zero]
 
-theorem polyVal_add (p q : DensePoly (K (nc + n))) : polyVal k (p + q) = polyVal k p
+theorem polyVal_add (p q : DensePoly (K Γ n)) : polyVal k (p + q) = polyVal k p
     + polyVal k q := by
   rw [polyVal, toPolynomial_add, Polynomial.map_add, polyVal, polyVal]
 
-theorem polyVal_sub (p q : DensePoly (K (nc + n))) : polyVal k (p - q) = polyVal k p
+theorem polyVal_sub (p q : DensePoly (K Γ n)) : polyVal k (p - q) = polyVal k p
     - polyVal k q := by
   rw [polyVal, toPolynomial_sub, Polynomial.map_sub, polyVal, polyVal]
 
-theorem polyVal_mul (p q : DensePoly (K (nc + n))) : polyVal k (p * q) = polyVal k p
+theorem polyVal_mul (p q : DensePoly (K Γ n)) : polyVal k (p * q) = polyVal k p
     * polyVal k q := by
   rw [polyVal, toPolynomial_mul, Polynomial.map_mul, polyVal, polyVal]
 
-theorem polyVal_monomial (i : ℕ) (c : K (nc + n)) :
+theorem polyVal_monomial (i : ℕ) (c : K Γ n) :
     polyVal k (DensePoly.monomial i c) = monomial i (K.val k c) := by
   rw [polyVal, toPolynomial_monomial, Polynomial.map_monomial]
 
-theorem polyVal_C (c : K (nc + n)) : polyVal k (DensePoly.C c) = C (K.val k c) := by
+theorem polyVal_C (c : K Γ n) : polyVal k (DensePoly.C c) = C (K.val k c) := by
   rw [polyVal, toPolynomial_C, Polynomial.map_C]
 
-theorem polyVal_derivative (p : DensePoly (K (nc + n))) :
+theorem polyVal_derivative (p : DensePoly (K Γ n)) :
     polyVal k p.derivative = derivative (polyVal k p) := by
   rw [polyVal, toPolynomial_derivative, ← derivative_map]
   rfl
@@ -881,154 +895,90 @@ end StepModel
 
 section StepVal
 
-variable {nc : ℕ}
-variable (k : Type) [Field k] [Algebra (K nc) k] {n : ℕ}
+variable (k : Type) [Field k] [Algebra (K Γ 0) k] {n : ℕ}
 
 open Polynomial
 
-/-- `mvVal` commutes with the new variable `0` of a step. -/
-theorem mvVal_mvLift (q : MvPolynomial (Fin (nc + n)) ℤ) :
-    mvVal (nc := nc) k (n := n + 1) (Poly.mvLift q) =
-      Poly.mvLift (mvVal (nc := nc) k (n := n) q) := by
-  have h : (mvVal (nc := nc) k (n := n + 1)).comp (Poly.mvLift (n := nc + n)) =
-      (Poly.mvLift (R := k) (n := n)).comp (mvVal (nc := nc) k (n := n)) :=
-    MvPolynomial.ringHom_ext (fun r => by simp) fun i => by
-      simp only [RingHom.comp_apply, Poly.mvLift_X, mvVal_X]
-      by_cases hi : i.val < n
-      · have h1 : (Fin.succ i).val < n + 1 := by simp; omega
-        simp only [h1, hi, dite_true, Poly.mvLift_X]
-        congr 1
-      · have h1 : ¬ (Fin.succ i).val < n + 1 := by simp; omega
-        simp only [h1, hi, dite_false, Poly.mvLift_C]
-        congr 3
-        simp
-  exact RingHom.congr_fun h q
-
-/-- `mvVal` commutes with `finSuccEquiv`, which takes the newest generator out. -/
-theorem finSuccEquiv_mvVal (q : MvPolynomial (Fin (nc + n + 1)) ℤ) :
-    MvPolynomial.finSuccEquiv k n (mvVal k (n := n + 1) q) =
-      (MvPolynomial.finSuccEquiv ℤ (nc + n) q).map (mvVal k (n := n)) := by
-  have h : (MvPolynomial.finSuccEquiv k n).toAlgHom.toRingHom.comp (mvVal k (n := n + 1)) =
-      (mapRingHom (mvVal k (n := n))).comp
-        (MvPolynomial.finSuccEquiv ℤ (nc + n)).toAlgHom.toRingHom :=
-    MvPolynomial.ringHom_ext (fun r => by
-        simp) fun i => by
-      refine Fin.cases ?_ (fun j => ?_) i
-      · simp only [RingHom.comp_apply, AlgHom.toRingHom_eq_coe, AlgHom.coe_toRingHom,
-          AlgEquiv.coe_toAlgHom, MvPolynomial.finSuccEquiv_X_zero, coe_mapRingHom, map_X]
-        rw [mvVal_X]
-        simp only [show (0 : Fin (nc + n + 1)).val < n + 1 by simp, dite_true]
-        exact MvPolynomial.finSuccEquiv_X_zero
-      · simp only [RingHom.comp_apply, AlgHom.toRingHom_eq_coe, AlgHom.coe_toRingHom,
-          AlgEquiv.coe_toAlgHom, MvPolynomial.finSuccEquiv_X_succ, coe_mapRingHom, map_C]
-        rw [show (MvPolynomial.X j.succ : MvPolynomial (Fin (nc + n + 1)) ℤ) =
-          Poly.mvLift (MvPolynomial.X j) from (Poly.mvLift_X j).symm, mvVal_mvLift]
-        change MvPolynomial.finSuccEquiv k n ((MvPolynomial.finSuccEquiv k n).symm
-          (Polynomial.C (mvVal k (MvPolynomial.X j)))) = _
-        rw [AlgEquiv.apply_symm_apply]
-  exact RingHom.congr_fun h q
-
-variable [AlphaFits pα nc]
-
-theorem modelMap_liftModel (y : KModel pα (nc + n)) :
-    modelMap (nc := nc) k (n := n + 1) (KModel.lift y) =
-      liftModel (modelMap (nc := nc) k (n := n) y) := by
-  have h : (modelMap (nc := nc) k (n := n + 1)).comp (KModel.lift (n := nc + n)) =
-      (liftModel (R := k) (n := n)).comp (modelMap (nc := nc) k (n := n)) :=
-    IsFractionRing.ringHom_ext (A := RepRing pα (nc + n)) fun z => by
+theorem modelMap_liftModel (y : KModel Γ n) :
+    modelMap k (n := n + 1) (KModel.lift y) =
+      liftModel (modelMap k (n := n) y) := by
+  have h : (modelMap k (n := n + 1)).comp (KModel.lift (n := n)) =
+      (liftModel (R := k) (n := n)).comp (modelMap k (n := n)) :=
+    IsFractionRing.ringHom_ext (A := RepRing Γ n) fun z => by
       obtain ⟨q, rfl⟩ := RepRing.mk_surjective z
-      have h1 : modelMap (nc := nc) k (n := n + 1)
-          (KModel.lift (algebraMap _ (KModel pα (nc + n)) (RepRing.mk pα (nc + n) q))) =
-            algebraMap _ (Model k (n + 1)) (mvVal (nc := nc) k (n := n + 1) (Poly.mvLift q)) := by
-        rw [KModel.lift_algebraMap (n := nc + n), RepRing.lift_mk]
+      have h1 : modelMap k (n := n + 1)
+          (KModel.lift (algebraMap _ (KModel Γ n) (RepRing.mk Γ n q))) =
+            algebraMap _ (Model k (n + 1)) (mvVal k (n := n + 1) (Poly.mvLift q)) := by
+        rw [KModel.lift_algebraMap (n := n), RepRing.lift_mk]
         exact modelMap_algebraMap k (n := n + 1) _
       simp only [RingHom.comp_apply]
       rw [h1, modelMap_algebraMap, mvVal_mvLift, liftModel_algebraMap (R := k) (n := n)]
   exact RingHom.congr_fun h y
 
 /-- `K.val` commutes with `lift`. -/
-theorem K.val_lift (x : K (nc + n)) :
-    K.val (nc := nc) k (n := n + 1) (K.lift x) = liftModel (K.val (nc := nc) k (n := n) x) := by
+theorem K.val_lift (x : K Γ n) :
+    K.val k (n := n + 1) (K.lift x) = liftModel (K.val k (n := n) x) := by
   simp only [K.val, RingHom.comp_apply, K.toModelHom_apply, K.toModel_lift]
   exact modelMap_liftModel k _
 
-/-- Rational functions over `K (nc + n)`, read in the model of height `n + 1`. -/
-noncomputable def stepVal : RatFunc (K (nc + n)) →+* Model k (n + 1) :=
-  IsFractionRing.lift (A := (K (nc + n))[X])
+/-- Rational functions over `K Γ n`, read in the model of height `n + 1`. -/
+noncomputable def stepVal : RatFunc (K Γ n) →+* Model k (n + 1) :=
+  IsFractionRing.lift (A := (K Γ n)[X])
     (g := (algebraMap (Model k n)[X] (Model k (n + 1))).comp (mapRingHom (K.val k)))
     ((IsFractionRing.injective _ (Model k (n + 1))).comp
       (map_injective _ (K.val_injective k)))
 
-theorem stepVal_algebraMap (P : (K (nc + n))[X]) :
-    stepVal k (algebraMap _ (RatFunc (K (nc + n))) P) = stepEmbed (P.map (K.val k)) :=
+theorem stepVal_algebraMap (P : (K Γ n)[X]) :
+    stepVal k (algebraMap _ (RatFunc (K Γ n)) P) = stepEmbed (P.map (K.val k)) :=
   IsFractionRing.lift_algebraMap _ _
 
-theorem K.val_polyEmbed (q : MvPolynomial (Fin (nc + n)) ℤ) :
+theorem K.val_polyEmbed (q : MvPolynomial (Fin (Γ.vars n)) ℤ) :
     K.val k (K.polyEmbed q) = algebraMap _ (Model k n) (mvVal k q) := by
   have h : (K.polyEmbed q).toModel =
-      algebraMap _ (KModel pα (nc + n)) (RepRing.mk pα (nc + n) q) := by
+      algebraMap _ (KModel Γ n) (RepRing.mk Γ n q) := by
     rw [← K.equiv_apply, K.polyEmbed, RingHom.comp_apply, RingEquiv.toRingHom_eq_coe,
       RingEquiv.coe_toRingHom, RingEquiv.apply_symm_apply]
     rfl
   rw [K.val, RingHom.comp_apply, K.toModelHom_apply, h, modelMap_algebraMap]
 
-/-- At height `0` every variable is a constant, and the value of a constant is its value in
-`k`. -/
-theorem K.val_height_zero (x : K nc) :
-    K.val k (n := 0) x = algebraMap k (Model k 0) (algebraMap (K nc) k x) := by
-  have hp : (algebraMap (MvPolynomial (Fin 0) k) (Model k 0)).comp (mvVal k (n := 0)) =
-      ((algebraMap k (Model k 0)).comp (algebraMap (K nc) k)).comp
-        (K.polyEmbed (n := nc)) := by
-    apply MvPolynomial.ringHom_ext
-    · intro r
-      simp only [RingHom.comp_apply, mvVal_C, coeffHom, K.constHom,
+/-- At height `0` the value of a constant is its value in `k`. -/
+theorem K.val_height_zero (x : K Γ 0) :
+    K.val k (n := 0) x = algebraMap k (Model k 0) (algebraMap (K Γ 0) k x) := by
+  have h : K.val k (n := 0) = (algebraMap k (Model k 0)).comp (algebraMap (K Γ 0) k) :=
+    K.ringHom_ext fun i => by
+      rw [← K.polyEmbed_X, K.val_polyEmbed, mvVal_zero, RingHom.comp_apply,
         IsScalarTower.algebraMap_apply k (MvPolynomial (Fin 0) k) (Model k 0),
         MvPolynomial.algebraMap_eq]
-    · intro i
-      rw [RingHom.comp_apply, mvVal_X k (n := 0) i]
-      simp [K.polyEmbed_X, IsScalarTower.algebraMap_apply k (MvPolynomial (Fin 0) k) (Model k 0),
-        MvPolynomial.algebraMap_eq]
-  have h : (K.val k (n := 0)).comp (K.equiv (n := nc)).symm.toRingHom =
-      ((algebraMap k (Model k 0)).comp (algebraMap (K nc) k)).comp
-        (K.equiv (n := nc)).symm.toRingHom :=
-    IsFractionRing.ringHom_ext (A := RepRing pα nc) fun z => by
-      obtain ⟨q, rfl⟩ := RepRing.mk_surjective z
-      change K.val k (n := 0) (K.polyEmbed q) =
-        algebraMap k (Model k 0) (algebraMap (K nc) k (K.polyEmbed q))
-      rw [K.val_polyEmbed k (n := 0) q]
-      exact RingHom.congr_fun hp q
-  have := RingHom.congr_fun h (K.equiv x)
-  rwa [RingHom.comp_apply, RingHom.comp_apply, RingEquiv.toRingHom_eq_coe,
-    RingEquiv.coe_toRingHom, RingEquiv.symm_apply_apply] at this
+  exact RingHom.congr_fun h x
 
-theorem stepVal_stepHom_ofPoly (p : Poly (nc + (n + 1))) :
+theorem stepVal_stepHom_ofPoly (p : Poly (Γ.vars (n + 1))) :
     stepVal k (K.stepHom (K.ofPoly p)) = K.val k (K.ofPoly p) := by
   rw [K.stepHom_ofPoly, K.val_ofPoly]
   change stepVal k (algebraMap _ _ (Polynomial.map K.polyEmbed
-    (MvPolynomial.finSuccEquiv ℤ (nc + n) (HexMvPolyTheory.toMvPolynomial p)))) = _
+    (MvPolynomial.finSuccEquiv ℤ (Γ.vars n) (HexMvPolyTheory.toMvPolynomial p)))) = _
   rw [stepVal_algebraMap, Polynomial.map_map]
-  have e : (K.val k).comp (K.polyEmbed (n := nc + n)) =
-      (algebraMap _ (Model k n)).comp (mvVal k (n := n)) :=
+  have e : (K.val k).comp (K.polyEmbed (Γ := Γ) (n := n)) =
+      (algebraMap _ (Model k n)).comp (mvVal k) :=
     RingHom.ext (K.val_polyEmbed k)
   rw [e, ← Polynomial.map_map, stepEmbed_map]
   congr 1
   rw [AlgEquiv.symm_apply_eq]
-  exact (finSuccEquiv_mvVal k _).symm
+  exact (finSuccEquiv_mvVal (Γ := Γ) k _).symm
 
 /-- `stepVal` reads the step of the tower in the model: `stepHom f` is `val f`. -/
-theorem stepVal_stepHom (f : K (nc + (n + 1))) : stepVal k (K.stepHom f) = K.val k f := by
+theorem stepVal_stepHom (f : K Γ (n + 1)) : stepVal k (K.stepHom f) = K.val k f := by
   induction f using K.ind with
   | h a =>
     rw [K.mk_eq_div, map_div₀, map_div₀, map_div₀, stepVal_stepHom_ofPoly, stepVal_stepHom_ofPoly]
 
 /-- The step in the model for a tower whose lower generators keep their derivatives `v'`: the
 derivation of height `n + 1` is `stepDer` over the one of height `n`, with `θ′ = val v₀`. -/
-theorem modelDer_val_step (v' : Fin n → K (nc + n)) (v₀ : K (nc + (n + 1))) :
+theorem modelDer_val_step (v' : Fin n → K Γ n) (v₀ : K Γ (n + 1)) :
     modelDer (fun i => K.val k ((Fin.cons v₀ fun j => K.lift (v' j) :
-        Fin (n + 1) → K (nc + (n + 1))) i)) =
+        Fin (n + 1) → K Γ (n + 1)) i)) =
       stepDer (modelDer fun j => K.val k (v' j)) (K.val k v₀) := by
   have e : (fun i => K.val k ((Fin.cons v₀ fun j => K.lift (v' j) :
-      Fin (n + 1) → K (nc + (n + 1))) i)) =
+      Fin (n + 1) → K Γ (n + 1)) i)) =
       Fin.cons (K.val k v₀) fun j => liftModel (K.val k (v' j)) := by
     funext i
     refine Fin.cases ?_ (fun j => ?_) i
@@ -1042,18 +992,18 @@ section TowerDer
 
 open Polynomial
 
-variable {nc : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+variable (k : Type) [Field k] [Algebra (K Γ 0) k]
 
 /-- **The derivation of the field of a tower `t`**, in its model over `k`, one generator `θ` at a
 time over the derivation `D` below (`stepDer D θ′`): `x′ = 1` over `k`, which has derivative `0`;
 `θ′ = D a / a` for `θ = log a`; and `θ′ = D u · θ` for `θ = exp u`. -/
-noncomputable def Tower.derivation : {n : ℕ} → Tower nc n → Derivation ℤ (Model k n) (Model k n)
+noncomputable def Tower.derivation : {n : ℕ} → Tower Γ n → Derivation ℤ (Model k n) (Model k n)
   | _, .x => stepDer (0 : Derivation ℤ (Model k 0) (Model k 0)) 1
-  | _, .log (ng := ng) t a => stepDer t.derivation
-      (algebraMap (Model k (ng + 1)) (Model k (ng + 2)) (t.derivation (K.val k a) / K.val k a))
-  | _, .exp (ng := ng) t u => stepDer t.derivation
-      (algebraMap (Model k (ng + 1)) (Model k (ng + 2)) (t.derivation (K.val k u)) *
-        algebraMap (Model k (ng + 1))[X] (Model k (ng + 2)) X)
+  | _, .log (n := n) t a => stepDer t.derivation
+      (algebraMap (Model k (n + 1)) (Model k (n + 2)) (t.derivation (K.val k a) / K.val k a))
+  | _, .exp (n := n) t u => stepDer t.derivation
+      (algebraMap (Model k (n + 1)) (Model k (n + 2)) (t.derivation (K.val k u)) *
+        algebraMap (Model k (n + 1))[X] (Model k (n + 2)) X)
 
 /-- **The derivation of a tower in the model, level by level**: `k` has derivative `0` and
 `x′ = 1`; the derivation of `t.log a` extends the one of `t`, with `θ′ = a′ / a`; and the one of
@@ -1061,32 +1011,32 @@ noncomputable def Tower.derivation : {n : ℕ} → Tower nc n → Derivation ℤ
 `Model k (n + 1)`, the field of fractions of `(Model k n)[X]`, and the field below is inside it
 by `algebraMap`. -/
 structure Tower.DerivationSpec
-    (D : ∀ {n : ℕ}, Tower nc n → Derivation ℤ (Model k n) (Model k n)) : Prop where
+    (D : ∀ {n : ℕ}, Tower Γ n → Derivation ℤ (Model k n) (Model k n)) : Prop where
   /-- `k` has derivative `0`. -/
   x_const (c : k) : D .x (algebraMap k (Model k 1) c) = 0
   /-- `x′ = 1`. -/
   x_der : D .x (algebraMap (Model k 0)[X] (Model k 1) X) = 1
   /-- `(log a)′ = a′ / a`. -/
-  log_der {ng : ℕ} (t : Tower nc (ng + 1)) (a : K (nc + (ng + 1))) :
-    D (t.log a) (algebraMap (Model k (ng + 1))[X] (Model k (ng + 2)) X) =
-      algebraMap (Model k (ng + 1)) (Model k (ng + 2)) (D t (K.val k a) / K.val k a)
+  log_der {n : ℕ} (t : Tower Γ (n + 1)) (a : K Γ (n + 1)) :
+    D (t.log a) (algebraMap (Model k (n + 1))[X] (Model k (n + 2)) X) =
+      algebraMap (Model k (n + 1)) (Model k (n + 2)) (D t (K.val k a) / K.val k a)
   /-- `(exp u)′ = u′ exp u`. -/
-  exp_der {ng : ℕ} (t : Tower nc (ng + 1)) (u : K (nc + (ng + 1))) :
-    D (t.exp u) (algebraMap (Model k (ng + 1))[X] (Model k (ng + 2)) X) =
-      algebraMap (Model k (ng + 1)) (Model k (ng + 2)) (D t (K.val k u)) *
-        algebraMap (Model k (ng + 1))[X] (Model k (ng + 2)) X
+  exp_der {n : ℕ} (t : Tower Γ (n + 1)) (u : K Γ (n + 1)) :
+    D (t.exp u) (algebraMap (Model k (n + 1))[X] (Model k (n + 2)) X) =
+      algebraMap (Model k (n + 1)) (Model k (n + 2)) (D t (K.val k u)) *
+        algebraMap (Model k (n + 1))[X] (Model k (n + 2)) X
   /-- The derivation of `t.log a` extends the one of `t`. -/
-  log_below {ng : ℕ} (t : Tower nc (ng + 1)) (a : K (nc + (ng + 1))) (z : Model k (ng + 1)) :
-    D (t.log a) (algebraMap (Model k (ng + 1)) (Model k (ng + 2)) z) =
-      algebraMap (Model k (ng + 1)) (Model k (ng + 2)) (D t z)
+  log_below {n : ℕ} (t : Tower Γ (n + 1)) (a : K Γ (n + 1)) (z : Model k (n + 1)) :
+    D (t.log a) (algebraMap (Model k (n + 1)) (Model k (n + 2)) z) =
+      algebraMap (Model k (n + 1)) (Model k (n + 2)) (D t z)
   /-- The derivation of `t.exp u` extends the one of `t`. -/
-  exp_below {ng : ℕ} (t : Tower nc (ng + 1)) (u : K (nc + (ng + 1))) (z : Model k (ng + 1)) :
-    D (t.exp u) (algebraMap (Model k (ng + 1)) (Model k (ng + 2)) z) =
-      algebraMap (Model k (ng + 1)) (Model k (ng + 2)) (D t z)
+  exp_below {n : ℕ} (t : Tower Γ (n + 1)) (u : K Γ (n + 1)) (z : Model k (n + 1)) :
+    D (t.exp u) (algebraMap (Model k (n + 1)) (Model k (n + 2)) z) =
+      algebraMap (Model k (n + 1)) (Model k (n + 2)) (D t z)
 
 /-- **What `Tower.derivation` is.** It meets the specification, by `stepDer_X` and
 `stepDer_below` at each level. -/
-theorem Tower.derivation_spec : Tower.DerivationSpec k (Tower.derivation (nc := nc) k) where
+theorem Tower.derivation_spec : Tower.DerivationSpec (Γ := Γ) k (Tower.derivation k) where
   x_const c := by
     rw [Tower.derivation, ← liftModel_algebraMap_const, ← algebraMap_model, stepDer_below,
       zero_apply, map_zero]
@@ -1100,8 +1050,8 @@ theorem Tower.derivation_spec : Tower.DerivationSpec k (Tower.derivation (nc := 
 `Tower.derivation`, by induction on the tower: at `x` both are the derivation of `k(x)` with
 `x′ = 1`, and at each step `stepDer_unique` applies. -/
 theorem Tower.derivation_unique
-    {D : ∀ {n : ℕ}, Tower nc n → Derivation ℤ (Model k n) (Model k n)}
-    (h : Tower.DerivationSpec k D) : ∀ {n : ℕ} (t : Tower nc n), D t = t.derivation k
+    {D : ∀ {n : ℕ}, Tower Γ n → Derivation ℤ (Model k n) (Model k n)}
+    (h : Tower.DerivationSpec k D) : ∀ {n : ℕ} (t : Tower Γ n), D t = t.derivation k
   | _, .x => by
     have hx : ∀ {D' : Derivation ℤ (Model k 1) (Model k 1)},
         (∀ c : k, D' (algebraMap k (Model k 1) c) = 0) →
@@ -1123,8 +1073,8 @@ theorem Tower.derivation_unique
 
 /-- `Tower.derivation` is characterized by the specification. -/
 theorem Tower.derivationSpec_iff
-    {D : ∀ {n : ℕ}, Tower nc n → Derivation ℤ (Model k n) (Model k n)} :
-    Tower.DerivationSpec k D ↔ ∀ {n : ℕ} (t : Tower nc n), D t = t.derivation k := by
+    {D : ∀ {n : ℕ}, Tower Γ n → Derivation ℤ (Model k n) (Model k n)} :
+    Tower.DerivationSpec k D ↔ ∀ {n : ℕ} (t : Tower Γ n), D t = t.derivation k := by
   refine ⟨Tower.derivation_unique k, fun h => ⟨fun c => ?_, ?_, fun t a => ?_, fun t u => ?_,
     fun t a z => ?_, fun t u z => ?_⟩⟩ <;> simp only [h]
   exacts [(Tower.derivation_spec k).x_const c, (Tower.derivation_spec k).x_der,
@@ -1134,7 +1084,7 @@ theorem Tower.derivationSpec_iff
 /-- A tower `t` is admissible over `k` when its derivation adds no constants: the constants of its
 field over `k` are exactly `k`. The generators are transcendental over the field below by
 construction: they are independent variables. -/
-def Admissible {n : ℕ} (t : Tower nc n) : Prop := ConstantsAre k (t.derivation k)
+def Admissible {n : ℕ} (t : Tower Γ n) : Prop := ConstantsAre k (t.derivation k)
 
 end TowerDer
 
@@ -1143,22 +1093,22 @@ end ModelLawsPart
 /-! The derivation of `F[θ]` is the derivation of the tower on polynomials in the newest
 generator: `der (tower v m) (evalGen p) = evalGen (polyD v m p)`. `evalGen` is a ring
 homomorphism, and the proof goes through the model over the constants
-`K nc`. -/
+`K Γ 0`. -/
 
 section MonomialLawsPart
 
 open HexPolyTheory (toPolynomial toPolynomial_add toPolynomial_derivative toPolynomial_mul)
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 open Hex Polynomial
 
-variable {nc n : ℕ} [AlphaFits pα nc]
+variable {n : ℕ}
 
 namespace K
 
 /-- The value of a polynomial in the newest generator, in the model. -/
-theorem val_evalGen (k : Type) [Field k] [Algebra (K nc) k] (p : DensePoly (K (nc + n))) :
+theorem val_evalGen (k : Type) [Field k] [Algebra (K Γ 0) k] (p : DensePoly (K Γ n)) :
     val k (n := n + 1) (evalGen p) =
       algebraMap (Model k n)[X] (Model k (n + 1)) ((toPolynomial p).map (val k)) := by
   rw [← stepVal_stepHom, stepHom_evalGen, stepVal_algebraMap, algebraMap_step]
@@ -1167,9 +1117,9 @@ end K
 
 section PolyVal
 
-variable (k : Type) [Field k] [Algebra (K nc) k]
+variable (k : Type) [Field k] [Algebra (K Γ 0) k]
 
-theorem K.val_evalGen_polyVal (p : DensePoly (K (nc + n))) :
+theorem K.val_evalGen_polyVal (p : DensePoly (K Γ n)) :
     K.val k (n := n + 1) (K.evalGen p) = algebraMap (Model k n)[X] (Model k (n + 1))
         (polyVal k p) :=
   K.val_evalGen k p
@@ -1178,10 +1128,10 @@ end PolyVal
 
 /-- The derivation of `F[θ]` is the derivation of the tower: on a polynomial in the newest
 generator, `der (tower v m)` is `polyD v m`. -/
-theorem K.der_evalGen (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
-    (p : DensePoly (K (nc + n))) :
+theorem K.der_evalGen (v : Fin n → K Γ n) (m : Monomial (K Γ n))
+    (p : DensePoly (K Γ n)) :
     K.der (m.tower v) (K.evalGen p) = K.evalGen (polyD v m p) := by
-  apply K.val_injective (K nc) (n := n + 1)
+  apply K.val_injective (K Γ 0) (n := n + 1)
   rw [K.val_der, Monomial.tower, modelDer_val_step, K.val_evalGen, K.val_evalGen,
     K.val_evalGen, stepDer_algebraMap, ← map_mul, ← map_add]
   congr 1
@@ -1211,28 +1161,28 @@ section TowerPart
 
 open HexPolyTheory (toPolynomial)
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 open Hex Polynomial
 
 section Values
 
-variable {ng n : ℕ} (v : Fin ng → K n) (m : Monomial (K n))
+variable {n : ℕ} (v : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 /-- The newest generator has the derivative `θ′`. -/
 theorem Monomial.tower_zero : m.tower v 0 = K.evalGen m.deriv := by
   rw [Monomial.tower, Fin.cons_zero]
 
 /-- Each lower generator has the lift of its derivative. -/
-theorem Monomial.tower_succ (i : Fin ng) : m.tower v i.succ = K.lift (v i) := by
+theorem Monomial.tower_succ (i : Fin n) : m.tower v i.succ = K.lift (v i) := by
   rw [Monomial.tower, Fin.cons_succ]
 
 end Values
 
-variable {nc n : ℕ} [AlphaFits pα nc] (v : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+variable {n : ℕ} (v : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 /-- The derivation of the tower in the model is the step derivation with `θ′ = m.deriv`. -/
-theorem modelDer_tower (k : Type) [Field k] [Algebra (K nc) k] :
+theorem modelDer_tower (k : Type) [Field k] [Algebra (K Γ 0) k] :
     modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) =
       stepDer (modelDer fun i => K.val k (v i))
         (algebraMap (Model k n)[X] (Model k (n + 1))
@@ -1240,23 +1190,23 @@ theorem modelDer_tower (k : Type) [Field k] [Algebra (K nc) k] :
   rw [Monomial.tower, modelDer_val_step, K.val_evalGen]
 
 /-- The derivation of the tower restricts to the one of the field below. -/
-theorem modelDer_tower_liftModel (k : Type) [Field k] [Algebra (K nc) k] (z : Model k n) :
+theorem modelDer_tower_liftModel (k : Type) [Field k] [Algebra (K Γ 0) k] (z : Model k n) :
     modelDer (fun i => K.val k (n := n + 1) (m.tower v i)) (liftModel z) =
       liftModel (modelDer (fun i => K.val k (v i)) z) := by
   rw [modelDer_tower, ← stepEmbed_C, ← algebraMap_step, stepDer_C, algebraMap_step, stepEmbed_C]
 
-theorem K.der_tower_lift (x : K (nc + n)) :
+theorem K.der_tower_lift (x : K Γ n) :
     K.der (m.tower v) (K.lift x) = K.lift (K.der v x) := by
-  apply K.val_injective (K nc) (n := n + 1)
+  apply K.val_injective (K Γ 0) (n := n + 1)
   rw [K.val_der, K.val_lift, modelDer_tower_liftModel, K.val_lift, K.val_der]
 
 /-- **Derivatives of the generators of `F(θ)`**, for the newest generator `m` over the derivatives
 `v` of the generators of `F`: `θ′` for `θ`, and a derivation that extends the one of `F`. -/
-structure Monomial.TowerSpec (w : Fin (n + 1) → K (nc + (n + 1))) : Prop where
+structure Monomial.TowerSpec (w : Fin (n + 1) → K Γ (n + 1)) : Prop where
   /-- The newest generator has the derivative `θ′`. -/
   der_newest : w 0 = K.evalGen m.deriv
   /-- The derivation extends the one of `F`. -/
-  der_lift (x : K (nc + n)) : K.der w (K.lift x) = K.lift (K.der v x)
+  der_lift (x : K Γ n) : K.der w (K.lift x) = K.lift (K.der v x)
 
 /-- **What `tower` is.** `tower` meets the specification of the derivatives of `F(θ)`. -/
 theorem Monomial.tower_spec : Monomial.TowerSpec v m (m.tower v) :=
@@ -1264,20 +1214,18 @@ theorem Monomial.tower_spec : Monomial.TowerSpec v m (m.tower v) :=
 
 /-- **`tower` is unique.** Derivatives of the generators of `F(θ)` that meet the specification are
 `tower`: the derivative of each lower generator is its lift, by the derivation at its lift. -/
-theorem Monomial.tower_unique {w : Fin (n + 1) → K (nc + (n + 1))}
+theorem Monomial.tower_unique {w : Fin (n + 1) → K Γ (n + 1)}
     (h : Monomial.TowerSpec v m w) : w = m.tower v := by
   funext i
   induction i using Fin.cases with
   | zero => exact h.der_newest
   | succ i =>
-    have hi := h.der_lift (K.gen ⟨i, by omega⟩)
-    rw [K.lift_gen, K.der_gen, K.der_gen,
-      K.varDer_of_lt w _ (by simp) (isAlphaVar_of_lt _ (by simp)),
-      K.varDer_of_lt v _ (by simp) (isAlphaVar_of_lt _ (by simp))] at hi
-    exact hi
+    have hi := h.der_lift (K.gen (Γ.genVar i))
+    rw [K.lift_gen, K.der_gen v] at hi
+    exact (K.der_gen w i.succ).symm.trans hi
 
 /-- `tower` is characterized by the specification. -/
-theorem Monomial.towerSpec_iff {w : Fin (n + 1) → K (nc + (n + 1))} :
+theorem Monomial.towerSpec_iff {w : Fin (n + 1) → K Γ (n + 1)} :
     Monomial.TowerSpec v m w ↔ w = m.tower v :=
   ⟨Monomial.tower_unique v m, fun h => h ▸ Monomial.tower_spec v m⟩
 
@@ -1297,16 +1245,14 @@ derivative `t.der i` (`derivation_eq_modelDer`). -/
 
 section TowerPart
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
-
-variable {nc : ℕ}
+variable {Γ : Consts}
 
 theorem getD_ofFn {α : Type} {m : ℕ} (f : Fin m → α) (i : Fin m) (d : α) :
     (Array.ofFn f).getD i d = f i := by
   simp [Array.getD]
 
 /-- `derArray` holds the derivatives of the generators. -/
-theorem Tower.derArray_getD : ∀ {n : ℕ} (t : Tower nc n) (i : Fin n),
+theorem Tower.derArray_getD : ∀ {n : ℕ} (t : Tower Γ n) (i : Fin n),
     t.derArray.getD i 0 = t.der i
   | _, .x, i => by
     rw [Tower.derArray, getD_ofFn]
@@ -1317,46 +1263,46 @@ theorem Tower.derArray_getD : ∀ {n : ℕ} (t : Tower nc n) (i : Fin n),
     rw [h, getD_ofFn]
     rfl
 
-theorem Tower.derArray_fn {n : ℕ} (t : Tower nc n) :
+theorem Tower.derArray_fn {n : ℕ} (t : Tower Γ n) :
     (fun i : Fin n => t.derArray.getD i 0) = t.der :=
   funext (Tower.derArray_getD t)
 
 /-- The derivatives of the generators of `x`: `x′ = 1` over the constants. -/
-theorem Tower.der_x : (Tower.x : Tower nc 1).der = (Monomial.prim (1 : K nc)).tower Fin.elim0 := by
+theorem Tower.der_x : (Tower.x : Tower Γ 1).der = (Monomial.prim (1 : K Γ 0)).tower Fin.elim0 := by
   rw [Tower.der]
 
 /-- The derivatives of the generators of `t.log a`: `θ′ = a′ / a`, over those of `t`. -/
-theorem Tower.der_log {ng : ℕ} (t : Tower nc (ng + 1)) (a : K (nc + (ng + 1))) :
+theorem Tower.der_log {n : ℕ} (t : Tower Γ (n + 1)) (a : K Γ (n + 1)) :
     (t.log a).der = (Monomial.prim (K.der t.der a / a)).tower t.der := by
   rw [Tower.der]
 
 /-- The derivatives of the generators of `t.exp u`: `θ′ = u′ θ`, over those of `t`. -/
-theorem Tower.der_exp {ng : ℕ} (t : Tower nc (ng + 1)) (u : K (nc + (ng + 1))) :
+theorem Tower.der_exp {n : ℕ} (t : Tower Γ (n + 1)) (u : K Γ (n + 1)) :
     (t.exp u).der = (Monomial.hexp (K.der t.der u)).tower t.der := by
   rw [Tower.der]
 
 /-- **Derivatives of the generators of a tower**, generator by generator: `x′ = 1`, a logarithm
 `θ = log a` has `θ′ = a′ / a` and an exponential `θ = exp u` has `θ′ = u′ θ`, with `a′` and `u′`
 in the field below, and the generators below keep their derivatives. -/
-structure Tower.DerSpec (D : ∀ {ng : ℕ}, Tower nc ng → Fin ng → K (nc + ng)) : Prop where
+structure Tower.DerSpec (D : ∀ {n : ℕ}, Tower Γ n → Fin n → K Γ n) : Prop where
   /-- `x′ = 1`. -/
   x_der : D .x 0 = 1
   /-- `(log a)′ = a′ / a`. -/
-  log_der {ng : ℕ} (t : Tower nc (ng + 1)) (a : K (nc + (ng + 1))) :
+  log_der {n : ℕ} (t : Tower Γ (n + 1)) (a : K Γ (n + 1)) :
     D (t.log a) 0 = K.lift (K.der (D t) a / a)
   /-- `(exp u)′ = u′ exp u`. -/
-  exp_der {ng : ℕ} (t : Tower nc (ng + 1)) (u : K (nc + (ng + 1))) :
+  exp_der {n : ℕ} (t : Tower Γ (n + 1)) (u : K Γ (n + 1)) :
     D (t.exp u) 0 = K.lift (K.der (D t) u) * K.gen 0
   /-- Below a logarithm, the generators keep their derivatives. -/
-  log_below {ng : ℕ} (t : Tower nc (ng + 1)) (a : K (nc + (ng + 1))) (i : Fin (ng + 1)) :
+  log_below {n : ℕ} (t : Tower Γ (n + 1)) (a : K Γ (n + 1)) (i : Fin (n + 1)) :
     D (t.log a) i.succ = K.lift (D t i)
   /-- Below an exponential, the generators keep their derivatives. -/
-  exp_below {ng : ℕ} (t : Tower nc (ng + 1)) (u : K (nc + (ng + 1))) (i : Fin (ng + 1)) :
+  exp_below {n : ℕ} (t : Tower Γ (n + 1)) (u : K Γ (n + 1)) (i : Fin (n + 1)) :
     D (t.exp u) i.succ = K.lift (D t i)
 
 /-- **What `Tower.der` is.** `Tower.der` meets the specification of the derivatives of the
 generators of a tower. -/
-theorem Tower.der_spec : Tower.DerSpec (nc := nc) Tower.der where
+theorem Tower.der_spec : Tower.DerSpec (Γ := Γ) Tower.der where
   x_der := by
     rw [Tower.der_x, Monomial.tower_zero, Monomial.deriv, K.evalGen_spec.map_C]
     exact K.lift_spec.map_one
@@ -1372,8 +1318,8 @@ theorem Tower.der_spec : Tower.DerSpec (nc := nc) Tower.der where
 /-- **`Tower.der` is unique.** Derivatives that meet the specification are `Tower.der`: by
 induction on the tower, the newest generator by `x_der`, `log_der` or `exp_der`, and those below
 by `log_below` or `exp_below`. -/
-theorem Tower.der_unique {D : ∀ {ng : ℕ}, Tower nc ng → Fin ng → K (nc + ng)}
-    (h : Tower.DerSpec D) : ∀ {ng : ℕ} (t : Tower nc ng), D t = t.der
+theorem Tower.der_unique {D : ∀ {n : ℕ}, Tower Γ n → Fin n → K Γ n}
+    (h : Tower.DerSpec D) : ∀ {n : ℕ} (t : Tower Γ n), D t = t.der
   | _, .x => by
     funext i
     rw [Subsingleton.elim i 0, h.x_der, Tower.der_spec.x_der]
@@ -1389,23 +1335,21 @@ theorem Tower.der_unique {D : ∀ {ng : ℕ}, Tower nc ng → Fin ng → K (nc +
     | succ i => rw [h.exp_below, Tower.der_spec.exp_below, Tower.der_unique h t]
 
 /-- `Tower.der` is characterized by the specification. -/
-theorem Tower.derSpec_iff {D : ∀ {ng : ℕ}, Tower nc ng → Fin ng → K (nc + ng)} :
-    Tower.DerSpec D ↔ ∀ {ng : ℕ} (t : Tower nc ng), D t = t.der := by
+theorem Tower.derSpec_iff {D : ∀ {n : ℕ}, Tower Γ n → Fin n → K Γ n} :
+    Tower.DerSpec D ↔ ∀ {n : ℕ} (t : Tower Γ n), D t = t.der := by
   refine ⟨Tower.der_unique, fun h => ⟨?_, fun t a => ?_, fun t u => ?_, fun t a i => ?_,
     fun t u i => ?_⟩⟩ <;> simp only [h]
   exacts [Tower.der_spec.x_der, Tower.der_spec.log_der t a, Tower.der_spec.exp_der t u,
     Tower.der_spec.log_below t a i, Tower.der_spec.exp_below t u i]
 
-variable [AlphaFits pα nc]
-
 /-- The derivation of `t.log a` extends the one of `t`. -/
-theorem Tower.der_log_lift {ng : ℕ} (t : Tower nc (ng + 1)) (a y : K (nc + (ng + 1))) :
+theorem Tower.der_log_lift {n : ℕ} (t : Tower Γ (n + 1)) (a y : K Γ (n + 1)) :
     K.der (t.log a).der (K.lift y) = K.lift (K.der t.der y) := by
   rw [Tower.der_log]
   exact K.der_tower_lift _ _ y
 
 /-- The derivation of `t.exp u` extends the one of `t`. -/
-theorem Tower.der_exp_lift {ng : ℕ} (t : Tower nc (ng + 1)) (u y : K (nc + (ng + 1))) :
+theorem Tower.der_exp_lift {n : ℕ} (t : Tower Γ (n + 1)) (u y : K Γ (n + 1)) :
     K.der (t.exp u).der (K.lift y) = K.lift (K.der t.der y) := by
   rw [Tower.der_exp]
   exact K.der_tower_lift _ _ y
@@ -1414,8 +1358,8 @@ open Hex Polynomial in
 /-- **The derivation of a tower in the model is the one of its generators**: through `K.val`,
 `Tower.derivation` gives generator `i` the derivative `t.der i`. The programs and their proofs
 work with `modelDer`. -/
-theorem Tower.derivation_eq_modelDer (k : Type) [Field k] [Algebra (K nc) k] :
-    ∀ {ng : ℕ} (t : Tower nc ng), t.derivation k = modelDer fun i => K.val k (t.der i)
+theorem Tower.derivation_eq_modelDer (k : Type) [Field k] [Algebra (K Γ 0) k] :
+    ∀ {n : ℕ} (t : Tower Γ n), t.derivation k = modelDer fun i => K.val k (t.der i)
   | _, .x => by
     rw [Tower.derivation, Tower.der_x, modelDer_tower]
     congr 1
@@ -1438,8 +1382,8 @@ theorem Tower.derivation_eq_modelDer (k : Type) [Field k] [Algebra (K nc) k] :
       ← Tower.derivation_eq_modelDer k t]
 
 /-- Admissibility in terms of the derivatives of the generators. -/
-theorem Tower.admissible_iff_modelDer (k : Type) [Field k] [Algebra (K nc) k] {ng : ℕ}
-    (t : Tower nc ng) :
+theorem Tower.admissible_iff_modelDer (k : Type) [Field k] [Algebra (K Γ 0) k] {n : ℕ}
+    (t : Tower Γ n) :
     Admissible k t ↔ ConstantsAre k (modelDer fun i => K.val k (t.der i)) := by
   rw [Admissible, Tower.derivation_eq_modelDer]
 

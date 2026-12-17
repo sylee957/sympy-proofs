@@ -13,7 +13,7 @@ integer unknowns. -/
 
 namespace SympyProofs.Calculus.RischExpLog
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 /-! What `solve` must answer, and the linear algebra over `C` that reads its answers.
 
@@ -25,9 +25,9 @@ variable {pα : Hex.DensePoly ℤ} [Alpha pα]
   no solution exists over any field that contains `C`.
 * The Risch equation and limited integration derived from an exact `solve` are sound and
   complete.
-* `constRows` is exact: a combination of elements of `K (nc + n)` with constant coefficients in
+* `constRows` is exact: a combination of elements of `K Γ n` with constant coefficients in
   `k` vanishes in the model exactly when its rows do. So `natRootsK` finds exactly the natural
-  roots of a nonzero polynomial over `K (nc + n)`. -/
+  roots of a nonzero polynomial over `K Γ n`. -/
 
 section SolvePart
 
@@ -117,15 +117,15 @@ end Dot
 
 section Rows
 
-variable {nc : ℕ}
+variable {F : Type} [Field F]
 
 /-- Row `i` of the system against `xs`, over any field `k` that contains `C`: a row of `rows`, or
 a coordinate of `xs`. -/
-theorem system_row (k : Type) [Field k] [Algebra (K nc) k] (rows : List (List (K nc))) {m : ℕ}
-    {pre : List (K nc)} (hpre : pre.length ≤ m) (xs : List k) (hxs : xs.length = m)
+theorem system_row (k : Type) [Field k] [Algebra F k] (rows : List (List F)) {m : ℕ}
+    {pre : List F} (hpre : pre.length ≤ m) (xs : List k) (hxs : xs.length = m)
     (i : Fin (rows.length + pre.length)) :
-    ∑ j : Fin m, algebraMap (K nc) k ((systemMatrix rows m pre)[i][j]) * xs.getD j 0 =
-      if h : i.val < rows.length then listDot ((rows[i.val]'h).map (algebraMap (K nc) k)) xs
+    ∑ j : Fin m, algebraMap F k ((systemMatrix rows m pre)[i][j]) * xs.getD j 0 =
+      if h : i.val < rows.length then listDot ((rows[i.val]'h).map (algebraMap F k)) xs
       else xs.getD (i.val - rows.length) 0 := by
   simp only [systemMatrix, Hex.Matrix.getElem_ofFn]
   split_ifs with h
@@ -138,14 +138,16 @@ theorem system_row (k : Type) [Field k] [Algebra (K nc) k] (rows : List (List (K
       rw [ite_eq_right (fun h' => hj (Fin.ext h')), map_zero, zero_mul]
     · simp
 
-theorem systemRhs_entry (rows : List (List (K nc))) (pre : List (K nc))
+theorem systemRhs_entry (rows : List (List F)) (pre : List F)
     (i : Fin (rows.length + pre.length)) :
     (systemRhs rows pre)[i] =
       if i.val < rows.length then 0 else pre.getD (i.val - rows.length) 0 := by
   simp [systemRhs]
 
+variable [DecidableEq F]
+
 /-- A solution of `solveRows` has the given first coordinates and satisfies the rows. -/
-theorem solveRows_some {rows : List (List (K nc))} {m : ℕ} {pre x : List (K nc)}
+theorem solveRows_some {rows : List (List F)} {m : ℕ} {pre x : List F}
     (h : solveRows rows m pre = some x) (hpre : pre.length ≤ m) :
     x.length = m ∧ (∀ i < pre.length, x.getD i 0 = pre.getD i 0) ∧
       ∀ row ∈ rows, listDot row x = 0 := by
@@ -157,7 +159,7 @@ theorem solveRows_some {rows : List (List (K nc))} {m : ℕ} {pre x : List (K nc
     have hsol : systemMatrix rows m pre * s.1 = systemRhs rows pre :=
       (Hex.Matrix.solve?_spec _ _ s (by rw [Hex.Matrix.solve?, hs]; rfl)).1
     have hent : ∀ i : Fin (rows.length + pre.length),
-        ∑ j : Fin m, algebraMap (K nc) (K nc) ((systemMatrix rows m pre)[i][j]) *
+        ∑ j : Fin m, algebraMap F F ((systemMatrix rows m pre)[i][j]) *
           s.1.toList.getD j 0 = (systemRhs rows pre)[i] := by
       intro i
       have h1 := congrArg (fun v => v[i]) hsol
@@ -181,11 +183,11 @@ theorem solveRows_some {rows : List (List (K nc))} {m : ℕ} {pre x : List (K nc
 
 /-- When `solveRows` fails, no `xs` over a field containing `C` has the given first coordinates
 and satisfies the rows: the separating row of Hex's reduction rules it out. -/
-theorem solveRows_none (k : Type) [Field k] [Algebra (K nc) k] {rows : List (List (K nc))}
-    {m : ℕ} {pre : List (K nc)} (h : solveRows rows m pre = none) (hpre : pre.length ≤ m)
+theorem solveRows_none (k : Type) [Field k] [Algebra F k] {rows : List (List F)}
+    {m : ℕ} {pre : List F} (h : solveRows rows m pre = none) (hpre : pre.length ≤ m)
     (xs : List k) (hxs : xs.length = m)
-    (hx : ∀ i < pre.length, xs.getD i 0 = algebraMap (K nc) k (pre.getD i 0)) :
-    ∃ row ∈ rows, listDot (row.map (algebraMap (K nc) k)) xs ≠ 0 := by
+    (hx : ∀ i < pre.length, xs.getD i 0 = algebraMap F k (pre.getD i 0)) :
+    ∃ row ∈ rows, listDot (row.map (algebraMap F k)) xs ≠ 0 := by
   by_contra hall
   simp only [not_exists, not_and, not_not] at hall
   unfold solveRows at h
@@ -194,8 +196,8 @@ theorem solveRows_none (k : Type) [Field k] [Algebra (K nc) k] {rows : List (Lis
   · rename_i y hy
     obtain ⟨hyA, hyb⟩ := Hex.Matrix.solve_error _ _ y hy
     have heq : ∀ i : Fin (rows.length + pre.length),
-        ∑ j : Fin m, algebraMap (K nc) k ((systemMatrix rows m pre)[i][j]) * xs.getD j 0 =
-          algebraMap (K nc) k ((systemRhs rows pre)[i]) := by
+        ∑ j : Fin m, algebraMap F k ((systemMatrix rows m pre)[i][j]) * xs.getD j 0 =
+          algebraMap F k ((systemRhs rows pre)[i]) := by
       intro i
       rw [system_row k rows hpre xs hxs, systemRhs_entry]
       split_ifs with h1
@@ -215,18 +217,18 @@ theorem solveRows_none (k : Type) [Field k] [Algebra (K nc) k] {rows : List (Lis
       refine Finset.sum_congr rfl fun i _ => ?_
       rw [Hex.Matrix.getElem_col]
     apply hyb
-    apply (algebraMap (K nc) k).injective
+    apply (algebraMap F k).injective
     rw [map_zero, dotProduct_eq_sum, map_sum]
     calc ∑ i : Fin (rows.length + pre.length),
-          algebraMap (K nc) k (y[i] * (systemRhs rows pre)[i])
-        = ∑ i : Fin (rows.length + pre.length), ∑ j : Fin m, algebraMap (K nc) k
+          algebraMap F k (y[i] * (systemRhs rows pre)[i])
+        = ∑ i : Fin (rows.length + pre.length), ∑ j : Fin m, algebraMap F k
             ((systemMatrix rows m pre)[i][j] * y[i]) * xs.getD j 0 := by
           refine Finset.sum_congr rfl fun i _ => ?_
           rw [map_mul, ← heq, Finset.mul_sum]
           refine Finset.sum_congr rfl fun j _ => ?_
           rw [map_mul]
           ring
-      _ = ∑ j : Fin m, algebraMap (K nc) k (∑ i : Fin (rows.length + pre.length),
+      _ = ∑ j : Fin m, algebraMap F k (∑ i : Fin (rows.length + pre.length),
             (systemMatrix rows m pre)[i][j] * y[i]) * xs.getD j 0 := by
           rw [Finset.sum_comm]
           refine Finset.sum_congr rfl fun j _ => ?_
@@ -234,7 +236,7 @@ theorem solveRows_none (k : Type) [Field k] [Algebra (K nc) k] {rows : List (Lis
       _ = 0 := Finset.sum_eq_zero fun j _ => by rw [hcol j, map_zero, zero_mul]
 
 /-- A solution of `solveRows` with first coordinate `1` is `1 :: x.drop 1`. -/
-theorem eq_one_cons {rows : List (List (K nc))} {m : ℕ} {x : List (K nc)} (hm : 1 ≤ m)
+theorem eq_one_cons {rows : List (List F)} {m : ℕ} {x : List F} (hm : 1 ≤ m)
     (h : solveRows rows m [1] = some x) : x = 1 :: x.drop 1 := by
   obtain ⟨hlen, hpre, -⟩ := solveRows_some h (by simpa using hm)
   obtain ⟨x0, xs, rfl⟩ := List.exists_cons_of_length_pos (by omega : 0 < x.length)
@@ -246,7 +248,7 @@ end Rows
 
 section Exact
 
-variable {nc : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable (k : Type) [Field k] [Algebra (K Γ 0) k]
 
 /-- Every element of the model at height `0` is a constant. -/
 theorem model_height_zero (y : Model k 0) : ∃ c : k, y = algebraMap k (Model k 0) c := by
@@ -257,24 +259,12 @@ theorem model_height_zero (y : Model k 0) : ∃ c : k, y = algebraMap k (Model k
     ← IsScalarTower.algebraMap_apply]
   simp
 
-/-- A constant at the height of the constants is itself. -/
-theorem K.ofBase_self (x : K nc) : K.ofBase nc x = x := by
-  cases nc with
-  | zero => simp [K.ofBase]
-  | succ c => simp [K.ofBase]
-
-/-- A constant one generator up is the lift of the constant below. -/
-theorem K.ofBase_succ (x : K nc) (n : ℕ) :
-    K.ofBase (nc + (n + 1)) x = K.lift (n := nc + n) (K.ofBase (nc + n) x) := by
-  change K.ofBase (nc + n + 1) x = _
-  simp only [K.ofBase.eq_2, show ¬ (nc + n + 1 = nc) by omega, ↓reduceIte]
-
 section MatchRows
 
 variable {k}
 
 theorem listDot_unitRow {m l : ℕ} (hl : l < m) (xs : List k) (hxs : xs.length = m) :
-    listDot ((unitRow (nc := nc) m l).map (algebraMap (K nc) k)) xs = xs.getD l 0 := by
+    listDot ((unitRow m l).map (algebraMap (K Γ 0) k)) xs = xs.getD l 0 := by
   rw [listDot_eq_sum _ _ hxs, Finset.sum_eq_single ⟨l, hl⟩]
   · simp [unitRow, hl]
   · intro j _ hj
@@ -282,9 +272,9 @@ theorem listDot_unitRow {m l : ℕ} (hl : l < m) (xs : List k) (hxs : xs.length 
     simp [unitRow, hj']
   · simp
 
-theorem listDot_neg_left (u : List (K nc)) (ds : List k) :
-    listDot ((u.map (- ·)).map (algebraMap (K nc) k)) ds =
-      -listDot (u.map (algebraMap (K nc) k)) ds := by
+theorem listDot_neg_left (u : List (K Γ 0)) (ds : List k) :
+    listDot ((u.map (- ·)).map (algebraMap (K Γ 0) k)) ds =
+      -listDot (u.map (algebraMap (K Γ 0) k)) ds := by
   induction u generalizing ds with
   | nil => simp
   | cons a u ih =>
@@ -296,7 +286,7 @@ theorem listDot_neg_left (u : List (K nc)) (ds : List k) :
 
 theorem listDot_matchRow {m l : ℕ} (hl : l < m) (cs ds : List k) (hcs : cs.length = m)
     (hds : ds.length = m) :
-    listDot ((matchRow (nc := nc) m l).map (algebraMap (K nc) k)) (cs ++ ds) =
+    listDot ((matchRow m l).map (algebraMap (K Γ 0) k)) (cs ++ ds) =
       cs.getD l 0 - ds.getD l 0 := by
   rw [matchRow, List.map_append, listDot_append (by simp [unitRow, hcs]), listDot_neg_left,
     listDot_unitRow hl _ hcs, listDot_unitRow hl _ hds]
@@ -304,20 +294,16 @@ theorem listDot_matchRow {m l : ℕ} (hl : l < m) (cs ds : List k) (hcs : cs.len
 
 end MatchRows
 
-variable [AlphaFits pα nc]
-
-theorem K.val_ofBase (x : K nc) : ∀ n,
-    K.val k (n := n) (K.ofBase (nc + n) x) = algebraMap k (Model k n) (algebraMap (K nc) k x)
+theorem K.val_ofBase (x : K Γ 0) : ∀ n,
+    K.val k (n := n) (K.ofBase n x) = algebraMap k (Model k n) (algebraMap (K Γ 0) k x)
   | 0 => by
-    change K.val k (n := 0) (K.ofBase nc x) = _
-    rw [K.ofBase_self]
     exact K.val_height_zero k x
-  | n + 1 => by rw [K.ofBase_succ, K.val_lift, K.val_ofBase x n, liftModel_algebraMap_const]
+  | n + 1 => by rw [K.ofBase, K.val_lift, K.val_ofBase x n, liftModel_algebraMap_const]
 
-/-- A constant of `K nc` has derivative `0` at every height. -/
-theorem K.der_ofBase {n : ℕ} (v : Fin n → K (nc + n)) (x : K nc) : K.der v (K.ofBase (nc + n) x)
+/-- A constant of `K Γ 0` has derivative `0` at every height. -/
+theorem K.der_ofBase {n : ℕ} (v : Fin n → K Γ n) (x : K Γ 0) : K.der v (K.ofBase n x)
     = 0 := by
-  apply K.val_injective (K nc)
+  apply K.val_injective (K Γ 0)
   rw [K.val_der, K.val_ofBase, modelDer_const, map_zero]
 
 variable {n : ℕ}
@@ -325,19 +311,19 @@ variable {n : ℕ}
 /-- The specification of `solve`: in the model, the solutions `(y, c)` of `y′ + f y = Σⱼ cⱼ gⱼ`,
 with `y` in `Model k n` and the constants `c` in `k`, are exactly `y = Σₗ dₗ hₗ` for the `(c, d)`
 over `k` that satisfy the rows. -/
-def Solution.Exact (v : Fin n → K (nc + n)) (f : K (nc + n)) (gs : List (K (nc + n)))
-    (s : Solution nc (nc + n)) :
+def Solution.Exact (v : Fin n → K Γ n) (f : K Γ n) (gs : List (K Γ n))
+    (s : Solution Γ n) :
     Prop :=
   ∀ (y : Model k n) (cs : List k), cs.length = gs.length →
     (modelDer (fun i => K.val k (v i)) y + K.val k f * y =
         listDot (cs.map (algebraMap k (Model k n))) (gs.map (K.val k)) ↔
       ∃ ds : List k, ds.length = s.basis.length ∧
         y = listDot (ds.map (algebraMap k (Model k n))) (s.basis.map (K.val k)) ∧
-        ∀ row ∈ s.rows, listDot (row.map (algebraMap (K nc) k)) (cs ++ ds) = 0)
+        ∀ row ∈ s.rows, listDot (row.map (algebraMap (K Γ 0) k)) (cs ++ ds) = 0)
 
 /-- `Σₗ dₗ hₗ` in the model. -/
-theorem Solution.val_value (s : Solution nc (nc + n)) (ds : List (K nc)) :
-    K.val k (s.value ds) = listDot ((ds.map (algebraMap (K nc) k)).map
+theorem Solution.val_value (s : Solution Γ n) (ds : List (K Γ 0)) :
+    K.val k (s.value ds) = listDot ((ds.map (algebraMap (K Γ 0) k)).map
       (algebraMap k (Model k n))) (s.basis.map (K.val k)) := by
   unfold Solution.value
   generalize s.basis = hs
@@ -354,11 +340,11 @@ end Exact
 
 section Oracles
 
-variable {nc : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc] {n : ℕ}
-  {solve : K (nc + n) → List (K (nc + n)) → Solution nc (nc + n)} {v : Fin n → K (nc + n)}
+variable (k : Type) [Field k] [Algebra (K Γ 0) k] {n : ℕ}
+  {solve : K Γ n → List (K Γ n) → Solution Γ n} {v : Fin n → K Γ n}
 
 /-- The Risch equation derived from an exact `solve` is sound. -/
-theorem rischOf_sound {f g y : K (nc + n)} (hs : (solve f [g]).Exact k v f [g])
+theorem rischOf_sound {f g y : K Γ n} (hs : (solve f [g]).Exact k v f [g])
     (h : rischOf solve f g = some y) : K.der v y + f * y = g := by
   unfold rischOf at h
   dsimp only at h
@@ -369,12 +355,12 @@ theorem rischOf_sound {f g y : K (nc + n)} (hs : (solve f [g]).Exact k v f [g])
     obtain ⟨hlen, -, hrows⟩ := solveRows_some hx (by simp)
     have hx1 := eq_one_cons (by omega) hx
     have hmod := (hs (K.val k ((solve f [g]).value (x.drop 1))) [1] rfl).mpr
-      ⟨(x.drop 1).map (algebraMap (K nc) k), by simp; omega, Solution.val_value k _ _,
+      ⟨(x.drop 1).map (algebraMap (K Γ 0) k), by simp; omega, Solution.val_value k _ _,
         fun row hrow => by
           have h1 := hrows row hrow
           rw [hx1] at h1
-          rw [show [(1 : k)] ++ (x.drop 1).map (algebraMap (K nc) k) =
-              (1 :: x.drop 1).map (algebraMap (K nc) k) by simp, listDot_map, h1, map_zero]⟩
+          rw [show [(1 : k)] ++ (x.drop 1).map (algebraMap (K Γ 0) k) =
+              (1 :: x.drop 1).map (algebraMap (K Γ 0) k) by simp, listDot_map, h1, map_zero]⟩
     apply K.val_injective k
     rw [map_add, map_mul, K.val_der, hmod]
     simp [listDot]
@@ -382,7 +368,7 @@ theorem rischOf_sound {f g y : K (nc + n)} (hs : (solve f [g]).Exact k v f [g])
 
 /-- The Risch equation derived from an exact `solve` is complete: `none` means no solution in the
 model. -/
-theorem rischOf_complete {f g : K (nc + n)} (hs : (solve f [g]).Exact k v f [g])
+theorem rischOf_complete {f g : K Γ n} (hs : (solve f [g]).Exact k v f [g])
     (h : rischOf solve f g = none) :
     ∀ y : Model k n, modelDer (fun i => K.val k (v i)) y + K.val k f * y ≠ K.val k g := by
   intro y hy
@@ -397,7 +383,7 @@ theorem rischOf_complete {f g : K (nc + n)} (hs : (solve f [g]).Exact k v f [g])
     exact hne (hrows row hrow)
 
 /-- Limited integration derived from an exact `solve` is sound. -/
-theorem limitedIntegrateOf_sound {a w b c : K (nc + n)} (hs : (solve 0 [a, w]).Exact k v 0 [a, w])
+theorem limitedIntegrateOf_sound {a w b c : K Γ n} (hs : (solve 0 [a, w]).Exact k v 0 [a, w])
     (h : limitedIntegrateOf solve a w = some (b, c)) :
     a = K.der v b + c * w ∧ K.der v c = 0 := by
   unfold limitedIntegrateOf at h
@@ -406,7 +392,7 @@ theorem limitedIntegrateOf_sound {a w b c : K (nc + n)} (hs : (solve 0 [a, w]).E
   · rename_i x hx
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    have hpre : ([1] : List (K nc)).length ≤ 2 + (solve 0 [a, w]).basis.length := by
+    have hpre : ([1] : List (K Γ 0)).length ≤ 2 + (solve 0 [a, w]).basis.length := by
       rw [List.length_singleton]
       omega
     obtain ⟨hlen, -, hrows⟩ := solveRows_some hx hpre
@@ -420,13 +406,13 @@ theorem limitedIntegrateOf_sound {a w b c : K (nc + n)} (hs : (solve 0 [a, w]).E
       exact hx1
     have hget : x.getD 1 0 = x1 := by rw [hx2]; rfl
     have hmod := (hs (K.val k ((solve 0 [a, w]).value (x.drop 2)))
-      [1, algebraMap (K nc) k x1] rfl).mpr
-      ⟨(x.drop 2).map (algebraMap (K nc) k), by simp; omega, Solution.val_value k _ _,
+      [1, algebraMap (K Γ 0) k x1] rfl).mpr
+      ⟨(x.drop 2).map (algebraMap (K Γ 0) k), by simp; omega, Solution.val_value k _ _,
         fun row hrow => by
           have h1 := hrows row hrow
           rw [hx2] at h1
-          rw [show [(1 : k), algebraMap (K nc) k x1] ++ (x.drop 2).map (algebraMap (K nc) k) =
-              (1 :: x1 :: x.drop 2).map (algebraMap (K nc) k) by simp, listDot_map, h1,
+          rw [show [(1 : k), algebraMap (K Γ 0) k x1] ++ (x.drop 2).map (algebraMap (K Γ 0) k) =
+              (1 :: x1 :: x.drop 2).map (algebraMap (K Γ 0) k) by simp, listDot_map, h1,
             map_zero]⟩
     refine ⟨?_, K.der_ofBase v _⟩
     apply K.val_injective k
@@ -439,7 +425,7 @@ theorem limitedIntegrateOf_sound {a w b c : K (nc + n)} (hs : (solve 0 [a, w]).E
 
 /-- Limited integration derived from an exact `solve` is complete when the constants of the model
 are `k`: `none` means no solution in the model. -/
-theorem limitedIntegrateOf_complete {a w : K (nc + n)}
+theorem limitedIntegrateOf_complete {a w : K Γ n}
     (hk0 : ConstantsAre k (modelDer fun i => K.val k (v i)))
     (hs : (solve 0 [a, w]).Exact k v 0 [a, w]) (h : limitedIntegrateOf solve a w = none) :
     ∀ b c : Model k n, modelDer (fun i => K.val k (v i)) c = 0 →
@@ -457,7 +443,7 @@ theorem limitedIntegrateOf_complete {a w : K (nc + n)}
         List.zipWith_nil_left, List.sum_cons, List.sum_nil, map_one, one_mul, add_zero, map_neg]
       rw [hab]
       ring)
-    have hpre : ([1] : List (K nc)).length ≤ 2 + (solve 0 [a, w]).basis.length := by
+    have hpre : ([1] : List (K Γ 0)).length ≤ 2 + (solve 0 [a, w]).basis.length := by
       rw [List.length_singleton]
       omega
     obtain ⟨row, hrow, hne⟩ := solveRows_none k hx hpre ((1 : k) :: (-c₀) :: ds)
@@ -468,7 +454,7 @@ end Oracles
 
 section Base
 
-variable {nc : ℕ} (k : Type) [Field k] [Algebra (K nc) k] [AlphaFits pα nc]
+variable (k : Type) [Field k] [Algebra (K Γ 0) k]
 
 theorem listDot_div {M : Type} [Field M] (as bs : List M) (c : M) :
     listDot as (bs.map (· / c)) = listDot as bs / c := by
@@ -482,16 +468,16 @@ theorem listDot_div {M : Type} [Field M] (as bs : List M) (c : M) :
       ring
 
 /-- `solve` at the constants is exact. -/
-theorem solveBase_exact (v : Fin 0 → K nc) (f : K nc) (gs : List (K nc)) :
+theorem solveBase_exact (v : Fin 0 → K Γ 0) (f : K Γ 0) (gs : List (K Γ 0)) :
     (solveBase f gs).Exact k v f gs := by
   intro y cs hcs
   rw [modelDer_height_zero, zero_add]
   have hgs : gs.map (K.val k (n := 0)) =
-      (gs.map (algebraMap (K nc) k)).map (algebraMap k (Model k 0)) := by
+      (gs.map (algebraMap (K Γ 0) k)).map (algebraMap k (Model k 0)) := by
     rw [List.map_map]
     exact List.map_congr_left fun g _ => K.val_height_zero k g
   have hrhs : listDot (cs.map (algebraMap k (Model k 0))) (gs.map (K.val k (n := 0))) =
-      algebraMap k (Model k 0) (listDot cs (gs.map (algebraMap (K nc) k))) := by
+      algebraMap k (Model k 0) (listDot cs (gs.map (algebraMap (K Γ 0) k))) := by
     rw [hgs, listDot_map]
   unfold solveBase
   split_ifs with hf
@@ -546,7 +532,7 @@ section Const
 
 open Polynomial
 
-variable {nc : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable (k : Type) [Field k] [Algebra (K Γ 0) k]
 
 theorem le_foldr_max {l : List ℕ} {a : ℕ} (h : a ∈ l) : a ≤ l.foldr max 0 := by
   induction l with
@@ -582,80 +568,43 @@ theorem coeff_listDot_C {n : ℕ} (cs : List k) (ps : List (Model k n)[X]) (i : 
     | nil => simp
     | cons p ps => simp [ih, coeff_C_mul]
 
-/-- At the height of the constants the constant system is its one row. -/
-theorem constRows_self (as : List (K nc)) : constRows (nc := nc) nc as = [as] := by
-  cases nc with
-  | zero => simp [constRows]
-  | succ c => simp [constRows]
-
-/-- One generator up, the constant system is the systems of the coefficients of the numerators
-over a common denominator. -/
-theorem constRows_succ (n : ℕ) (as : List (K (nc + (n + 1)))) :
-    constRows (nc := nc) (nc + (n + 1)) as =
-      let sp := as.map (K.split (n := nc + n))
-      let L := (sp.map (·.2)).foldr (· * ·) 1
-      let ps := sp.map fun p => p.1 * (L / p.2)
-      (List.range ((ps.map (·.size)).foldr max 0)).flatMap
-        fun i => constRows (nc := nc) (nc + n) (ps.map (·.coeff i)) := by
-  change constRows (nc := nc) (nc + n + 1) as = _
-  simp only [constRows.eq_2, show ¬ (nc + n + 1 = nc) by omega, ↓reduceIte]
-
-theorem constRows_length : ∀ (n : ℕ) (as : List (K (nc + n))),
-    ∀ row ∈ constRows (nc := nc) (nc + n) as, row.length = as.length
+/-- Each row of `constRows` has one entry per element. -/
+theorem constRows_length : ∀ (n : ℕ) (as : List (K Γ n)),
+    ∀ row ∈ constRows n as, row.length = as.length
   | 0, as, row, h => by
-    rw [show constRows (nc := nc) (nc + 0) as = [as] from constRows_self as,
-      List.mem_singleton] at h
+    rw [constRows, List.mem_singleton] at h
     rw [h]
   | n + 1, as, row, h => by
-    rw [constRows_succ] at h
-    simp only [List.mem_flatMap, List.mem_range] at h
+    simp only [constRows, List.mem_flatMap, List.mem_range] at h
     obtain ⟨i, -, hrow⟩ := h
     rw [constRows_length n _ row hrow]
     simp
 
-/-- `constRows_length` at any height, also below the constants. -/
-theorem constRows_length_all : ∀ (n : ℕ) (as : List (K n)),
-    ∀ row ∈ constRows (nc := nc) n as, row.length = as.length
-  | 0, as, row, h => by
-    rw [constRows, List.mem_singleton] at h
-    simp [h]
-  | n + 1, as, row, h => by
-    rw [constRows] at h
-    split_ifs at h
-    · rw [List.mem_singleton] at h
-      simp [h]
-    · simp only [List.mem_flatMap, List.mem_range] at h
-      obtain ⟨i, -, hrow⟩ := h
-      rw [constRows_length_all n _ row hrow]
-      simp
-
-variable [AlphaFits pα nc]
-
 /-- Constant systems are exact: `Σⱼ cⱼ aⱼ = 0` in the model, with constants `cⱼ` in `k`, exactly
 when the rows of `constRows` vanish at `c`. -/
-theorem constRows_spec : ∀ (n : ℕ) (as : List (K (nc + n))) (cs : List k),
+theorem constRows_spec : ∀ (n : ℕ) (as : List (K Γ n)) (cs : List k),
     cs.length = as.length →
     (listDot (cs.map (algebraMap k (Model k n))) (as.map (K.val k)) = 0 ↔
-      ∀ row ∈ constRows (nc := nc) (nc + n) as, listDot (row.map (algebraMap (K nc) k)) cs = 0)
+      ∀ row ∈ constRows n as, listDot (row.map (algebraMap (K Γ 0) k)) cs = 0)
   | 0, as, cs, _ => by
     have hval : as.map (K.val k (n := 0)) =
-        (as.map (algebraMap (K nc) k)).map (algebraMap k (Model k 0)) := by
+        (as.map (algebraMap (K Γ 0) k)).map (algebraMap k (Model k 0)) := by
       rw [List.map_map]
       exact List.map_congr_left fun a _ => K.val_height_zero k a
     rw [hval, listDot_map, map_eq_zero_iff _ (algebraMap k (Model k 0)).injective,
-      show constRows (nc := nc) (nc + 0) as = [as] from constRows_self as]
+      constRows]
     simp [listDot_comm]
   | n + 1, as, cs, hcs => by
-    obtain ⟨L, hL⟩ : ∃ L : DensePoly (K (nc + n)),
-        L = ((as.map (K.split (n := nc + n))).map (·.2)).foldr (· * ·) 1 := ⟨_, rfl⟩
-    obtain ⟨ps, hps⟩ : ∃ ps : List (DensePoly (K (nc + n))),
-        ps = (as.map (K.split (n := nc + n))).map fun p => p.1 * (L / p.2) := ⟨_, rfl⟩
-    have hrows : constRows (nc := nc) (nc + (n + 1)) as =
+    obtain ⟨L, hL⟩ : ∃ L : DensePoly (K Γ n),
+        L = ((as.map (K.split (n := n))).map (·.2)).foldr (· * ·) 1 := ⟨_, rfl⟩
+    obtain ⟨ps, hps⟩ : ∃ ps : List (DensePoly (K Γ n)),
+        ps = (as.map (K.split (n := n))).map fun p => p.1 * (L / p.2) := ⟨_, rfl⟩
+    have hrows : constRows (n + 1) as =
         (List.range ((ps.map (·.size)).foldr max 0)).flatMap
-          fun i => constRows (nc := nc) (nc + n) (ps.map (·.coeff i)) := by
-      rw [constRows_succ, hps, hL]
+          fun i => constRows n (ps.map (·.coeff i)) := by
+      rw [constRows, hps, hL]
     rw [hrows]
-    have hprod : ∀ l : List (DensePoly (K (nc + n))), toPolynomial (l.foldr (· * ·) 1) =
+    have hprod : ∀ l : List (DensePoly (K Γ n)), toPolynomial (l.foldr (· * ·) 1) =
         (l.map toPolynomial).prod := by
       intro l
       induction l with
@@ -749,122 +698,59 @@ end Const
 
 section RatRows
 
-variable {nc : ℕ}
-
 open Polynomial
 
-/-- The constant system at a height equal to `a` is the one at `a`. -/
-theorem constRows_recast {a b : ℕ} (h : a = b) (as : List (K a)) :
-    constRows (nc := nc) b (as.map K.recast) = constRows (nc := nc) a as := by
-  subst h
-  simp
-
-/-- An integer combination vanishes at a height equal to `a` exactly when it vanishes at `a`. -/
-theorem zipWith_recast_eq_zero {a b : ℕ} (h : a = b) (z : List ℤ) (as : List (K a)) :
-    (List.zipWith (fun (x : ℤ) c => (x : K b) * c) z (as.map K.recast)).sum = 0 ↔
-      (List.zipWith (fun (x : ℤ) c => (x : K a) * c) z as).sum = 0 := by
-  subst h
-  simp
-
 /-- Each row of `ratRows` has one entry per constant. -/
-theorem ratRows_length {m : ℕ} (cs : List (K m)) : ∀ r ∈ ratRows cs, r.length = cs.length := by
+theorem ratRows_length (cs : List (K Γ 0)) : ∀ r ∈ ratRows cs, r.length = cs.length := by
   intro r hr
-  unfold ratRows at hr
-  split_ifs at hr
-  · obtain ⟨row, hrow, rfl⟩ := List.mem_map.mp hr
-    simpa using constRows_length_all m cs row hrow
-  · obtain ⟨row, hrow, hr⟩ := List.mem_flatMap.mp hr
-    obtain ⟨k, -, rfl⟩ := List.mem_map.mp hr
-    simpa using constRows_length_all m cs row hrow
+  obtain ⟨k, -, hr⟩ := List.mem_flatMap.mp hr
+  obtain ⟨row, hrow, rfl⟩ := List.mem_map.mp hr
+  simpa using constRows_length _ _ row hrow
 
-/-- **The rational relations of the constants.** An integer vector satisfies the rows of `ratRows`
+/-- **The rational relations of the constants.** A rational vector satisfies the rows of `ratRows`
 exactly when its combination of the constants is `0`. -/
-theorem ratRows_iff {m : ℕ} [AlphaFits pα m] (cs : List (K m)) (z : List ℤ)
-    (hz : z.length = cs.length) :
-    (∀ r ∈ ratRows cs, rowValue r (z.map fun a : ℤ => (a : ℚ)) = 0) ↔
-      (List.zipWith (fun (a : ℤ) (c : K m) => (a : K m) * c) z cs).sum = 0 := by
-  by_cases hα : alphaDeg pα = 0
-  · have : AlphaFits pα 0 := ⟨Or.inl hα⟩
-    let _ : Algebra (K 0) ℚ := K.toRatHom.toAlgebra
-    have h := constRows_spec ℚ m (cs.map (K.recast (b := 0 + m))) (z.map fun a : ℤ => (a : ℚ))
-      (by simpa using hz)
-    have e : (K.toRat : K 0 → ℚ) = algebraMap (K 0) ℚ := funext K.toRat_eq_hom
-    have hl : ∀ row : List (K 0), rowValue (row.map K.toRat) (z.map fun a : ℤ => (a : ℚ)) =
-        listDot (row.map (algebraMap (K 0) ℚ)) (z.map fun a : ℤ => (a : ℚ)) := fun row => by
-      rw [e]
-      rfl
-    rw [ratRows, ite_eq_left hα]
-    rw [← constRows_recast (Nat.zero_add m).symm cs, List.forall_mem_map]
-    simp only [hl]
-    rw [← h, ← zipWith_recast_eq_zero (Nat.zero_add m).symm z cs,
-      ← map_eq_zero_iff (K.val ℚ) (K.val_injective ℚ), map_list_sum, List.map_zipWith]
-    simp only [listDot, List.map_map, Function.comp_def, map_intCast, map_mul,
-      List.zipWith_map_left, List.zipWith_map_right]
-  · have hm : 1 + (m - 1) = m := by
-      have := (AlphaFits.fits (pα := pα) (n := m)).resolve_left hα
-      omega
-    have : AlphaRoot pα := Alpha.root (Nat.pos_of_ne_zero hα)
-    have h := constRows_spec (nc := 1) (K 1) (m - 1) (cs.map (K.recast (b := 1 + (m - 1))))
-      (z.map fun a : ℤ => (a : K 1)) (by simpa using hz)
-    have hrow : ∀ row : List (K 1),
-        (∀ r ∈ (List.range (alphaDeg pα)).map (fun k => (row.map K.coords).map (·.getD k 0)),
-          rowValue r (z.map fun a : ℤ => (a : ℚ)) = 0) ↔
-        listDot (row.map (algebraMap (K 1) (K 1))) (z.map fun a : ℤ => (a : K 1)) = 0 := by
-      intro row
-      rw [List.forall_mem_map]
-      simp only [List.mem_range, List.map_map, Function.comp_def]
-      rw [K.coords_rows_iff]
-      simp [listDot, Function.comp_def, Rat.cast_intCast]
-    rw [ratRows, ite_eq_right hα]
-    change (∀ r ∈ (constRows (nc := 1) m cs).flatMap _, _) ↔ _
-    rw [← constRows_recast hm.symm cs]
-    simp only [List.forall_mem_flatMap, hrow]
-    rw [← h, ← zipWith_recast_eq_zero hm.symm z cs,
-      ← map_eq_zero_iff (K.val (K 1)) (K.val_injective (K 1)), map_list_sum, List.map_zipWith]
-    simp only [listDot, List.map_map, Function.comp_def, map_intCast, map_mul,
-      List.zipWith_map_left, List.zipWith_map_right]
+theorem ratRows_iff (cs : List (K Γ 0)) (q : List ℚ) (hq : q.length = cs.length) :
+    (∀ r ∈ ratRows cs, rowValue r q = 0) ↔
+      (List.zipWith (fun (a : ℚ) (c : K Γ 0) => (a : K Γ 0) * c) q cs).sum = 0 := by
+  let _ : Algebra (K (.free 0) 0) ℚ := K.toRatHom.toAlgebra
+  have e : K.toRat = algebraMap (K (.free 0) 0) ℚ := funext K.toRat_eq_hom
+  have hq' : List.zipWith (fun (a : ℚ) (c : K Γ 0) => (a : K Γ 0) * c) q cs =
+      List.zipWith (· * ·) cs (q.map fun a : ℚ => (a : K Γ 0)) := by
+    rw [List.zipWith_map_right, List.zipWith_comm]
+    simp only [mul_comm]
+  rw [hq', ← K.coords_rows_iff]
+  simp only [ratRows, List.forall_mem_flatMap, List.forall_mem_map, List.mem_range]
+  refine forall₂_congr fun k _ => ?_
+  rw [List.map_map, ← map_eq_zero_iff (K.val ℚ) (K.val_injective ℚ), map_list_sum,
+    List.map_zipWith, e]
+  refine ((constRows_spec ℚ Γ.m (cs.map fun c => c.coords.coeff k) q (by simpa using hq)).symm.trans
+    (Eq.to_iff (congrArg (· = 0) ?_)))
+  rw [listDot_comm]
+  simp only [listDot, List.map_map, Function.comp_def, map_ratCast, map_mul, eq_ratCast,
+    List.zipWith_map_left, List.zipWith_map_right]
 
 /-- The rows describe the rational relations among the constants in any field of characteristic
 zero that contains them. -/
-theorem ratRows_iff_field {m : ℕ} [AlphaFits pα m] {k : Type} [Field k] [CharZero k] (f : K m →+* k)
-    (hf : Function.Injective f) (cs : List (K m)) (q : List ℚ) (hq : q.length = cs.length) :
+theorem ratRows_iff_field {k : Type} [Field k] [CharZero k] (f : K Γ 0 →+* k)
+    (cs : List (K Γ 0)) (q : List ℚ) (hq : q.length = cs.length) :
     (∀ r ∈ ratRows cs, rowValue r q = 0) ↔
-      (List.zipWith (fun (a : ℚ) (c : K m) => (a : k) * f c) q cs).sum = 0 := by
-  obtain ⟨D, z, hD, hz, hzq⟩ := exists_intVector q
-  have hDq : (D : ℚ) ≠ 0 := by exact_mod_cast hD
-  have hDk : (D : k) ≠ 0 := by exact_mod_cast hD
-  have h1 : ∀ r, rowValue r q = 0 ↔ rowValue r (z.map fun a : ℤ => (a : ℚ)) = 0 := fun r => by
-    rw [hzq, rowValue_map_mul, mul_eq_zero, or_iff_left hDq]
-  have h2 : (List.zipWith (fun (a : ℤ) (c : K m) => (a : K m) * c) z cs).sum = 0 ↔
-      (List.zipWith (fun (a : ℚ) (c : K m) => (a : k) * f c) q cs).sum = 0 := by
-    rw [← map_eq_zero_iff f hf, map_list_sum, List.map_zipWith]
-    simp only [map_mul, map_intCast]
-    have e : ∀ a : ℤ, (a : k) = ((a : ℚ) : k) := fun a => (Rat.cast_intCast a).symm
-    simp only [e]
-    rw [← List.zipWith_map_left (f := fun a : ℤ => (a : ℚ))
-      (g := fun (b : ℚ) (c : K m) => (b : k) * f c), hzq, List.zipWith_map_left]
-    simp only [Rat.cast_mul, Rat.cast_natCast, mul_right_comm _ (D : k)]
-    rw [← List.map_zipWith (f := (· * (D : k))) (g := fun (a : ℚ) (c : K m) => (a : k) * f c),
-      List.sum_map_mul_right]
-    simp [hDk]
-  simp_rw [h1]
-  rw [ratRows_iff cs z (hz.trans hq), h2]
-
-variable [AlphaFits pα nc]
+      (List.zipWith (fun (a : ℚ) (c : K Γ 0) => (a : k) * f c) q cs).sum = 0 := by
+  rw [ratRows_iff cs q hq, ← map_eq_zero_iff f f.injective, map_list_sum, List.map_zipWith]
+  simp only [map_mul, map_ratCast]
 
 /-- `natValue` finds every natural number. -/
-theorem natValue_natCast (m : ℕ) : natValue (m : K nc) = some m := by
-  have hrel : ∀ q0 q1 : ℚ, (∀ r ∈ ratRows [(m : K nc), 1],
-      rowValue r [q0, q1] = 0) ↔ (q0 : K nc) * m + (q1 : K nc) = 0 := fun q0 q1 => by
-    rw [ratRows_iff_field (RingHom.id (K nc)) Function.injective_id [(m : K nc), 1] [q0, q1] rfl]
+theorem natValue_natCast (m : ℕ) : natValue (m : K Γ 0) = some m := by
+  have hrel : ∀ q0 q1 : ℚ, (∀ r ∈ ratRows [(m : K Γ 0), 1],
+      rowValue r [q0, q1] = 0) ↔ (q0 : K Γ 0) * m + (q1 : K Γ 0) = 0 := fun q0 q1 => by
+    rw [ratRows_iff_field (RingHom.id (K Γ 0)) [(m : K Γ 0), 1] [q0, q1] rfl]
     simp
   have h1 := (hrel 1 (-m)).mpr (by push_cast; ring)
-  have h0 : ¬ ∀ r ∈ ratRows [(m : K nc), 1], rowValue r [0, 1] = 0 := by
+  have h0 : ¬ ∀ r ∈ ratRows [(m : K Γ 0), 1], rowValue r [0, 1] = 0 := by
     rw [hrel]
     simp
-  have hlen : ∀ r ∈ ratRows [(m : K nc), 1], r.length = 2 := fun r hr =>
+  have hlen : ∀ r ∈ ratRows [(m : K Γ 0), 1], r.length = 2 := fun r hr =>
     ratRows_length _ r hr
-  have hval : ∀ r ∈ ratRows [(m : K nc), 1], ∀ q0 q1 : ℚ,
+  have hval : ∀ r ∈ ratRows [(m : K Γ 0), 1], ∀ q0 q1 : ℚ,
       rowValue r [q0, q1] = r.getD 0 0 * q0 + r.getD 1 0 * q1 := fun r hr q0 q1 => by
     obtain ⟨r0, r1, rfl⟩ := List.length_eq_two.mp (hlen r hr)
     simp [rowValue]
@@ -890,33 +776,26 @@ theorem natValue_natCast (m : ℕ) : natValue (m : K nc) = some m := by
     simp
 
 /-- A natural number `x` is a root of `Σⱼ cⱼ zʲ` exactly when `(xʲ)ⱼ` satisfies the rows. -/
-theorem rows_powers_iff (cs : List (K nc)) (x : ℕ) :
+theorem rows_powers_iff (cs : List (K Γ 0)) (x : ℕ) :
     (∀ r ∈ ratRows cs, rowValue r (powers (x : ℚ) cs.length) = 0) ↔
-      evalList cs (x : K nc) = 0 := by
-  have h := ratRows_iff cs (powers (x : ℤ) cs.length) (length_powers _ _)
-  have e1 : (powers (x : ℤ) cs.length).map (fun a : ℤ => (a : ℚ)) =
-      powers (x : ℚ) cs.length := by
-    simpa using map_powers (Int.castRingHom ℚ) (x : ℤ) cs.length
-  have e2 : (powers (x : ℤ) cs.length).map (fun a : ℤ => (a : K nc)) =
-      powers (x : K nc) cs.length := by
-    simpa using map_powers (Int.castRingHom (K nc)) (x : ℤ) cs.length
-  rw [e1] at h
-  have e3 : (List.zipWith (fun (a : ℤ) (c : K nc) => (a : K nc) * c)
-      (powers (x : ℤ) cs.length) cs).sum =
-      (List.zipWith (· * ·) cs ((powers (x : ℤ) cs.length).map fun a : ℤ => (a : K nc))).sum := by
-    rw [List.zipWith_map_right, List.zipWith_comm]
-    simp [mul_comm]
-  rw [h, e3, e2, sum_zipWith_powers]
+      evalList cs (x : K Γ 0) = 0 := by
+  rw [ratRows_iff cs _ (length_powers _ _), ← sum_zipWith_powers,
+    ← List.zipWith_map_left (f := fun a : ℚ => (a : K Γ 0)) (g := fun a c => a * c),
+    List.zipWith_comm]
+  have e : (powers (x : ℚ) cs.length).map (fun a : ℚ => (a : K Γ 0)) =
+      powers (x : K Γ 0) cs.length := by
+    simpa using map_powers (Rat.castHom (K Γ 0)) (x : ℚ) cs.length
+  simp only [e, mul_comm]
 
 /-- `natRoots` finds exactly the natural roots of a nonzero `Σⱼ cⱼ zʲ` over `C`. -/
-theorem natRoots_mem {cs : List (K nc)} (hcs : listPoly cs ≠ 0) (m : ℕ) :
-    m ∈ natRoots cs ↔ evalList cs (m : K nc) = 0 := by
+theorem natRoots_mem {cs : List (K Γ 0)} (hcs : listPoly cs ≠ 0) (m : ℕ) :
+    m ∈ natRoots cs ↔ evalList cs (m : K Γ 0) = 0 := by
   unfold natRoots
   split
   · rename_i hnone
     exfalso
     refine hcs (eq_zero_of_infinite_isRoot _ ?_)
-    refine Set.infinite_of_injective_forall_mem (f := fun x : ℕ => (x : K nc))
+    refine Set.infinite_of_injective_forall_mem (f := fun x : ℕ => (x : K Γ 0))
       Nat.cast_injective fun x => ?_
     simp only [Set.mem_ofPred_eq, IsRoot, eval_listPoly]
     refine (rows_powers_iff cs x).mp fun r hr => rowValue_of_forall_zero ?_ _
@@ -938,29 +817,29 @@ end RatRows
 
 section ConstValue
 
-variable {nc n : ℕ} [AlphaFits pα nc]
+variable {n : ℕ}
 
 /-- The rows of `x₀ c + x₁ = 0`, read over `C` itself. -/
-theorem constRows_value (c : K (nc + n)) (x : List (K nc)) (hx : x.length = 2) :
-    (∀ row ∈ constRows (nc := nc) (nc + n) [c, 1], listDot row x = 0) ↔
-      algebraMap (K nc) (Model (K nc) n) (x.getD 0 0) * K.val (K nc) c +
-        algebraMap (K nc) (Model (K nc) n) (x.getD 1 0) = 0 := by
-  have h := constRows_spec (K nc) n [c, 1] x (by simp [hx])
+theorem constRows_value (c : K Γ n) (x : List (K Γ 0)) (hx : x.length = 2) :
+    (∀ row ∈ constRows n [c, 1], listDot row x = 0) ↔
+      algebraMap (K Γ 0) (Model (K Γ 0) n) (x.getD 0 0) * K.val (K Γ 0) c +
+        algebraMap (K Γ 0) (Model (K Γ 0) n) (x.getD 1 0) = 0 := by
+  have h := constRows_spec (K Γ 0) n [c, 1] x (by simp [hx])
   simp only [Algebra.algebraMap_self, RingHom.coe_id, List.map_id] at h
   rw [← h]
   obtain ⟨x0, x1, rfl⟩ := List.length_eq_two.mp hx
   simp
 
-theorem K.ofBase_injective : Function.Injective (K.ofBase (nc := nc) (nc + n)) := by
+theorem K.ofBase_injective : Function.Injective (K.ofBase (Γ := Γ) n) := by
   intro a b h
-  have h1 := congrArg (K.val (K nc) (n := n)) h
+  have h1 := congrArg (K.val (K Γ 0) (n := n)) h
   rw [K.val_ofBase, K.val_ofBase, Algebra.algebraMap_self, RingHom.id_apply,
     RingHom.id_apply] at h1
-  exact (algebraMap (K nc) (Model (K nc) n)).injective h1
+  exact (algebraMap (K Γ 0) (Model (K Γ 0) n)).injective h1
 
 /-- An answer of `constValue` is the constant. -/
-theorem constValue_some {c : K (nc + n)} {y : K nc} (h : constValue (nc := nc) c = some y) :
-    K.ofBase (nc + n) y = c := by
+theorem constValue_some {c : K Γ n} {y : K Γ 0} (h : constValue c = some y) :
+    K.ofBase n y = c := by
   unfold constValue at h
   split at h
   · rename_i x hx
@@ -970,21 +849,21 @@ theorem constValue_some {c : K (nc + n)} {y : K nc} (h : constValue (nc := nc) c
     have h0 : x.getD 0 0 = 1 := by simpa using hpre 0 (by simp)
     have hv := (constRows_value c x hlen).mp hrows
     rw [h0, map_one, one_mul] at hv
-    apply K.val_injective (K nc)
+    apply K.val_injective (K Γ 0)
     rw [K.val_ofBase, Algebra.algebraMap_self, RingHom.id_apply, map_neg]
     linear_combination -hv
   · exact absurd h (by simp)
 
 /-- `constValue` finds every constant of `C`. -/
-theorem constValue_ofBase (y : K nc) : constValue (nc := nc) (K.ofBase (nc + n) y) = some y := by
-  have hrows : ∀ row ∈ constRows (nc := nc) (nc + n) [K.ofBase (nc + n) y, 1], listDot row
+theorem constValue_ofBase (y : K Γ 0) : constValue (K.ofBase n y) = some y := by
+  have hrows : ∀ row ∈ constRows n [K.ofBase n y, 1], listDot row
       [1, -y] = 0 :=
     (constRows_value _ [1, -y] rfl).mpr (by
       rw [K.val_ofBase, Algebra.algebraMap_self, RingHom.id_apply]
       simp)
-  cases hx : solveRows (constRows (nc := nc) (nc + n) [K.ofBase (nc + n) y, 1]) 2 [1] with
+  cases hx : solveRows (constRows n [K.ofBase n y, 1]) 2 [1] with
   | none =>
-    obtain ⟨row, hrow, hne⟩ := solveRows_none (K nc) hx (by simp) [1, -y] rfl (by
+    obtain ⟨row, hrow, hne⟩ := solveRows_none (K Γ 0) hx (by simp) [1, -y] rfl (by
       intro i hi
       simp only [List.length_cons, List.length_nil] at hi
       obtain rfl : i = 0 := by omega
@@ -992,7 +871,7 @@ theorem constValue_ofBase (y : K nc) : constValue (nc := nc) (K.ofBase (nc + n) 
     simp only [Algebra.algebraMap_self, RingHom.coe_id, List.map_id] at hne
     exact absurd (hrows row hrow) hne
   | some x =>
-    have h := constValue_some (c := K.ofBase (nc + n) y) (y := -(x.getD 1 0)) (by
+    have h := constValue_some (c := K.ofBase n y) (y := -(x.getD 1 0)) (by
       simp only [constValue, hx])
     simp only [constValue, hx, K.ofBase_injective h]
 
@@ -1000,12 +879,12 @@ end ConstValue
 
 section NatRoots
 
-variable {nc n : ℕ} [AlphaFits pα nc]
+variable {n : ℕ}
 
 open Polynomial
 
 /-- The coefficient list of `r` gives back `r`. -/
-theorem listPoly_coeffs {N : ℕ} (r : DensePoly (K N)) :
+theorem listPoly_coeffs {N : ℕ} (r : DensePoly (K Γ N)) :
     listPoly ((List.range r.size).map r.coeff) = toPolynomial r := by
   ext i
   rw [coeff_listPoly, coeff_toPolynomial]
@@ -1027,23 +906,23 @@ theorem listDot_of_forall_zero {M : Type} [CommSemiring M] {as : List M}
         ih (fun x hx => h x (List.mem_cons_of_mem a hx))]
 
 /-- `r(x) = 0` exactly when the constants `xʲ` satisfy the rows of `Σⱼ xʲ rⱼ = 0`. -/
-theorem constRows_powers_iff (r : DensePoly (K (nc + n))) (x : ℕ) :
-    (∀ row ∈ constRows (nc := nc) (nc + n) ((List.range r.size).map r.coeff),
-        listDot row (powers (x : K nc) ((List.range r.size).map r.coeff).length) = 0) ↔
-      (toPolynomial r).eval (x : K (nc + n)) = 0 := by
+theorem constRows_powers_iff (r : DensePoly (K Γ n)) (x : ℕ) :
+    (∀ row ∈ constRows n ((List.range r.size).map r.coeff),
+        listDot row (powers (x : K Γ 0) ((List.range r.size).map r.coeff).length) = 0) ↔
+      (toPolynomial r).eval (x : K Γ n) = 0 := by
   set rs := (List.range r.size).map r.coeff with hrs
-  have h := constRows_spec (K nc) n rs (powers (x : K nc) rs.length)
+  have h := constRows_spec (K Γ 0) n rs (powers (x : K Γ 0) rs.length)
     (length_powers _ _)
   simp only [Algebra.algebraMap_self, RingHom.coe_id, List.map_id] at h
   rw [← h, map_powers, map_natCast, listDot_comm, listDot,
-    show rs.length = (rs.map (K.val (nc := nc) (K nc) (n := n))).length from
+    show rs.length = (rs.map (K.val (K Γ 0) (n := n))).length from
         (List.length_map _).symm,
-    sum_zipWith_powers, ← map_natCast (K.val (nc := nc) (K nc) (n := n)), evalList_map,
+    sum_zipWith_powers, ← map_natCast (K.val (Γ := Γ) (K Γ 0) (n := n)), evalList_map,
     map_eq_zero_iff _ (K.val_injective _), ← eval_listPoly, hrs, listPoly_coeffs]
 
-/-- `natRootsK` finds exactly the natural roots of a nonzero `r` over `K (nc + n)`. -/
-theorem natRootsK_mem {r : DensePoly (K (nc + n))} (hr : r ≠ 0) (m : ℕ) :
-    m ∈ natRootsK (nc := nc) r ↔ (toPolynomial r).eval (m : K (nc + n)) = 0 := by
+/-- `natRootsK` finds exactly the natural roots of a nonzero `r` over `K Γ n`. -/
+theorem natRootsK_mem {r : DensePoly (K Γ n)} (hr : r ≠ 0) (m : ℕ) :
+    m ∈ natRootsK r ↔ (toPolynomial r).eval (m : K Γ n) = 0 := by
   unfold natRootsK
   split
   · rename_i hnone
@@ -1051,7 +930,7 @@ theorem natRootsK_mem {r : DensePoly (K (nc + n))} (hr : r ≠ 0) (m : ℕ) :
     have hT : toPolynomial r ≠ 0 := fun h0 =>
       hr (Bridge.toPolynomial_injective (h0.trans toPolynomial_zero.symm))
     refine hT (eq_zero_of_infinite_isRoot _ ?_)
-    refine Set.infinite_of_injective_forall_mem (f := fun x : ℕ => (x : K (nc + n)))
+    refine Set.infinite_of_injective_forall_mem (f := fun x : ℕ => (x : K Γ n))
       Nat.cast_injective fun x => ?_
     simp only [Set.mem_ofPred_eq, IsRoot]
     refine (constRows_powers_iff r x).mp fun row hrow => listDot_of_forall_zero ?_ _
@@ -1493,32 +1372,31 @@ end Shift
 
 section QRows
 
-variable {nc : ℕ} [AlphaFits pα nc]
-  (k : Type) [Field k] [Algebra (K nc) k]
+variable (k : Type) [Field k] [Algebra (K Γ 0) k]
 
 /-- At a rational vector `q`, the rows over `ℚ` of rows over `C` hold exactly when the rows over
 `C` vanish at `q` in `k`. -/
-theorem qRows_iff (rows : List (List (K nc))) (q : List ℚ)
+theorem qRows_iff (rows : List (List (K Γ 0))) (q : List ℚ)
     (hq : ∀ r ∈ rows, r.length = q.length) :
     (∀ ρ ∈ qRows rows, rowValue ρ q = 0) ↔
-      ∀ r ∈ rows, listDot (r.map (algebraMap (K nc) k))
-        (q.map fun a : ℚ => algebraMap (K nc) k (a : K nc)) = 0 := by
+      ∀ r ∈ rows, listDot (r.map (algebraMap (K Γ 0) k))
+        (q.map fun a : ℚ => algebraMap (K Γ 0) k (a : K Γ 0)) = 0 := by
   have hone : ∀ r ∈ rows, ((∀ ρ ∈ ratRows r, rowValue ρ q = 0) ↔
-      listDot (r.map (algebraMap (K nc) k))
-        (q.map fun a : ℚ => algebraMap (K nc) k (a : K nc)) = 0) := by
+      listDot (r.map (algebraMap (K Γ 0) k))
+        (q.map fun a : ℚ => algebraMap (K Γ 0) k (a : K Γ 0)) = 0) := by
     intro r hr
-    rw [ratRows_iff_field (RingHom.id (K nc)) Function.injective_id r q (hq r hr).symm]
-    have e : listDot (r.map (algebraMap (K nc) k))
-        (q.map fun a : ℚ => algebraMap (K nc) k (a : K nc)) =
-        algebraMap (K nc) k (List.zipWith (fun (a : ℚ) (c : K nc) => (a : K nc) *
-          (RingHom.id (K nc)) c) q r).sum := by
-      have hq' : (q.map fun a : ℚ => algebraMap (K nc) k (a : K nc)) =
-          (q.map fun a : ℚ => (a : K nc)).map (algebraMap (K nc) k) := by
+    rw [ratRows_iff_field (RingHom.id (K Γ 0)) r q (hq r hr).symm]
+    have e : listDot (r.map (algebraMap (K Γ 0) k))
+        (q.map fun a : ℚ => algebraMap (K Γ 0) k (a : K Γ 0)) =
+        algebraMap (K Γ 0) k (List.zipWith (fun (a : ℚ) (c : K Γ 0) => (a : K Γ 0) *
+          (RingHom.id (K Γ 0)) c) q r).sum := by
+      have hq' : (q.map fun a : ℚ => algebraMap (K Γ 0) k (a : K Γ 0)) =
+          (q.map fun a : ℚ => (a : K Γ 0)).map (algebraMap (K Γ 0) k) := by
         rw [List.map_map]
         rfl
       rw [listDot_comm, hq', listDot_map, listDot, List.zipWith_map_left]
       rfl
-    rw [e, map_eq_zero_iff _ (algebraMap (K nc) k).injective]
+    rw [e, map_eq_zero_iff _ (algebraMap (K Γ 0) k).injective]
   simp only [qRows, List.mem_flatMap, forall_exists_index, and_imp]
   constructor
   · intro h r hr
@@ -1530,22 +1408,22 @@ end QRows
 
 section Base
 
-variable {nc n : ℕ} [AlphaFits pα nc]
+variable {n : ℕ}
 
 /-- `Σⱼ zⱼ xⱼ` for integers `zⱼ`. -/
-def intDot (zs : List ℤ) (xs : List (K n)) : K n :=
-  (List.zipWith (fun (a : ℤ) c => (a : K n) * c) zs xs).sum
+def intDot (zs : List ℤ) (xs : List (K Γ n)) : K Γ n :=
+  (List.zipWith (fun (a : ℤ) c => (a : K Γ n) * c) zs xs).sum
 
 /-- The rows of `b + Σⱼ λⱼ wⱼ` hold at `(1, λ)` exactly when it vanishes. -/
-theorem rows_base (p : LogProblem nc nc) {ms : List ℤ} (hms : ms.length = p.ws.length) :
+theorem rows_base (p : LogProblem Γ 0) {ms : List ℤ} (hms : ms.length = p.ws.length) :
     (∀ r ∈ ratRows (p.b :: p.ws), rowValue r (1 :: ms.map fun a : ℤ => (a : ℚ)) = 0)
       ↔ p.b + intDot ms p.ws = 0 := by
-  have h := ratRows_iff (p.b :: p.ws) (1 :: ms) (by simp [hms])
-  simp only [List.map_cons, Int.cast_one, List.zipWith_cons_cons, List.sum_cons, one_mul] at h
-  exact h
+  rw [ratRows_iff (p.b :: p.ws) _ (by simp [hms]), List.zipWith_cons_cons, List.sum_cons,
+    Rat.cast_one, one_mul, List.zipWith_map_left]
+  simp only [Rat.cast_intCast, intDot]
 
 /-- `logRelations` at the constants is the unique integer solution of `b + Σⱼ λⱼ wⱼ = 0`. -/
-theorem logRelationsBase_iff (p : LogProblem nc nc) (ls : List ℤ) :
+theorem logRelationsBase_iff (p : LogProblem Γ 0) (ls : List ℤ) :
     logRelationsBase p = some ls ↔
       ls.length = p.ws.length ∧ p.b + intDot ls p.ws = 0 ∧
         ∀ ms : List ℤ, ms.length = p.ws.length → p.b + intDot ms p.ws = 0 → ms = ls := by
@@ -1592,9 +1470,9 @@ end Base
 
 section Subst
 
-variable {nc : ℕ} {n : ℕ}
+variable {n : ℕ}
 
-theorem ratDot_intCast (zs : List ℤ) (xs : List (K (nc + n))) :
+theorem ratDot_intCast (zs : List ℤ) (xs : List (K Γ n)) :
     ratDot (zs.map fun a : ℤ => (a : ℚ)) xs = intDot zs xs := by
   unfold ratDot intDot
   rw [List.zipWith_map_left]
@@ -1606,16 +1484,16 @@ theorem getD_map_of_zero {α β : Type} [Zero β] (l : List α) (d : α) (f : α
   cases l[j]? <;> simp [hf]
 
 /-- The substituted problem at `μ` is the problem at `λ₀ + Σₗ μₗ Nₗ`. -/
-theorem subst_value {p : LogProblem nc (nc + n)} {e : Elim} (hp : e.point.length = p.ws.length)
+theorem subst_value {p : LogProblem Γ n} {e : Elim} (hp : e.point.length = p.ws.length)
     (μ : List ℚ) :
     (p.subst e).b + ratDot μ (p.subst e).ws = p.b + ratDot (e.combo μ) p.ws := by
   simp only [LogProblem.subst]
   rw [add_assoc]
   congr 1
-  have hc : ∀ j ∈ Finset.range p.ws.length, (((e.combo μ).getD j 0 : ℚ) : K (nc + n)) =
-      (e.point.getD j 0 : K (nc + n)) +
+  have hc : ∀ j ∈ Finset.range p.ws.length, (((e.combo μ).getD j 0 : ℚ) : K Γ n) =
+      (e.point.getD j 0 : K Γ n) +
         ∑ l ∈ Finset.range e.basis.length,
-          (μ.getD l 0 : K (nc + n)) * ((e.basis.getD l []).getD j 0) := by
+          (μ.getD l 0 : K Γ n) * ((e.basis.getD l []).getD j 0) := by
     intro j hj
     have hj' : j < (e.combo μ).length := by
       rw [combo_length, hp]; exact Finset.mem_range.mp hj
@@ -1639,7 +1517,7 @@ theorem subst_value {p : LogProblem nc (nc + n)} {e : Elim} (hp : e.point.length
 
 /-- The integer form of `subst_value`: at an integral `μ` with `back μ = λ`, the substituted
 problem is the problem at `λ`. -/
-theorem subst_back {rows : List (List ℚ)} {p : LogProblem nc (nc + n)} {e : Elim}
+theorem subst_back {rows : List (List ℚ)} {p : LogProblem Γ n} {e : Elim}
     (he : eliminate rows p.ws.length = some e) {μ ls : List ℤ} (hb : e.back μ = some ls) :
     (p.subst e).b + intDot μ (p.subst e).ws = p.b + intDot ls p.ws := by
   rw [← ratDot_intCast, ← ratDot_intCast, subst_value (eliminate_length he).1, back_some hb]
@@ -1648,10 +1526,10 @@ end Subst
 
 section WellFormed
 
-variable {nc n : ℕ}
+variable {n : ℕ}
 
 /-- A well-formed problem: each `wⱼ` is a derivative plus `Σₖ cⱼₖ ℓₖ′/ℓₖ`, with each `ℓₖ ≠ 0`. -/
-structure LogProblem.WellFormed (v : Fin n → K (nc + n)) (p : LogProblem nc (nc + n))
+structure LogProblem.WellFormed (v : Fin n → K Γ n) (p : LogProblem Γ n)
     : Prop where
   /-- One row of constants for each unknown. -/
   length_coeffs : p.coeffs.length = p.ws.length
@@ -1664,9 +1542,9 @@ structure LogProblem.WellFormed (v : Fin n → K (nc + n)) (p : LogProblem nc (n
     p.ws.getD j 0
 
 /-- The problems of `solve`, `α + λ w` with `w` a derivative, are well formed. -/
-theorem LogProblem.wellFormed_single (v : Fin n → K (nc + n)) (α : K (nc + n))
-    {w : K (nc + n)}
-    (hw : ∃ u, K.der v u = w) : (⟨α, [w], [], [[]]⟩ : LogProblem nc (nc + n)).WellFormed v where
+theorem LogProblem.wellFormed_single (v : Fin n → K Γ n) (α : K Γ n)
+    {w : K Γ n}
+    (hw : ∃ u, K.der v u = w) : (⟨α, [w], [], [[]]⟩ : LogProblem Γ n).WellFormed v where
   length_coeffs := rfl
   length_row c hc := by
     simp only [List.mem_singleton] at hc
@@ -1679,19 +1557,19 @@ theorem LogProblem.wellFormed_single (v : Fin n → K (nc + n)) (α : K (nc + n)
     exact ⟨u, by simp [logCombo, hu]⟩
 
 /-- `K.ofBase` as a ring hom. -/
-def K.ofBaseHom : (n : ℕ) → K nc →+* K (nc + n)
-  | 0 => RingHom.id (K nc)
+def K.ofBaseHom : (n : ℕ) → K Γ 0 →+* K Γ n
+  | 0 => RingHom.id (K Γ 0)
   | n + 1 => K.liftHom.comp (K.ofBaseHom n)
 
-theorem K.ofBaseHom_apply : ∀ (n : ℕ) (x : K nc), K.ofBaseHom n x = K.ofBase (nc + n) x
-  | 0, x => (K.ofBase_self x).symm
+theorem K.ofBaseHom_apply : ∀ (n : ℕ) (x : K Γ 0), K.ofBaseHom n x = K.ofBase n x
+  | 0, _ => rfl
   | n + 1, x => by
-    rw [K.ofBaseHom, RingHom.comp_apply, K.ofBaseHom_apply n, K.liftHom_apply, K.ofBase_succ]
+    rw [K.ofBaseHom, RingHom.comp_apply, K.ofBaseHom_apply n, K.liftHom_apply, K.ofBase]
 
 /-- `Σₖ cₖ ℓₖ′/ℓₖ` as a sum over the indices of the `ℓₖ`. -/
-theorem logCombo_eq_sum (v : Fin n → K (nc + n)) (cs : List (K nc)) (ls : List (K (nc + n))) :
+theorem logCombo_eq_sum (v : Fin n → K Γ n) (cs : List (K Γ 0)) (ls : List (K Γ n)) :
     logCombo v cs ls = ∑ j ∈ Finset.range ls.length,
-      K.ofBase (nc + n) (cs.getD j 0) * (K.der v (ls.getD j 0) / ls.getD j 0) := by
+      K.ofBase n (cs.getD j 0) * (K.der v (ls.getD j 0) / ls.getD j 0) := by
   induction cs generalizing ls with
   | nil =>
     simp only [logCombo, List.zipWith_nil_left, List.sum_nil, List.getD_nil]
@@ -1707,19 +1585,17 @@ theorem logCombo_eq_sum (v : Fin n → K (nc + n)) (cs : List (K nc)) (ls : List
         Finset.sum_range_succ', List.getD_cons_succ, List.getD_cons_zero]
       ring
 
-variable [AlphaFits pα nc]
-
 /-- A rational constant is constant at every height. -/
-theorem K.der_ratCast (v : Fin n → K (nc + n)) (q : ℚ) :
-    K.der v (q : K (nc + n)) = 0 := by
-  have h := map_ratCast (K.ofBaseHom (nc := nc) n) q
+theorem K.der_ratCast (v : Fin n → K Γ n) (q : ℚ) :
+    K.der v (q : K Γ n) = 0 := by
+  have h := map_ratCast (K.ofBaseHom (Γ := Γ) n) q
   rw [K.ofBaseHom_apply] at h
   rw [← h, K.der_ofBase]
 
 /-- Rational combinations keep a problem well formed: `Σⱼ Nⱼ wⱼ` is the derivative of `Σⱼ Nⱼ uⱼ`
 plus `Σₖ (Σⱼ Nⱼ cⱼₖ) ℓₖ′/ℓₖ`. -/
-theorem LogProblem.WellFormed.subst {v : Fin n → K (nc + n)}
-    {p : LogProblem nc (nc + n)}
+theorem LogProblem.WellFormed.subst {v : Fin n → K Γ n}
+    {p : LogProblem Γ n}
     (hp : p.WellFormed v) (e : Elim) : (p.subst e).WellFormed v where
   length_coeffs := by simp [LogProblem.subst]
   length_row c hc := by
@@ -1741,11 +1617,11 @@ theorem LogProblem.WellFormed.subst {v : Fin n → K (nc + n)}
         Option.map_some, Option.getD_some, hNj]
     rw [hwj, hcj]
     choose! U hU using hp.derivative
-    refine ⟨∑ l ∈ Finset.range p.ws.length, (N.getD l 0 : K (nc + n)) * U l, ?_⟩
-    have hc : ∀ k < p.logs.length, K.ofBase (nc + n)
+    refine ⟨∑ l ∈ Finset.range p.ws.length, (N.getD l 0 : K Γ n) * U l, ?_⟩
+    have hc : ∀ k < p.logs.length, K.ofBase n
         (((List.range p.logs.length).map fun k => ratDot N (p.coeffs.map (·.getD k 0))).getD k 0) =
         ∑ l ∈ Finset.range p.ws.length,
-          (N.getD l 0 : K (nc + n)) * K.ofBase (nc + n) ((p.coeffs.getD l []).getD k 0) := by
+          (N.getD l 0 : K Γ n) * K.ofBase n ((p.coeffs.getD l []).getD k 0) := by
       intro k hk
       rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk, Option.map_some,
         Option.getD_some, ratDot_eq_sum, List.length_map, hp.length_coeffs, ← K.ofBaseHom_apply,

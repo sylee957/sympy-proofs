@@ -11,7 +11,7 @@ generator, from the specification `Level.Spec` of the level below. -/
 
 namespace SympyProofs.Calculus.RischExpLog
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 /-! The level below. `Level.Spec` is the specification of a level in the model over `k`, with the
 derivation of `v`: each answer is correct, and a solver fails only when the model has no solution.
@@ -23,8 +23,7 @@ open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial toPolynomial)
 
 open Hex Polynomial
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k] (v : Fin n → K Γ n)
 
 /-- `x` is a logarithmic derivative for `D`: `D z = x z` with `z ≠ 0`. -/
 def IsLogDeriv {F : Type} [Field F] (D : Derivation ℤ F F) (x : F) : Prop :=
@@ -34,18 +33,16 @@ theorem isLogDeriv_zero {F : Type} [Field F] (D : Derivation ℤ F F) : IsLogDer
   ⟨1, one_ne_zero, by rw [Derivation.map_one_eq_zero, zero_mul]⟩
 
 /-- The empty answer has derivative `0`. -/
-theorem Elementary.deriv_zero (v : Fin n → K (nc + n)) :
-    (⟨0, []⟩ : Elementary (nc + n)).deriv (K.der v) = some 0 := by
+theorem Elementary.deriv_zero (v : Fin n → K Γ n) :
+    (⟨0, []⟩ : Elementary Γ n).deriv (K.der v) = some 0 := by
   simp [Elementary.deriv, logsDeriv, K.der_zero]
 
-variable [AlphaFits pα nc]
-
 /-- `b + Σⱼ λⱼ wⱼ` in the model. -/
-noncomputable def LogProblem.value (p : LogProblem nc (nc + n)) (ls : List ℤ) : Model k n :=
+noncomputable def LogProblem.value (p : LogProblem Γ n) (ls : List ℤ) : Model k n :=
   K.val k p.b + listDot (ls.map fun l : ℤ => (l : Model k n)) (p.ws.map (K.val k))
 
 /-- The value in the model is the value of `b + Σⱼ λⱼ wⱼ`. -/
-theorem LogProblem.value_eq (p : LogProblem nc (nc + n)) (ls : List ℤ) :
+theorem LogProblem.value_eq (p : LogProblem Γ n) (ls : List ℤ) :
     p.value k ls = K.val k (p.b + intDot ls p.ws) := by
   rw [LogProblem.value, map_add, intDot, map_list_sum, List.map_zipWith]
   congr 1
@@ -54,28 +51,28 @@ theorem LogProblem.value_eq (p : LogProblem nc (nc + n)) (ls : List ℤ) :
 
 /-- The specification of a level, in the model over `k` with the derivation of `v`: the constants
 are `k`, each answer is correct, and a solver fails only when the model has no solution. -/
-structure Level.Spec (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
-    (B : Level nc (nc + n)) : Prop where
+structure Level.Spec (k : Type) [Field k] [Algebra (K Γ 0) k] (v : Fin n → K Γ n)
+    (B : Level Γ n) : Prop where
   /-- The constants of the model are `k`. -/
   constants : ConstantsAre k (modelDer fun i => K.val k (v i))
   /-- An elementary answer passes the check. -/
-  integrate_sound {g : K (nc + n)} {e : Elementary (nc + n)} : B.integrate g = .elementary e →
+  integrate_sound {g : K Γ n} {e : Elementary Γ n} : B.integrate g = .elementary e →
     e.deriv (K.der v) = some g
   /-- Integration answers `nonelementary` only when there is no Liouville form in the model. -/
-  integrate_complete {g : K (nc + n)} : B.integrate g = .nonelementary →
+  integrate_complete {g : K Γ n} : B.integrate g = .nonelementary →
     ¬ HasLiouvilleForm (modelDer fun i => K.val k (v i)) (K.val k g)
   /-- `solve` describes exactly the solutions of `y′ + f y = Σⱼ cⱼ gⱼ` in the model. -/
-  solve_exact (f : K (nc + n)) (gs : List (K (nc + n))) : (B.solve f gs).Exact k v f gs
+  solve_exact (f : K Γ n) (gs : List (K Γ n)) : (B.solve f gs).Exact k v f gs
   /-- An answer of `logRelations` makes `b + Σⱼ λⱼ wⱼ` a logarithmic derivative in the model. -/
-  logRelations_sound {p : LogProblem nc (nc + n)} {ls : List ℤ} : B.logRelations p = some ls →
+  logRelations_sound {p : LogProblem Γ n} {ls : List ℤ} : B.logRelations p = some ls →
     ls.length = p.ws.length ∧ IsLogDeriv (modelDer fun i => K.val k (v i)) (p.value k ls)
   /-- For a well-formed problem, an answer of `logRelations` is the only solution. -/
-  logRelations_unique {p : LogProblem nc (nc + n)} {ls : List ℤ} (hp : p.WellFormed v) :
+  logRelations_unique {p : LogProblem Γ n} {ls : List ℤ} (hp : p.WellFormed v) :
     B.logRelations p = some ls → ∀ ms : List ℤ, ms.length = p.ws.length →
       IsLogDeriv (modelDer fun i => K.val k (v i)) (p.value k ms) → ms = ls
   /-- When a well-formed problem has exactly one solution in the model, `logRelations` finds
   it. -/
-  logRelations_complete {p : LogProblem nc (nc + n)} {ls : List ℤ} (hp : p.WellFormed v)
+  logRelations_complete {p : LogProblem Γ n} {ls : List ℤ} (hp : p.WellFormed v)
     (hls : ls.length = p.ws.length)
     (h : IsLogDeriv (modelDer fun i => K.val k (v i)) (p.value k ls))
     (huniq : ∀ ms : List ℤ, ms.length = p.ws.length →
@@ -84,36 +81,36 @@ structure Level.Spec (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (n
 
 section Derived
 
-variable {k v} {B : Level nc (nc + n)} (hB : B.Spec k v)
+variable {k v} {B : Level Γ n} (hB : B.Spec k v)
 include hB
 
 /-- Limited integration answers `a = D b + c w` with `c` a constant. -/
-theorem Level.Spec.limitedIntegrate_sound {a w b c : K (nc + n)}
+theorem Level.Spec.limitedIntegrate_sound {a w b c : K Γ n}
     (h : B.limitedIntegrate a w = some (b, c)) : a = K.der v b + c * w ∧ K.der v c = 0 :=
   limitedIntegrateOf_sound k (hB.solve_exact _ _) h
 
 /-- Limited integration fails only when `a = D b + c w` has no solution in the model. -/
-theorem Level.Spec.limitedIntegrate_complete {a w : K (nc + n)}
+theorem Level.Spec.limitedIntegrate_complete {a w : K Γ n}
     (h : B.limitedIntegrate a w = none) (b c : Model k n)
     (hc : modelDer (fun i => K.val k (v i)) c = 0) :
     K.val k a ≠ modelDer (fun i => K.val k (v i)) b + c * K.val k w :=
   limitedIntegrateOf_complete k hB.constants (hB.solve_exact _ _) h b c hc
 
 /-- The Risch equation answers `D y + f y = g`. -/
-theorem Level.Spec.risch_sound {f g y : K (nc + n)} (h : B.risch f g = some y) :
+theorem Level.Spec.risch_sound {f g y : K Γ n} (h : B.risch f g = some y) :
     K.der v y + f * y = g :=
   rischOf_sound k (hB.solve_exact _ _) h
 
 /-- The Risch equation fails only when it has no solution in the model. -/
-theorem Level.Spec.risch_complete {f g : K (nc + n)} (h : B.risch f g = none) (y : Model k n) :
+theorem Level.Spec.risch_complete {f g : K Γ n} (h : B.risch f g = none) (y : Model k n) :
     modelDer (fun i => K.val k (v i)) y + K.val k f * y ≠ K.val k g :=
   rischOf_complete k (hB.solve_exact _ _) h y
 
 end Derived
 
 /-- The derivation of height `0` is `0`. -/
-theorem K.der_height_zero (v : Fin 0 → K nc) (x : K nc) : K.der v x = 0 := by
-  apply K.val_injective (K nc) (n := 0)
+theorem K.der_height_zero (v : Fin 0 → K Γ 0) (x : K Γ 0) : K.der v x = 0 := by
+  apply K.val_injective (K Γ 0) (n := 0)
   rw [K.val_der, modelDer_height_zero, map_zero]
 
 /-- At the constants only `0` is a logarithmic derivative. -/
@@ -127,7 +124,7 @@ theorem isLogDeriv_height_zero (w : Fin 0 → Model k 0) (x : Model k 0) :
     exact isLogDeriv_zero _
 
 /-- At the constants, `b + Σⱼ λⱼ wⱼ` is a logarithmic derivative exactly when it vanishes. -/
-theorem isLogDeriv_value_height_zero (v : Fin 0 → K nc) (p : LogProblem nc nc) (ls : List ℤ) :
+theorem isLogDeriv_value_height_zero (v : Fin 0 → K Γ 0) (p : LogProblem Γ 0) (ls : List ℤ) :
     IsLogDeriv (modelDer fun i => K.val k (v i)) (p.value k ls) ↔ p.b + intDot ls p.ws = 0 := by
   rw [isLogDeriv_height_zero, LogProblem.value_eq, map_eq_zero_iff _ (K.val_injective k)]
 
@@ -142,7 +139,7 @@ theorem constantsAre_height_zero (w : Fin 0 → Model k 0) : ConstantsAre k (mod
     ← MvPolynomial.eq_C_of_isEmpty]
 
 /-- The level of the constants meets its specification. -/
-theorem Level.base_spec (v : Fin 0 → K nc) : (Level.base : Level nc nc).Spec k v where
+theorem Level.base_spec (v : Fin 0 → K Γ 0) : (Level.base : Level Γ 0).Spec k v where
   constants := constantsAre_height_zero k _
   integrate_sound {g e} h := by
     simp only [Level.base] at h
@@ -192,11 +189,11 @@ open HexPolyTheory (coeff_toPolynomial natDegree_toPolynomial toPolynomial toPol
 
 open Hex Polynomial
 
-variable {nc n : ℕ}
+variable {n : ℕ}
 
 /-- An elementary answer has passed the check of its derivative. -/
-theorem integrateStep_sound {B : Level nc (nc + n)} {v : Fin n → K (nc + n)}
-    {m : Monomial (K (nc + n))} {f : K (nc + (n + 1))} {e : Elementary (nc + (n + 1))}
+theorem integrateStep_sound {B : Level Γ n} {v : Fin n → K Γ n}
+    {m : Monomial (K Γ n)} {f : K Γ (n + 1)} {e : Elementary Γ (n + 1)}
     (h : integrateStep B v m f = .elementary e) : e.deriv (K.der (m.tower v)) = some f := by
   unfold integrateStep at h
   split at h
@@ -214,15 +211,15 @@ theorem integrateStep_sound {B : Level nc (nc + n)} {v : Fin n → K (nc + n)}
 
 /-- The generators of a tower, by the derivation below: `x` over the constants or `log a` for a
 primitive one, and `exp u` for a hyperexponential one. -/
-def StepGen (v : Fin n → K (nc + n)) : Monomial (K (nc + n)) → Prop
-  | .prim w₀ => n = 0 ∨ ∃ a : K (nc + n), a ≠ 0 ∧ K.der v a = w₀ * a
-  | .hexp w₀ => ∃ u : K (nc + n), K.der v u = w₀
+def StepGen (v : Fin n → K Γ n) : Monomial (K Γ n) → Prop
+  | .prim w₀ => n = 0 ∨ ∃ a : K Γ n, a ≠ 0 ∧ K.der v a = w₀ * a
+  | .hexp w₀ => ∃ u : K Γ n, K.der v u = w₀
 
 /-- The coefficients of `polyD` for a primitive `θ`. -/
-theorem coeff_polyD_prim (v : Fin n → K (nc + n)) (w₀ : K (nc + n))
-    (q : DensePoly (K (nc + n))) (i : ℕ) :
+theorem coeff_polyD_prim (v : Fin n → K Γ n) (w₀ : K Γ n)
+    (q : DensePoly (K Γ n)) (i : ℕ) :
     (polyD v (.prim w₀) q).coeff i =
-      K.der v (q.coeff i) + q.coeff (i + 1) * ((i + 1 : ℕ) : K (nc + n)) * w₀ := by
+      K.der v (q.coeff i) + q.coeff (i + 1) * ((i + 1 : ℕ) : K Γ n) * w₀ := by
   rw [← coeff_toPolynomial, polyD, toPolynomial_add, toPolynomial_mul,
     toPolynomial_derivative, Monomial.deriv, toPolynomial_C, Polynomial.coeff_add,
     Polynomial.coeff_mul_C, Polynomial.coeff_derivative,
@@ -232,7 +229,7 @@ theorem coeff_polyD_prim (v : Fin n → K (nc + n)) (w₀ : K (nc + n))
   ring
 
 /-- A polynomial of size at most `1` is a constant. -/
-theorem evalGen_of_size_le_one {p : DensePoly (K (nc + n))} (h : p.size ≤ 1) :
+theorem evalGen_of_size_le_one {p : DensePoly (K Γ n)} (h : p.size ≤ 1) :
     K.evalGen p = K.lift (p.coeff 0) := by
   rw [K.evalGen_eq_sum]
   rcases Nat.lt_or_ge p.size 1 with h0 | h1
@@ -242,24 +239,21 @@ theorem evalGen_of_size_le_one {p : DensePoly (K (nc + n))} (h : p.size ≤ 1) :
   · have hs : p.size = 1 := by omega
     rw [hs, Finset.sum_range_one, pow_zero, mul_one]
 
-/-- A generator other than `α` is not `0`. -/
-theorem K.gen_ne_zero {N : ℕ} (i : Fin N) (hi : isAlphaVar pα i = false) :
-    (K.gen i : K N) ≠ 0 := by
-  rw [K.gen, Ne, K.ofPoly_eq_zero, Poly.val_eq_zero, Poly.X, HexMvPolyTheory.toMvPolynomial_X,
-    repEval_X_of_not i hi]
-  exact MvPolynomial.X_ne_zero i
-
-variable [AlphaFits pα nc]
+/-- The newest generator is not `0`. -/
+theorem K.gen_zero_ne_zero : (K.gen 0 : K Γ (n + 1)) ≠ 0 := fun h => by
+  have h' := congrArg K.stepHom h
+  rw [K.stepHom_gen_zero, map_zero, map_eq_zero_iff _ (IsFractionRing.injective _ _)] at h'
+  exact Polynomial.X_ne_zero h'
 
 /-- The derivative of a power of a hyperexponential `θ`: `(θⁱ)′ = i w₀ θⁱ`. -/
-theorem der_hexp_zpow (v : Fin n → K (nc + n)) (w₀ : K (nc + n)) (i : ℤ) :
+theorem der_hexp_zpow (v : Fin n → K Γ n) (w₀ : K Γ n) (i : ℤ) :
     K.der ((Monomial.hexp w₀).tower v) (K.gen 0 ^ i) =
-      (i : K (nc + (n + 1))) * K.lift w₀ * K.gen 0 ^ i := by
+      (i : K Γ (n + 1)) * K.lift w₀ * K.gen 0 ^ i := by
   have hθ : K.der ((Monomial.hexp w₀).tower v) (K.gen 0) = K.lift w₀ * K.gen 0 := by
     rw [K.der_gen_zero, Monomial.tower_zero, Monomial.deriv, K.evalGen_monomial, pow_one]
   rw [← K.derivation_apply, Derivation.leibniz_zpow, K.derivation_apply, hθ, zsmul_eq_mul,
-    smul_eq_mul, zpow_sub_one₀ (K.gen_ne_zero 0 (isAlphaVar_of_lt _ (by simp)))]
-  field_simp [K.gen_ne_zero (N := nc + (n + 1)) 0 (isAlphaVar_of_lt _ (by simp))]
+    smul_eq_mul, zpow_sub_one₀ (K.gen_zero_ne_zero)]
+  field_simp [K.gen_zero_ne_zero]
 
 /-- A list sum over `List.range` is the sum over `Finset.range`. -/
 theorem list_sum_range {M : Type} [AddCommMonoid M] (f : ℕ → M) (N : ℕ) :
@@ -270,12 +264,12 @@ theorem list_sum_range {M : Type} [AddCommMonoid M] (f : ℕ → M) (N : ℕ) :
 
 /-- The Laurent terms `(i, pᵢ)` are the Laurent polynomial `p + s / θᵏ` without its constant
 term. -/
-theorem laurentTerms_sum (p s : DensePoly (K (nc + n))) (e : ℕ) (hs : s.size ≤ e) :
-    ((laurentTerms p s e).map fun t => K.lift t.2 * (K.gen 0 : K (nc + (n + 1))) ^ t.1).sum =
+theorem laurentTerms_sum (p s : DensePoly (K Γ n)) (e : ℕ) (hs : s.size ≤ e) :
+    ((laurentTerms p s e).map fun t => K.lift t.2 * (K.gen 0 : K Γ (n + 1)) ^ t.1).sum =
       K.evalGen p - K.lift (p.coeff 0) + K.join s (DensePoly.monomial e 1) := by
-  have hfilter : ∀ l : List (ℤ × K (nc + n)),
-      ((l.filter (·.2 != 0)).map fun t => K.lift t.2 * (K.gen 0 : K (nc + (n + 1))) ^ t.1).sum =
-        (l.map fun t => K.lift t.2 * (K.gen 0 : K (nc + (n + 1))) ^ t.1).sum := by
+  have hfilter : ∀ l : List (ℤ × K Γ n),
+      ((l.filter (·.2 != 0)).map fun t => K.lift t.2 * (K.gen 0 : K Γ (n + 1)) ^ t.1).sum =
+        (l.map fun t => K.lift t.2 * (K.gen 0 : K Γ (n + 1)) ^ t.1).sum := by
     intro l
     induction l with
     | nil => rfl
@@ -285,7 +279,7 @@ theorem laurentTerms_sum (p s : DensePoly (K (nc + n))) (e : ℕ) (hs : s.size �
           ← K.liftHom_apply, map_zero, zero_mul, zero_add]
       · rw [List.filter_cons_of_pos (by simp [ht]), List.map_cons, List.map_cons, List.sum_cons,
           List.sum_cons, ih]
-  have h0 : (K.gen 0 : K (nc + (n + 1))) ≠ 0 := K.gen_ne_zero 0 (isAlphaVar_of_lt _ (by simp))
+  have h0 : (K.gen 0 : K Γ (n + 1)) ≠ 0 := K.gen_zero_ne_zero
   unfold laurentTerms
   rw [hfilter, List.map_append, List.sum_append, List.map_map, List.map_map]
   congr 1
@@ -318,32 +312,32 @@ theorem laurentTerms_sum (p s : DensePoly (K (nc + n))) (e : ℕ) (hs : s.size �
     change K.liftHom 0 * _ = 0
     rw [map_zero, zero_mul]
 
-variable (k : Type) [Field k] [Algebra (K nc) k] {B : Level nc (nc + n)}
-    {v : Fin n → K (nc + n)}
+variable (k : Type) [Field k] [Algebra (K Γ 0) k] {B : Level Γ n}
+    {v : Fin n → K Γ n}
 
 section Primitive
 
-variable {w₀ : K (nc + n)}
+variable {w₀ : K Γ n}
 
 /-- The polynomial part for a primitive `θ` is integrated when it has a Liouville form: with `q'`
 integrated in `θ` and `g₀` integrated below by `e₀`, `p + D q = D q' + g₀`. -/
 theorem primPoly_spec (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i)))
-    (hw : n = 0 ∨ ∃ a : K (nc + n), a ≠ 0 ∧ K.der v a = w₀ * a) :
-    ∀ (j : ℕ) (p q : DensePoly (K (nc + n))), p.size ≤ j + 1 →
+    (hw : n = 0 ∨ ∃ a : K Γ n, a ≠ 0 ∧ K.der v a = w₀ * a) :
+    ∀ (j : ℕ) (p q : DensePoly (K Γ n)), p.size ≤ j + 1 →
       HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i))
         (K.val k (n := n + 1) (K.evalGen p)) →
-      ∃ (q' : DensePoly (K (nc + n))) (e₀ : Elementary (nc + n)) (g₀ : K (nc + n)),
+      ∃ (q' : DensePoly (K Γ n)) (e₀ : Elementary Γ n) (g₀ : K Γ n),
         primPoly B v w₀ j p q = some (q', e₀) ∧ e₀.deriv (K.der v) = some g₀ ∧
         K.evalGen p + K.der ((Monomial.prim w₀).tower v) (K.evalGen q) =
           K.der ((Monomial.prim w₀).tower v) (K.evalGen q') + K.lift g₀ := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (Γ := Γ) (n := n) k)
   have hc := noNewConstants_of_admissible v (.prim w₀) k hk
   have ht : (toPolynomial (Monomial.prim w₀).deriv).map (K.val k) = C (K.val k w₀) := by
     rw [Monomial.deriv, toPolynomial_C, Polynomial.map_C]
   rw [ht] at hc
-  have hform : ∀ p : DensePoly (K (nc + n)),
+  have hform : ∀ p : DensePoly (K Γ n),
       HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) ((Monomial.prim w₀).tower v i))
         (K.val k (n := n + 1) (K.evalGen p)) →
       HasLiouvilleForm (stepDer (modelDer fun i => K.val k (v i))
@@ -353,7 +347,7 @@ theorem primPoly_spec (hB : B.Spec k v)
     rwa [modelDer_tower, ht, K.val_evalGen] at h
   have hθ : K.der ((Monomial.prim w₀).tower v) (K.gen 0) = K.lift w₀ := by
     rw [K.der_gen_zero, Monomial.tower_zero, Monomial.deriv, K.evalGen_C]
-  have hdeg : ∀ (p : DensePoly (K (nc + n))) (j : ℕ), p.size ≤ j + 1 →
+  have hdeg : ∀ (p : DensePoly (K Γ n)) (j : ℕ), p.size ≤ j + 1 →
       ((toPolynomial p).map (K.val k)).natDegree ≤ j := fun p j hp => by
     rw [natDegree_map, natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one]
     omega
@@ -407,20 +401,20 @@ theorem primPoly_spec (hB : B.Spec k v)
     | some bc =>
       obtain ⟨b', c'⟩ := bc
       obtain ⟨hab, hc'⟩ := hB.limitedIntegrate_sound hli
-      have hn0 : ((j + 2 : ℕ) : K (nc + n)) ≠ 0 := K.natCast_ne_zero (by omega)
-      have hdiv : K.der v (c' / ((j + 2 : ℕ) : K (nc + n))) = 0 := by
+      have hn0 : ((j + 2 : ℕ) : K Γ n) ≠ 0 := K.natCast_ne_zero (by omega)
+      have hdiv : K.der v (c' / ((j + 2 : ℕ) : K Γ n)) = 0 := by
         rw [← K.derivation_apply, Derivation.leibniz_div_const _ _ _ (Derivation.map_natCast _ _),
           K.derivation_apply, hc', smul_zero]
-      set q₀ := DensePoly.monomial (j + 2) (c' / ((j + 2 : ℕ) : K (nc + n))) +
+      set q₀ := DensePoly.monomial (j + 2) (c' / ((j + 2 : ℕ) : K Γ n)) +
         DensePoly.monomial (j + 1) b' with hq₀
-      have hq₀c : ∀ i, q₀.coeff i = (if j + 2 = i then c' / ((j + 2 : ℕ) : K (nc + n)) else 0) +
+      have hq₀c : ∀ i, q₀.coeff i = (if j + 2 = i then c' / ((j + 2 : ℕ) : K Γ n) else 0) +
           if j + 1 = i then b' else 0 := fun i => by
         rw [hq₀, ← coeff_toPolynomial, toPolynomial_add,
           toPolynomial_monomial, toPolynomial_monomial, Polynomial.coeff_add,
           coeff_monomial_apply, coeff_monomial_apply]
       have hp' : (p - polyD v (.prim w₀) q₀).size ≤ j + 1 := by
         refine size_le_of_coeff_eq_zero fun i hi => ?_
-        change _ = (0 : K (nc + n))
+        change _ = (0 : K Γ n)
         rw [← coeff_toPolynomial, toPolynomial_sub, Polynomial.coeff_sub,
           coeff_toPolynomial, coeff_toPolynomial, coeff_polyD_prim, hq₀c, hq₀c]
         rcases Nat.lt_or_ge i (j + 2) with hlt | hge
@@ -465,16 +459,16 @@ end Primitive
 
 section Hyperexponential
 
-variable {w₀ : K (nc + n)}
+variable {w₀ : K Γ n}
 
 /-- The Laurent part is integrated term by term when each Risch equation has a solution. -/
 theorem laurentIntegrate_spec (hB : B.Spec k v) :
-    ∀ ts : List (ℤ × K (nc + n)),
+    ∀ ts : List (ℤ × K Γ n),
       (∀ t ∈ ts, ∃ y : Model k n, modelDer (fun i => K.val k (v i)) y +
-        K.val k ((t.1 : K (nc + n)) * w₀) * y = K.val k t.2) →
+        K.val k ((t.1 : K Γ n) * w₀) * y = K.val k t.2) →
       ∃ Y, laurentIntegrate B w₀ ts = some Y ∧
         K.der ((Monomial.hexp w₀).tower v) Y =
-          (ts.map fun t => K.lift t.2 * (K.gen 0 : K (nc + (n + 1))) ^ t.1).sum := by
+          (ts.map fun t => K.lift t.2 * (K.gen 0 : K Γ (n + 1)) ^ t.1).sum := by
   intro ts
   induction ts with
   | nil => intro _; exact ⟨0, rfl, by simp [K.der_zero]⟩
@@ -483,7 +477,7 @@ theorem laurentIntegrate_spec (hB : B.Spec k v) :
     obtain ⟨Y₀, hY₀, hdY₀⟩ := ih fun t' ht' => h t' (List.mem_cons_of_mem _ ht')
     obtain ⟨y₀, hy₀⟩ := h t List.mem_cons_self
     obtain ⟨i, a⟩ := t
-    cases hr : B.risch ((i : K (nc + n)) * w₀) a with
+    cases hr : B.risch ((i : K Γ n) * w₀) a with
     | none => exact absurd hy₀ (hB.risch_complete hr y₀)
     | some y =>
       have hy := hB.risch_sound hr
@@ -497,7 +491,7 @@ theorem laurentIntegrate_spec (hB : B.Spec k v) :
 /-- The Laurent polynomial `p + s / θᵏ` is integrated when it has a Liouville form. -/
 theorem laurent_spec (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i)))
-    (hw : ∃ u : K (nc + n), K.der v u = w₀) {p s : DensePoly (K (nc + n))} {e : ℕ}
+    (hw : ∃ u : K Γ n, K.der v u = w₀) {p s : DensePoly (K Γ n)} {e : ℕ}
     (hsp : s.size ≤ e)
     (hLF : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) ((Monomial.hexp w₀).tower v i))
       (K.val k (n := n + 1) (K.evalGen p + K.join s (DensePoly.monomial e 1)))) :
@@ -506,7 +500,7 @@ theorem laurent_spec (hB : B.Spec k v)
       K.evalGen p + K.join s (DensePoly.monomial e 1) =
         K.der ((Monomial.hexp w₀).tower v) Y + K.lift (p.coeff 0) := by
   have : CharZero (Model k n) :=
-    charZero_of_injective_ringHom (K.val_injective (nc := nc) (n := n) k)
+    charZero_of_injective_ringHom (K.val_injective (Γ := Γ) (n := n) k)
   -- in the model, the Laurent polynomial is `s / θᵏ`
   have hc := noNewConstants_of_admissible v (.hexp w₀) k hk
   have ht : (toPolynomial (Monomial.hexp w₀).deriv).map (K.val k) =
@@ -514,7 +508,7 @@ theorem laurent_spec (hB : B.Spec k v)
     rw [Monomial.deriv, toPolynomial_monomial, ← C_mul_X_pow_eq_monomial,
       Polynomial.map_mul, Polynomial.map_C, Polynomial.map_pow, Polynomial.map_X, pow_one]
   rw [ht] at hc
-  have hmono : (toPolynomial (DensePoly.monomial e (1 : K (nc + n)))).map (K.val k) =
+  have hmono : (toPolynomial (DensePoly.monomial e (1 : K Γ n))).map (K.val k) =
       X ^ e := by
     rw [toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1, one_mul,
       Polynomial.map_pow, Polynomial.map_X]
@@ -540,7 +534,7 @@ theorem laurent_spec (hB : B.Spec k v)
     exact map_zero _
   -- the Risch equations of the Laurent terms have solutions
   have hterms : ∀ t ∈ laurentTerms p s e, ∃ y : Model k n,
-      modelDer (fun i => K.val k (v i)) y + K.val k ((t.1 : K (nc + n)) * w₀) * y =
+      modelDer (fun i => K.val k (v i)) y + K.val k ((t.1 : K Γ n) * w₀) * y =
         K.val k t.2 := by
     intro t ht
     unfold laurentTerms at ht
@@ -585,13 +579,13 @@ theorem laurent_spec (hB : B.Spec k v)
 
 end Hyperexponential
 
-variable {m : Monomial (K (nc + n))}
+variable {m : Monomial (K Γ n)}
 
 /-- The part `p + s / θᵏ` is integrated when it has a Liouville form: it is `D y + g₀`, with `g₀`
 integrated below by `e₀`. -/
 theorem integratePoly_spec (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    (hm : StepGen v m) {p s : DensePoly (K (nc + n))} {e : ℕ} (hs : s.size ≤ e)
+    (hm : StepGen v m) {p s : DensePoly (K Γ n)} {e : ℕ} (hs : s.size ≤ e)
     (he : ∀ w₀, m = .prim w₀ → e = 0)
     (hLF : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower v i))
       (K.val k (n := n + 1) (K.evalGen p + K.join s (DensePoly.monomial e 1)))) :
@@ -600,7 +594,7 @@ theorem integratePoly_spec (hB : B.Spec k v)
   cases m with
   | prim w₀ =>
     obtain rfl : s = 0 := (DensePoly.size_eq_zero_iff _).mp (by have := he w₀ rfl; omega)
-    have h0 : K.join (0 : DensePoly (K (nc + n))) (DensePoly.monomial e 1) = 0 := by
+    have h0 : K.join (0 : DensePoly (K Γ n)) (DensePoly.monomial e 1) = 0 := by
       rw [K.join, K.evalGen_zero, zero_div]
     rw [h0, add_zero] at hLF ⊢
     obtain ⟨q, e₀, g₀, hpp, he₀, hid⟩ := primPoly_spec k hB hk hm (p.size - 1) p 0 (by omega) hLF
@@ -616,11 +610,11 @@ variable [IsAlgClosed k]
 an answer `e₀` from below that passes its own check. -/
 theorem Elementary.deriv_assemble
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {ts : List (DensePoly (K (nc + (n + 1))) × DensePoly (K (nc + (n + 1))))}
-    {L : K (nc + (n + 1))} (hL : logsDeriv (K.der (m.tower v)) ts = some L)
-    {e₀ : Elementary (nc + n)} {g₀ : K (nc + n)} (he₀ : e₀.deriv (K.der v) = some g₀)
-    (y : K (nc + (n + 1))) :
-    (⟨y + K.lift e₀.rational, ts ++ e₀.lift.logs⟩ : Elementary (nc + (n + 1))).deriv
+    {ts : List (DensePoly (K Γ (n + 1)) × DensePoly (K Γ (n + 1)))}
+    {L : K Γ (n + 1)} (hL : logsDeriv (K.der (m.tower v)) ts = some L)
+    {e₀ : Elementary Γ n} {g₀ : K Γ n} (he₀ : e₀.deriv (K.der v) = some g₀)
+    (y : K Γ (n + 1)) :
+    (⟨y + K.lift e₀.rational, ts ++ e₀.lift.logs⟩ : Elementary Γ (n + 1)).deriv
       (K.der (m.tower v)) = some (K.der (m.tower v) y + L + K.lift g₀) := by
   obtain ⟨y₀, hy₀, rfl⟩ := Option.map_eq_some_iff.mp he₀
   have h2 := logsDeriv_lift k v m hk e₀.logs y₀ hy₀
@@ -636,11 +630,11 @@ theorem Elementary.deriv_assemble
 elementary answer. -/
 theorem integrateStep_complete (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    (hm : StepGen v m) {f : K (nc + (n + 1))}
+    (hm : StepGen v m) {f : K Γ (n + 1)}
     (hf : HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower v i)) (K.val k f)) :
     ∃ e, integrateStep B v m f = .elementary e := by
   obtain ⟨hr, hh⟩ := hermiteReduce_isSome_of_admissible v m k hk f
-  obtain ⟨lp, hlp⟩ := logPart_found k v m hk (nc' := nc) hh hf
+  obtain ⟨lp, hlp⟩ := logPart_found k v m hk hh hf
   obtain ⟨hfeq, -, -, -, -⟩ := hermiteReduce_spec v m hh
   obtain ⟨hjoin, hL⟩ := logPart_spec v m hlp
   set p := hr.poly + lp.poly with hp
@@ -671,7 +665,7 @@ theorem integrateStep_complete (hB : B.Spec k v)
 /-- At a step, `nonelementary` means that the integrand has no Liouville form. -/
 theorem integrateStep_nonelementary (hB : B.Spec k v)
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    (hm : StepGen v m) {f : K (nc + (n + 1))} (h : integrateStep B v m f = .nonelementary) :
+    (hm : StepGen v m) {f : K Γ (n + 1)} (h : integrateStep B v m f = .nonelementary) :
     ¬ HasLiouvilleForm (modelDer fun i => K.val k (n := n + 1) (m.tower v i)) (K.val k f) :=
   fun hf => by
     obtain ⟨e, he⟩ := integrateStep_complete k hB hk hm hf

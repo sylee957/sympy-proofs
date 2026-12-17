@@ -37,12 +37,12 @@ theorem ofReal_re_of_im_eq_zero {z : ℂ} (h : z.im = 0) : ((z.re : ℝ) : ℂ) 
 namespace Expr
 
 /-- A box without `0` at `t` certifies a nonzero value there. -/
-theorem nonzeroAt_spec {c : Consts} (hc : c.Valid) {e : Expr} {t : ℚ} {p : ℕ}
+theorem nonzeroAt_spec {c : BoxConsts} (hc : c.Valid) {e : Expr} {t : ℚ} {p : ℕ}
     (h : e.nonzeroAt c t p = true) : e.val t ≠ 0 :=
   Box.ne_zero_of_nonzero (boxWith_mem hc t p e) h
 
 /-- A nonzero value, certified by a box or by the form. -/
-theorem nonzeroCert_spec {c : Consts} (hc : c.Valid) {t : ℚ} {p : ℕ} :
+theorem nonzeroCert_spec {c : BoxConsts} (hc : c.Valid) {t : ℚ} {p : ℕ} :
     ∀ {e : Expr}, e.nonzeroCert c t p = true → e.val t ≠ 0
   | e, h => by
     unfold nonzeroCert at h
@@ -123,28 +123,27 @@ theorem zeroConst_true {c : Expr} (h : zeroConst? c = some true) {s : ℝ} (hc :
   unfold zeroConst? at h
   split at h
   · rename_i c' C hk
-    have := C.alpha
     obtain ⟨k, hck, hk0⟩ := Option.map_eq_some_iff.1 h
     obtain ⟨hv, hr, hpass⟩ := constants_spec hk hc
-    have hα := (pass_atoms (hr s hc) hpass).alpha s
+    have hC := pass_valid (hr s hc) hpass
     have hk' : k = 0 := of_decide_eq_true hk0
     subst hk'
     rw [← hv s]
-    exact (constK_hasValue C.A hα c' hck (hr s hc)).unique (hasValue_zero hα)
+    exact (ConstField.constK_hasValue hC c' hck (hr s hc)).unique (hasValue_zero (hC.alpha s))
   · simp at h
 
-/-- **A constant decided nonzero** is nonzero, under Schanuel's conjecture: its atoms are
-algebraically independent, so `K` embeds in `ℂ`. -/
+/-- **A constant decided nonzero** is nonzero, under Schanuel's conjecture: its constants are
+independent, so `K` embeds in `ℂ`. -/
 theorem zeroConst_false (hS : SchanuelConjecture) {c : Expr} (h : zeroConst? c = some false)
     (hc : c.Regular 0) : c.val 0 ≠ 0 := by
   unfold zeroConst? at h
   split at h
   · rename_i c' C hk
-    have := C.alpha
     obtain ⟨k, hck, hk0⟩ := Option.map_eq_some_iff.1 h
     obtain ⟨hv, hr, hpass⟩ := constants_spec hk hc
-    have hind := atoms_independent hS (hr 0 hc) hpass
-    rw [← hv 0, ← (constK_hasValue C.A hind.alpha c' hck (hr 0 hc)).evalAt hind]
+    have hind := pass_indepAt hS (hr 0 hc) hpass
+    rw [← hv 0, ← (ConstField.constK_hasValue (pass_valid (hr 0 hc) hpass) c' hck
+      (hr 0 hc)).evalAt hind]
     exact (map_ne_zero (K.evalAt hind)).2 (of_decide_eq_false hk0)
   · simp at h
 
@@ -226,7 +225,7 @@ theorem isOpen_setOf_regular (e : Expr) : IsOpen {t | e.Regular t} :=
   isOpen_iff_mem_nhds.2 fun _ ht => regular_eventually e ht
 
 /-- A nonzero check that passes, under Schanuel's conjecture, for a regular `a`. -/
-theorem nonzeroCheck_ok (hS : SchanuelConjecture) {c : Consts} (hc : c.Valid) {t : ℚ} {p : ℕ}
+theorem nonzeroCheck_ok (hS : SchanuelConjecture) {c : BoxConsts} (hc : c.Valid) {t : ℚ} {p : ℕ}
     {a : Expr} {r r' : Bool} (h : a.nonzeroCheck c t p r = .ok r') (ha : a.Regular t) :
     r' = r ∧ a.val t ≠ 0 := by
   unfold nonzeroCheck at h
@@ -243,7 +242,7 @@ theorem nonzeroCheck_ok (hS : SchanuelConjecture) {c : Consts} (hc : c.Valid) {t
     · cases h
 
 /-- A nonzero check that fails with a zero argument has a zero argument. -/
-theorem nonzeroCheck_zero {c : Consts} {t : ℚ} {p : ℕ} {a b : Expr} {r : Bool}
+theorem nonzeroCheck_zero {c : BoxConsts} {t : ℚ} {p : ℕ} {a b : Expr} {r : Bool}
     (h : a.nonzeroCheck c t p r = .error (.zero b)) : zeroConst? (a.atPoint t) = some true := by
   unfold nonzeroCheck at h
   split_ifs at h
@@ -262,14 +261,14 @@ theorem logFailure_ne_cut {t : ℚ} {a b : Expr} : logFailure t a ≠ .cut b := 
   unfold logFailure
   split_ifs <;> simp
 
-theorem nonzeroCheck_ne_cut {c : Consts} {t : ℚ} {p : ℕ} {a b : Expr} {r : Bool} :
+theorem nonzeroCheck_ne_cut {c : BoxConsts} {t : ℚ} {p : ℕ} {a b : Expr} {r : Bool} :
     a.nonzeroCheck c t p r ≠ .error (.cut b) := by
   unfold nonzeroCheck
   split_ifs
   · simp
   · split <;> simp
 
-theorem cutCheck_ne_zero {c : Consts} {t : ℚ} {p : ℕ} {real : Expr → Option Bool} {a b : Expr}
+theorem cutCheck_ne_zero {c : BoxConsts} {t : ℚ} {p : ℕ} {real : Expr → Option Bool} {a b : Expr}
     {r : Bool} : a.cutCheck c t p real r ≠ .error (.zero b) := by
   unfold cutCheck
   split_ifs
@@ -280,7 +279,7 @@ theorem cutCheck_ne_zero {c : Consts} {t : ℚ} {p : ℕ} {real : Expr → Optio
   · split <;> simp
 
 /-- `a(t)` is real when the cut check found `(a − ā)(t)` to be `0`. -/
-theorem im_eq_zero_of_cutCheck {c : Consts} {t : ℚ} {p : ℕ} {a : Expr} (ha : a.Regular t)
+theorem im_eq_zero_of_cutCheck {c : BoxConsts} {t : ℚ} {p : ℕ} {a : Expr} (ha : a.Regular t)
     (hac : ConjNear a (a.conjE c t p) t)
     (hz : zeroConst? ((Expr.add a (.neg (a.conjE c t p))).atPoint t) = some true) :
     (a.val t).im = 0 := by
@@ -288,7 +287,7 @@ theorem im_eq_zero_of_cutCheck {c : Consts} {t : ℚ} {p : ℕ} {a : Expr} (ha :
   exact im_eq_zero_of_sub_conj hac.self_of_nhds.1 hv
 
 /-- **A cut check that passes**: the argument is real near `t`. -/
-theorem cutCheck_spec {c : Consts} {t : ℚ} {p : ℕ} {real : Expr → Option Bool}
+theorem cutCheck_spec {c : BoxConsts} {t : ℚ} {p : ℕ} {real : Expr → Option Bool}
     (hreal : RealOK real t) {a : Expr} {r r' : Bool} (ha : a.Regular t)
     (hr : r = true → ∀ᶠ s in 𝓝 (t : ℝ), (a.val s).im = 0)
     (hac : ConjNear a (a.conjE c t p) t) (h : a.cutCheck c t p real r = .ok r') :
@@ -315,7 +314,7 @@ theorem cutCheck_spec {c : Consts} {t : ℚ} {p : ℕ} {real : Expr → Option B
 
 /-- **A logarithm on the cut**: an argument that is negative at `t`, decided real there, and
 decided by a right oracle not to be real near `t` has no regular logarithm at `t`. -/
-theorem cutCheck_cut {c : Consts} {t : ℚ} {p : ℕ} {real : Expr → Option Bool}
+theorem cutCheck_cut {c : BoxConsts} {t : ℚ} {p : ℕ} {real : Expr → Option Bool}
     (hreal : RealOK real t) {a b : Expr} {r : Bool} (ha : a.Regular t)
     (hac : ConjNear a (a.conjE c t p) t) (hneg : (a.val t).re < 0)
     (h : a.cutCheck c t p real r = .error (.cut b)) : ¬ LogRegularAt a.val t := by
@@ -340,7 +339,7 @@ theorem cutCheck_cut {c : Consts} {t : ℚ} {p : ℕ} {real : Expr → Option Bo
 /-- **Regularity.** Under Schanuel's conjecture, with an oracle that is right, a point decided
 regular is regular, an expression decided real is real near the point, and `conjE` writes its
 conjugate near the point. -/
-theorem certify_spec (hS : SchanuelConjecture) {c : Consts} (hc : c.Valid) {t : ℚ} {p : ℕ}
+theorem certify_spec (hS : SchanuelConjecture) {c : BoxConsts} (hc : c.Valid) {t : ℚ} {p : ℕ}
     {real : Expr → Option Bool} (hreal : RealOK real t) :
     ∀ (e : Expr) {r : Bool}, e.certify c t p real = .ok r →
     e.Regular t ∧ (r = true → ∀ᶠ s in 𝓝 (t : ℝ), (e.val s).im = 0) ∧
@@ -465,12 +464,12 @@ oracle that is right. -/
 theorem regularAt_spec (hS : SchanuelConjecture) {real : Expr → Option Bool} {e : Expr} {t : ℚ}
     {p : ℕ} (hreal : RealOK real t) (h : e.regularAt t p real = true) : e.Regular t := by
   unfold regularAt at h
-  cases hr : e.certify (Consts.make p) t p real with
+  cases hr : e.certify (BoxConsts.make p) t p real with
   | error => simp [hr, Except.toBool] at h
-  | ok r => exact (certify_spec hS (Consts.make_valid p) hreal e hr).1
+  | ok r => exact (certify_spec hS (BoxConsts.make_valid p) hreal e hr).1
 
 /-- **Not regular.** A point where a check fails with a zero argument is not regular. -/
-theorem certify_zero {c : Consts} {t : ℚ} {p : ℕ} {real : Expr → Option Bool} :
+theorem certify_zero {c : BoxConsts} {t : ℚ} {p : ℕ} {real : Expr → Option Bool} :
     ∀ (e : Expr) {a : Expr}, e.certify c t p real = .error (.zero a) → ¬ e.Regular t
   | .x, _, h, _ => by simp [certify] at h
   | .rat _, _, h, _ => by simp [certify] at h
@@ -507,7 +506,7 @@ theorem certify_zero {c : Consts} {t : ℚ} {p : ℕ} {real : Expr → Option Bo
 
 /-- **On the cut.** Under Schanuel's conjecture, with an oracle that is right, a point where a
 check finds a logarithm on the cut is not regular. -/
-theorem certify_cut (hS : SchanuelConjecture) {c : Consts} (hc : c.Valid) {t : ℚ} {p : ℕ}
+theorem certify_cut (hS : SchanuelConjecture) {c : BoxConsts} (hc : c.Valid) {t : ℚ} {p : ℕ}
     {real : Expr → Option Bool} (hreal : RealOK real t) :
     ∀ (e : Expr) {a : Expr}, e.certify c t p real = .error (.cut a) → ¬ e.Regular t
   | .x, _, h, _ => by simp [certify] at h

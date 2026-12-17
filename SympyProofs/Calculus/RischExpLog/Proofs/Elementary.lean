@@ -10,7 +10,7 @@ public import Mathlib.FieldTheory.IsAlgClosed.Basic
 public import Mathlib.FieldTheory.Minpoly.Field
 
 /-! The derivative of an elementary integral is correct. In the model over an algebraically closed
-`k`, when the constants of the model of `K (nc + n)` are `k`, `Elementary.deriv` gives
+`k`, when the constants of the model of `K Γ n` are `k`, `Elementary.deriv` gives
 
   `D v + Σⱼ Σ_{Rⱼ(α) = 0} α Sⱼ(α)′ / Sⱼ(α)`,
 
@@ -28,7 +28,7 @@ with every residue `α` in `k` and every `Sⱼ(α)` nonzero.
 
 namespace SympyProofs.Calculus.RischExpLog
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 open HexPolyTheory (coeff_toPolynomial leadingCoeff_toPolynomial natDegree_toPolynomial
   toPolynomial toPolynomial_mod toPolynomial_monomial toPolynomial_mul toPolynomial_one
@@ -83,10 +83,10 @@ end Dense
 
 section Size
 
-variable {nc n : ℕ}
+variable {n : ℕ}
 
 /-- The size of a nonzero dense polynomial is its degree plus one. -/
-theorem size_eq_natDegree_add_one {P : DensePoly (K (nc + n))} (hP : toPolynomial P ≠ 0) :
+theorem size_eq_natDegree_add_one {P : DensePoly (K Γ n)} (hP : toPolynomial P ≠ 0) :
     P.size = (toPolynomial P).natDegree + 1 := by
   have hpos : 0 < P.size := Nat.pos_of_ne_zero fun h0 =>
     hP (by rw [(DensePoly.size_eq_zero_iff P).mp h0, toPolynomial_zero])
@@ -94,7 +94,7 @@ theorem size_eq_natDegree_add_one {P : DensePoly (K (nc + n))} (hP : toPolynomia
   omega
 
 /-- `x % P = 1` when `P` divides `x − 1` and is not constant. -/
-theorem mod_eq_one {x P : DensePoly (K (nc + n))} (hP : 1 < P.size)
+theorem mod_eq_one {x P : DensePoly (K Γ n)} (hP : 1 < P.size)
     (h : toPolynomial P ∣ toPolynomial x - 1) : x % P = 1 := by
   have hP0 : toPolynomial P ≠ 0 := fun h0 => by
     rw [(Bridge.toPolynomial_injective (h0.trans toPolynomial_zero.symm) : P = 0)] at hP
@@ -198,9 +198,9 @@ end Trace
 
 section Coeffs
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k]
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k]
 
-theorem toPolynomial_liftZ (P : DensePoly (K (nc + n))) :
+theorem toPolynomial_liftZ (P : DensePoly (K Γ n)) :
     toPolynomial (liftZ P) = (toPolynomial P).map K.liftHom := by
   rw [← Bridge.toPolynomial_ofCoeffs_map]
   rfl
@@ -227,32 +227,30 @@ theorem all_of_coeff {F : Type} [Zero F] [DecidableEq F] {P : DensePoly F} {f : 
   rwa [← DensePoly.toArray_getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hi,
     Option.getD_some] at this
 
-variable [AlphaFits pα nc]
-
 /-- The roots of a polynomial in `z` over `F`, in the model of height `n`. -/
-noncomputable def zRoots (P : DensePoly (K (nc + n))) : Multiset (Model k n) :=
+noncomputable def zRoots (P : DensePoly (K Γ n)) : Multiset (Model k n) :=
   ((toPolynomial P).map (K.val k)).roots
 
-theorem polyVal_liftZ (P : DensePoly (K (nc + n))) :
+theorem polyVal_liftZ (P : DensePoly (K Γ n)) :
     polyVal k (n := n + 1) (liftZ P) = ((toPolynomial P).map (K.val k)).map liftModel := by
   rw [polyVal, toPolynomial_liftZ, Polynomial.map_map, Polynomial.map_map]
   congr 1
   ext x
   exact K.val_lift k x
 
-theorem polyVal_derCoeffs {n' : ℕ} (v : Fin n' → K (nc + n')) (S : DensePoly (K (nc + n'))) :
+theorem polyVal_derCoeffs {n' : ℕ} (v : Fin n' → K Γ n') (S : DensePoly (K Γ n')) :
     polyVal k (DensePoly.ofCoeffs (S.toArray.map (K.der v))) =
       coeffDer (modelDer fun i => K.val k (v i)) (polyVal k S) := by
   ext l
   rw [polyVal, coeff_map, Bridge.coeff_toPolynomial_ofCoeffs_map _ (K.der_zero _), coeff_coeffDer,
     polyVal, coeff_map, K.val_der]
 
-theorem polyVal_modByMonic {n' : ℕ} {A B : DensePoly (K (nc + n'))}
+theorem polyVal_modByMonic {n' : ℕ} {A B : DensePoly (K Γ n')}
     (hB : (toPolynomial B).Monic) : polyVal k (A % B) = polyVal k A %ₘ polyVal k B := by
   rw [polyVal, toPolynomial_mod, ← modByMonic_eq_mod _ hB, map_modByMonic _ hB, polyVal,
     polyVal]
 
-theorem polyVal_X {n' : ℕ} : polyVal k (DensePoly.monomial 1 (1 : K (nc + n'))) = X := by
+theorem polyVal_X {n' : ℕ} : polyVal k (DensePoly.monomial 1 (1 : K Γ n')) = X := by
   rw [polyVal, toPolynomial_monomial, Polynomial.map_monomial, map_one,
     Polynomial.monomial_one_one_eq_X]
 
@@ -267,12 +265,12 @@ theorem natDegree_toPolynomial_eq {F : Type} [Field F] [DecidableEq F] {P : Dens
   · rw [coeff_toPolynomial]
     exact DensePoly.coeff_last_ne_zero_of_pos_size P h
 
-variable [IsAlgClosed k] (w : Fin n → K (nc + n))
+variable [IsAlgClosed k] (w : Fin n → K Γ n)
 
 /-- A monic polynomial over `F` with constant coefficients splits in the model, with its roots
 in `k`. -/
 theorem roots_of_const (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
-    {P : DensePoly (K (nc + n))} (hm : P.leadingCoeff = 1) (hc : ∀ j, K.der w (P.coeff j) = 0) :
+    {P : DensePoly (K Γ n)} (hm : P.leadingCoeff = 1) (hc : ∀ j, K.der w (P.coeff j) = 0) :
     ((toPolynomial P).map (K.val k)).Splits ∧
       ((toPolynomial P).map (K.val k)).Monic ∧
       ∀ α ∈ zRoots k P, α ∈ Set.range (algebraMap k (Model k n)) := by
@@ -294,13 +292,13 @@ theorem roots_of_const (hk : ConstantsAre k (modelDer fun i => K.val k (w i)))
 
 end Coeffs
 
-variable {nc n : ℕ} (k : Type) [Field k] [Algebra (K nc) k] (v : Fin n → K (nc + n))
+variable {n : ℕ} (k : Type) [Field k] [Algebra (K Γ 0) k] (v : Fin n → K Γ n)
 
 /-- What the checks of `logDerivAt` give. -/
-theorem logDerivAt_eq_some {P S : DensePoly (K (nc + n))} {x : K (nc + n)}
+theorem logDerivAt_eq_some {P S : DensePoly (K Γ n)} {x : K Γ n}
     (h : logDerivAt (K.der v) P S = some x) :
     1 < P.size ∧ P.leadingCoeff = 1 ∧ (∀ j, K.der v (P.coeff j) = 0) ∧
-      ∃ Sinv : DensePoly (K (nc + n)), invMod S P = some Sinv ∧
+      ∃ Sinv : DensePoly (K Γ n), invMod S P = some Sinv ∧
         x = ((DensePoly.monomial 1 1 * DensePoly.ofCoeffs (S.toArray.map (K.der v)) * Sinv *
           P.derivative) % P).coeff (P.size - 2) := by
   unfold logDerivAt at h
@@ -316,11 +314,9 @@ theorem logDerivAt_eq_some {P S : DensePoly (K (nc + n))} {x : K (nc + n)}
 
 section Deriv
 
-variable [AlphaFits pα nc]
-
 /-- `Σ_{P(β) = 0} β S(β)′ / S(β)` in the model of height `n`, for `P` and `S` over
-`K (nc + n)`. -/
-noncomputable def logSumAt (P S : DensePoly (K (nc + n))) : Model k n :=
+`K Γ n`. -/
+noncomputable def logSumAt (P S : DensePoly (K Γ n)) : Model k n :=
   ((polyVal k P).roots.map fun β =>
     β * modelDer (fun i => K.val k (v i)) ((polyVal k S).eval β) / (polyVal k S).eval β).sum
 
@@ -329,7 +325,7 @@ variable [IsAlgClosed k]
 /-- The check of one log term: the derivative of `Σ_{P(β) = 0} β log S(β)`, with each residue in
 `k` and each `S(β)` nonzero. -/
 theorem logDerivAt_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v i)))
-    {P S : DensePoly (K (nc + n))} {x : K (nc + n)} (h : logDerivAt (K.der v) P S = some x) :
+    {P S : DensePoly (K Γ n)} {x : K Γ n} (h : logDerivAt (K.der v) P S = some x) :
     K.val k x = logSumAt k v P S ∧ ∀ β ∈ (polyVal k P).roots,
       β ∈ Set.range (algebraMap k (Model k n)) ∧ (polyVal k S).eval β ≠ 0 := by
   obtain ⟨hsize, hlc, hc, Sinv, hinv, rfl⟩ := logDerivAt_eq_some v h
@@ -366,7 +362,7 @@ theorem logDerivAt_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v i)))
 
 /-- The check of a list of log terms. -/
 theorem logsDeriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v i))) :
-    ∀ (ts : List (DensePoly (K (nc + n)) × DensePoly (K (nc + n)))) (x : K (nc + n)),
+    ∀ (ts : List (DensePoly (K Γ n) × DensePoly (K Γ n))) (x : K Γ n),
       logsDeriv (K.der v) ts = some x →
         K.val k x = (ts.map fun (P, S) => logSumAt k v P S).sum ∧
         ∀ P S, (P, S) ∈ ts → ∀ β ∈ (polyVal k P).roots,
@@ -398,7 +394,7 @@ theorem logsDeriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v i))) :
 /-- The check of an elementary integral: `D v + Σⱼ Σ_{Rⱼ(β) = 0} β Sⱼ(β)′ / Sⱼ(β)` in the model,
 with every residue in `k` and every `Sⱼ(β)` nonzero. -/
 theorem Elementary.deriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v i)))
-    {e : Elementary (nc + n)} {x : K (nc + n)} (h : e.deriv (K.der v) = some x) :
+    {e : Elementary Γ n} {x : K Γ n} (h : e.deriv (K.der v) = some x) :
     K.val k x = modelDer (fun i => K.val k (v i)) (K.val k e.rational) +
         (e.logs.map fun (R, S) => logSumAt k v R S).sum ∧
       ∀ R S, (R, S) ∈ e.logs → ∀ β ∈ (polyVal k R).roots,
@@ -408,13 +404,13 @@ theorem Elementary.deriv_spec (hk : ConstantsAre k (modelDer fun i => K.val k (v
   exact ⟨by rw [map_add, K.val_der, hv], hr⟩
 
 /-- An answer `v + Σⱼ Σ_{Rⱼ(α) = 0} α log Sⱼ(α)` read in the model over `k`. -/
-noncomputable def Elementary.toModel (e : Elementary (nc + n)) : ElementaryForm (Model k n) where
+noncomputable def Elementary.toModel (e : Elementary Γ n) : ElementaryForm (Model k n) where
   rational := K.val k e.rational
   logs := e.logs.map fun (R, S) => (polyVal k R, polyVal k S)
 
 /-- **An answer that passes the check integrates the integrand**, in the model. -/
 theorem Elementary.toModel_integrates (hk : ConstantsAre k (modelDer fun i => K.val k (v i)))
-    {e : Elementary (nc + n)} {x : K (nc + n)} (h : e.deriv (K.der v) = some x) :
+    {e : Elementary Γ n} {x : K Γ n} (h : e.deriv (K.der v) = some x) :
     (e.toModel k).Integrates (modelDer fun i => K.val k (v i)) (K.val k x) := by
   obtain ⟨hv, hr⟩ := Elementary.deriv_spec k v hk h
   refine ⟨fun R S hl β hβ => ?_, fun R S hl β hβ => ?_, ?_⟩
@@ -430,7 +426,7 @@ theorem Elementary.toModel_integrates (hk : ConstantsAre k (modelDer fun i => K.
 
 /-- An answer that passes the check is a Liouville form of the integrand. -/
 theorem Elementary.hasLiouvilleForm (hk : ConstantsAre k (modelDer fun i => K.val k (v i)))
-    {e : Elementary (nc + n)} {f : K (nc + n)} (h : e.deriv (K.der v) = some f) :
+    {e : Elementary Γ n} {f : K Γ n} (h : e.deriv (K.der v) = some f) :
     HasLiouvilleForm (modelDer fun i => K.val k (v i)) (K.val k f) :=
   (Elementary.toModel_integrates k v hk h).hasLiouvilleForm
 
@@ -438,13 +434,13 @@ end Deriv
 
 section Lift
 
-variable (m : Monomial (K (nc + n)))
+variable (m : Monomial (K Γ n))
 
-theorem coeff_liftZ (P : DensePoly (K (nc + n))) (j : ℕ) : (liftZ P).coeff j = K.lift
+theorem coeff_liftZ (P : DensePoly (K Γ n)) (j : ℕ) : (liftZ P).coeff j = K.lift
     (P.coeff j) :=
   coeff_ofCoeffs_map K.lift (map_zero K.liftHom) P j
 
-theorem size_liftZ (P : DensePoly (K (nc + n))) : (liftZ P).size = P.size := by
+theorem size_liftZ (P : DensePoly (K Γ n)) : (liftZ P).size = P.size := by
   by_cases hP : toPolynomial P = 0
   · have h0 : toPolynomial (liftZ P) = 0 := by
       rw [toPolynomial_liftZ, hP, Polynomial.map_zero]
@@ -456,15 +452,15 @@ theorem size_liftZ (P : DensePoly (K (nc + n))) : (liftZ P).size = P.size := by
     rw [size_eq_natDegree_add_one hPz, size_eq_natDegree_add_one hP, toPolynomial_liftZ,
       natDegree_map]
 
-theorem leadingCoeff_liftZ (P : DensePoly (K (nc + n))) :
+theorem leadingCoeff_liftZ (P : DensePoly (K Γ n)) :
     (liftZ P).leadingCoeff = K.lift P.leadingCoeff := by
   rw [← leadingCoeff_toPolynomial, toPolynomial_liftZ, leadingCoeff_map,
     leadingCoeff_toPolynomial, K.liftHom_apply]
 
 /-- The sum of the derivatives of two lists of log terms. -/
-theorem logsDeriv_append (D : K (nc + n) → K (nc + n)) {l₁ l₂ : List
-    (DensePoly (K (nc + n)) × DensePoly (K (nc + n)))}
-    {x y : K (nc + n)} (h₁ : logsDeriv D l₁ = some x) (h₂ : logsDeriv D l₂ = some y) :
+theorem logsDeriv_append (D : K Γ n → K Γ n) {l₁ l₂ : List
+    (DensePoly (K Γ n) × DensePoly (K Γ n))}
+    {x y : K Γ n} (h₁ : logsDeriv D l₁ = some x) (h₂ : logsDeriv D l₂ = some y) :
     logsDeriv D (l₁ ++ l₂) = some (x + y) := by
   induction l₁ generalizing x with
   | nil =>
@@ -482,7 +478,7 @@ theorem logsDeriv_append (D : K (nc + n) → K (nc + n)) {l₁ l₂ : List
     · exact absurd h₁ (by simp)
 
 /-- `logDerivAt` succeeds for a monic `P` with constant coefficients and an `S` coprime to it. -/
-theorem logDerivAt_isSome (D : K (nc + n) → K (nc + n)) {P S : DensePoly (K (nc + n))}
+theorem logDerivAt_isSome (D : K Γ n → K Γ n) {P S : DensePoly (K Γ n)}
     (hsize : 1 < P.size)
     (hlc : P.leadingCoeff = 1) (hc : ∀ j, D (P.coeff j) = 0)
     (hcop : IsCoprime (toPolynomial S) (toPolynomial P)) :
@@ -496,8 +492,8 @@ theorem logDerivAt_isSome (D : K (nc + n) → K (nc + n)) {P S : DensePoly (K (n
   exact ⟨_, rfl⟩
 
 /-- A list of log terms has a derivative when every term has one. -/
-theorem logsDeriv_isSome (D : K (nc + n) → K (nc + n)) :
-    ∀ {ts : List (DensePoly (K (nc + n)) × DensePoly (K (nc + n)))},
+theorem logsDeriv_isSome (D : K Γ n → K Γ n) :
+    ∀ {ts : List (DensePoly (K Γ n) × DensePoly (K Γ n))},
       (∀ t ∈ ts, ∃ x, logDerivAt D t.1 t.2 = some x) → ∃ y, logsDeriv D ts = some y
   | [], _ => ⟨0, rfl⟩
   | t :: ts, h => by
@@ -505,11 +501,11 @@ theorem logsDeriv_isSome (D : K (nc + n) → K (nc + n)) :
     obtain ⟨y, hy⟩ := logsDeriv_isSome D fun t ht => h t (List.mem_cons_of_mem _ ht)
     exact ⟨x + y, by simp only [logsDeriv, hx, hy]⟩
 
-variable [AlphaFits pα nc] [IsAlgClosed k]
+variable [IsAlgClosed k]
 
 /-- The sum over the roots of lifted log terms is the lifted sum. -/
 theorem logSumAt_lift (hk0 : ConstantsAre k (modelDer fun i => K.val k (v i)))
-    {P S : DensePoly (K (nc + n))} (hlc : P.leadingCoeff = 1)
+    {P S : DensePoly (K Γ n)} (hlc : P.leadingCoeff = 1)
         (hc : ∀ j, K.der v (P.coeff j) = 0) :
     logSumAt k (n := n + 1) (m.tower v) (liftZ P) (liftZ S) = liftModel (logSumAt k v P S) := by
   obtain ⟨hsplit, -, -⟩ := roots_of_const k v hk0 hlc hc
@@ -524,7 +520,7 @@ theorem logSumAt_lift (hk0 : ConstantsAre k (modelDer fun i => K.val k (v i)))
 
 /-- A log term from below passes the check once lifted, with the lifted value. -/
 theorem logDerivAt_lift (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower v i)))
-    {P S : DensePoly (K (nc + n))} {x : K (nc + n)} (h : logDerivAt (K.der v) P S = some x) :
+    {P S : DensePoly (K Γ n)} {x : K Γ n} (h : logDerivAt (K.der v) P S = some x) :
     logDerivAt (K.der (m.tower v)) (liftZ P) (liftZ S) = some (K.lift x) := by
   have hk0 := constantsAre_of_admissible v m k hk
   obtain ⟨hsize, hlc, hc, Sinv, hinv, -⟩ := logDerivAt_eq_some v h
@@ -543,7 +539,7 @@ theorem logDerivAt_lift (hk : ConstantsAre k (modelDer fun i => K.val k (n := n 
 /-- Log terms from below pass the check once lifted, with the lifted value. -/
 theorem logsDeriv_lift (hk : ConstantsAre k
     (modelDer fun i => K.val k (n := n + 1) (m.tower v i))) :
-    ∀ (ts : List (DensePoly (K (nc + n)) × DensePoly (K (nc + n)))) (x : K (nc + n)),
+    ∀ (ts : List (DensePoly (K Γ n) × DensePoly (K Γ n))) (x : K Γ n),
       logsDeriv (K.der v) ts = some x →
         logsDeriv (K.der (m.tower v)) (ts.map fun (P, S) => (liftZ P, liftZ S)) =
           some (K.lift x) := by

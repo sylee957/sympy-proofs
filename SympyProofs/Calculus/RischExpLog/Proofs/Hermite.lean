@@ -14,7 +14,7 @@ tower. -/
 
 namespace SympyProofs.Calculus.RischExpLog
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+variable {Γ : Consts}
 
 /-! Yun's squarefree factorization is correct over a field of characteristic `0`.
 
@@ -202,8 +202,8 @@ variable {n : ℕ}
 open Hex
 
 /-- The invariant of Yun's loop at stage `k`, for the multiplicities `M` of its input. -/
-theorem yunLoop_spec (M : AlgebraicClosure (K n) → ℕ) :
-    ∀ (fuel k : ℕ) (b d : DensePoly (K n)) (P : (K n)[X]),
+theorem yunLoop_spec (M : AlgebraicClosure (K Γ n) → ℕ) :
+    ∀ (fuel k : ℕ) (b d : DensePoly (K Γ n)) (P : (K Γ n)[X]),
       toPolynomial b ≠ 0 → P ≠ 0 →
       (∀ t, mult t (toPolynomial b) = if k ≤ M t then 1 else 0) →
       (∀ t, mult t P = M t - k) →
@@ -318,7 +318,7 @@ theorem yunLoop_spec (M : AlgebraicClosure (K n) → ℕ) :
 /-- The squarefree part `f / gcd(f, f′)`. The gcd has each root of `f` with multiplicity lowered
 by one, and the squarefree part, its nonzero cofactor in `f`, has each root of `f` as a simple
 root. -/
-theorem sqfPart_spec {f : DensePoly (K n)} (hf : toPolynomial f ≠ 0) :
+theorem sqfPart_spec {f : DensePoly (K Γ n)} (hf : toPolynomial f ≠ 0) :
     (∀ t, mult t (toPolynomial (gcdMonic f f.derivative)) =
       mult t (toPolynomial f) - 1) ∧
       toPolynomial f = toPolynomial (gcdMonic f f.derivative) *
@@ -351,7 +351,7 @@ theorem sqfPart_spec {f : DensePoly (K n)} (hf : toPolynomial f ≠ 0) :
 /-- Yun's squarefree factorization: the `j`-th factor has as simple roots exactly the roots of
 `f` of multiplicity `j + 1`, and every root of `f` has multiplicity at most the number of
 factors. -/
-theorem yun_spec {f : DensePoly (K n)} (hf : toPolynomial f ≠ 0) :
+theorem yun_spec {f : DensePoly (K Γ n)} (hf : toPolynomial f ≠ 0) :
     (∀ j (hj : j < (yun f).length), toPolynomial (yun f)[j] ≠ 0 ∧
       ∀ t, mult t (toPolynomial (yun f)[j]) =
         if mult t (toPolynomial f) = j + 1 then 1 else 0) ∧
@@ -370,7 +370,7 @@ theorem yun_spec {f : DensePoly (K n)} (hf : toPolynomial f ≠ 0) :
     rw [derivative_mul, hC₁] at this
     linear_combination this
   have hfuel : ∀ t, mult t (toPolynomial f) < 1 + f.size := fun t => by
-    have h1 := mult_le_natDegree (F := K n) (p := toPolynomial f) t
+    have h1 := mult_le_natDegree (F := K Γ n) (p := toPolynomial f) t
     rw [natDegree_toPolynomial, DensePoly.natDegree_eq_size_sub_one] at h1
     omega
   obtain ⟨h1, h2⟩ := yunLoop_spec (fun t => mult t (toPolynomial f)) f.size 1
@@ -393,7 +393,7 @@ end SquarefreePart
 
 /-! Hermite reduction is sound: whenever `hermiteReduce` gives a result,
 `f = D g + num / den + poly + special / θᵏ`, with `den` squarefree and normal and
-`deg num < deg den`. Each step is an identity in `K (nc + (n + 1))`, through `evalGen` and
+`deg num < deg den`. Each step is an identity in `K Γ (n + 1)`, through `evalGen` and
 `der_evalGen`.
 
 It is complete: when every squarefree normal polynomial is coprime to its derivative, every check
@@ -409,23 +409,23 @@ open HexPolyTheory (coeff_toPolynomial natDegree_toPolynomial toPolynomial toPol
 
 open Hex Polynomial
 
-variable {nc n : ℕ}
+variable {n : ℕ}
 
 namespace K
 
-theorem evalGen_polyPow (v : DensePoly (K (nc + n))) (i : ℕ) :
+theorem evalGen_polyPow (v : DensePoly (K Γ n)) (i : ℕ) :
     evalGen (polyPow v i) = evalGen v ^ i := by
   induction i with
   | zero => rw [polyPow, pow_zero, evalGen_one]
   | succ i ih => rw [polyPow, evalGen_mul, ih, pow_succ]
 
-theorem lift_natCast (j : ℕ) : lift (j : K (nc + n)) = (j : K (nc + (n + 1)))
+theorem lift_natCast (j : ℕ) : lift (j : K Γ n) = (j : K Γ (n + 1))
     := map_natCast liftHom j
 
 end K
 
 /-- The Bézout coefficient `b` of `solveBezout` is reduced modulo `q`. -/
-theorem solveBezout_fst_degree {p q r b c : DensePoly (K (nc + n))}
+theorem solveBezout_fst_degree {p q r b c : DensePoly (K Γ n)}
     (h : solveBezout p q r = some (b, c)) (hq : toPolynomial q ≠ 0) :
     (toPolynomial b).degree < (toPolynomial q).degree := by
   obtain ⟨u, -, hbc⟩ := Option.map_eq_some_iff.mp h
@@ -435,7 +435,7 @@ theorem solveBezout_fst_degree {p q r b c : DensePoly (K (nc + n))}
 
 /-- The Bézout step: `q` divides `r − b p` for `b = u r mod q` and `u` the inverse of `p`
 modulo `q`. -/
-theorem solveBezout_spec {p q r b c : DensePoly (K (nc + n))}
+theorem solveBezout_spec {p q r b c : DensePoly (K Γ n)}
     (h : solveBezout p q r = some (b, c)) : b * p + c * q = r := by
   obtain ⟨u, hu, hbc⟩ := Option.map_eq_some_iff.mp h
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj hbc
@@ -458,13 +458,13 @@ theorem solveBezout_spec {p q r b c : DensePoly (K (nc + n))}
   ring
 
 /-- A nonzero polynomial of size at most `1` is a unit. -/
-theorem isUnit_of_size_le_one {P : DensePoly (K (nc + n))} (hP : toPolynomial P ≠ 0)
+theorem isUnit_of_size_le_one {P : DensePoly (K Γ n)} (hP : toPolynomial P ≠ 0)
     (h : P.size ≤ 1) : IsUnit (toPolynomial P) := by
   have hdeg := size_le_one_iff.mp h
   rw [eq_C_of_natDegree_eq_zero hdeg] at hP ⊢
   exact isUnit_C.mpr (Ne.isUnit fun h0 => hP (by rw [h0, C_0]))
 
-theorem coprime_spec {p q : DensePoly (K (nc + n))} (h : coprime p q = true) :
+theorem coprime_spec {p q : DensePoly (K Γ n)} (h : coprime p q = true) :
     IsCoprime (toPolynomial p) (toPolynomial q) := by
   have hs : (gcdMonic p q).size = 1 := beq_iff_eq.mp h
   have h0 : toPolynomial (gcdMonic p q) ≠ 0 := toPolynomial_ne_zero.mpr fun h0 => by simp [h0] at hs
@@ -473,10 +473,10 @@ theorem coprime_spec {p q : DensePoly (K (nc + n))} (h : coprime p q = true) :
 
 section Reduction
 
-variable [AlphaFits pα nc] (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+variable (w : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 /-- One Hermite step: `a / (u vʲ⁺²) = D (b / vʲ⁺¹) + a' / (u vʲ⁺¹)`. -/
-theorem hermiteStep_spec {u v a b a' : DensePoly (K (nc + n))} {j : ℕ}
+theorem hermiteStep_spec {u v a b a' : DensePoly (K Γ n)} {j : ℕ}
     (h : hermiteStep w m u v a (j + 1) = some (b, a'))
     (hu : K.evalGen u ≠ 0) (hv : K.evalGen v ≠ 0) :
     K.evalGen a / (K.evalGen u * K.evalGen v ^ (j + 2)) =
@@ -489,19 +489,19 @@ theorem hermiteStep_spec {u v a b a' : DensePoly (K (nc + n))} {j : ℕ}
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     have e := congrArg K.evalGen (solveBezout_spec hs)
-    have hl : K.lift ((-((j + 1 : ℕ) : K (nc + n)))⁻¹) =
-        (-((j + 1 : ℕ) : K (nc + (n + 1))))⁻¹ := by
+    have hl : K.lift ((-((j + 1 : ℕ) : K Γ n))⁻¹) =
+        (-((j + 1 : ℕ) : K Γ (n + 1)))⁻¹ := by
       rw [← K.liftHom_apply, map_inv₀, map_neg, map_natCast]
     rw [K.evalGen_add, K.evalGen_mul, K.evalGen_mul, K.evalGen_mul, K.evalGen_scale, hl] at e
-    have hj : ((j + 1 : ℕ) : K (nc + (n + 1))) ≠ 0 := K.natCast_ne_zero (Nat.succ_ne_zero j)
-    have hA : K.evalGen a = -((j + 1 : ℕ) : K (nc + (n + 1))) *
+    have hj : ((j + 1 : ℕ) : K Γ (n + 1)) ≠ 0 := K.natCast_ne_zero (Nat.succ_ne_zero j)
+    have hA : K.evalGen a = -((j + 1 : ℕ) : K Γ (n + 1)) *
         (K.evalGen b₀ * (K.evalGen u * K.evalGen (polyD w m v)) + K.evalGen c₀ * K.evalGen v) := by
       rw [e]
       field_simp
     have hdiv := der_div (K.derivation (m.tower w)) (K.evalGen b₀) (K.evalGen v ^ (j + 1))
     simp only [K.derivation_apply] at hdiv
     have hpow : K.der (m.tower w) (K.evalGen v ^ (j + 1)) =
-        ((j + 1 : ℕ) : K (nc + (n + 1))) * K.evalGen v ^ j * K.evalGen (polyD w m v) := by
+        ((j + 1 : ℕ) : K Γ (n + 1)) * K.evalGen v ^ j * K.evalGen (polyD w m v) := by
       rw [← K.derivation_apply, Derivation.leibniz_pow, K.derivation_apply, K.der_evalGen,
         nsmul_eq_mul, smul_eq_mul, Nat.add_sub_cancel, mul_assoc]
     rw [hdiv, hpow, K.der_evalGen, K.evalGen_sub, K.evalGen_neg, K.evalGen_scale,
@@ -510,9 +510,9 @@ theorem hermiteStep_spec {u v a b a' : DensePoly (K (nc + n))} {j : ℕ}
     ring
 
 /-- The Hermite steps for one factor keep `D g + a / (u vʲ⁺¹)`, down to multiplicity `1`. -/
-theorem hermiteInner_spec {u v : DensePoly (K (nc + n))} (hu : K.evalGen u ≠ 0)
-    (hv : K.evalGen v ≠ 0) : ∀ (j : ℕ) (g : K (nc + (n + 1))) (a : DensePoly (K (nc + n)))
-      (g' : K (nc + (n + 1))) (a' : DensePoly (K (nc + n))),
+theorem hermiteInner_spec {u v : DensePoly (K Γ n)} (hu : K.evalGen u ≠ 0)
+    (hv : K.evalGen v ≠ 0) : ∀ (j : ℕ) (g : K Γ (n + 1)) (a : DensePoly (K Γ n))
+      (g' : K Γ (n + 1)) (a' : DensePoly (K Γ n)),
       hermiteInner w m u v j g a = some (g', a') →
         K.der (m.tower w) g + K.evalGen a / (K.evalGen u * K.evalGen v ^ (j + 1)) =
           K.der (m.tower w) g' + K.evalGen a' / (K.evalGen u * K.evalGen v) := by
@@ -533,9 +533,9 @@ theorem hermiteInner_spec {u v : DensePoly (K (nc + n))} (hu : K.evalGen u ≠ 0
         K.evalGen_polyPow]
 
 /-- The Hermite steps over all factors keep `D g + a / d`, with `d` nonzero. -/
-theorem hermiteOuter_spec : ∀ (vs : List (DensePoly (K (nc + n)))) (i : ℕ)
-    (g : K (nc + (n + 1)))
-    (a d : DensePoly (K (nc + n))) (g' : K (nc + (n + 1))) (a' d' : DensePoly (K (nc + n))),
+theorem hermiteOuter_spec : ∀ (vs : List (DensePoly (K Γ n))) (i : ℕ)
+    (g : K Γ (n + 1))
+    (a d : DensePoly (K Γ n)) (g' : K Γ (n + 1)) (a' d' : DensePoly (K Γ n)),
     hermiteOuter w m vs i g a d = some (g', a', d') → K.evalGen d ≠ 0 →
       K.der (m.tower w) g + K.evalGen a / K.evalGen d =
         K.der (m.tower w) g' + K.evalGen a' / K.evalGen d' ∧ K.evalGen d' ≠ 0 := by
@@ -577,7 +577,7 @@ theorem hermiteOuter_spec : ∀ (vs : List (DensePoly (K (nc + n)))) (i : ℕ)
           rw [hD, inner, ← K.evalGen_mul, e]
 
 /-- Hermite reduction of `a / d`: `a / d = D g + a' / d'`, with `d'` nonzero. -/
-theorem hermite_spec {a d a' d' : DensePoly (K (nc + n))} {g : K (nc + (n + 1))}
+theorem hermite_spec {a d a' d' : DensePoly (K Γ n)} {g : K Γ (n + 1)}
     (h : hermite w m a d = some (g, a', d')) (hd : K.evalGen d ≠ 0) :
     K.evalGen a / K.evalGen d = K.der (m.tower w) g + K.evalGen a' / K.evalGen d' ∧
       K.evalGen d' ≠ 0 := by
@@ -586,7 +586,7 @@ theorem hermite_spec {a d a' d' : DensePoly (K (nc + n))} {g : K (nc + (n + 1))}
   exact ⟨e, hd'⟩
 
 /-- The canonical representation: `N / D = p + s / θᵏ + c / e`, with `e` nonzero. -/
-theorem canonicalRep_spec {N D : DensePoly (K (nc + n))} {c : Canonical (nc + n)}
+theorem canonicalRep_spec {N D : DensePoly (K Γ n)} {c : Canonical Γ n}
     (h : canonicalRep m N D = some c) :
     K.join N D = K.evalGen c.poly + K.join c.special (DensePoly.monomial c.k 1) +
       K.join c.num c.den ∧ K.evalGen c.den ≠ 0 := by
@@ -599,10 +599,10 @@ theorem canonicalRep_spec {N D : DensePoly (K (nc + n))} {c : Canonical (nc + n)
     simp only [Bool.or_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, not_or, not_not] at hchk
     obtain ⟨⟨hD, he⟩, hqr⟩ := hchk
     have hDe : K.evalGen D ≠ 0 := fun h0 => hD (K.evalGen_eq_zero.mp h0)
-    have hE : K.evalGen (divTheta k D) * K.evalGen (DensePoly.monomial k (1 : K (nc + n))) =
+    have hE : K.evalGen (divTheta k D) * K.evalGen (DensePoly.monomial k (1 : K Γ n)) =
         K.evalGen D := by rw [← K.evalGen_mul, he]
     have hEne : K.evalGen (divTheta k D) ≠ 0 := fun h0 => hDe (by rw [← hE, h0, zero_mul])
-    have hTne : K.evalGen (DensePoly.monomial k (1 : K (nc + n))) ≠ 0 := fun h0 =>
+    have hTne : K.evalGen (DensePoly.monomial k (1 : K Γ n)) ≠ 0 := fun h0 =>
       hDe (by rw [← hE, h0, mul_zero])
     have hN : K.evalGen N = K.evalGen (DensePoly.divMod N D).1 * K.evalGen D +
         K.evalGen (DensePoly.divMod N D).2 := by rw [← K.evalGen_mul, ← K.evalGen_add, hqr]
@@ -613,7 +613,7 @@ theorem canonicalRep_spec {N D : DensePoly (K (nc + n))} {c : Canonical (nc + n)
       have hk0 : k = 0 := by simpa using hk0
       subst hk0
       refine ⟨?_, hEne⟩
-      have h1 : K.evalGen (DensePoly.monomial 0 (1 : K (nc + n))) = 1 := by
+      have h1 : K.evalGen (DensePoly.monomial 0 (1 : K Γ n)) = 1 := by
         rw [K.evalGen_monomial, pow_zero, mul_one, ← K.liftHom_apply, map_one]
       rw [h1, mul_one] at hE
       simp only [K.join]
@@ -636,8 +636,8 @@ end Reduction
 
 /-- Hermite reduction is sound: `f = D g + num / den + poly + special / θᵏ`, where `den` is
 nonzero, squarefree and normal, and `deg num < deg den`. -/
-theorem hermiteReduce_spec [AlphaFits pα nc] (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
-    {f : K (nc + (n + 1))} {r : HermiteResult (nc + n)} (h : hermiteReduce w m f = some r) :
+theorem hermiteReduce_spec (w : Fin n → K Γ n) (m : Monomial (K Γ n))
+    {f : K Γ (n + 1)} {r : HermiteResult Γ n} (h : hermiteReduce w m f = some r) :
     f = K.der (m.tower w) r.g + K.join r.num r.den + K.evalGen r.poly +
         K.join r.special (DensePoly.monomial r.k 1) ∧
       r.den ≠ 0 ∧
@@ -684,18 +684,18 @@ theorem hermiteReduce_spec [AlphaFits pα nc] (w : Fin n → K (nc + n)) (m : Mo
 section Completeness
 
 /-- `v` is prime to `θ` when `θ` is hyperexponential: the condition for `v` to be normal. -/
-def NormalFor : Monomial (K (nc + n)) → DensePoly (K (nc + n)) → Prop
+def NormalFor : Monomial (K Γ n) → DensePoly (K Γ n) → Prop
   | .prim _, _ => True
   | .hexp _, v => v.coeff 0 ≠ 0
 
-theorem toPolynomial_polyPow {N : ℕ} (v : DensePoly (K N)) (i : ℕ) :
+theorem toPolynomial_polyPow {N : ℕ} (v : DensePoly (K Γ N)) (i : ℕ) :
     toPolynomial (polyPow v i) = toPolynomial v ^ i := by
   induction i with
   | zero => rw [polyPow, toPolynomial_one, pow_zero]
   | succ i ih => rw [polyPow, toPolynomial_mul, ih, pow_succ]
 
 /-- A polynomial that is a unit has size `1`. -/
-theorem size_eq_one_of_isUnit {p : DensePoly (K (nc + n))} (h : IsUnit (toPolynomial p)) :
+theorem size_eq_one_of_isUnit {p : DensePoly (K Γ n)} (h : IsUnit (toPolynomial p)) :
     p.size = 1 := by
   have hle := size_le_one_iff.mpr (natDegree_eq_zero_of_isUnit h)
   have hpos : p.size ≠ 0 := fun h' => h.ne_zero (by
@@ -703,7 +703,7 @@ theorem size_eq_one_of_isUnit {p : DensePoly (K (nc + n))} (h : IsUnit (toPolyno
   omega
 
 /-- `coprime` holds for coprime polynomials. -/
-theorem coprime_eq_true {p q : DensePoly (K (nc + n))}
+theorem coprime_eq_true {p q : DensePoly (K Γ n)}
     (h : IsCoprime (toPolynomial p) (toPolynomial q)) : coprime p q = true := by
   unfold coprime
   rw [size_eq_one_of_isUnit ((toPolynomial_gcdMonic_associated p q).isUnit_iff.mpr
@@ -711,13 +711,13 @@ theorem coprime_eq_true {p q : DensePoly (K (nc + n))}
   rfl
 
 /-- `solveBezout` succeeds for coprime `p` and `q`. -/
-theorem solveBezout_isSome {p q : DensePoly (K (nc + n))} (r : DensePoly (K (nc + n)))
+theorem solveBezout_isSome {p q : DensePoly (K Γ n)} (r : DensePoly (K Γ n))
     (h : IsCoprime (toPolynomial p) (toPolynomial q)) :
     ∃ b c, solveBezout p q r = some (b, c) := by
   obtain ⟨u, hu⟩ := invMod_isSome h
   exact ⟨_, _, by rw [solveBezout, hu]; rfl⟩
 
-theorem coeff_divTheta (k : ℕ) (D : DensePoly (K (nc + n))) (j : ℕ) :
+theorem coeff_divTheta (k : ℕ) (D : DensePoly (K Γ n)) (j : ℕ) :
     (divTheta k D).coeff j = D.coeff (k + j) := by
   unfold divTheta
   rw [DensePoly.coeff_ofCoeffs, ← DensePoly.toArray_getD]
@@ -727,7 +727,7 @@ theorem coeff_divTheta (k : ℕ) (D : DensePoly (K (nc + n))) (j : ℕ) :
   · rw [Array.getElem?_eq_none (by simp; omega)]
 
 /-- The order of `θ` in a nonzero `D`: the lowest nonzero coefficient. -/
-theorem ordTheta_spec {D : DensePoly (K (nc + n))} (hD : D ≠ 0) :
+theorem ordTheta_spec {D : DensePoly (K Γ n)} (hD : D ≠ 0) :
     D.coeff (ordTheta D) ≠ 0 ∧ ∀ i < ordTheta D, D.coeff i = 0 := by
   have hpos : 0 < D.size := by
     by_contra h0
@@ -744,7 +744,7 @@ theorem ordTheta_spec {D : DensePoly (K (nc + n))} (hD : D ≠ 0) :
     simp only [Option.getD_some]
     exact ⟨by simpa using hi, fun j hj => by simpa using hlt j hj⟩
 
-theorem divTheta_mul_monomial {k : ℕ} {D : DensePoly (K (nc + n))} (h : ∀ i < k, D.coeff i = 0) :
+theorem divTheta_mul_monomial {k : ℕ} {D : DensePoly (K Γ n)} (h : ∀ i < k, D.coeff i = 0) :
     divTheta k D * DensePoly.monomial k 1 = D := by
   apply Bridge.toPolynomial_injective
   ext i
@@ -754,14 +754,14 @@ theorem divTheta_mul_monomial {k : ℕ} {D : DensePoly (K (nc + n))} (h : ∀ i 
   · rw [coeff_divTheta, Nat.add_sub_cancel' hki]
   · exact (h i (by omega)).symm
 
-theorem specialOrder_low (m : Monomial (K (nc + n))) {D : DensePoly (K (nc + n))} (hD : D ≠ 0) :
+theorem specialOrder_low (m : Monomial (K Γ n)) {D : DensePoly (K Γ n)} (hD : D ≠ 0) :
     ∀ i < specialOrder m D, D.coeff i = 0 := by
   cases m with
   | prim w => intro i hi; exact absurd hi (Nat.not_lt_zero _)
   | hexp w => exact (ordTheta_spec hD).2
 
 /-- The normal part of a nonzero denominator is nonzero and normal. -/
-theorem normalPart_spec (m : Monomial (K (nc + n))) {D : DensePoly (K (nc + n))} (hD : D ≠ 0) :
+theorem normalPart_spec (m : Monomial (K Γ n)) {D : DensePoly (K Γ n)} (hD : D ≠ 0) :
     toPolynomial (divTheta (specialOrder m D) D) ≠ 0 ∧
       NormalFor m (divTheta (specialOrder m D) D) := by
   refine ⟨fun h0 => hD ?_, ?_⟩
@@ -776,8 +776,8 @@ theorem normalPart_spec (m : Monomial (K (nc + n))) {D : DensePoly (K (nc + n))}
 
 /-- The canonical representation exists for a nonzero denominator, with the normal part as its
 denominator. -/
-theorem canonicalRep_isSome (m : Monomial (K (nc + n))) (N : DensePoly (K (nc + n)))
-    {D : DensePoly (K (nc + n))} (hD : D ≠ 0) :
+theorem canonicalRep_isSome (m : Monomial (K Γ n)) (N : DensePoly (K Γ n))
+    {D : DensePoly (K Γ n)} (hD : D ≠ 0) :
     ∃ c, canonicalRep m N D = some c ∧ c.den = divTheta (specialOrder m D) D := by
   have he := divTheta_mul_monomial (specialOrder_low m hD)
   obtain ⟨he0, hen⟩ := normalPart_spec m hD
@@ -796,7 +796,7 @@ theorem canonicalRep_isSome (m : Monomial (K (nc + n))) (N : DensePoly (K (nc + 
     · rename_i hk
       have hk : specialOrder m D ≠ 0 := by simpa using hk
       have hcop : IsCoprime (toPolynomial (divTheta (specialOrder m D) D))
-          (toPolynomial (DensePoly.monomial (specialOrder m D) (1 : K (nc + n)))) := by
+          (toPolynomial (DensePoly.monomial (specialOrder m D) (1 : K Γ n))) := by
         rw [toPolynomial_monomial, ← C_mul_X_pow_eq_monomial, C_1, one_mul]
         refine IsCoprime.pow_right (IsCoprime.symm ((irreducible_X.coprime_iff_not_dvd).mpr ?_))
         rw [X_dvd_iff, coeff_toPolynomial]
@@ -808,18 +808,18 @@ theorem canonicalRep_isSome (m : Monomial (K (nc + n))) (N : DensePoly (K (nc + 
       exact ⟨_, rfl, rfl⟩
 
 /-- `0` is a root of `p` exactly when its constant coefficient is `0`. -/
-theorem mult_zero_eq_zero_iff {p : DensePoly (K (nc + n))} (hp : toPolynomial p ≠ 0) :
+theorem mult_zero_eq_zero_iff {p : DensePoly (K Γ n)} (hp : toPolynomial p ≠ 0) :
     mult 0 (toPolynomial p) = 0 ↔ p.coeff 0 ≠ 0 := by
-  have hmap := Polynomial.map_ne_zero (f := algebraMap (K (nc + n))
-      (AlgebraicClosure (K (nc + n)))) hp
+  have hmap := Polynomial.map_ne_zero (f := algebraMap (K Γ n)
+      (AlgebraicClosure (K Γ n))) hp
   have key : ((toPolynomial p).map
-      (algebraMap (K (nc + n)) (AlgebraicClosure (K (nc + n))))).IsRoot 0 ↔ p.coeff 0 = 0 := by
+      (algebraMap (K Γ n) (AlgebraicClosure (K Γ n)))).IsRoot 0 ↔ p.coeff 0 = 0 := by
     rw [IsRoot, ← coeff_zero_eq_eval_zero, coeff_map, map_eq_zero, coeff_toPolynomial]
   unfold mult
   rw [ne_eq, ← key, ← rootMultiplicity_pos hmap]
   omega
 
-theorem normalFor_of_mult_le (m : Monomial (K (nc + n))) {e v : DensePoly (K (nc + n))}
+theorem normalFor_of_mult_le (m : Monomial (K Γ n)) {e v : DensePoly (K Γ n)}
     (hn : NormalFor m e) (he : toPolynomial e ≠ 0) (hv : toPolynomial v ≠ 0)
     (h : ∀ t, mult t (toPolynomial v) ≤ mult t (toPolynomial e)) :
     NormalFor m v := by
@@ -829,26 +829,26 @@ theorem normalFor_of_mult_le (m : Monomial (K (nc + n))) {e v : DensePoly (K (nc
     have he0 := (mult_zero_eq_zero_iff he).mpr hn
     exact (mult_zero_eq_zero_iff hv).mp (Nat.eq_zero_of_le_zero (he0 ▸ h 0))
 
-variable (w : Fin n → K (nc + n)) (m : Monomial (K (nc + n)))
+variable (w : Fin n → K Γ n) (m : Monomial (K Γ n))
 
 /-- `hermiteInner` succeeds when `u D v` and `v` are coprime. -/
-theorem hermiteInner_isSome {u v : DensePoly (K (nc + n))}
+theorem hermiteInner_isSome {u v : DensePoly (K Γ n)}
     (hcop : IsCoprime (toPolynomial (u * polyD w m v)) (toPolynomial v)) :
-    ∀ (j : ℕ) (g : K (nc + (n + 1))) (a : DensePoly (K (nc + n))),
+    ∀ (j : ℕ) (g : K Γ (n + 1)) (a : DensePoly (K Γ n)),
       ∃ g' a', hermiteInner w m u v j g a = some (g', a') := by
   intro j
   induction j with
   | zero => exact fun g a => ⟨g, a, rfl⟩
   | succ j ih =>
     intro g a
-    obtain ⟨b, c, hs⟩ := solveBezout_isSome (DensePoly.scale (-((j + 1 : ℕ) : K (nc + n)))⁻¹ a)
+    obtain ⟨b, c, hs⟩ := solveBezout_isSome (DensePoly.scale (-((j + 1 : ℕ) : K Γ n))⁻¹ a)
         hcop
     simp only [hermiteInner, hermiteStep, hs]
     exact ih _ _
 
 /-- For a primitive `θ` the canonical representation has no special part. -/
-theorem canonicalRep_k_prim {w₀ : K (nc + n)} {N D : DensePoly (K (nc + n))}
-    {c : Canonical (nc + n)}
+theorem canonicalRep_k_prim {w₀ : K Γ n} {N D : DensePoly (K Γ n)}
+    {c : Canonical Γ n}
     (h : canonicalRep (.prim w₀) N D = some c) : c.k = 0 := by
   unfold canonicalRep at h
   simp only [specialOrder, beq_self_eq_true, ↓reduceIte] at h
@@ -857,7 +857,7 @@ theorem canonicalRep_k_prim {w₀ : K (nc + n)} {N D : DensePoly (K (nc + n))}
   rw [← h]
 
 /-- The special part of the canonical representation has degree below `k`. -/
-theorem canonicalRep_special_size {N D : DensePoly (K (nc + n))} {c : Canonical (nc + n)}
+theorem canonicalRep_special_size {N D : DensePoly (K Γ n)} {c : Canonical Γ n}
     (h : canonicalRep m N D = some c) : c.special.size ≤ c.k := by
   unfold canonicalRep at h
   dsimp only at h
@@ -874,9 +874,9 @@ theorem canonicalRep_special_size {N D : DensePoly (K (nc + n))} {c : Canonical 
         simp only [Option.some.injEq] at h
         rw [← h]
         dsimp only
-        have hq : toPolynomial (DensePoly.monomial k (1 : K (nc + n))) ≠ 0 := by
+        have hq : toPolynomial (DensePoly.monomial k (1 : K Γ n)) ≠ 0 := by
           rw [toPolynomial_monomial]
-          exact fun h0 => one_ne_zero ((monomial_eq_zero_iff (1 : K (nc + n)) k).mp h0)
+          exact fun h0 => one_ne_zero ((monomial_eq_zero_iff (1 : K Γ n) k).mp h0)
         have hdeg := solveBezout_fst_degree hs hq
         rw [toPolynomial_monomial, degree_monomial _ one_ne_zero] at hdeg
         by_cases hb : b = 0
@@ -890,7 +890,7 @@ theorem canonicalRep_special_size {N D : DensePoly (K (nc + n))} {c : Canonical 
           omega
 
 /-- The normal part `c / e` of the canonical representation is a proper fraction. -/
-theorem canonicalRep_num_degree {N D : DensePoly (K (nc + n))} {c : Canonical (nc + n)}
+theorem canonicalRep_num_degree {N D : DensePoly (K Γ n)} {c : Canonical Γ n}
     (h : canonicalRep m N D = some c) :
     (toPolynomial c.num).degree < (toPolynomial c.den).degree := by
   unfold canonicalRep at h
@@ -926,9 +926,9 @@ theorem canonicalRep_num_degree {N D : DensePoly (K (nc + n))} {c : Canonical (n
         simp only [Option.some.injEq] at h
         subst h
         dsimp only
-        have hq : toPolynomial (DensePoly.monomial k (1 : K (nc + n))) ≠ 0 := by
+        have hq : toPolynomial (DensePoly.monomial k (1 : K Γ n)) ≠ 0 := by
           rw [toPolynomial_monomial]
-          exact fun h0 => one_ne_zero ((monomial_eq_zero_iff (1 : K (nc + n)) k).mp h0)
+          exact fun h0 => one_ne_zero ((monomial_eq_zero_iff (1 : K Γ n) k).mp h0)
         have hb := solveBezout_fst_degree hs hq
         rw [toPolynomial_monomial, degree_monomial _ one_ne_zero] at hb
         have hbez := congrArg toPolynomial (solveBezout_spec hs)
@@ -959,12 +959,12 @@ theorem canonicalRep_num_degree {N D : DensePoly (K (nc + n))} {c : Canonical (n
 the original one, each simple. At index `i`, the denominator `d` has the roots of multiplicity
 at least `i` unchanged and the others simple. -/
 theorem hermiteOuter_isSome
-    (hnormal : ∀ v : DensePoly (K (nc + n)), toPolynomial v ≠ 0 →
+    (hnormal : ∀ v : DensePoly (K Γ n), toPolynomial v ≠ 0 →
       Squarefree (toPolynomial v) → NormalFor m v →
         IsCoprime (toPolynomial v) (toPolynomial (polyD w m v)))
-    {e : DensePoly (K (nc + n))} (he : toPolynomial e ≠ 0) (hen : NormalFor m e) :
-    ∀ (vs : List (DensePoly (K (nc + n)))) (i : ℕ) (g : K (nc + (n + 1)))
-        (a d : DensePoly (K (nc + n))),
+    {e : DensePoly (K Γ n)} (he : toPolynomial e ≠ 0) (hen : NormalFor m e) :
+    ∀ (vs : List (DensePoly (K Γ n))) (i : ℕ) (g : K Γ (n + 1))
+        (a d : DensePoly (K Γ n)),
       1 ≤ i →
       (∀ j (hj : j < vs.length), toPolynomial vs[j] ≠ 0 ∧
         ∀ t, mult t (toPolynomial vs[j]) =
@@ -1069,8 +1069,8 @@ theorem hermiteOuter_isSome
         split_ifs <;> omega
 
 /-- For a primitive `θ` Hermite reduction leaves no special part. -/
-theorem hermiteReduce_k_prim {w₀ : K (nc + n)} {f : K (nc + (n + 1))}
-    {r : HermiteResult (nc + n)}
+theorem hermiteReduce_k_prim {w₀ : K Γ n} {f : K Γ (n + 1)}
+    {r : HermiteResult Γ n}
     (h : hermiteReduce w (.prim w₀) f = some r) : r.k = 0 := by
   unfold hermiteReduce at h
   dsimp only at h
@@ -1086,7 +1086,7 @@ theorem hermiteReduce_k_prim {w₀ : K (nc + n)} {f : K (nc + (n + 1))}
       · exact absurd h (by simp)
 
 /-- The special part of Hermite reduction has degree below `k`. -/
-theorem hermiteReduce_special_size {f : K (nc + (n + 1))} {r : HermiteResult (nc + n)}
+theorem hermiteReduce_special_size {f : K Γ (n + 1)} {r : HermiteResult Γ n}
     (h : hermiteReduce w m f = some r) : r.special.size ≤ r.k := by
   unfold hermiteReduce at h
   dsimp only at h
@@ -1104,10 +1104,10 @@ theorem hermiteReduce_special_size {f : K (nc + (n + 1))} {r : HermiteResult (nc
 /-- Hermite reduction of `a / d` succeeds for a nonzero normal `d`, and leaves the squarefree
 part of `d`. -/
 theorem hermite_isSome
-    (hnormal : ∀ v : DensePoly (K (nc + n)), toPolynomial v ≠ 0 →
+    (hnormal : ∀ v : DensePoly (K Γ n), toPolynomial v ≠ 0 →
       Squarefree (toPolynomial v) → NormalFor m v →
         IsCoprime (toPolynomial v) (toPolynomial (polyD w m v)))
-    (a : DensePoly (K (nc + n))) {d : DensePoly (K (nc + n))} (hd : toPolynomial d ≠ 0)
+    (a : DensePoly (K Γ n)) {d : DensePoly (K Γ n)} (hd : toPolynomial d ≠ 0)
     (hdn : NormalFor m d) :
     ∃ g a' d', hermite w m a d = some (g, a', d') ∧ toPolynomial d' ≠ 0 ∧
       ∀ t, mult t (toPolynomial d') = min (mult t (toPolynomial d)) 1 := by
@@ -1118,15 +1118,13 @@ theorem hermite_isSome
       exact ⟨h1, fun t => by rw [h2 t, add_comm j 1]⟩)
     (fun t => by have := hy2 t; omega) hd (fun t => by split_ifs <;> omega)
 
-variable [AlphaFits pα nc]
-
 /-- Hermite reduction succeeds when every nonzero squarefree normal polynomial is coprime to its
 derivative. -/
 theorem hermiteReduce_isSome
-    (hnormal : ∀ v : DensePoly (K (nc + n)), toPolynomial v ≠ 0 →
+    (hnormal : ∀ v : DensePoly (K Γ n), toPolynomial v ≠ 0 →
       Squarefree (toPolynomial v) → NormalFor m v →
         IsCoprime (toPolynomial v) (toPolynomial (polyD w m v)))
-    (f : K (nc + (n + 1))) : ∃ r, hermiteReduce w m f = some r := by
+    (f : K Γ (n + 1)) : ∃ r, hermiteReduce w m f = some r := by
   have hD : (K.split f).2 ≠ 0 := fun h0 =>
     (K.split_snd_monic f).ne_zero (by rw [h0, toPolynomial_zero])
   obtain ⟨c, hc, hcden⟩ := canonicalRep_isSome m (K.split f).1 hD
@@ -1153,7 +1151,7 @@ theorem hermiteReduce_isSome
   exact ⟨_, rfl⟩
 
 /-- `polyD` read in the model is the step derivation `polyDelta` of `F[θ]`. -/
-theorem map_val_polyD (k : Type) [Field k] [Algebra (K nc) k] (p : DensePoly (K (nc + n))) :
+theorem map_val_polyD (k : Type) [Field k] [Algebra (K Γ 0) k] (p : DensePoly (K Γ n)) :
     (toPolynomial (polyD w m p)).map (K.val k) =
       polyDelta (modelDer fun i => K.val k (w i)) ((toPolynomial m.deriv).map (K.val k))
         ((toPolynomial p).map (K.val k)) := by
@@ -1166,7 +1164,7 @@ theorem map_val_polyD (k : Type) [Field k] [Algebra (K nc) k] (p : DensePoly (K 
     Bridge.coeff_toPolynomial_ofCoeffs_map _ (K.der_zero w), K.val_der]
 
 /-- In an admissible tower the step adds no constants. -/
-theorem noNewConstants_of_admissible (k : Type) [Field k] [Algebra (K nc) k]
+theorem noNewConstants_of_admissible (k : Type) [Field k] [Algebra (K Γ 0) k]
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i))) :
     NoNewConstants (Model k n) (stepDer (modelDer fun i => K.val k (w i))
       (algebraMap (Model k n)[X] (Model k (n + 1))
@@ -1178,7 +1176,7 @@ theorem noNewConstants_of_admissible (k : Type) [Field k] [Algebra (K nc) k]
     rw [algebraMap_step, stepEmbed_C, liftModel_algebraMap_const]⟩
 
 /-- In an admissible tower the constants of the field below are `k` as well. -/
-theorem constantsAre_of_admissible (k : Type) [Field k] [Algebra (K nc) k]
+theorem constantsAre_of_admissible (k : Type) [Field k] [Algebra (K Γ 0) k]
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i))) :
     ConstantsAre k (modelDer fun i => K.val k (w i)) := by
   intro c hc
@@ -1191,9 +1189,9 @@ theorem constantsAre_of_admissible (k : Type) [Field k] [Algebra (K nc) k]
 /-- In an admissible tower, a nonzero squarefree normal polynomial is coprime to its derivative:
 in the model the step adds no constants, so `Proofs/Normal` applies there, and coprimality comes
 back from the model. -/
-theorem coprime_polyD_of_admissible (k : Type) [Field k] [Algebra (K nc) k]
+theorem coprime_polyD_of_admissible (k : Type) [Field k] [Algebra (K Γ 0) k]
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
-        (p : DensePoly (K (nc + n)))
+        (p : DensePoly (K Γ n))
     (hsq : Squarefree (toPolynomial p)) (hpn : NormalFor m p) :
     IsCoprime (toPolynomial p) (toPolynomial (polyD w m p)) := by
   have hmap := map_val_polyD w m k p
@@ -1220,9 +1218,9 @@ theorem coprime_polyD_of_admissible (k : Type) [Field k] [Algebra (K nc) k]
     rwa [X_dvd_iff, Polynomial.coeff_map, coeff_toPolynomial, map_eq_zero] at hX
 
 /-- In an admissible tower, Hermite reduction never fails. -/
-theorem hermiteReduce_isSome_of_admissible (k : Type) [Field k] [Algebra (K nc) k]
+theorem hermiteReduce_isSome_of_admissible (k : Type) [Field k] [Algebra (K Γ 0) k]
     (hk : ConstantsAre k (modelDer fun i => K.val k (n := n + 1) (m.tower w i)))
-        (f : K (nc + (n + 1))) :
+        (f : K Γ (n + 1)) :
     ∃ r, hermiteReduce w m f = some r :=
   hermiteReduce_isSome w m (fun p _ hsq hpn => coprime_polyD_of_admissible w m k hk p hsq hpn) f
 

@@ -168,6 +168,10 @@ noncomputable def mvLift {R : Type} [CommRing R] :
     MvPolynomial (Fin n) R →+* MvPolynomial (Fin (n + 1)) R :=
   (MvPolynomial.finSuccEquiv R n).symm.toRingHom.comp Polynomial.C
 
+theorem finSuccEquiv_mvLift {R : Type} [CommRing R] (P : MvPolynomial (Fin n) R) :
+    MvPolynomial.finSuccEquiv R n (mvLift P) = Polynomial.C P :=
+  (MvPolynomial.finSuccEquiv R n).apply_symm_apply _
+
 theorem mvLift_injective {R : Type} [CommRing R] : Function.Injective (mvLift (R := R) (n := n)) :=
   (MvPolynomial.finSuccEquiv R n).symm.injective.comp Polynomial.C_injective
 
@@ -179,6 +183,29 @@ theorem mvLift_X {R : Type} [CommRing R] (i : Fin n) :
     mvLift (MvPolynomial.X i : MvPolynomial (Fin n) R) = MvPolynomial.X i.succ := by
   change (MvPolynomial.finSuccEquiv R n).symm (Polynomial.C (MvPolynomial.X i)) = _
   rw [AlgEquiv.symm_apply_eq, MvPolynomial.finSuccEquiv_X_succ]
+
+/-- A polynomial does not depend on a new variable `0`. -/
+theorem pderiv_zero_mvLift {R : Type} [CommRing R] (P : MvPolynomial (Fin n) R) :
+    MvPolynomial.pderiv 0 (mvLift P) = 0 := by
+  induction P using MvPolynomial.induction_on with
+  | C a => rw [mvLift_C, MvPolynomial.pderiv_C]
+  | add p q hp hq => rw [map_add, map_add, hp, hq, add_zero]
+  | mul_X p i hp =>
+    rw [map_mul, mvLift_X, Derivation.leibniz, hp, MvPolynomial.pderiv_X_of_ne (Fin.succ_ne_zero i),
+      smul_zero, smul_zero, add_zero]
+
+/-- The derivatives in the other variables commute with a new variable `0`. -/
+theorem pderiv_succ_mvLift {R : Type} [CommRing R] (i : Fin n) (P : MvPolynomial (Fin n) R) :
+    MvPolynomial.pderiv i.succ (mvLift P) = mvLift (MvPolynomial.pderiv i P) := by
+  induction P using MvPolynomial.induction_on with
+  | C a => rw [mvLift_C, MvPolynomial.pderiv_C, MvPolynomial.pderiv_C, map_zero]
+  | add p q hp hq => simp only [map_add, hp, hq]
+  | mul_X p j hp =>
+    have hX : MvPolynomial.pderiv i.succ (mvLift (MvPolynomial.X j : MvPolynomial (Fin n) R)) =
+        mvLift (MvPolynomial.pderiv i (MvPolynomial.X j)) := by
+      rw [mvLift_X, MvPolynomial.pderiv_X, MvPolynomial.pderiv_X, Pi.single_apply, Pi.single_apply]
+      by_cases h : j = i <;> simp [h]
+    simp only [map_mul, Derivation.leibniz, smul_eq_mul, map_add, hp, hX]
 
 /-- `lift` is `mvLift` in Mathlib's polynomials. -/
 theorem toMvPolynomial_lift (p : Poly n) :
@@ -291,6 +318,12 @@ theorem toLast_ofLast (q : DensePoly (Poly n)) : toLast (ofLast q) = q :=
 theorem ofLast_toLast (p : Poly (n + 1)) : ofLast (toLast p) = p :=
   MvPoly.ofUnivariate_toUnivariate _ p
 
+theorem toMvPolynomial_cast {a b : ℕ} (h : a = b) (p : Poly a) :
+    HexMvPolyTheory.toMvPolynomial (Poly.cast h p) =
+      MvPolynomial.rename (Fin.cast h) (HexMvPolyTheory.toMvPolynomial p) := by
+  subst h
+  simp [Poly.cast]
+
 theorem toLast_injective : Function.Injective (toLast (n := n)) := fun p q h => by
   rw [← ofLast_toLast p, ← ofLast_toLast q, h]
 
@@ -323,10 +356,6 @@ theorem termCount_eq_zero_iff {p : Poly n} : p.termCount = 0 ↔ p = 0 := by
       rfl
   · rintro rfl
     exact Std.ExtTreeMap.eq_empty_iff_size_eq_zero.mp rfl
-
-theorem C_one_ne_zero : (C 1 : Poly n) ≠ 0 := fun h => by
-  have := congrArg HexMvPolyTheory.toMvPolynomial h
-  simp [C] at this
 
 end Poly
 
@@ -399,16 +428,10 @@ instance [ZMod64.PrimeModulus q] : ExactDivLaws (ZMod64 q) where
     rw [mul_assoc, show b * b⁻¹ = 1 from ZMod64.mul_inv_eq_one_of_ne_zero hb]
     exact Lean.Grind.Semiring.mul_one a
 
-/-- `rootMod` gives a root of `pα` modulo `q`. -/
-theorem rootMod_spec {pα : DensePoly ℤ} {r : ℤ} (h : rootMod q pα = some r) :
-    Polynomial.eval₂ (Int.castRingHom (ZMod64 q)) (r : ZMod64 q) (toPolynomial pα) = 0 := by
+/-- `rootMod` gives a root of `f` modulo `q`. -/
+theorem rootMod_spec {f : DensePoly ℤ} {r : ℤ} (h : rootMod q f = some r) :
+    Polynomial.eval₂ (Int.castRingHom (ZMod64 q)) (r : ZMod64 q) (toPolynomial f) = 0 := by
   unfold rootMod at h
-  split at h
-  · rename_i h0
-    rw [beq_iff_eq] at h0
-    rw [(DensePoly.size_eq_zero_iff _).mp h0, HexPolyTheory.toPolynomial_zero,
-      Polynomial.eval₂_zero]
-    rfl
   dsimp only at h
   split at h
   · split at h

@@ -35,7 +35,6 @@ namespace SympyProofs.Calculus.RischExpLogDecide
 
 open SympyProofs.Calculus.RischExpLog Filter Topology
 
-
 section Structure
 
 open Polynomial Differential
@@ -318,23 +317,24 @@ theorem Mero.eventually_ne_zero_of_val {a : Mero y} (ha : a ≠ 0) {f : ℝ → 
   filter_upwards [Mero.eventually_ne_zero ha, Germ.coe_eq.1 hf] with s hs hfs
   rwa [← hfs]
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα] {nc N : ℕ} [AlphaFits pα nc] [Algebra (K nc) ℂ]
+variable {Γ : Consts} {N : ℕ} [Algebra (K Γ 0) ℂ]
 
 /-- **The map on values.** Let `φ` send each generator `i` of the model of height `N` to the germ
-of `s ↦ P s i`, and let the constants of `K nc` be the values of their variables in `P`. Then an
-element of `K (nc + N)` with the values `f s` at `P s` near `y` maps to the germ of `f`: on
+of `s ↦ P s i`, and let the constants of `K Γ 0` be the values of their variables in `P`. Then an
+element of `K Γ N` with the values `f s` at `P s` near `y` maps to the germ of `f`: on
 polynomials both sides are ring homs that agree on the variables, and a quotient has the value of
 the quotient where its denominator has no zero. -/
 theorem IsGermMap.val_K {D : Derivation ℤ (Model ℂ N) (Model ℂ N)} {Q : Fin N → ℝ → ℂ}
-    {φ : Model ℂ N →+* Mero y} (hφ : IsGermMap y D Q φ) (P : ℝ → Fin (nc + N) → ℂ)
-    (hgen : ∀ (i : ℕ) (hi : i < N), Q ⟨i, hi⟩ = fun s => P s ⟨i, by omega⟩)
-    (hatom : ∀ (i : Fin (nc + N)) (hi : ¬ i.val < N) (s : ℝ),
-      P s i = algebraMap (K nc) ℂ (K.gen ⟨i - N, by have := i.isLt; omega⟩))
-    {z : K (nc + N)} {f : ℝ → ℂ} (hz : ∀ᶠ s in 𝓝[≠] y, HasValue (P s) z (f s)) :
+    {φ : Model ℂ N →+* Mero y} (hφ : IsGermMap y D Q φ) (P : ℝ → Fin (Γ.vars N) → ℂ)
+    (hgen : ∀ (i : ℕ) (hi : i < N), Q ⟨i, hi⟩ = fun s => P s ⟨i, by unfold Consts.vars; omega⟩)
+    (hatom : ∀ (i : Fin (Γ.vars N)) (hi : ¬ i.val < N) (s : ℝ),
+      P s i = algebraMap (K Γ 0) ℂ
+        (K.gen ⟨i - N, by have := i.isLt; unfold Consts.vars at *; omega⟩))
+    {z : K Γ N} {f : ℝ → ℂ} (hz : ∀ᶠ s in 𝓝[≠] y, HasValue (P s) z (f s)) :
     Mero.val y (φ (K.val ℂ z)) = f := by
-  let H1 : MvPolynomial (Fin (nc + N)) ℤ →+* Germ (𝓝[≠] y) ℂ := (Mero.val y).comp
+  let H1 : MvPolynomial (Fin (Γ.vars N)) ℤ →+* Germ (𝓝[≠] y) ℂ := (Mero.val y).comp
     (φ.comp ((algebraMap (MvPolynomial (Fin N) ℂ) (Model ℂ N)).comp (mvVal ℂ)))
-  let H2 : MvPolynomial (Fin (nc + N)) ℤ →+* Germ (𝓝[≠] y) ℂ := (Germ.coeRingHom _).comp
+  let H2 : MvPolynomial (Fin (Γ.vars N)) ℤ →+* Germ (𝓝[≠] y) ℂ := (Germ.coeRingHom _).comp
     (MvPolynomial.eval₂Hom (Int.castRingHom (ℝ → ℂ)) fun i s => P s i)
   have hH : H1 = H2 := by
     refine MvPolynomial.ringHom_ext (fun r => ?_) (fun i => ?_)
@@ -350,7 +350,7 @@ theorem IsGermMap.val_K {D : Derivation ℤ (Model ℂ N) (Model ℂ N)} {Q : Fi
         congr 1
         funext s
         rw [hatom i hi s]
-  have hpoly : ∀ p : Poly (nc + N),
+  have hpoly : ∀ p : RischExpLog.Poly (Γ.vars N),
       Mero.val y (φ (K.val ℂ (K.ofPoly p))) = (fun s => polyAt (P s) p : ℝ → ℂ) := by
     intro p
     rw [K.val_ofPoly]
@@ -378,17 +378,15 @@ theorem IsGermMap.val_K {D : Derivation ℤ (Model ℂ N) (Model ℂ N)} {Q : Fi
 
 end Values
 
-variable {pα : Hex.DensePoly ℤ} [Alpha pα]
-
 section Steps
 
 open Polynomial
 
-variable {nc : ℕ} [AlphaFits pα nc]
+variable {Γ : Consts}
 
 /-- The derivation of a step of a tower extends the one below. -/
-theorem derivation_stepTower_below (k : Type) [Field k] [Algebra (K nc) k] {m : ℕ}
-    (t : Tower nc (m + 1)) (isExp : Bool) (a : K (nc + (m + 1))) (z : Model k (m + 1)) :
+theorem derivation_stepTower_below (k : Type) [Field k] [Algebra (K Γ 0) k] {m : ℕ}
+    (t : Tower Γ (m + 1)) (isExp : Bool) (a : K Γ (m + 1)) (z : Model k (m + 1)) :
     (stepTower t isExp a).derivation k (algebraMap (Model k (m + 1)) (Model k (m + 2)) z) =
       algebraMap (Model k (m + 1)) (Model k (m + 2)) (t.derivation k z) := by
   cases isExp
@@ -397,8 +395,8 @@ theorem derivation_stepTower_below (k : Type) [Field k] [Algebra (K nc) k] {m : 
 
 /-- The derivative of the newest generator of a step: `X′ = w X` for an exponential and `X′ = w`
 for a logarithm, with `w = a′` or `w = a′ / a`. -/
-theorem derivation_stepTower_X (k : Type) [Field k] [Algebra (K nc) k] {m : ℕ}
-    (t : Tower nc (m + 1)) (isExp : Bool) (a : K (nc + (m + 1))) :
+theorem derivation_stepTower_X (k : Type) [Field k] [Algebra (K Γ 0) k] {m : ℕ}
+    (t : Tower Γ (m + 1)) (isExp : Bool) (a : K Γ (m + 1)) :
     (stepTower t isExp a).derivation k (algebraMap (Model k (m + 1))[X] (Model k (m + 2)) X) =
       if isExp then algebraMap (Model k (m + 1)) (Model k (m + 2))
           (if isExp then t.derivation k (K.val k a) else t.derivation k (K.val k a) / K.val k a) *
@@ -412,10 +410,9 @@ theorem derivation_stepTower_X (k : Type) [Field k] [Algebra (K nc) k] {m : ℕ}
   · simp only [↓reduceIte]
     exact (Tower.derivation_spec k).exp_der t a
 
-omit [AlphaFits pα nc] in
 /-- Admissibility descends to the tower below a step. -/
-theorem admissible_of_stepTower {m : ℕ} {t : Tower nc (m + 1)} {isExp : Bool}
-    {a : K (nc + (m + 1))} (h : (stepTower t isExp a).admissible = true) :
+theorem admissible_of_stepTower {m : ℕ} {t : Tower Γ (m + 1)} {isExp : Bool}
+    {a : K Γ (m + 1)} (h : (stepTower t isExp a).admissible = true) :
     t.admissible = true := by
   cases isExp
   · rw [show stepTower t false a = t.log a from rfl, Tower.admissible_log, Bool.and_eq_true] at h
@@ -429,47 +426,46 @@ namespace Built
 
 open Differential
 
-variable {A : List Expr} [AlphaFits pα A.length] [Algebra (K A.length) ℂ] {y : ℝ}
+variable {C : ConstField} [Algebra (K C.Γ 0) ℂ] {y : ℝ}
 
-/-- **The map on values in a tower that `build` makes**, when the atoms are their values: an
+/-- **The map on values in a tower that `build` makes**, when the constants are their values: an
 element of the field of the tower with values near `y`, the variables at their values, maps to
 the germ of its values. -/
 theorem Steps.germMap_val
-    (hatom : ∀ (j : ℕ) (hj : j < A.length) (s : ℝ),
-      A[j].val s = algebraMap (K A.length) ℂ (K.gen ⟨j, hj⟩))
-    {b : Built A.length} (hb : Steps A b) {D : Derivation ℤ (Model ℂ (b.n + 1)) _}
+    (hconst : ∀ (i : Fin (C.Γ.vars 0)) (s : ℝ), C.point s i = algebraMap (K C.Γ 0) ℂ (K.gen i))
+    {b : Built C.Γ} (hb : Steps C b) {D : Derivation ℤ (Model ℂ (b.n + 1)) _}
     {φ : Model ℂ (b.n + 1) →+* Mero y}
-    (hφ : IsGermMap y D (fun (i : Fin (b.n + 1)) s => pointOf (b.gens ++ [Expr.x] ++ A) s i) φ)
-    {z : K (A.length + (b.n + 1))} {f : ℝ → ℂ}
-    (hz : ∀ᶠ s in 𝓝[≠] y, HasValue (pointOf (b.gens ++ [Expr.x] ++ A) s) z (f s)) :
+    (hφ : IsGermMap y D
+      (fun (i : Fin (b.n + 1)) s => pointOf (b.gens ++ [Expr.x] ++ C.names) s i) φ)
+    {z : K C.Γ (b.n + 1)} {f : ℝ → ℂ}
+    (hz : ∀ᶠ s in 𝓝[≠] y, HasValue (pointOf (b.gens ++ [Expr.x] ++ C.names) s) z (f s)) :
     Mero.val y (φ (K.val ℂ z)) = f :=
-  hφ.val_K (fun s => pointOf (b.gens ++ [Expr.x] ++ A) s) (fun _ _ => rfl)
+  hφ.val_K (fun s => pointOf (b.gens ++ [Expr.x] ++ C.names) s) (fun _ _ => rfl)
     (fun i hi s => by
-      have hi' : i.val - (b.n + 1) < A.length := by omega
-      have hget := getD_vars_atom (A := A) (gens := b.gens) ⟨i.val - (b.n + 1), hi'⟩ (.rat 0)
-      rw [show (i.val - (b.n + 1)) + (b.gens.length + 1) = i.val by rw [hb.length]; omega] at hget
-      simp only [pointOf]
-      rw [hget, Fin.getElem_fin, hatom])
+      rw [← hconst, ← pointOf_constVar hb.length]
+      congr 1
+      ext
+      simp only [constVar]
+      omega)
     hz
 
 /-- **The last tower in `𝓜 y`.** Where the generators of a tower that `build` makes are regular,
-on an open `U ∋ y`, and the atoms are their values, the model of the tower over `ℂ` maps into
+on an open `U ∋ y`, and the constants are their values, the model of the tower over `ℂ` maps into
 `𝓜 y`, with each variable to the germ of its values, commuting with the derivations. Over the
 steps: at `x` the germ of `x`, and at a generator `θ` the germ of its values, with
 `θ′ = a′ θ` or `θ′ = a′ / a` since the derivative of the germ of `a` is that of its values. -/
-theorem Steps.exists_germMap (hα : ∀ s, AlphaAt pα (atomVal A s))
-    (hatom : ∀ (j : ℕ) (hj : j < A.length) (s : ℝ),
-      A[j].val s = algebraMap (K A.length) ℂ (K.gen ⟨j, hj⟩))
-    {U : Set ℝ} (hU : IsOpen U) (hy : y ∈ U) {b : Built A.length} (hb : Steps A b) :
+theorem Steps.exists_germMap (hC : C.Valid)
+    (hconst : ∀ (i : Fin (C.Γ.vars 0)) (s : ℝ), C.point s i = algebraMap (K C.Γ 0) ℂ (K.gen i))
+    {U : Set ℝ} (hU : IsOpen U) (hy : y ∈ U) {b : Built C.Γ} (hb : Steps C b) :
     b.tower.admissible = true → (∀ s ∈ U, ∀ g ∈ b.gens, g.Regular s) →
     ∃ φ, IsGermMap y (b.tower.derivation ℂ)
-      (fun (i : Fin (b.n + 1)) s => pointOf (b.gens ++ [Expr.x] ++ A) s i) φ := by
+      (fun (i : Fin (b.n + 1)) s => pointOf (b.gens ++ [Expr.x] ++ C.names) s i) φ := by
   have hU' : ∀ᶠ s in 𝓝[≠] y, s ∈ U := nhdsWithin_le_nhds (hU.mem_nhds hy)
   induction hb with
   | x =>
     intro hadm _
     obtain ⟨φ₀, hφ₀⟩ := exists_germMap_zero y
-    obtain ⟨φ, hφ⟩ := hφ₀.step (D' := Tower.derivation ℂ (Tower.x : Tower A.length 1))
+    obtain ⟨φ, hφ⟩ := hφ₀.step (D' := Tower.derivation ℂ (Tower.x : Tower C.Γ 1))
       (fun z => by rw [Tower.derivation, stepDer_below]) ((Tower.admissible_iff ℂ _).1 hadm)
       false 1 (by
         simp only [Bool.false_eq_true, ↓reduceIte, map_one]
@@ -489,8 +485,8 @@ theorem Steps.exists_germMap (hα : ∀ s, AlphaAt pα (atomVal A s))
     have hgreg : ∀ s ∈ U, g.Regular s := fun s hs => hreg s hs g List.mem_cons_self
     obtain ⟨φ, hφ⟩ := ih (admissible_of_stepTower hadm) hregb
     have harg : Mero.val y (φ (K.val ℂ a)) = (g.arg.val : ℝ → ℂ) :=
-      hb.germMap_val hatom hφ (hU'.mono fun s hs =>
-        evalIn_hasValue A hb.length (hα s) g.arg ha (hg.regular_arg (hgreg s hs)))
+      hb.germMap_val hconst hφ (hU'.mono fun s hs =>
+        evalIn_hasValue hC hb.length g.arg ha (hg.regular_arg (hgreg s hs)))
     have hdarg : Mero.val y (φ (b.tower.derivation ℂ (K.val ℂ a))) =
         (deriv g.arg.val : ℝ → ℂ) := by
       rw [hφ.deriv, Mero.val_deriv, harg, Mero.derivGerm_coe]

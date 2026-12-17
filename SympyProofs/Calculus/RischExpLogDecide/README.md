@@ -102,12 +102,12 @@ test, at most three deep. So `log(-1 + (log(-x) - log(x) - log(-1))*(x - 1))` at
 since its argument is `−1` for `x > 0`, and `log(-1 + log(-1)*(x - 1))` at `1` is not: the answer
 is `not regular` with the argument on the cut.
 
-**Constants.** The constant field is `ℚ(α)(γ₁, …, γₘ)`, with an algebraic integer `α`, when the
-integrand has algebraic constants, and the atoms `γᵢ` as indeterminates.
+**Constants.** The constant field is `ℚ(γ₁, …, γₘ)(α)`, with the atoms `γᵢ` as indeterminates, and
+one `α` that is algebraic over them when the integrand has algebraic constants.
 
-The algebraic constants are `I` and radicals `a^q` of algebraic numbers `a`, such as `√2`,
-`7^(1/3)`, `cos(π/5)` or `√(3 + 2√2)`. Radicals of rationals are first written over pairwise coprime
-bases, so `√6 √8` becomes `√3 (√2)⁴`. When more than one is left,
+The algebraic numbers are `I` and radicals `a^q` of algebraic numbers `a`, such as `√2`, `7^(1/3)`,
+`cos(π/5)` or `√(3 + 2√2)`. They come first. Radicals of rationals are first written over pairwise
+coprime bases, so `√6 √8` becomes `√3 (√2)⁴`. When more than one is left,
 [Hex](https://github.com/leanprover/hex) finds a primitive element of their field, and each becomes
 a polynomial in `α`. So `√2 √3 − √6` and `√(3 + 2√2) − 1 − √2` are `0` in the constant field.
 
@@ -129,15 +129,29 @@ A candidate that fails its check gives a law, checked exactly, such as `log 4 = 
 branch, as in `log((iπ)³) = 3 log(iπ) − 2 log(−1)`, the multiple of `2πi` is read from an
 enclosure. A fractional power of an algebraic number, as in `exp(log(2)/2)`, is a radical and joins
 `α`. The logarithm of an algebraic number with a rational power comes from that power:
-`(1 + I)⁸ = 16` gives `log(1 + I) = (log 16 + 2 log(−1))/8`. Beside `α` or `log(−1)`, `π` is
-`−I log(−1)`.
+`(1 + I)⁸ = 16` gives `log(1 + I) = (log 16 + 2 log(−1))/8`. Beside a constant that is not real by
+its form, such as `I` or `log(−1)`, `π` is `−I log(−1)`.
 
-The checks are complete. With Schanuel's conjecture, atoms that pass them are algebraically
-independent, over `ℚ(α)` too, since `α` is algebraic. Each atom has a logarithm `z`: `c` for
-`exp c`, `log c` itself for a logarithm, and `iπ` for `π`. By induction the `z` stay linearly
-independent over `ℚ`, and Schanuel's conjecture then gives the transcendence degree. The logarithms of naturals
-and `iπ` are told apart by their imaginary parts, and coprime naturals by the `p`-adic valuation at
-a prime factor of one of them.
+A radical `a^(1/n)` of any other constant, such as `√π`, `√(π³ + 1)` or `√(1 + √π)`, is a candidate
+too, and joins `α`. With `β = a^(1/n)` and `b` the denominator of `a`, the new algebraic constant
+is `b β + k α` for a small integer `k`, and its polynomial comes from the subresultants of `p` and
+`tⁿ − bⁿ a`. It is accepted when it is irreducible with integers put in for the `γᵢ`. Radicals of
+one constant are first written in one, so `√π` is the square of `π^(1/4)` beside it. A radical that
+is not independent of the others gives laws:
+
+* the radicands that are free of `α` are split into squarefree and pairwise coprime polynomials in
+  the atoms, as in `√(π² + π) = √π √(π + 1)` and `√(π²) = π`;
+* when nothing splits, a multiplicative relation between the radicands is used, as in
+  `√(4 + 4√π) = 2√(1 + √π)`.
+
+The sign, or the root of unity, of such a law is read from an enclosure.
+
+The checks of the atoms are complete. With Schanuel's conjecture, atoms that pass them are
+algebraically independent. The radicals do not matter for this, since they are algebraic over the
+atoms. Each atom has a logarithm `z`: `c` for `exp c`, `log c` itself for a logarithm, and `iπ` for
+`π`. By induction the `z` stay linearly independent over `ℚ`, and Schanuel's conjecture then gives
+the transcendence degree. The logarithms of naturals and `iπ` are told apart by their imaginary
+parts, and coprime naturals by the `p`-adic valuation at a prime factor of one of them.
 
 **The tower.** The exponentials and logarithms in `x`, innermost first, become generators, each
 added only after the core checks that it brings no new constant. A generator that fails is related
@@ -157,7 +171,9 @@ answer is checked again by differentiating in the tower.
 **What is refused.**
 
 * Logarithms of algebraic numbers with no rational power, such as `log(1 + √2)` and `log(2 + I)`.
-* Radicals of constants that are not algebraic, such as `√π` and `√(log 2)`.
+* Dependent radicals with neither kind of law: a radicand that is a power only with another radical
+  in it, as in `√((1 + √π)²)`. And radicals whose polynomial is not irreducible at any of the
+  integers tried.
 * Algebraic constants whose radicals have indices with a product above 16. Below that, finding the
   field can still take longer than the deadline: `√2`, `√3` and `√5` together take 0.7 s, and degree
   12 takes 1 to 8 s.
@@ -237,13 +253,15 @@ beside it. `Elem/`, `Semantics/`, `Independence/` and `Germs/` hold proofs only.
 | `Expr/` | expressions, the parser, values, regular points and derivatives |
 | `BigFloat/` | binary floating-point numbers with integers of any size, rounded down |
 | `Interval/` | boxes in `ℂ` with certified `exp`, `log`, `arg` and `π`, and refinement |
-| `Algebraic/` | values of algebraic constants and their number fields, by Hex |
-| `Constants/` | `α`, the atoms, their checks and laws, and the constant pass |
+| `Rewrite/` | sums and products without trivial parts, and rewriting by laws |
+| `Algebraic/` | values of algebraic numbers and their number fields, by Hex |
+| `Field/` | the constant field with the atoms and `α` as expressions, new atoms and new radicals |
+| `Constants/` | the checks of the atoms and radicals, their laws, and the constant pass |
 | `Point/` | regularity at `x₀` by enclosures and exact zero tests, and `κ` at `x₀` |
 | `Tower/` | generators, their rules, factorization in the tower, and building the tower |
 | `Driver/` | `decide`, realness near `x₀`, and the main theorems |
 | `Elem/` | elementary terms, their derivative, values, and elementary extensions |
-| `Semantics/` | values of the tower, the rules on `I₀`, and answers as terms and functions |
+| `Semantics/` | values of the constants and of the tower, the rules on `I₀`, and answers as terms and functions |
 | `Independence/` | `SchanuelConjecture` and independence of the atoms |
 | `Germs/` | the field `𝓜 y`, denotation, and the tower in `𝓜 y` |
 | `Bench/` | the executable `rischexplog-decide`, `suite.py` and `known.txt` |
@@ -280,12 +298,12 @@ to start the process:
 
 `known.txt` holds integrands with known answers at given points: classical ones such as `exp(x**2)`,
 `x**x` and `sin(x)/x`, the examples above whose answers depend on the constants or on the point,
-points that are not regular, logarithms on the cut, and integrands with `I` and with radicals of
-rationals. Every answer agrees with the known one.
+points that are not regular, logarithms on the cut, and integrands with `I`, with radicals of
+rationals and with radicals of other constants. Every answer agrees with the known one.
 
-Algebraic constants cost time. With a factor `1 + I`, a fifth of the Hebisch cases take about twice
-as long in total, and one, 5478, does not finish in 5 seconds. With `√2 x` for `x`, 913 of 940 are
-decided within 3 seconds, and with `x + 2^(1/3)` for `x`, 846.
+Algebraic constants cost time. A fifth of the Hebisch cases, with a factor `1 + I`, take 1.8 times
+as long in total, and all are decided as without it. Of 940 cases, 913 are decided within 3 seconds
+with `√2 x` for `x`, 904 with `√π x`, and 844 with `x + 2^(1/3)`.
 
 ## Conventions
 
