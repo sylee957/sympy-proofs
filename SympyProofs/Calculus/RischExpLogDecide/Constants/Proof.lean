@@ -3,9 +3,9 @@ module
 public import SympyProofs.Calculus.RischExpLogDecide.Constants.Program
 public import SympyProofs.Calculus.RischExpLogDecide.Interval.Proof
 public import SympyProofs.Calculus.RischExpLogDecide.Algebraic.Proof
-public import SympyProofs.Calculus.RischExpLog.Solve.Proof
-public import SympyProofs.Calculus.RischExpLog.Field.Alpha
-public import SympyProofs.Calculus.RischExpLog.Field.Rep
+public import SympyProofs.Calculus.RischExpLog.Proofs.Linear
+public import SympyProofs.Calculus.RischExpLog.Programs.Fraction
+public import SympyProofs.Calculus.RischExpLog.Proofs.Field
 
 /-! The laws of the constants hold at the values, with the principal logarithm.
 

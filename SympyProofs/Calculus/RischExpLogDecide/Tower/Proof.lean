@@ -1,9 +1,9 @@
 module
 
 public import SympyProofs.Calculus.RischExpLogDecide.Tower.Program
-public import SympyProofs.Calculus.RischExpLog.Main
+public import SympyProofs.Calculus.RischExpLog.Proofs.Main
 public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
-public import SympyProofs.Calculus.RischExpLog.Field.Alpha
+public import SympyProofs.Calculus.RischExpLog.Programs.Fraction
 
 /-! The towers that `build` makes are admissible, since each step is added only after its check
 from the level below. So over every algebraically closed `k` that contains the constants, the
@@ -25,7 +25,7 @@ variable {m : ℕ}
 /-- The check of `stepTower`: the check of `t` and of the step, with its monomial. -/
 theorem stepTower_admissible {k : ℕ} (t : Tower m (k + 1)) (isExp : Bool)
     (a : K (m + (k + 1))) : (stepTower t isExp a).admissible =
-      (t.admissible && stepAdmissible t.level.below (stepMonomial t.der isExp a)) := by
+      (t.admissible && stepAdmissible t.level (stepMonomial t.der isExp a)) := by
   cases isExp
   · simp only [stepTower, stepMonomial, Bool.false_eq_true, ↓reduceIte, Tower.admissible_log]
   · simp only [stepTower, stepMonomial, ↓reduceIte, Tower.admissible_exp]

@@ -1,8 +1,8 @@
 module
 
 public import SympyProofs.Calculus.RischExpLogDecide.Point.Program
-public import SympyProofs.Calculus.RischExpLog.Level.Program
-public import SympyProofs.Calculus.RischExpLog.Field.Alpha
+public import SympyProofs.Calculus.RischExpLog.Programs.Level
+public import SympyProofs.Calculus.RischExpLog.Programs.Fraction
 
 /-! The tower of an integrand over its constants `K m`, the field of its atoms `A`, with
 `m = A.length`. A tower with `n + 1` generators, `x` and those after it, has the field
@@ -417,7 +417,7 @@ level below passes. -/
 def Built.push (b : Built m) (a : K (m + (b.n + 1))) (g : Expr) : Option (Built m) :=
   let d := b.tower.derArray
   let v : Fin (b.n + 1) → K (m + (b.n + 1)) := fun i => d.getD i 0
-  if stepAdmissible b.tower.level.below (stepMonomial v g.isExp a) then
+  if stepAdmissible b.tower.level (stepMonomial v g.isExp a) then
     some ⟨b.n + 1, stepTower b.tower g.isExp a, g :: b.gens⟩
   else none
 

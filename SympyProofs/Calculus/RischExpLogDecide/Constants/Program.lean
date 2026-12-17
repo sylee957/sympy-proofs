@@ -1,10 +1,10 @@
 module
 
 public import SympyProofs.Calculus.RischExpLogDecide.Interval.Program
-public import SympyProofs.Calculus.RischExpLog.Solve.Program
-public import SympyProofs.Calculus.RischExpLog.Der.Proof
+public import SympyProofs.Calculus.RischExpLog.Programs.Linear
+public import SympyProofs.Calculus.RischExpLog.Proofs.Derivation
 public import SympyProofs.Calculus.RischExpLogDecide.Algebraic.Program
-public import SympyProofs.Calculus.RischExpLog.Field.Alpha
+public import SympyProofs.Calculus.RischExpLog.Programs.Fraction
 public import HexBerlekampZassenhausTheory.FactorSoundness
 
 /-! The constants of an integrand as a checked tower `ℚ(γ₁, …, γₘ)`, the core's `K m` with atom

@@ -2,7 +2,7 @@ module
 
 public import SympyProofs.Calculus.RischExpLogDecide.Germs.Proof
 public import SympyProofs.Calculus.RischExpLogDecide.Semantics.Tower
-public import SympyProofs.Calculus.RischExpLog.Level.Proof
+public import SympyProofs.Calculus.RischExpLog.Proofs.Level
 public import Mathlib.RingTheory.Derivation.MapCoeffs
 public import Mathlib.FieldTheory.Minpoly.Field
 public import Mathlib.Analysis.Complex.Polynomial.Basic

@@ -1,8 +1,8 @@
 module
 
 public import SympyProofs.Calculus.RischExpLogDecide.Elem.Proof
-public import SympyProofs.Calculus.RischExpLog.Model.Forms
-public import SympyProofs.Calculus.RischExpLog.Liouville.AdjoinLog
+public import SympyProofs.Calculus.RischExpLog.Proofs.Model
+public import SympyProofs.Calculus.RischExpLog.Proofs.Liouville
 public import Mathlib.FieldTheory.IntermediateField.Adjoin.Basic
 
 /-! Terms to fields: the values of a term generate an elementary extension.

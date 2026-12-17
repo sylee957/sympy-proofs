@@ -1,7 +1,7 @@
 module
 
 public import SympyProofs.Calculus.RischExpLogDecide.Semantics.Values
-public import SympyProofs.Calculus.RischExpLog.Tower.Proof
+public import SympyProofs.Calculus.RischExpLog.Proofs.Model
 public import Mathlib.Analysis.Complex.Polynomial.Basic
 
 /-! The values of answers along a path, and their derivatives.
@@ -172,22 +172,17 @@ theorem logDerivAt_hasValue {nc n' : ℕ} (w : Fin n' → K (nc + n')) (v : Fin 
   rw [hzP, hzS] at hne
   obtain ⟨a, b, hab⟩ := isCoprime_of_roots v hv hPRm hne
   -- in `K[X]`, `Sinv ≡ b` modulo `P`, as both are inverses of `S`
-  have hmodK : (S' * Sinv') %ₘ P' = 1 := by
-    have h1 := congrArg toPolynomial hinv
-    rw [toPolynomial_mod, toPolynomial_mul, toPolynomial_one, mod_def,
-      hPm.leadingCoeff, inv_one, C_1, mul_one] at h1
-    exact h1
   have hcopK : IsCoprime P' S' := by
     have := (isCoprime_of_roots v hv hPRm hne).map (mapRingHom ι)
     rwa [coe_mapRingHom, hPR, hSR] at this
   have hdvd : P' ∣ Sinv' - b.map ι := by
-    have h1 := modByMonic_add_div (S' * Sinv') P'
-    rw [hmodK] at h1
+    obtain ⟨r, h1⟩ := invMod_spec hinv
+    change S' * Sinv' - 1 = P' * r at h1
     have h2 := congrArg (Polynomial.map ι) hab
     rw [Polynomial.map_add, Polynomial.map_mul, Polynomial.map_mul, Polynomial.map_one, hPR,
       hSR] at h2
-    refine hcopK.dvd_of_dvd_mul_left ⟨(S' * Sinv') /ₘ P' + a.map ι, ?_⟩
-    linear_combination -h1 - h2
+    refine hcopK.dvd_of_dvd_mul_left ⟨r + a.map ι, ?_⟩
+    linear_combination h1 - h2
   -- the computation of the check, with `b` for `Sinv`, among the elements with a value
   have hdvd' : P' ∣ X * DS' * Sinv' * derivative P' - X * DS' * b.map ι * derivative P' := by
     obtain ⟨r, hr⟩ := hdvd
@@ -412,27 +407,22 @@ theorem answerValue_hasDerivAt {P : ℝ → Fin (nc + n') → ℂ} {I : Set ℝ}
     (hf : e.deriv (K.der w) = some f) {t : ℝ} (ht : t ∈ I) :
     HasValue (P t) f (valueAt (P t) f) ∧
       HasDerivAt (fun s => answerValue (P s) e) (valueAt (P t) f) t := by
-  unfold Elementary.deriv at hf
-  split at hf
-  · rename_i y hy
-    simp only [Option.some.injEq] at hf
-    subst hf
-    obtain ⟨z, hz⟩ := (he t ht).rational
-    obtain ⟨hDv, hderv⟩ := hder t ht _ _ hz
-    have hne : ∀ p ∈ e.logs, ∀ α ∈ (zValue (P t) (toPolynomial p.1)).roots,
-        (zValue (P t) (toPolynomial p.2)).eval α ≠ 0 := fun p hp α hα =>
-      LogRegularAt.ne_zero ((he t ht).log p hp α hα)
-    have hy' := logsDeriv_hasValue w (P t) hz.alphaAt (fun x z hz => ⟨_, (hder t ht x z hz).1⟩)
-      e.logs hy (he t ht).coeffs hne
-    have hfv := hDv.add hy'
-    refine ⟨hfv.congr hfv.valueAt_eq.symm, ?_⟩
-    have hlogs := hasDerivAt_list_sum e.logs (f := fun p s => logTermValue (P s) p) fun p hp => by
-      obtain ⟨x, hx⟩ := logsDeriv_some_mem e.logs hy p hp
-      exact logTerm_hasDerivAt w hIo hIc hder hx (fun s hs j => (he s hs).coeffs p hp j) ht
-        ((he t ht).log p hp)
-    rw [hfv.valueAt_eq]
-    exact hderv.fun_add hlogs
-  · cases hf
+  obtain ⟨y, hy, rfl⟩ := Option.map_eq_some_iff.mp hf
+  obtain ⟨z, hz⟩ := (he t ht).rational
+  obtain ⟨hDv, hderv⟩ := hder t ht _ _ hz
+  have hne : ∀ p ∈ e.logs, ∀ α ∈ (zValue (P t) (toPolynomial p.1)).roots,
+      (zValue (P t) (toPolynomial p.2)).eval α ≠ 0 := fun p hp α hα =>
+    LogRegularAt.ne_zero ((he t ht).log p hp α hα)
+  have hy' := logsDeriv_hasValue w (P t) hz.alphaAt (fun x z hz => ⟨_, (hder t ht x z hz).1⟩)
+    e.logs hy (he t ht).coeffs hne
+  have hfv := hDv.add hy'
+  refine ⟨hfv.congr hfv.valueAt_eq.symm, ?_⟩
+  have hlogs := hasDerivAt_list_sum e.logs (f := fun p s => logTermValue (P s) p) fun p hp => by
+    obtain ⟨x, hx⟩ := logsDeriv_some_mem e.logs hy p hp
+    exact logTerm_hasDerivAt w hIo hIc hder hx (fun s hs j => (he s hs).coeffs p hp j) ht
+      ((he t ht).log p hp)
+  rw [hfv.valueAt_eq]
+  exact hderv.fun_add hlogs
 
 end Answers
 
