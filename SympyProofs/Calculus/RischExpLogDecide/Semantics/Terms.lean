@@ -29,6 +29,8 @@ namespace SympyProofs.Calculus.RischExpLogDecide
 
 open SympyProofs.Calculus.RischExpLog
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 section Cons
 
 variable {A : List Expr}
@@ -163,7 +165,8 @@ namespace Built
 variable {A : List Expr}
 
 /-- The derivation of a step extends the one below. -/
-theorem der_stepTower_lift {k : ℕ} (t : Tower A.length (k + 1)) (isExp : Bool)
+theorem der_stepTower_lift [AlphaFits pα A.length] {k : ℕ} (t : Tower A.length (k + 1))
+    (isExp : Bool)
     (a y : K (A.length + (k + 1))) :
     K.der (stepTower t isExp a).der (K.lift y) = K.lift (K.der t.der y) := by
   unfold stepTower
@@ -219,7 +222,8 @@ theorem Steps.der_x {b : Built A.length} (hb : Steps A b) :
 
 /-- **The generators of a tower that `build` makes.** Generator `j` is `exp u` or `log a`, the
 value `w` of its argument is read by `evalIn`, and its derivative is `w′ θⱼ` or `w′ / w`. -/
-theorem Steps.gen_der (hA : AtomsConst A) {b : Built A.length} (hb : Steps A b) :
+theorem Steps.gen_der [AlphaFits pα A.length] (hA : AtomsConst A) {b : Built A.length}
+    (hb : Steps A b) :
     ∀ (j : ℕ) (g : Expr), b.gens[j]? = some g → ∃ (hj : j < b.n) (w : K (A.length + (b.n + 1))),
       g.IsGen ∧ evalIn A (n := b.n) b.gens g.arg = .ok w ∧
       b.tower.der ⟨j, by omega⟩ = if g.isExp then K.der b.tower.der w * K.gen ⟨j, by omega⟩
@@ -290,7 +294,7 @@ theorem model_X_sub_X_ne_const {i i' : Fin N} (hi : i ≠ i') (c : k) :
   have h0 : (0 : Fin N →₀ ℕ) ≠ Finsupp.single i 1 := (Finsupp.single_ne_zero.2 one_ne_zero).symm
   simp [coeff_X, coeff_C, Finsupp.single_left_inj one_ne_zero, Ne.symm hi, h0] at h'
 
-variable (k) [Algebra (K nc) k]
+variable (k) [AlphaFits pα nc] [Algebra (K nc) k]
 
 /-- A generator of the tower is its variable of the model. -/
 theorem K.val_gen_lt (j : ℕ) (hj : j < N) :
@@ -305,7 +309,7 @@ namespace Built
 
 open MvPolynomial
 
-variable {A : List Expr} (k : Type) [Field k] [Algebra (K A.length) k]
+variable {A : List Expr} [AlphaFits pα A.length] (k : Type) [Field k] [Algebra (K A.length) k]
 
 /-- The derivation of the tower on a value is the value of the derivation in `K`. -/
 theorem derivation_val (b : Built A.length) (y : K (A.length + (b.n + 1))) :
@@ -316,7 +320,7 @@ theorem derivation_val (b : Built A.length) (y : K (A.length + (b.n + 1))) :
 theorem derivation_gen (b : Built A.length) (j : ℕ) (hj : j < b.n + 1) :
     b.tower.derivation k (K.val k (K.gen (⟨j, by omega⟩ : Fin (A.length + (b.n + 1))))) =
       K.val k (b.tower.der ⟨j, hj⟩) := by
-  rw [derivation_val, K.der_gen, K.varDer_of_lt _ _ hj (isAlphaVar_none _)]
+  rw [derivation_val, K.der_gen, K.varDer_of_lt _ _ hj (isAlphaVar_of_lt _ hj)]
 
 variable {k}
 
@@ -383,7 +387,7 @@ namespace Built
 
 open MvPolynomial Differential
 
-variable {A : List Expr} (k : Type) [Field k] [Algebra (K A.length) k]
+variable {A : List Expr} [AlphaFits pα A.length] (k : Type) [Field k] [Algebra (K A.length) k]
 
 /-- The atoms as constants of `k`: atom `i` is variable `i` of `K A.length`. -/
 noncomputable def atomOf (A : List Expr) [Algebra (K A.length) k] : Expr → Option k :=
@@ -741,7 +745,8 @@ theorem evalIn_of_idxOf {n : ℕ} {gens : List Expr} {e : Expr} (he : e.IsGen) {
     rfl
 
 /-- `evalIn` reads the variables of a tower, the generators and `x`, as its variables. -/
-theorem Steps.evalIn_var (hA : AtomsConst A) {b : Built A.length} (hb : Steps A b)
+theorem Steps.evalIn_var [AlphaFits pα A.length] (hA : AtomsConst A) {b : Built A.length}
+    (hb : Steps A b)
     (i : Fin (b.n + 1)) :
     evalIn A (n := b.n) b.gens ((b.gens ++ [Expr.x]).getD i (.rat 0)) =
       .ok (K.gen (⟨i, by omega⟩ : Fin (A.length + (b.n + 1)))) := by

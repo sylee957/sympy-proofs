@@ -27,9 +27,11 @@ namespace SympyProofs.Calculus.RischExpLogDecide
 
 open SympyProofs.Calculus.RischExpLog Differential
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 namespace Final
 
-variable (c : Final) (k : Type) [Field k] [Algebra (K c.A.length) k]
+variable (c : Final pα) (k : Type) [Field k] [Algebra (K c.A.length) k]
 
 /-- The model of the last tower over `k`. -/
 abbrev model : Type := Model k (c.b.n + 1)
@@ -54,8 +56,8 @@ constants, there are a differential field `E` over the model of the last tower t
 constants and a valuation in it, valid for the integrand's term and for the answer, under which
 the integrand's term has the value `[e]` of the integrand in the model and the symbolic
 derivative of the answer has the same value. -/
-theorem decide_sound {e : Expr} {x₀ : ℚ} {c : Final}
-    {G : Elementary (c.A.length + (c.b.n + 1))} (h : decide e x₀ = .elementary c G)
+theorem decide_sound {e : Expr} {x₀ : ℚ} {c : Final pα}
+    {G : Elementary (c.A.length + (c.b.n + 1))} (h : decide e x₀ = .elementary pα c G)
     (k : Type) [Field k] [Algebra (K c.A.length) k] [IsAlgClosed k] :
     letI : Differential (c.model k) := ⟨c.b.tower.derivation k⟩
     ∃ (E : Type) (_ : Field E) (_ : Differential E) (_ : Algebra (c.model k) E)
@@ -117,8 +119,8 @@ theorem decide_sound {e : Expr} {x₀ : ℚ} {c : Final}
 
 /-- **The integrand has an elementary integral as a term**, after `elementary`, over every
 algebraically closed `k` that contains the constants: the answer. -/
-theorem decide_sound_integral {e : Expr} {x₀ : ℚ} {c : Final}
-    {G : Elementary (c.A.length + (c.b.n + 1))} (h : decide e x₀ = .elementary c G)
+theorem decide_sound_integral {e : Expr} {x₀ : ℚ} {c : Final pα}
+    {G : Elementary (c.A.length + (c.b.n + 1))} (h : decide e x₀ = .elementary pα c G)
     (k : Type) [Field k] [Algebra (K c.A.length) k] [IsAlgClosed k] :
     letI : Differential (c.model k) := ⟨c.b.tower.derivation k⟩
     HasElementaryTermIntegral (algebraMap k (c.model k)) (c.b.xVal k) (K.val k c.f) := by

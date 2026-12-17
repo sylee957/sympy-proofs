@@ -122,13 +122,15 @@ theorem zeroConst_true {c : Expr} (h : zeroConst? c = some true) {s : ℝ} (hc :
     c.val s = 0 := by
   unfold zeroConst? at h
   split at h
-  · rename_i c' A hk
+  · rename_i c' C hk
+    have := C.alpha
     obtain ⟨k, hck, hk0⟩ := Option.map_eq_some_iff.1 h
-    obtain ⟨hv, hr, -⟩ := constants_spec hk hc
+    obtain ⟨hv, hr, hpass⟩ := constants_spec hk hc
+    have hα := (pass_atoms (hr s hc) hpass).alpha s
     have hk' : k = 0 := of_decide_eq_true hk0
     subst hk'
     rw [← hv s]
-    exact (constK_hasValue A c' hck (hr s hc)).unique hasValue_zero
+    exact (constK_hasValue C.A hα c' hck (hr s hc)).unique (hasValue_zero hα)
   · simp at h
 
 /-- **A constant decided nonzero** is nonzero, under Schanuel's conjecture: its atoms are
@@ -137,11 +139,12 @@ theorem zeroConst_false (hS : SchanuelConjecture) {c : Expr} (h : zeroConst? c =
     (hc : c.Regular 0) : c.val 0 ≠ 0 := by
   unfold zeroConst? at h
   split at h
-  · rename_i c' A hk
+  · rename_i c' C hk
+    have := C.alpha
     obtain ⟨k, hck, hk0⟩ := Option.map_eq_some_iff.1 h
     obtain ⟨hv, hr, hpass⟩ := constants_spec hk hc
     have hind := atoms_independent hS (hr 0 hc) hpass
-    rw [← hv 0, ← (constK_hasValue A c' hck (hr 0 hc)).evalAt hind]
+    rw [← hv 0, ← (constK_hasValue C.A hind.alpha c' hck (hr 0 hc)).evalAt hind]
     exact (map_ne_zero (K.evalAt hind)).2 (of_decide_eq_false hk0)
   · simp at h
 

@@ -3,19 +3,26 @@ module
 public import SympyProofs.Calculus.RischExpLogDecide.Interval.Program
 public import SympyProofs.Calculus.RischExpLog.Solve.Program
 public import SympyProofs.Calculus.RischExpLog.Der.Proof
-public import SympyProofs.Calculus.RischExpLogDecide.Constants.Alpha
+public import SympyProofs.Calculus.RischExpLogDecide.Algebraic.Program
+public import SympyProofs.Calculus.RischExpLog.Field.Alpha
+public import HexBerlekampZassenhausTheory.FactorSoundness
 
 /-! The constants of an integrand as a checked tower `ℚ(γ₁, …, γₘ)`, the core's `K m` with atom
 `i` as variable `i`. The atoms are expressions: `exp c` and `log c` for constants `c`, and `π`.
 
 * **Candidates.** `π`, and the exponentials and logarithms of constants, innermost first. Each is
   checked against the atoms before it, in `K` of those atoms, and becomes an atom when it passes.
+* **Algebraic keys.** `I`, and the radicals `exp(q · log a)` of algebraic numbers `a`, are left
+  out of the candidates. The radicals of rationals are written over pairwise coprime bases, and
+  then all the keys in one, `α`, with the coordinates that Hex finds in the powers of a primitive
+  element. `α` is an algebraic integer, and the last variable of `K`. A product of the indices of
+  the radicals above `maxDegree` is refused.
 * **`z` and `e^z`.** An exponential `exp c` has `z = c` and `e^z` itself; a logarithm `log c` has
   `z` itself and `e^z = c`. `π` has `z = iπ`, which is not in `K` without `I`.
 * **Exponentials.** `z = Σᵢ qᵢ zᵢ` over the earlier atoms, by rows over `ℚ`. Then
   `exp c = Πᵢ (e^{zᵢ})^{qᵢ}`. A fractional `qᵢ` on an exponential `exp cᵢ` writes it as
   `exp(cᵢ / L)^L`, with `L` the common denominator; a fractional `qᵢ` on a logarithm is a radical,
-  refused as an `algebraic constant`.
+  an algebraic key when the argument of the logarithm is algebraic, and refused otherwise.
 * **Logarithms of rationals.** The atoms `log b` for naturals `b ≥ 2` have pairwise coprime
   bases. `log q` of a rational `q` is `Σ k_b log b` over the bases, with the rests of the
   numerator and the denominator, which are coprime to the bases, and `log(−1) = iπ` for `q < 0`.
@@ -23,10 +30,12 @@ public import SympyProofs.Calculus.RischExpLogDecide.Constants.Alpha
   `log n` for a natural `n ≥ 2` coprime to the bases, and `log(−1)`, are atoms.
 * **Other logarithms.** `c^M = r Πᵢ (e^{zᵢ})^{kᵢ}` with a rational `r`, by rows over `ℚ` of the
   partial logarithmic derivatives, gives `log c = (log r + Σᵢ kᵢ zᵢ + 2πik) / M`, with the integer
-  `k` read from an enclosure.
+  `k` read from an enclosure. When the first power gives an algebraic number `u` for `r`, the
+  least `N` with `u^N` rational is taken in, as `(1 + I)⁸ = 16`; when there is none, the logarithm
+  of an algebraic number is refused.
 * **The pass.** A failed check gives laws, which rewrite the integrand, after which the case
-  starts again. Every relation is checked in `K` by multiplying back. `I` is refused as an
-  `algebraic constant`, and so is `π` beside `log(−1)`, since `π = −I log(−1)`. -/
+  starts again. Every relation is checked in `K` by multiplying back. `π`
+  beside `α` or beside `log(−1)` is `−I log(−1)`. -/
 
 @[expose] public section
 
@@ -43,11 +52,35 @@ def hasI : Expr → Bool
   | .neg a | .inv a | .pow a _ | .exp a | .log a => a.hasI
   | _ => false
 
+/-- Whether `e` is an algebraic number by its form: rationals, `I`, `+ - * /`, integer powers and
+radicals `exp(q · log a)`. -/
+def isAlg : Expr → Bool
+  | .rat _ | .I => true
+  | .add a b | .mul a b => a.isAlg && b.isAlg
+  | .neg a | .inv a | .pow a _ => a.isAlg
+  | .exp (.mul (.rat _) (.log a)) => a.isAlg
+  | _ => false
+
+/-- Whether `e` is an algebraic key: `I`, or a radical `exp(q · log a)` of an algebraic `a`. -/
+def isKey : Expr → Bool
+  | .I => true
+  | .exp (.mul (.rat _) (.log a)) => a.isAlg
+  | _ => false
+
+/-- The algebraic keys of `e`, after `acc`, outermost and without repeats. -/
+def keys (e : Expr) (acc : List Expr) : List Expr :=
+  if e.isKey then if acc.contains e then acc else acc ++ [e] else
+  match e with
+  | .add a b | .mul a b => b.keys (a.keys acc)
+  | .neg a | .inv a | .pow a _ | .exp a | .log a => a.keys acc
+  | _ => acc
+
 /-- The candidates for atoms in `e`, after `acc`: `π`, and `exp c` and `log c` for constants `c`,
-innermost first and without repeats. -/
+innermost first and without repeats. The algebraic keys are left out, with all in them. -/
 def candidates : Expr → List Expr → List Expr
   | .pi, acc => if acc.contains .pi then acc else acc ++ [.pi]
   | .exp a, acc =>
+    if (Expr.exp a).isKey then acc else
     let acc := a.candidates acc
     if a.hasX || acc.contains (.exp a) then acc else acc ++ [.exp a]
   | .log a, acc =>
@@ -73,6 +106,23 @@ def subst (l r : Expr) (e : Expr) : Expr :=
 /-- `e` rewritten by the laws `ls`, in order. -/
 def rewrite (ls : List (Expr × Expr)) (e : Expr) : Expr :=
   ls.foldl (fun e l => subst l.1 l.2 e) e
+
+/-- `e` rewritten by the laws `ls` of its constants, all at once and outermost first. The algebraic
+keys without a law are kept. -/
+def rewriteC (ls : List (Expr × Expr)) (e : Expr) : Expr :=
+  match ls.find? fun l => l.1 = e with
+  | some l => l.2
+  | none =>
+    if e.isKey then e else
+    match e with
+    | .add a b => .add (rewriteC ls a) (rewriteC ls b)
+    | .mul a b => .mul (rewriteC ls a) (rewriteC ls b)
+    | .neg a => .neg (rewriteC ls a)
+    | .inv a => .inv (rewriteC ls a)
+    | .pow a k => .pow (rewriteC ls a) k
+    | .exp a => .exp (rewriteC ls a)
+    | .log a => .log (rewriteC ls a)
+    | e => e
 
 /-- `a + b`, without a summand `0`. -/
 def addE (a b : Expr) : Expr :=
@@ -100,6 +150,56 @@ def sumE (es : List Expr) : Expr := es.foldr addE (.rat 0)
 /-- `Πᵢ fᵢ^{kᵢ}`. -/
 def prodPow (fs : List (Expr × ℤ)) : Expr :=
   fs.foldr (fun f acc => mulE (powE f.1 f.2) acc) (.rat 1)
+
+/-! The algebraic constant of the algebraic keys. -/
+
+namespace Keys
+
+/-- The generator of a key: `a ^ (1/n)` for the radical `a ^ (m/n)`, and `I`. -/
+def generator : Expr → Expr
+  | .exp (.mul (.rat q) (.log a)) => radicalKey a q.den
+  | e => e
+
+/-- A bound on the degree of an algebraic number: the product of the indices of its radicals, with
+`φ(2n)` for `(−1)^(1/n)`. -/
+def degreeBound : Expr → ℕ
+  | .I => 2
+  | .add a b | .mul a b => degreeBound a * degreeBound b
+  | .neg a | .inv a | .pow a _ => degreeBound a
+  | .exp (.mul (.rat q) (.log a)) =>
+    if a.ratValue = some (-1) then Nat.totient (2 * q.den) else q.den * degreeBound a
+  | _ => 1
+
+/-- The primitive element `θ` of `F` as a rational combination of the generators `gs`. -/
+def primitive (F : NumField) (gs : List Expr) : Expr :=
+  have := Alpha.none
+  let cs := gs.map fun g => ((F.find g).getD 0).coeffs
+  let rows := (List.range F.gen.p.natDegree).map fun i =>
+    (F.gen.toQAdjoin.coeffs :: cs).map fun c => ((c.coeff i : ℚ) : K 0)
+  match solveRows (nc := 0) rows (gs.length + 1) [1] with
+  | some a => sumE ((gs.zip (a.drop 1)).map fun p => scaleE (-K.toRat p.2) p.1)
+  | none => .rat 0
+
+/-- `Σᵢ cᵢ (a / l)ⁱ`. -/
+def polyAt (c : Hex.DensePoly ℚ) (l : ℚ) (a : Expr) : Expr :=
+  sumE ((List.range c.size).map fun i => scaleE (c.coeff i / l ^ i) (powE a i))
+
+/-- The laws that write the algebraic keys `ks` in one key `α`. Hex finds a primitive element `θ`
+of their field, with their coordinates in the powers of `θ`, and `α = l θ` for the leading
+coefficient `l` of the minimal polynomial of `θ`, so that `α` is an algebraic integer, with the
+sign that puts `α` in the right half-plane. `α` is a key already, or the key `exp(1 · log(l θ))`. -/
+def laws (ks : List Expr) : Option (List (Expr × Expr)) :=
+  let gs := (ks.map generator).dedup
+  let F := NumField.ofKeys gs.toArray
+  let θ := primitive F gs
+  if F.gen.isZero || θ.coords F != some F.gen.toQAdjoin then none else
+  let l : ℚ := F.gen.p.leadingCoeff
+  let l := if (F.gen.approx 64).re.toRat < 0 then -l else l
+  if l = 0 then none else
+  let α := if l = 1 ∧ θ.isKey then θ else radicalKey (scaleE l θ) 1
+  ks.mapM fun k => (k.coords F).map fun c => (k, polyAt c.coeffs l α)
+
+end Keys
 
 end Expr
 
@@ -145,6 +245,8 @@ stays. -/
 def pairIPi (e : Expr) : Expr := if e.hasI then collectIPi.pairOf e.collectIPi else e
 
 end Expr
+
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
 
 /-- A constant written in the atoms `A`, in `K A.length` with atom `i` as variable `i`; `none`
 for an inverse of `0`, and for `x`, `I` and an exponential, logarithm or `π` that is not an
@@ -234,16 +336,20 @@ def ratRelation (z : K m) (zs : List (K m)) : Option (List ℚ) :=
 def commonDen {α : Type} (ps : List (α × ℚ)) : ℕ := ps.foldl (fun l p => Nat.lcm l p.2.den) 1
 
 /-- The factor `(e^z)^q` of a term with coefficient `q`: `e^z` itself for an integer `q`, and
-`exp(z / L)` to the power `q L` otherwise. -/
+otherwise `exp(z / L)` to the power `q L` for an exponential, and `exp(z / d)` to the power `q d`
+for a logarithm, with `d` the denominator of `q`. -/
 def expFactor (L : ℕ) (p : Term m × ℚ) : Expr × ℤ :=
-  if p.2.den = 1 then (p.1.w, p.2.num) else (.exp (Expr.scaleE (1 / L) p.1.z), (p.2 * L).num)
+  if p.2.den = 1 then (p.1.w, p.2.num) else
+  let d := if isExpAtom p.1.atom then L else p.2.den
+  (.exp (Expr.scaleE (1 / d) p.1.z), (p.2 * d).num)
 
 /-- The laws of an exponential `exp c` with `z = Σᵢ qᵢ zᵢ` over the terms `ps`:
-`exp c = Πᵢ (e^{zᵢ})^{qᵢ}`, and `exp cᵢ = exp(cᵢ / L)^L` for each fractional `qᵢ`. -/
+`exp c = Πᵢ (e^{zᵢ})^{qᵢ}`, and `exp cᵢ = exp(cᵢ / L)^L` for each exponential with a fractional
+`qᵢ`. A fractional `qᵢ` on a logarithm gives a radical. -/
 def expLaws (c : Expr) (ps : List (Term m × ℚ)) : List (Expr × Expr) :=
   let L := commonDen ps
   (.exp c, Expr.prodPow (ps.map (expFactor L))) ::
-    (ps.filter fun p => p.2.den != 1).map fun p =>
+    (ps.filter fun p => isExpAtom p.1.atom && p.2.den != 1).map fun p =>
       (p.1.atom, .pow (.exp (Expr.scaleE (1 / L) p.1.z)) L)
 
 /-- An exponential atom `t` of coefficient `q ≠ 0` that divides the coefficient of every
@@ -258,12 +364,26 @@ def swapTerms (cand : Term m) (ps : List (Term m × ℚ)) (t : Term m × ℚ) :
     List (Term m × ℚ) :=
   (cand, 1 / t.2) :: (ps.filter fun p => p.1.atom != t.1.atom).map fun p => (p.1, -p.2 / t.2)
 
-/-- The check of an exponential `exp c`, with `z` the value of `c`, over the atoms `A`. A
-fractional coefficient on a logarithm is a radical, unless the relation solved for an earlier
-exponential has integer coefficients on the logarithms: then the law rewrites that exponential,
-as `exp(2 log 2 + 3) = exp(4)^{3/4} · 2²` when `exp(4)` comes after it. -/
-def expCheck (A : List Expr) (c : Expr) (z : K A.length) : Check :=
-  match terms A A with
+/-- Whether a term with coefficient `q` gives a radical of a constant that is not an algebraic
+number: `q` is fractional, on the logarithm of one. -/
+def badRadical (p : Term m × ℚ) : Bool :=
+  !isExpAtom p.1.atom && p.2.den != 1 && !p.1.w.isAlg
+
+/-- The laws of the relation `z = Σᵢ qᵢ zᵢ` of `exp c` solved for an earlier exponential, when that
+has integer coefficients on the logarithms. -/
+def swapLaws (c : Expr) (z : K m) (ps : List (Term m × ℚ)) : Option (List (Expr × Expr)) := do
+  let t ← swapTerm ps
+  let ps' := swapTerms ⟨.exp c, c, .exp c, z, 0⟩ ps t
+  if t.1.zK ≠ ratComb ps' ∨ ps'.any (fun p => (p.2 * commonDen ps').den != 1) then none
+  else some (expLaws t.1.z ps')
+
+/-- The check of an exponential `exp c`, with `z` the value of `c`, over the atoms `B` among `A`,
+where `A` also has the algebraic constant. A fractional coefficient on a logarithm is a radical,
+unless the relation solved for an earlier exponential has integer coefficients on the logarithms:
+then the law rewrites that exponential, as `exp(2 log 2 + 3) = exp(4)^{3/4} · 2²` when `exp(4)`
+comes after it. A radical of an algebraic number is an algebraic key, and any other is refused. -/
+def expCheck (A B : List Expr) (c : Expr) (z : K A.length) : Check :=
+  match terms A B with
   | none => .refused "an atom outside the constants"
   | some ts =>
     match ratRelation z (ts.map (·.zK)) with
@@ -271,16 +391,13 @@ def expCheck (A : List Expr) (c : Expr) (z : K A.length) : Check :=
     | some qs =>
       let ps := ts.zip qs
       if z ≠ ratComb ps then .refused "an unchecked relation of the constants"
-      else if ps.any (fun p => !isExpAtom p.1.atom && p.2.den != 1) then
-        match swapTerm ps with
-        | none => .refused "algebraic constant"
-        | some t =>
-          let ps' := swapTerms ⟨.exp c, c, .exp c, z, 0⟩ ps t
-          if t.1.zK ≠ ratComb ps' ∨ ps'.any (fun p => !isExpAtom p.1.atom && p.2.den != 1) ∨
-              ps'.any (fun p => (p.2 * commonDen ps').den != 1) then .refused "algebraic constant"
-          else .laws (expLaws t.1.z ps')
       else if ps.any (fun p => (p.2 * commonDen ps).den != 1) then
         .refused "an unchecked relation of the constants"
+      else if ps.any (fun p => !isExpAtom p.1.atom && p.2.den != 1) then
+        match swapLaws c z ps with
+        | some ls => .laws ls
+        | none =>
+          if ps.any badRadical then .refused "a radical of a constant" else .laws (expLaws c ps)
       else .laws (expLaws c ps)
 
 /-- The partial derivative in the atom `t` of `K m`. -/
@@ -316,11 +433,28 @@ def branchExpr (M : ℕ) (a R : Expr) : Expr :=
 def logLawRhs (M : ℕ) (R : Expr) (k : ℤ) : Expr :=
   Expr.scaleE (1 / M) (Expr.addE R (Expr.scaleE (2 * k) logNegOne))
 
+/-- The least `N` from `n` on, among `fuel` of them, for which `u ^ N` is rational, with that
+rational, where `acc = u ^ n`. -/
+def rootPow {m : ℕ} (u : K m) : ℕ → ℕ → K m → Option (ℕ × ℚ)
+  | 0, _, _ => none
+  | fuel + 1, n, acc =>
+    match ratOfC acc with
+    | some r => some (n, r)
+    | none => rootPow u fuel (n + 1) (acc * u)
+
+variable (pα) in
+/-- How many powers of an element of `ℚ(α)` are tried in `rootPow`. When a power of `u` is
+rational, for `α` of degree `d`, `u^d` is a rational times a root of unity of `ℚ(α)`, of order
+`m` with `φ(m) ≤ d`, so `m ≤ 2d² + 2`. -/
+def rootFuel : ℕ :=
+  let d := alphaDeg pα
+  if d ≤ 1 then 1 else min 240 (d * (2 * d * d + 2))
+
 /-- The check of a logarithm `a = log c`, with `w ≠ 0` the value of `c` and not rational, over
-the atoms `A` whose `e^z` is not rational: `c^M = r Πᵢ wᵢ^{kᵢ}` gives the law
-`log c = (log r + Σᵢ kᵢ zᵢ + 2πik) / M`. -/
-def logCheck (A : List Expr) (a : Expr) (w : K A.length) : Check :=
-  match terms A A with
+the atoms `B` among `A` whose `e^z` is not rational: `c^M = u Πᵢ wᵢ^{kᵢ}` with `u^N = r` rational
+gives the law `log c = (log r + Σᵢ N kᵢ zᵢ + 2πik) / (M N)`. -/
+def logCheck (A B : List Expr) (a : Expr) (w : K A.length) : Check :=
+  match terms A B with
   | none => .refused "an atom outside the constants"
   | some ts =>
     let ts := ts.filter fun t => (ratOfC t.wK).isNone
@@ -329,15 +463,17 @@ def logCheck (A : List Expr) (a : Expr) (w : K A.length) : Check :=
     | some qs =>
       let M := commonDen (ts.zip qs)
       let ps := ts.zip (qs.map fun q : ℚ => (q * (M : ℚ)).num)
-      match ratOfC (w ^ M / powProd ps) with
-      | none => .refused "an unchecked relation of the constants"
-      | some r =>
-        if r = 0 ∨ M = 0 ∨ w ^ M ≠ (r : K A.length) * powProd ps then
+      let u := w ^ M / powProd ps
+      match rootPow u (rootFuel pα) 1 u with
+      | none => .refused "the logarithm of an algebraic number"
+      | some (N, r) =>
+        let R := logSum r (ps.map fun p => (p.1, p.2 * N))
+        if r = 0 ∨ M = 0 ∨ w ^ M ≠ u * powProd ps then
           .refused "an unchecked relation of the constants"
         else
-          match (branchExpr M a (logSum r ps)).branch 0 with
+          match (branchExpr (M * N) a R).branch 0 with
           | none => .refused "an undecided branch"
-          | some k => .laws [(a, logLawRhs M (logSum r ps) k)]
+          | some k => .laws [(a, logLawRhs (M * N) R k)]
 
 /-- `n = d^k m` with `d ∤ m`, as `(k, m)`, for `d ≥ 2`. -/
 def divideOut (d : ℕ) : ℕ → ℕ → ℕ × ℕ
@@ -400,16 +536,73 @@ def canonLog (B : List ℕ) (q : ℚ) : Option Expr := do
   let s := Expr.sumE (fs.map fun f => Expr.scaleE f.2 (.log (.rat f.1)))
   return if q < 0 then Expr.addE s logNegOne else s
 
-/-- The check of the candidate `a` against the atoms `A` before it. -/
-def checkAtom (A : List Expr) (a : Expr) : Check :=
+/-- `π = −I log(−1)`, the law of `π` beside `log(−1)` or the algebraic constant. -/
+def piLaw : Expr × Expr := (.pi, .neg (.mul .I logNegOne))
+
+namespace Expr.Keys
+
+/-- `n` joined to the pairwise coprime numbers `B`, with shared factors split off. -/
+def insertBase : ℕ → ℕ → List ℕ → List ℕ
+  | 0, _, B => B
+  | fuel + 1, n, B =>
+    if n ≤ 1 ∨ B.contains n then B else
+    match B.find? fun b => Nat.gcd n b ≠ 1 with
+    | none => B ++ [n]
+    | some b =>
+      let g := Nat.gcd n b
+      [g, n / g, b / g].foldl (fun B m => insertBase fuel m B) (B.erase b)
+
+/-- The exponent and the base of a radical `r ^ q` of a rational, with `I` as `(−1)^(1/2)`. -/
+def ratRadical : Expr → Option (ℚ × ℚ)
+  | .I => some (1 / 2, -1)
+  | .exp (.mul (.rat q) (.log a)) => a.ratValue.map fun r => (q, r)
+  | _ => none
+
+/-- The factors `nᵏ` of `r ^ q` with rational `k`: `−1` for `r < 0`, and the bases `B`. -/
+def radicalFactors (B : List ℕ) (q r : ℚ) : Option (List (ℚ × ℚ)) :=
+  if r = 0 then none else
+  (ratFactors B r).map fun fs =>
+    (if r < 0 then [((-1 : ℚ), q)] else []) ++ fs.map fun f => ((f.1 : ℚ), f.2 * q)
+
+/-- `n ^ (1/L)`, as `n` for `L = 1`, and as `I` for `(−1)^(1/2)`. -/
+def baseRadical (n : ℚ) (L : ℕ) : Expr :=
+  if L = 1 then .rat n else if n = -1 ∧ L = 2 then .I else radicalKey (.rat n) L
+
+/-- The common index of the radicals of `n` among the factors `fs`. -/
+def baseIndex (fs : List (ℚ × ℚ)) (n : ℚ) : ℕ := commonDen (fs.filter fun f => f.1 = n)
+
+/-- The laws that write the radicals of rationals among the keys `ks` in powers of one radical
+`n ^ (1/L)` for each base `n`, of pairwise coprime bases and `−1`, as `√6 · √8 = √3 · (√2)⁴`.
+Those that are so already have none, and so has a single radical of a negative rational, which
+has a smaller degree as it is. -/
+def ratLaws (ks : List Expr) : List (Expr × Expr) :=
+  let rs := ks.filterMap ratRadical
+  if ks.length = 1 ∧ rs.any (fun p => p.2 < 0 ∧ p.2.den = 1) then [] else
+  let B := rs.foldl (fun B p => insertBase 64 p.2.den (insertBase 64 p.2.num.natAbs B)) []
+  let all := rs.flatMap fun p => (radicalFactors B p.1 p.2).getD []
+  (ks.filterMap fun k => do
+    let (q, r) ← ratRadical k
+    let fs ← radicalFactors B q r
+    if fs.any fun f => (f.2 * baseIndex all f.1).den ≠ 1 then none else
+    some (k, prodPow (fs.map fun f =>
+      (baseRadical f.1 (baseIndex all f.1), (f.2 * baseIndex all f.1 : ℚ).num)))).filter
+    fun l => l.2 ≠ l.1
+
+end Expr.Keys
+
+variable (pα) in
+/-- The check of the candidate `a` against the atoms `A` before it and the algebraic constant `αs`,
+none or one. -/
+def checkAtom (αs A : List Expr) (a : Expr) : Check :=
   match a with
-  | .pi => if A.contains logNegOne then .refused "algebraic constant" else .atom
+  | .pi =>
+    if A.contains logNegOne ∨ αs ≠ [] then .laws [piLaw] else .atom
   | .exp c =>
-    match constK A c with
+    match constK (pα := pα) (A ++ αs) c with
     | none => .refused "a division by 0 among the constants"
-    | some z => expCheck A c z
+    | some z => expCheck (A ++ αs) A c z
   | .log c =>
-    match constK A c with
+    match constK (pα := pα) (A ++ αs) c with
     | none => .refused "a division by 0 among the constants"
     | some w =>
       if w = 0 then .refused "the logarithm of 0" else
@@ -422,41 +615,88 @@ def checkAtom (A : List Expr) (a : Expr) : Check :=
           | none => .refused "a rational number that is not factored"
           | some r =>
             if r = a then
-              if q = -1 ∧ A.contains .pi then .refused "algebraic constant" else .atom
+              if q = -1 ∧ A.contains .pi then .laws [piLaw] else .atom
             else .laws [(a, r)]
-      | none => logCheck A a w
+      | none => logCheck (A ++ αs) A a w
   | _ => .refused "a candidate that is not a constant"
+
+/-- The field of the constants: the atoms, and the algebraic constant `α`, the last atom when there
+is one. -/
+structure ConstField where
+  /-- The atoms. -/
+  A : List Expr
+  /-- The minimal polynomial of `α` over `ℤ`, and `0` without `α`. -/
+  pα : Hex.DensePoly ℤ
+  /-- It is monic and irreducible, or `0`. -/
+  [alpha : Alpha pα]
+  /-- `α` has its atom. -/
+  [fits : AlphaFits pα A.length]
 
 /-- The outcome of a pass over the constants. -/
 inductive Pass
-  /-- Every candidate passed: the atoms. -/
-  | atoms (A : List Expr)
+  /-- Every candidate passed: the field of the constants. -/
+  | field (C : ConstField)
   /-- A candidate failed its check, with the laws that rewrite it. -/
   | laws (ls : List (Expr × Expr))
   /-- The case is refused, with the reason. -/
   | refused (reason : String)
 
-/-- The checks of the candidates `cs` after the atoms `A`. -/
-def passFrom : List Expr → List Expr → Pass
-  | A, [] => .atoms A
+/-- The checks of the candidates `cs` after the atoms `A`, with the algebraic constant `αs`, none
+or one, as the last atom. -/
+def passFrom (αs : List Expr) (hα : ∀ A : List Expr, AlphaFits pα (A ++ αs).length) :
+    List Expr → List Expr → Pass
+  | A, [] => .field (@ConstField.mk (A ++ αs) pα _ (hα A))
   | A, a :: cs =>
-    match checkAtom A a with
-    | .atom => passFrom (A ++ [a]) cs
+    match checkAtom pα αs A a with
+    | .atom => passFrom αs hα (A ++ [a]) cs
     | .laws ls => .laws ls
     | .refused r => .refused r
 
-/-- A pass over the constants of `e`. -/
+/-- The largest degree bound of the algebraic keys of a case. -/
+def maxDegree : ℕ := 16
+
+/-- The laws of the algebraic keys `ks`, which write them in one. -/
+def passKeys (ks : List Expr) : Pass :=
+  match Expr.Keys.laws ks with
+  | some ls => .laws ls
+  | none => .refused "an algebraic constant"
+
+/-- The minimal polynomial of an algebraic integer is monic and irreducible. -/
+theorem alphaRoot_of_monic (v : Hex.AlgebraicNumber) (h : v.p.leadingCoeff = 1) :
+    AlphaRoot v.p := by
+  refine ⟨?_, ?_⟩
+  · rw [Polynomial.Monic, HexPolyTheory.leadingCoeff_toPolynomial, h]
+  · exact (Hex.ZPoly.Irreducible_iff_polynomialIrreducible v.p).mp
+      ((Hex.ZPoly.isIrreducible_iff v.p).mp v.checked.is_true)
+
+/-- A pass over the constants of `e`. The algebraic keys of `e`, after the laws of the radicals of
+rationals, are written in one, and one key, when it is an algebraic integer and not rational, is
+the algebraic constant. -/
 def pass (e : Expr) : Pass :=
-  if e.hasI then .refused "algebraic constant" else passFrom [] (e.candidates [])
+  match e.keys [] with
+  | [] => @passFrom 0 Alpha.none [] (fun _ => AlphaFits.none) [] (e.candidates [])
+  | k :: ks =>
+    let rs := Expr.Keys.ratLaws (k :: ks)
+    if rs ≠ [] then .laws rs else
+    if maxDegree < (((k :: ks).map Expr.Keys.generator).dedup.map Expr.Keys.degreeBound).prod then
+      .refused "an algebraic constant of high degree" else
+    if ks ≠ [] then passKeys (k :: ks) else
+    match k.algebraic with
+    | none => .refused "the logarithm of 0"
+    | some v =>
+      if h : v.p.leadingCoeff = 1 ∧ 1 < v.p.natDegree then
+        @passFrom v.p ⟨.inr (alphaRoot_of_monic v h.1)⟩ [k]
+          (fun A => by rw [List.length_append]; exact AlphaFits.succ) [] (e.candidates [])
+      else passKeys [k]
 
 /-- The constants of `e` as a checked tower: the integrand rewritten by the laws of its
-constants, and its atoms, with `fuel` passes. -/
-def constants : ℕ → Expr → Except String (Expr × List Expr)
+constants, and the field of its constants, with `fuel` passes. -/
+def constants : ℕ → Expr → Except String (Expr × ConstField)
   | 0, _ => .error "fuel exhausted among the constants"
   | fuel + 1, e =>
     match pass e with
-    | .atoms A => .ok (e, A)
-    | .laws ls => constants fuel (Expr.rewrite ls e)
+    | .field C => .ok (e, C)
+    | .laws ls => constants fuel (Expr.rewriteC ls e)
     | .refused r => .error r
 
 end SympyProofs.Calculus.RischExpLogDecide

@@ -103,9 +103,17 @@ test, at most three deep. So `log(-1 + (log(-x) - log(x) - log(-1))*(x - 1))` at
 since its argument is `−1` for `x > 0`, and `log(-1 + log(-1)*(x - 1))` at `1` is not: the answer
 is `not regular` with the argument on the cut.
 
-**Constants.** The constant field is `ℚ(γ₁, …, γₘ)`, with the atoms `γᵢ` as indeterminates. The
-candidates are `π`, and `exp c` and `log c` for constants `c`, innermost first. Each is checked
-against the atoms before it:
+**Constants.** The constant field is `ℚ(α)(γ₁, …, γₘ)`, with an algebraic integer `α`, when the
+integrand has algebraic constants, and the atoms `γᵢ` as indeterminates.
+
+The algebraic constants are `I` and radicals `a^q` of algebraic numbers `a`, such as `√2`,
+`7^(1/3)`, `cos(π/5)` or `√(3 + 2√2)`. Radicals of rationals are first written over pairwise coprime
+bases, so `√6 √8` becomes `√3 (√2)⁴`. When more than one is left,
+[Hex](https://github.com/leanprover/hex) finds a primitive element of their field, and each becomes
+a polynomial in `α`. So `√2 √3 − √6` and `√(3 + 2√2) − 1 − √2` are `0` in the constant field.
+
+The candidates for atoms are `π`, and the other `exp c` and `log c` for constants `c`, innermost
+first. Each is checked against the atoms before it:
 
 * `exp c` is a new atom when `c` is not a rational combination of the earlier exponents and
   logarithms;
@@ -120,14 +128,17 @@ against the atoms before it:
 A candidate that fails its check gives a law, checked exactly, such as `log 4 = 2 log 2` or
 `exp(2π) = exp(π)²`. The law rewrites the integrand and the pass starts again. Where a law needs a
 branch, as in `log((iπ)³) = 3 log(iπ) − 2 log(−1)`, the multiple of `2πi` is read from an
-enclosure.
+enclosure. A fractional power of an algebraic number, as in `exp(log(2)/2)`, is a radical and joins
+`α`. The logarithm of an algebraic number with a rational power comes from that power:
+`(1 + I)⁸ = 16` gives `log(1 + I) = (log 16 + 2 log(−1))/8`. Beside `α` or `log(−1)`, `π` is
+`−I log(−1)`.
 
 The checks are complete. With Schanuel's conjecture, atoms that pass them are algebraically
-independent. Each atom has a logarithm `z`: `c` for `exp c`, `log c` itself for a logarithm, and
-`iπ` for `π`. By induction the `z` stay linearly independent over `ℚ`, and Schanuel's conjecture
-then gives the transcendence degree. The logarithms of naturals and `iπ` are told apart by their
-imaginary parts, and coprime naturals by the `p`-adic valuation at a prime factor of one of
-them.
+independent, over `ℚ(α)` too, since `α` is algebraic. Each atom has a logarithm `z`: `c` for
+`exp c`, `log c` itself for a logarithm, and `iπ` for `π`. By induction the `z` stay linearly
+independent over `ℚ`, and Schanuel's conjecture then gives the transcendence degree. The logarithms of naturals
+and `iπ` are told apart by their imaginary parts, and coprime naturals by the `p`-adic valuation at
+a prime factor of one of them.
 
 **The tower.** The exponentials and logarithms in `x`, innermost first, become generators, each
 added only after the core checks that it brings no new constant. A generator that fails is related
@@ -146,17 +157,16 @@ answer is checked again by differentiating in the tower.
 
 **What is refused.**
 
-* Algebraic constants, such as `√2` and `I` on its own. `I` and `π` in one product pair up as
-  `log(−1) = iπ`, so `I π x` is fine, but the trigonometric functions bring a lone `I`, and
-  `sin(x)/x` is refused. `Algebraic/` builds the number field of a case's algebraic constants with
-  Hex's canonical numbers, but the decision does not use it.
+* Logarithms of algebraic numbers with no rational power, such as `log(1 + √2)` and `log(2 + I)`.
+* Radicals of constants that are not algebraic, such as `√π` and `√(log 2)`.
+* Algebraic constants whose radicals have indices with a product above 16. Below that, finding the
+  field can still take longer than the deadline: `√2`, `√3` and `√5` together take 0.7 s, and degree
+  12 takes 1 to 8 s.
 * Radicals that do not come out of the tower, such as `√x`, and so `asin`, `acos`, `asinh` and
   `acosh` unless the square root is a perfect square.
-* Points that are neither decided regular nor shown not regular: a check with a lone `I`, as
-  `1/sin(x)` at `0` or `log(-1 + I*(x - 1))` at `1`; a check whose constant the constants pass
-  refuses; and an argument on the cut whose conjugate test does not end in a tower.
-* Logarithms of algebraic numbers, a branch or sign the enclosures do not settle, and exhausted
-  fuel.
+* Points that are neither decided regular nor shown not regular: a check whose constant the
+  constants pass refuses, and an argument on the cut whose conjugate test does not end in a tower.
+* A branch or sign the enclosures do not settle, and exhausted fuel.
 
 ## How the proofs go
 
@@ -228,8 +238,8 @@ beside it. `Elem/`, `Semantics/`, `Independence/` and `Germs/` hold proofs only.
 | `Expr/` | expressions, the parser, values, regular points and derivatives |
 | `BigFloat/` | binary floating-point numbers with integers of any size, rounded down |
 | `Interval/` | boxes in `ℂ` with certified `exp`, `log`, `arg` and `π`, and refinement |
-| `Algebraic/` | number fields of algebraic constants by Hex's canonical numbers |
-| `Constants/` | atoms, their checks and laws, and the constant pass |
+| `Algebraic/` | values of algebraic constants and their number fields, by Hex |
+| `Constants/` | `α`, the atoms, their checks and laws, and the constant pass |
 | `Point/` | regularity at `x₀` by enclosures and exact zero tests, and `κ` at `x₀` |
 | `Tower/` | generators, their rules, factorization in the tower, and building the tower |
 | `Driver/` | `decide`, realness near `x₀`, and the main theorems |
@@ -259,20 +269,24 @@ after `not regular` or a refusal for the point.
 The Hebisch suite, `data/hebisch/hebisch.jsonl` in
 [`sympy/integration-test-suites`](https://github.com/sympy/integration-test-suites), has 10,335
 integrands, all with elementary antiderivatives, so any `nonelementary` there is a bug. With 4
-jobs it runs in about 80 seconds, 24 ms per case at the median for the run at the point used:
+jobs it takes 2 to 3 ms per case at the median to build the tower and integrate, after about 33 ms
+to start the process:
 
 | Result | Cases |
 | --- | --- |
-| elementary | 10,304 |
+| elementary | 10,311 |
 | refused: radical of `x` | 14 |
-| refused: other radical | 9 |
-| refused: algebraic constant | 8 |
+| refused: other radical | 10 |
 | nonelementary, or wrong derivative | 0 |
 
 `known.txt` holds integrands with known answers at given points: classical ones such as `exp(x**2)`,
 `x**x` and `sin(x)/x`, the examples above whose answers depend on the constants or on the point,
-points that are not regular, and logarithms on the cut. Every answer agrees with the known one, and
-`sin(x)/x` is refused.
+points that are not regular, logarithms on the cut, and integrands with `I` and with radicals of
+rationals. Every answer agrees with the known one.
+
+Algebraic constants cost time. With a factor `1 + I`, a fifth of the Hebisch cases take about twice
+as long in total, and one, 5478, does not finish in 5 seconds. With `√2 x` for `x`, 913 of 940 are
+decided within 3 seconds, and with `x + 2^(1/3)` for `x`, 846.
 
 ## Conventions
 

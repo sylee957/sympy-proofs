@@ -64,10 +64,12 @@ end Expr
 
 /-- The constant `c` decided in the tower of its constants: `some true` when it is `0` in `K` of
 its atoms after the constants pass, `some false` when it is not, which makes it nonzero under
-Schanuel's conjecture, and `none` when the pass refuses `c`, as it refuses `I`. -/
+Schanuel's conjecture, and `none` when the pass refuses `c`. -/
 def zeroConst? (c : Expr) : Option Bool :=
   match constants 30 c with
-  | .ok (c', A) => (constK A c').map fun k => decide (k = 0)
+  | .ok (c', C) =>
+    have := C.alpha
+    (constK (pα := C.pα) C.A c').map fun k => decide (k = 0)
   | .error _ => none
 
 /-- A check of `certify` that fails at the argument `a`. -/

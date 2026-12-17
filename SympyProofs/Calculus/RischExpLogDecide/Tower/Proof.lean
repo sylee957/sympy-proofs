@@ -3,7 +3,7 @@ module
 public import SympyProofs.Calculus.RischExpLogDecide.Tower.Program
 public import SympyProofs.Calculus.RischExpLog.Main
 public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
-public import SympyProofs.Calculus.RischExpLogDecide.Constants.Alpha
+public import SympyProofs.Calculus.RischExpLog.Field.Alpha
 
 /-! The towers that `build` makes are admissible, since each step is added only after its check
 from the level below. So over every algebraically closed `k` that contains the constants, the
@@ -15,6 +15,8 @@ core's integration of the integrand in the tower is sound and complete (`build_s
 namespace SympyProofs.Calculus.RischExpLogDecide
 
 open SympyProofs.Calculus.RischExpLog
+
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
 
 section Build
 
@@ -29,7 +31,8 @@ theorem stepTower_admissible {k : ℕ} (t : Tower m (k + 1)) (isExp : Bool)
   · simp only [stepTower, stepMonomial, ↓reduceIte, Tower.admissible_exp]
 
 /-- A step that passes its check keeps the tower admissible. -/
-theorem Built.push_admissible (b : Built m) (a : K (m + (b.n + 1))) (g : Expr) {b' : Built m}
+theorem Built.push_admissible [AlphaFits pα m] (b : Built m) (a : K (m + (b.n + 1))) (g : Expr)
+    {b' : Built m}
     (hb : b.tower.admissible = true) (h : b.push a g = some b') :
     b'.tower.admissible = true := by
   unfold Built.push at h
@@ -43,7 +46,8 @@ theorem Built.push_admissible (b : Built m) (a : K (m + (b.n + 1))) (g : Expr) {
   · simp at h
 
 /-- A step that `extend` adds keeps the tower admissible. -/
-theorem Built.extend_admissible (A : List Expr) (x₀ : ℚ) (b : Built A.length) (g : Expr)
+theorem Built.extend_admissible (A : List Expr) [AlphaFits pα A.length] (x₀ : ℚ)
+    (b : Built A.length) (g : Expr)
     {b' : Built A.length} (hb : b.tower.admissible = true) (h : b.extend A x₀ g = .ok b') :
     b'.tower.admissible = true := by
   unfold Built.extend at h
@@ -59,7 +63,7 @@ theorem Built.extend_admissible (A : List Expr) (x₀ : ℚ) (b : Built A.length
       · split at h <;> simp at h
 
 /-- Steps that `extend` adds, one generator at a time, keep the tower admissible. -/
-theorem Built.foldlM_extend_admissible (A : List Expr) (x₀ : ℚ) :
+theorem Built.foldlM_extend_admissible (A : List Expr) [AlphaFits pα A.length] (x₀ : ℚ) :
     ∀ (gs : List Expr) (b : Built A.length) {b' : Built A.length}, b.tower.admissible = true →
       gs.foldlM (fun b g => b.extend A x₀ g) b = .ok b' → b'.tower.admissible = true
   | [], b, b', hb, h => by
@@ -75,13 +79,13 @@ theorem Built.foldlM_extend_admissible (A : List Expr) (x₀ : ℚ) :
       exact Built.foldlM_extend_admissible A x₀ gs b₁ (b.extend_admissible A x₀ g hb hx) h
 
 /-- The tower of `x` passes its check. -/
-theorem tower_x_admissible : (Tower.x : Tower m 1).admissible = true :=
+theorem tower_x_admissible [AlphaFits pα m] : (Tower.x : Tower m 1).admissible = true :=
   (Tower.admissible_iff (AlgebraicClosure (K m)) Tower.x).mpr
     (Tower.admissible_x (AlgebraicClosure (K m)))
 
 /-- **Every tower built is admissible:** it passes the core's check. -/
-theorem build_admissible_check {A : List Expr} {x₀ : ℚ} {e : Expr} {b : Built A.length}
-    {f : K (A.length + (b.n + 1))} (h : build A x₀ e = .ok ⟨b, f⟩) :
+theorem build_admissible_check {A : List Expr} [AlphaFits pα A.length] {x₀ : ℚ} {e : Expr}
+    {b : Built A.length}    {f : K (A.length + (b.n + 1))} (h : build A x₀ e = .ok ⟨b, f⟩) :
     b.tower.admissible = true := by
   unfold build at h
   split at h
@@ -97,7 +101,8 @@ end Build
 
 section Integrate
 
-variable {A : List Expr} (k : Type) [Field k] [Algebra (K A.length) k] [IsAlgClosed k]
+variable {A : List Expr} [AlphaFits pα A.length] (k : Type) [Field k] [Algebra (K A.length) k]
+  [IsAlgClosed k]
 
 /-- **Every tower built is admissible** over every algebraically closed `k` that contains the
 constants: its constants are exactly `k`. -/

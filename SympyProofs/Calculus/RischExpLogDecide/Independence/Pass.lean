@@ -4,8 +4,8 @@ public import SympyProofs.Calculus.RischExpLogDecide.Constants.Proof
 
 /-! The atoms of a pass, as checked.
 
-* **The atoms** (`pass_eq_atoms`). When a pass gives atoms, they are the candidates, every one
-  passed against those before it, and no two are equal.
+* **The atoms** (`pass_eq_field`). When a pass gives a field, its atoms are the candidates and the
+  algebraic constant. Every candidate passed against those before it, and no two are equal.
 * **Each atom** (`checkAtom_atom`) is `π` with no `log(−1)` before it, an exponential that passed
   `expCheck`, a logarithm that passed `logCheck`, `log(−1)` with no `π` before it, or `log n` for
   a natural `n ≥ 2` that is a base before it or coprime to those bases (`mem_ratBases`). -/
@@ -15,6 +15,8 @@ public import SympyProofs.Calculus.RischExpLogDecide.Constants.Proof
 namespace SympyProofs.Calculus.RischExpLogDecide
 
 open SympyProofs.Calculus.RischExpLog
+
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
 
 section Atoms
 
@@ -32,7 +34,8 @@ theorem Expr.nodup_candidates : ∀ (e : Expr) {acc : List Expr}, acc.Nodup →
   | .neg b, _, h | .inv b, _, h | .pow b _, _, h => Expr.nodup_candidates b h
   | .exp b, acc, h => by
     simp only [Expr.candidates]
-    split_ifs with hc
+    split_ifs with hk hc
+    · exact h
     · exact Expr.nodup_candidates b h
     · simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hc
       exact (Expr.nodup_candidates b h).append (List.nodup_singleton _) (by simpa using hc.2)
@@ -43,17 +46,22 @@ theorem Expr.nodup_candidates : ∀ (e : Expr) {acc : List Expr}, acc.Nodup →
     · simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hc
       exact (Expr.nodup_candidates b h).append (List.nodup_singleton _) (by simpa using hc.2)
 
-theorem passFrom_eq_atoms : ∀ {A cs A' : List Expr}, passFrom A cs = .atoms A' →
-    A' = A ++ cs ∧ ∀ (i : ℕ) (hi : i < cs.length), checkAtom (A ++ cs.take i) cs[i] = .atom
-  | A, [], A', h => by
-    simp only [passFrom, Pass.atoms.injEq] at h
-    exact ⟨by simp [h], fun i hi => absurd hi (by simp)⟩
-  | A, a :: cs, A', h => by
+/-- The atoms of a pass from `A` are `A`, the candidates and the algebraic constant, and each
+candidate passed its check. -/
+theorem passFrom_eq_field {αs : List Expr} {hα : ∀ A : List Expr, AlphaFits pα (A ++ αs).length} :
+    ∀ {A cs : List Expr} {C : ConstField}, passFrom αs hα A cs = .field C →
+      C = @ConstField.mk (A ++ cs ++ αs) pα _ (hα _) ∧
+        ∀ (i : ℕ) (hi : i < cs.length), checkAtom pα αs (A ++ cs.take i) cs[i] = .atom
+  | A, [], C, h => by
+    simp only [passFrom, Pass.field.injEq] at h
+    subst h
+    exact ⟨by simp, fun i hi => absurd hi (by simp)⟩
+  | A, a :: cs, C, h => by
     unfold passFrom at h
     split at h
     · rename_i hc
-      obtain ⟨h1, h2⟩ := passFrom_eq_atoms h
-      refine ⟨by simp [h1], fun i hi => ?_⟩
+      obtain ⟨rfl, h2⟩ := passFrom_eq_field h
+      refine ⟨by simp, fun i hi => ?_⟩
       cases i with
       | zero => simpa using hc
       | succ i =>
@@ -62,16 +70,22 @@ theorem passFrom_eq_atoms : ∀ {A cs A' : List Expr}, passFrom A cs = .atoms A'
     · cases h
     · cases h
 
-/-- **The atoms of a pass** are the candidates, with no repetition, and each passed its check
-against the atoms before it. -/
-theorem pass_eq_atoms {e : Expr} {A : List Expr} (h : pass e = .atoms A) :
-    A.Nodup ∧ ∀ (i : ℕ) (hi : i < A.length), checkAtom (A.take i) A[i] = .atom := by
-  unfold pass at h
-  split_ifs at h
-  obtain ⟨h1, h2⟩ := passFrom_eq_atoms h
-  simp only [List.nil_append] at h1 h2
-  subst h1
-  exact ⟨Expr.nodup_candidates e List.nodup_nil, h2⟩
+/-- **The field of a pass** has the candidates as its atoms, with no repetition, and the algebraic
+constant, for an integrand regular somewhere, and each atom passed its check against the atoms
+before it. -/
+theorem pass_eq_field {e : Expr} {t : ℝ} (he : e.Regular t) {C : ConstField}
+    (h : pass e = .field C) :
+    ∃ (A αs : List Expr) (pα : Hex.DensePoly ℤ) (_ : Alpha pα)
+      (_ : AlphaFits pα (A ++ αs).length), C = ⟨A ++ αs, pα⟩ ∧ IsAlpha pα αs ∧ A.Nodup ∧
+        (∀ b ∈ A, b ∈ e.candidates []) ∧
+        ∀ (i : ℕ) (hi : i < A.length), checkAtom pα αs (A.take i) A[i] = .atom := by
+  rcases pass_cases h with ⟨ls', h, -⟩ | ⟨s, h⟩ | ⟨αs, pα, hpα, hα, h, -, h0⟩
+  · cases h
+  · cases h
+  · obtain ⟨h1, h2⟩ := passFrom_eq_field h
+    simp only [List.nil_append] at h2
+    exact ⟨e.candidates [], αs, pα, hpα, hα _, h1, h0 t he,
+      Expr.nodup_candidates e List.nodup_nil, fun _ hb => hb, h2⟩
 
 end Atoms
 
@@ -179,17 +193,20 @@ end Canon
 exponential that passed `expCheck`, as a logarithm that passed `logCheck`, as `log(−1)` with no
 `π` before it, or as `log n` for a natural `n ≥ 2` that is a base before it or coprime to those
 bases. -/
-theorem checkAtom_atom {P : List Expr} {a : Expr} (h : checkAtom P a = .atom) :
-    (a = .pi ∧ logNegOne ∉ P) ∨
-    (∃ c z, a = .exp c ∧ constK P c = some z ∧ expCheck P c z = .atom) ∨
-    (∃ c w, a = .log c ∧ constK P c = some w ∧ w ≠ 0 ∧ logCheck P a w = .atom) ∨
+theorem checkAtom_atom {αs P : List Expr} {a : Expr} (h : checkAtom pα αs P a = .atom) :
+    (a = .pi ∧ logNegOne ∉ P ∧ αs = []) ∨
+    (∃ c z, a = .exp c ∧ constK (pα := pα) (P ++ αs) c = some z ∧
+      expCheck (P ++ αs) P c z = .atom) ∨
+    (∃ c w, a = .log c ∧ constK (pα := pα) (P ++ αs) c = some w ∧ w ≠ 0 ∧
+      logCheck (P ++ αs) P a w = .atom) ∨
     (a = logNegOne ∧ Expr.pi ∉ P) ∨
     (∃ n : ℕ, 2 ≤ n ∧ a = .log (.rat n) ∧
       (n ∈ ratBases P ∨ ∀ b ∈ ratBases P, Nat.gcd n b = 1)) := by
   unfold checkAtom at h
   split at h
   · split_ifs at h with hc
-    exact Or.inl ⟨rfl, by simpa using hc⟩
+    rw [not_or, not_not] at hc
+    exact Or.inl ⟨rfl, by simpa using hc.1, hc.2⟩
   · split at h
     · cases h
     · rename_i c _ z hz

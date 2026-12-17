@@ -9,6 +9,23 @@ exp(exp(x)) | 1 | nonelementary
 # answers that depend on the constants
 exp(pi*x**2) | 1 | nonelementary
 exp(x**2*log(2) - x**2*log(4)/2) | 1 | elementary
+# I as an algebraic constant
+cos(x**2) | 1 | nonelementary
+log(sin(x)) | 1 | nonelementary
+x*tan(x) | 1 | nonelementary
+tan(x) | 1 | elementary
+exp(x)*sin(x) | 1 | elementary
+log(1 + I)*x | 1 | elementary
+sin(x)**2/x - (1 - cos(2*x))/(2*x) | 1 | elementary
+exp(pi*I*x**2) | 1 | nonelementary
+# radicals of rationals
+exp(sqrt(2)*x**2) | 1 | nonelementary
+sin(sqrt(2)*x)/x | 1 | nonelementary
+exp(x**2*(sqrt(2)*sqrt(3) - sqrt(6))) | 1 | elementary
+exp(x**2*(sqrt(3 + 2*sqrt(2)) - 1 - sqrt(2))) | 1 | elementary
+exp(x**2*(cos(pi/5) - (1 + sqrt(5))/4)) | 1 | elementary
+1/(x + sqrt(2) + sqrt(3)) | 1 | elementary
+x**sqrt(2) | 1 | elementary
 # answers that depend on the point
 exp(x**2*log(x**2) - 2*x**2*log(x)) | 1 | elementary
 exp(x**2*log(x**2) - 2*x**2*log(x)) | -1 | nonelementary
@@ -17,8 +34,13 @@ exp(x**2*log(x**2) - 2*x**2*log(x)) | -1 | nonelementary
 log(x**2 - 1) | -1 | not regular
 1/(exp(2*x) - exp(x)**2) | 1 | not regular
 1/(log(-x) - log(x) - log(-1)) | 2 | not regular
+1/sin(x) | 0 | not regular
+1/(sin(x)**2 + cos(x)**2 - 1) | 1 | not regular
+1/(sqrt(8) - 2*sqrt(2)) | 1 | not regular
 # logarithms on the cut
 log(-x) | 1 | elementary
 log(-1 + (x - 1)**2) | 1 | elementary
 log(-1 + (log(-x) - log(x) - log(-1))*(x - 1)) | 1 | elementary
 log(-1 + log(-1)*(x - 1)) | 1 | not regular
+log(-1 + I*(x - 1)) | 1 | not regular
+log(-sqrt(2) + (x - 1)**2) | 1 | elementary

@@ -20,12 +20,14 @@ namespace SympyProofs.Calculus.RischExpLogDecide
 
 open SympyProofs.Calculus.RischExpLog Differential
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 /-- **Completeness.** After `nonelementary`, over every algebraically closed `k` that contains
 the constants, the integrand `[e]` in the model of the last tower has no elementary integral as a
 term: no term has a symbolic derivative with the value `[e]` in a differential field over the
 model that adds no constants. -/
-theorem decide_complete {e : Expr} {x₀ : ℚ} {c : Final}
-    (h : decide e x₀ = .nonelementary c)
+theorem decide_complete {e : Expr} {x₀ : ℚ} {c : Final pα}
+    (h : decide e x₀ = .nonelementary pα c)
     (k : Type) [Field k] [Algebra (K c.A.length) k] [IsAlgClosed k] :
     letI : Differential (c.model k) := ⟨c.b.tower.derivation k⟩
     ¬ HasElementaryTermIntegral (algebraMap k (c.model k)) (c.b.xVal k) (K.val k c.f) := by
@@ -38,11 +40,11 @@ theorem decide_complete {e : Expr} {x₀ : ℚ} {c : Final}
 /-- **The decision.** When `decide` answers `elementary` or `nonelementary`, over every
 algebraically closed `k` that contains the constants, it answers `elementary` exactly when the
 integrand `[e]` in the model of the last tower has an elementary integral as a term. -/
-theorem decide_iff {e : Expr} {x₀ : ℚ} {c : Final}
-    (h : (∃ G, decide e x₀ = .elementary c G) ∨ decide e x₀ = .nonelementary c)
+theorem decide_iff {e : Expr} {x₀ : ℚ} {c : Final pα}
+    (h : (∃ G, decide e x₀ = .elementary pα c G) ∨ decide e x₀ = .nonelementary pα c)
     (k : Type) [Field k] [Algebra (K c.A.length) k] [IsAlgClosed k] :
     letI : Differential (c.model k) := ⟨c.b.tower.derivation k⟩
-    (∃ G, decide e x₀ = .elementary c G) ↔
+    (∃ G, decide e x₀ = .elementary pα c G) ↔
       HasElementaryTermIntegral (algebraMap k (c.model k)) (c.b.xVal k) (K.val k c.f) := by
   let _ : Differential (c.model k) := ⟨c.b.tower.derivation k⟩
   refine ⟨fun ⟨G, hG⟩ => decide_sound_integral hG k, fun hT => ?_⟩

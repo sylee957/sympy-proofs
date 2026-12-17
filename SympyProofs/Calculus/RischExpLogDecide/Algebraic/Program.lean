@@ -18,8 +18,11 @@ namespace SympyProofs.Calculus.RischExpLogDecide
 
 open Hex
 
-/-- The principal power `a ^ q`, as `(a ^ (1/q.den)) ^ q.num`. -/
-def radical (a : AlgebraicNumber) (q : ℚ) : AlgebraicNumber := a.nthRoot q.den ^ q.num
+/-- The principal power `a ^ q`, as `(a ^ (1/q.den)) ^ q.num`. A root or power of index `1` is
+left out, since Hex isolates the roots of a polynomial for each. -/
+def radical (a : AlgebraicNumber) (q : ℚ) : AlgebraicNumber :=
+  let r := if q.den = 1 then a else a.nthRoot q.den
+  if q.num = 1 then r else r ^ q.num
 
 namespace Expr
 

@@ -3,7 +3,6 @@ module
 public import SympyProofs.Calculus.RischExpLogDecide.Semantics.Values
 public import SympyProofs.Calculus.RischExpLog.Tower.Proof
 public import Mathlib.Analysis.Complex.Polynomial.Basic
-public import SympyProofs.Calculus.RischExpLogDecide.Constants.Alpha
 
 /-! The values of answers along a path, and their derivatives.
 
@@ -32,44 +31,50 @@ namespace SympyProofs.Calculus.RischExpLogDecide
 
 open SympyProofs.Calculus.RischExpLog Filter Topology
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 section ValueRing
 
 open Polynomial
 
-variable {m : ℕ} (v : Fin m → ℂ)
+variable {m : ℕ} (v : Fin m → ℂ) (hv : AlphaAt pα v)
 
-/-- The elements of `K m` with a value at `v`: a local subring, on which the value is a ring
-hom. -/
+/-- The elements of `K m` with a value at `v`, a point that sends `α` to a root: a local subring,
+on which the value is a ring hom. -/
 def valueSubring : Subring (K m) where
   carrier := {x | ∃ z, HasValue v x z}
   mul_mem' := fun ⟨z, hz⟩ ⟨w, hw⟩ => ⟨z * w, hz.mul hw⟩
-  one_mem' := ⟨1, hasValue_one⟩
+  one_mem' := ⟨1, hasValue_one hv⟩
   add_mem' := fun ⟨z, hz⟩ ⟨w, hw⟩ => ⟨z + w, hz.add hw⟩
-  zero_mem' := ⟨0, hasValue_zero⟩
+  zero_mem' := ⟨0, hasValue_zero hv⟩
   neg_mem' := fun ⟨z, hz⟩ => ⟨-z, hz.neg⟩
 
 /-- The value at `v`, a ring hom on the elements with a value. -/
-noncomputable def valueHom : valueSubring v →+* ℂ where
+noncomputable def valueHom : valueSubring v hv →+* ℂ where
   toFun x := valueAt v x
-  map_one' := hasValue_one.valueAt_eq
+  map_one' := (hasValue_one hv).valueAt_eq
   map_mul' x y := by
     obtain ⟨z, hz⟩ := x.2
     obtain ⟨w, hw⟩ := y.2
     rw [Subring.coe_mul, (hz.mul hw).valueAt_eq, hz.valueAt_eq, hw.valueAt_eq]
-  map_zero' := hasValue_zero.valueAt_eq
+  map_zero' := valueAt_zero v
   map_add' x y := by
     obtain ⟨z, hz⟩ := x.2
     obtain ⟨w, hw⟩ := y.2
     rw [Subring.coe_add, (hz.add hw).valueAt_eq, hz.valueAt_eq, hw.valueAt_eq]
 
-theorem valueHom_apply (x : valueSubring v) : valueHom v x = valueAt v x := rfl
+theorem valueHom_apply (x : valueSubring v hv) : valueHom v hv x = valueAt v x := rfl
 
 /-- An element with a nonzero value is a unit among the elements with a value. -/
-theorem isUnit_of_valueHom_ne_zero {x : valueSubring v} (h : valueHom v x ≠ 0) : IsUnit x := by
+theorem isUnit_of_valueHom_ne_zero {x : valueSubring v hv} (h : valueHom v hv x ≠ 0) :
+    IsUnit x := by
   obtain ⟨z, hz⟩ := x.2
   rw [valueHom_apply, hz.valueAt_eq] at h
-  have hx : (x : K m) ≠ 0 := fun h0 => h (by rw [h0] at hz; exact (hasValue_zero.unique hz).symm)
-  refine IsUnit.of_mul_eq_one (⟨(x : K m)⁻¹, ⟨z⁻¹, hz.inv h⟩⟩ : valueSubring v) (Subtype.ext ?_)
+  have hx : (x : K m) ≠ 0 := fun h0 => h (by
+    rw [h0] at hz
+    exact ((hasValue_zero hv).unique hz).symm)
+  refine IsUnit.of_mul_eq_one (⟨(x : K m)⁻¹, ⟨z⁻¹, hz.inv h⟩⟩ : valueSubring v hv)
+    (Subtype.ext ?_)
   rw [Subring.coe_mul, Subring.coe_one]
   exact mul_inv_cancel₀ hx
 
@@ -85,43 +90,43 @@ theorem coeff_zValue (Q : (K m)[X]) (j : ℕ) : (zValue v Q).coeff j = valueAt v
   · rfl
   · rw [notMem_support_iff.mp h, valueAt_zero]
 
-theorem zValue_map (Q : (valueSubring v)[X]) :
-    zValue v (Q.map (valueSubring v).subtype) = Q.map (valueHom v) := by
+theorem zValue_map (Q : (valueSubring v hv)[X]) :
+    zValue v (Q.map (valueSubring v hv).subtype) = Q.map (valueHom v hv) := by
   ext j
   rw [coeff_zValue, coeff_map, coeff_map]
   rfl
 
 theorem exists_lift {Q : (K m)[X]} (h : ∀ j, ∃ z, HasValue v (Q.coeff j) z) :
-    ∃ Q' : (valueSubring v)[X], Q'.map (valueSubring v).subtype = Q :=
+    ∃ Q' : (valueSubring v hv)[X], Q'.map (valueSubring v hv).subtype = Q :=
   (mem_lifts Q).mp ((lifts_iff_coeff_lifts Q).mpr fun j => ⟨⟨Q.coeff j, h j⟩, rfl⟩)
 
 /-- **Inverses modulo a monic polynomial.** Among the elements with a value at `v`, a monic `P`
 and `S` are coprime when `S` vanishes at no root of `P` at `v`: their resultant has a nonzero
 value, so it is a unit. -/
-theorem isCoprime_of_roots {P S : (valueSubring v)[X]} (hP : P.Monic)
-    (hne : ∀ α ∈ (P.map (valueHom v)).roots, (S.map (valueHom v)).eval α ≠ 0) :
+theorem isCoprime_of_roots {P S : (valueSubring v hv)[X]} (hP : P.Monic)
+    (hne : ∀ α ∈ (P.map (valueHom v hv)).roots, (S.map (valueHom v hv)).eval α ≠ 0) :
     IsCoprime P S := by
-  have hPm : (P.map (valueHom v)).Monic := hP.map _
-  have hcop : IsCoprime (P.map (valueHom v)) (S.map (valueHom v)) := by
+  have hPm : (P.map (valueHom v hv)).Monic := hP.map _
+  have hcop : IsCoprime (P.map (valueHom v hv)) (S.map (valueHom v hv)) := by
     rw [isCoprime_iff_aeval_ne_zero_of_isAlgClosed ℂ ℂ]
     intro a
     simp only [coe_aeval_eq_eval]
-    by_cases ha : (P.map (valueHom v)).eval a = 0
+    by_cases ha : (P.map (valueHom v hv)).eval a = 0
     · exact Or.inr (hne a ((mem_roots hPm.ne_zero).mpr ha))
     · exact Or.inl ha
   have hres := (isUnit_resultant_iff_isCoprime hPm).mpr hcop
   rw [← isUnit_resultant_iff_isCoprime hP]
   apply isUnit_of_valueHom_ne_zero
   rw [← resultant_map_map]
-  have hdeg : (P.map (valueHom v)).natDegree = P.natDegree := hP.natDegree_map _
-  obtain ⟨k, hk⟩ := Nat.exists_eq_add_of_le (natDegree_map_le (f := valueHom v) (p := S))
+  have hdeg : (P.map (valueHom v hv)).natDegree = P.natDegree := hP.natDegree_map _
+  obtain ⟨k, hk⟩ := Nat.exists_eq_add_of_le (natDegree_map_le (f := valueHom v hv) (p := S))
   rw [hk, resultant_add_right_deg _ _ _ _ _ le_rfl, ← hdeg, hPm.coeff_natDegree, one_pow,
     one_mul]
   exact hres.ne_zero
 
-theorem lift_monic {P' : (K m)[X]} {PR : (valueSubring v)[X]}
-    (h : PR.map (valueSubring v).subtype = P') (hm : P'.Monic) : PR.Monic := by
-  have hl := leadingCoeff_map_of_injective (valueSubring v).subtype_injective PR
+theorem lift_monic {P' : (K m)[X]} {PR : (valueSubring v hv)[X]}
+    (h : PR.map (valueSubring v hv).subtype = P') (hm : P'.Monic) : PR.Monic := by
+  have hl := leadingCoeff_map_of_injective (valueSubring v hv).subtype_injective PR
   rw [h, hm.leadingCoeff] at hl
   exact Subtype.ext hl.symm
 
@@ -145,26 +150,27 @@ theorem logDerivAt_hasValue {nc n' : ℕ} (w : Fin n' → K (nc + n')) (v : Fin 
         (Hex.DensePoly.ofCoeffs (S.toArray.map (K.der w))))).eval α /
         (zValue v (toPolynomial S)).eval α).sum) := by
   obtain ⟨hsize, hlc, -, Sinv, hinv, rfl⟩ := logDerivAt_eq_some w h
-  set ι := (valueSubring v).subtype
-  set φ := valueHom v
+  have hv : AlphaAt pα v := (hP 0).choose_spec.alphaAt
+  set ι := (valueSubring v hv).subtype
+  set φ := valueHom v hv
   set P' := toPolynomial P with hP'
   set S' := toPolynomial S with hS'
   set DS' := toPolynomial (Hex.DensePoly.ofCoeffs (S.toArray.map (K.der w))) with hDS'
   set Sinv' := toPolynomial Sinv
   have hPm : P'.Monic := by rw [Monic, hP', leadingCoeff_toPolynomial, hlc]
-  obtain ⟨PR, hPR⟩ := exists_lift v (Q := P') fun j => by
+  obtain ⟨PR, hPR⟩ := exists_lift v hv (Q := P') fun j => by
     rw [hP', coeff_toPolynomial]; exact hP j
-  obtain ⟨SR, hSR⟩ := exists_lift v (Q := S') fun j => by
+  obtain ⟨SR, hSR⟩ := exists_lift v hv (Q := S') fun j => by
     rw [hS', coeff_toPolynomial]; exact hS j
-  obtain ⟨DR, hDR⟩ := exists_lift v (Q := DS') fun j => by
+  obtain ⟨DR, hDR⟩ := exists_lift v hv (Q := DS') fun j => by
     rw [hDS', Bridge.coeff_toPolynomial_ofCoeffs_map _ (K.der_zero w), coeff_toPolynomial]
     exact hDS j
-  have hPRm : PR.Monic := lift_monic v hPR hPm
+  have hPRm : PR.Monic := lift_monic v hv hPR hPm
   have hzP : zValue v P' = PR.map φ := by rw [← hPR, zValue_map]
   have hzS : zValue v S' = SR.map φ := by rw [← hSR, zValue_map]
   have hzD : zValue v DS' = DR.map φ := by rw [← hDR, zValue_map]
   rw [hzP, hzS] at hne
-  obtain ⟨a, b, hab⟩ := isCoprime_of_roots v hPRm hne
+  obtain ⟨a, b, hab⟩ := isCoprime_of_roots v hv hPRm hne
   -- in `K[X]`, `Sinv ≡ b` modulo `P`, as both are inverses of `S`
   have hmodK : (S' * Sinv') %ₘ P' = 1 := by
     have h1 := congrArg toPolynomial hinv
@@ -172,7 +178,7 @@ theorem logDerivAt_hasValue {nc n' : ℕ} (w : Fin n' → K (nc + n')) (v : Fin 
       hPm.leadingCoeff, inv_one, C_1, mul_one] at h1
     exact h1
   have hcopK : IsCoprime P' S' := by
-    have := (isCoprime_of_roots v hPRm hne).map (mapRingHom ι)
+    have := (isCoprime_of_roots v hv hPRm hne).map (mapRingHom ι)
     rwa [coe_mapRingHom, hPR, hSR] at this
   have hdvd : P' ∣ Sinv' - b.map ι := by
     have h1 := modByMonic_add_div (S' * Sinv') P'
@@ -301,7 +307,7 @@ theorem logsDeriv_some_mem {D : K m → K m} :
 variable {nc n' : ℕ} (w : Fin n' → K (nc + n'))
 
 /-- The sum of the checks of log terms, at a point: the sum over their roots. -/
-theorem logsDeriv_hasValue (v : Fin (nc + n') → ℂ)
+theorem logsDeriv_hasValue (v : Fin (nc + n') → ℂ) (hv : AlphaAt pα v)
     (hder : ∀ x z, HasValue v x z → ∃ z', HasValue v (K.der w x) z') :
     ∀ (ts : List (Hex.DensePoly (K (nc + n')) × Hex.DensePoly (K (nc + n')))) {y : K (nc + n')},
       logsDeriv (K.der w) ts = some y →
@@ -315,7 +321,7 @@ theorem logsDeriv_hasValue (v : Fin (nc + n') → ℂ)
   | [], y, h, _, _ => by
     simp only [logsDeriv, Option.some.injEq] at h
     subst h
-    simpa using hasValue_zero
+    simpa using hasValue_zero hv
   | (P, S) :: ts, y, h, hc, hne => by
     simp only [logsDeriv] at h
     split at h
@@ -327,7 +333,7 @@ theorem logsDeriv_hasValue (v : Fin (nc + n') → ℂ)
         (fun j => by
           obtain ⟨z, hz⟩ := (hc0 j).2
           exact hder _ _ hz) (hne (P, S) List.mem_cons_self)
-      have h2 := logsDeriv_hasValue v hder ts hy (fun p hp => hc p (List.mem_cons_of_mem _ hp))
+      have h2 := logsDeriv_hasValue v hv hder ts hy (fun p hp => hc p (List.mem_cons_of_mem _ hp))
         (fun p hp => hne p (List.mem_cons_of_mem _ hp))
       rw [List.map_cons, List.sum_cons]
       exact h1.add h2
@@ -416,8 +422,8 @@ theorem answerValue_hasDerivAt {P : ℝ → Fin (nc + n') → ℂ} {I : Set ℝ}
     have hne : ∀ p ∈ e.logs, ∀ α ∈ (zValue (P t) (toPolynomial p.1)).roots,
         (zValue (P t) (toPolynomial p.2)).eval α ≠ 0 := fun p hp α hα =>
       LogRegularAt.ne_zero ((he t ht).log p hp α hα)
-    have hy' := logsDeriv_hasValue w (P t) (fun x z hz => ⟨_, (hder t ht x z hz).1⟩) e.logs hy
-      (he t ht).coeffs hne
+    have hy' := logsDeriv_hasValue w (P t) hz.alphaAt (fun x z hz => ⟨_, (hder t ht x z hz).1⟩)
+      e.logs hy (he t ht).coeffs hne
     have hfv := hDv.add hy'
     refine ⟨hfv.congr hfv.valueAt_eq.symm, ?_⟩
     have hlogs := hasDerivAt_list_sum e.logs (f := fun p s => logTermValue (P s) p) fun p hp => by

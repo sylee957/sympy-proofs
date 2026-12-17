@@ -2,8 +2,10 @@ module
 
 public import SympyProofs.Calculus.RischExpLogDecide.Constants.Program
 public import SympyProofs.Calculus.RischExpLogDecide.Interval.Proof
+public import SympyProofs.Calculus.RischExpLogDecide.Algebraic.Proof
 public import SympyProofs.Calculus.RischExpLog.Solve.Proof
-public import SympyProofs.Calculus.RischExpLogDecide.Constants.Alpha
+public import SympyProofs.Calculus.RischExpLog.Field.Alpha
+public import SympyProofs.Calculus.RischExpLog.Field.Rep
 
 /-! The laws of the constants hold at the values, with the principal logarithm.
 
@@ -21,7 +23,9 @@ public import SympyProofs.Calculus.RischExpLogDecide.Constants.Alpha
 
 namespace SympyProofs.Calculus.RischExpLogDecide
 
-open SympyProofs.Calculus.RischExpLog Filter Topology
+open SympyProofs.Calculus.RischExpLog HexPolyTheory Filter Topology
+
+variable {pα : Hex.DensePoly ℤ}
 
 section Values
 
@@ -49,84 +53,180 @@ variable {v : Fin m → ℂ}
 
 theorem polyAt_intCast (k : ℤ) : polyAt v (k : Poly m) = k := by simp [polyAt]
 
-theorem ofPoly_ne_zero {q : Poly m} (h : polyAt v q ≠ 0) : K.ofPoly q ≠ 0 := by
-  rw [Ne, ← K.ofPoly_zero, (K.ofPoly_injective_of_alphaDeg alphaDeg_none).eq_iff]
-  rintro rfl
-  exact h polyAt_zero
+theorem aeval_mvLift (v : Fin (m + 1) → ℂ) (q : MvPolynomial (Fin m) ℤ) :
+    MvPolynomial.aeval v (Poly.mvLift q) = MvPolynomial.aeval (Fin.tail v) q := by
+  have h : (MvPolynomial.aeval v).toRingHom.comp (Poly.mvLift (R := ℤ) (n := m)) =
+      (MvPolynomial.aeval (Fin.tail v)).toRingHom := by
+    refine MvPolynomial.ringHom_ext (fun r => ?_) (fun i => ?_)
+    · exact RingHom.congr_fun (RingHom.ext_int (((MvPolynomial.aeval v).toRingHom.comp
+        (Poly.mvLift (R := ℤ) (n := m))).comp MvPolynomial.C)
+        ((MvPolynomial.aeval (Fin.tail v)).toRingHom.comp MvPolynomial.C)) r
+    · have hX : Poly.mvLift (R := ℤ) (MvPolynomial.X i : MvPolynomial (Fin m) ℤ) =
+          MvPolynomial.X i.succ := by
+        rw [Poly.mvLift, RingHom.comp_apply, RingEquiv.toRingHom_eq_coe, RingEquiv.coe_toRingHom,
+          ← MvPolynomial.finSuccEquiv_X_succ]
+        exact (MvPolynomial.finSuccEquiv ℤ m).symm_apply_apply _
+      simp [hX, Fin.tail]
+  exact RingHom.congr_fun h q
+
+/-- A lifted polynomial has, at a point, the value of the polynomial at the point without its
+first coordinate. -/
+theorem polyAt_lift (v : Fin (m + 1) → ℂ) (p : Poly m) :
+    polyAt v (Poly.lift p) = polyAt (Fin.tail v) p := by
+  rw [polyAt, Poly.toMvPolynomial_lift, aeval_mvLift, polyAt]
+
+variable (pα) in
+/-- `v` sends `α`, when there is one, to a root `a` of `p`. -/
+def AlphaAt (v : Fin m → ℂ) : Prop :=
+  ∃ a : ℂ, Polynomial.eval₂ (Int.castRingHom ℂ) a (toPolynomial pα) = 0 ∧
+    ∀ i, isAlphaVar pα i = true → v i = a
+
+/-- Without an algebraic constant, every point sends `α` to a root. -/
+theorem alphaAt_none (v : Fin m → ℂ) : AlphaAt 0 v :=
+  ⟨0, by rw [HexPolyTheory.toPolynomial_zero, Polynomial.eval₂_zero], fun i h => by
+    rw [isAlphaVar_none] at h
+    exact absurd h Bool.false_ne_true⟩
+
+/-- The point without its first coordinate still sends `α` to a root. -/
+theorem AlphaAt.tail {v : Fin (m + 1) → ℂ} (h : AlphaAt pα v) : AlphaAt pα (Fin.tail v) := by
+  obtain ⟨a, ha, hx⟩ := h
+  exact ⟨a, ha, fun i hi => hx i.succ (by rw [isAlphaVar_succ]; exact hi)⟩
+
+/-- When the first variable is not `α`, a point sends `α` to a root when the point without its
+first coordinate does. -/
+theorem AlphaAt.of_tail [AlphaFits pα m] {v : Fin (m + 1) → ℂ} (h : AlphaAt pα (Fin.tail v)) :
+    AlphaAt pα v := by
+  obtain ⟨a, ha, hx⟩ := h
+  refine ⟨a, ha, fun i hi => ?_⟩
+  cases i using Fin.cases with
+  | zero =>
+    rw [isAlphaVar_zero] at hi
+    exact absurd hi Bool.false_ne_true
+  | succ j => exact hx j (by rwa [isAlphaVar_succ] at hi)
+
+/-- At a point that sends `α` to a root, two polynomials with the same value in `RepRing` have
+the same value: evaluation factors through `RepRing.evalAt`. -/
+theorem polyAt_eq_of_val_eq (hv : AlphaAt pα v) {p q : Poly m} (h : p.val pα = q.val pα) :
+    polyAt v p = polyAt v q := by
+  obtain ⟨a, ha, hx⟩ := hv
+  have e : ∀ r : Poly m, polyAt v r = RepRing.evalAt a ha v hx (r.val pα) := fun r => by
+    rw [polyAt, MvPolynomial.aeval_def, algebraMap_int_eq, Poly.val, RepRing.evalAt_mk,
+      MvPolynomial.coe_eval₂Hom]
+  rw [e, e, h]
+
+variable [Alpha pα]
+
+theorem ofPoly_ne_zero (hv : AlphaAt pα v) {q : Poly m} (h : polyAt v q ≠ 0) :
+    K.ofPoly (pα := pα) q ≠ 0 := by
+  intro h0
+  rw [K.ofPoly_eq_zero] at h0
+  exact h (by rw [polyAt_eq_of_val_eq hv (h0.trans (Poly.val_zero (pα := pα)).symm), polyAt_zero])
 
 variable (v) in
-/-- `x` has the value `z` at `v`: it is a fraction `p / q` of polynomials with `q(v) ≠ 0`, and
-`z = p(v) / q(v)`. -/
+/-- `x` has the value `z` at `v`, a point that sends `α` to a root: it is a fraction `p / q` of
+polynomials with `q(v) ≠ 0`, and `z = p(v) / q(v)`. -/
 def HasValue (x : K m) (z : ℂ) : Prop :=
-  ∃ p q : Poly m, polyAt v q ≠ 0 ∧ x = K.ofPoly p / K.ofPoly q ∧ z = polyAt v p / polyAt v q
+  AlphaAt pα v ∧
+    ∃ p q : Poly m, polyAt v q ≠ 0 ∧ x = K.ofPoly p / K.ofPoly q ∧ z = polyAt v p / polyAt v q
+
+variable (v) in
+open Classical in
+/-- The value of `x` at `v`, when it has one, and `0` otherwise. -/
+noncomputable def valueAt (x : K m) : ℂ := if h : ∃ z, HasValue v x z then h.choose else 0
 
 variable {x y : K m} {z w : ℂ}
 
-/-- **The value of an element of `K`.** Any two fractions with denominators that are nonzero
-at `v` give the same value. -/
+/-- A point at which an element has a value sends `α` to a root. -/
+theorem HasValue.alphaAt (h : HasValue v x z) : AlphaAt pα v := h.1
+
+/-- **The value of an element of `K`.** Any two fractions with denominators that are nonzero at
+`v` give the same value, since `v` sends `α` to a root. -/
 theorem HasValue.unique (hz : HasValue v x z) (hw : HasValue v x w) : z = w := by
-  obtain ⟨p, q, hq, rfl, rfl⟩ := hz
-  obtain ⟨p', q', hq', he, rfl⟩ := hw
-  rw [div_eq_div_iff (ofPoly_ne_zero hq) (ofPoly_ne_zero hq'), ← K.ofPoly_mul,
-    ← K.ofPoly_mul] at he
-  have h := congrArg (polyAt v) (K.ofPoly_injective_of_alphaDeg alphaDeg_none he)
+  obtain ⟨hv, p, q, hq, rfl, rfl⟩ := hz
+  obtain ⟨-, p', q', hq', he, rfl⟩ := hw
+  rw [div_eq_div_iff (ofPoly_ne_zero hv hq) (ofPoly_ne_zero hv hq'), ← K.ofPoly_mul,
+    ← K.ofPoly_mul, K.ofPoly_eq_ofPoly] at he
+  have h := polyAt_eq_of_val_eq hv he
   rw [polyAt_mul, polyAt_mul] at h
   rw [div_eq_div_iff hq hq', h]
 
+theorem HasValue.valueAt_eq (h : HasValue v x z) : valueAt v x = z := by
+  unfold valueAt
+  split
+  next h' => exact h'.choose_spec.unique h
+  next h' => exact absurd ⟨z, h⟩ h'
+
 theorem HasValue.congr (h : HasValue v x z) (hz : z = w) : HasValue v x w := hz ▸ h
 
-theorem hasValue_ofPoly (p : Poly m) : HasValue v (K.ofPoly p) (polyAt v p) :=
-  ⟨p, Poly.C 1, by simp, by rw [K.ofPoly_C_one, div_one], by simp⟩
+theorem hasValue_ofPoly (hv : AlphaAt pα v) (p : Poly m) :
+    HasValue v (K.ofPoly p) (polyAt v p) :=
+  ⟨hv, p, Poly.C 1, by simp, by rw [K.ofPoly_C_one, div_one], by simp⟩
 
-theorem hasValue_gen (i : Fin m) : HasValue v (K.gen i) (v i) := by
+theorem hasValue_gen (hv : AlphaAt pα v) (i : Fin m) : HasValue v (K.gen i) (v i) := by
   rw [K.gen_eq_ofPoly]
-  exact (hasValue_ofPoly (Poly.X i)).congr (polyAt_X i)
+  exact (hasValue_ofPoly hv (Poly.X i)).congr (polyAt_X i)
 
-theorem hasValue_intCast (k : ℤ) : HasValue v (k : K m) k := by
-  have h := hasValue_ofPoly (v := v) (k : Poly m)
+theorem hasValue_intCast (hv : AlphaAt pα v) (k : ℤ) : HasValue v (k : K m) k := by
+  have h := hasValue_ofPoly hv (k : Poly m)
   rwa [polyAt_intCast, ← K.ofPolyHom_apply, map_intCast] at h
 
-theorem hasValue_natCast (k : ℕ) : HasValue v (k : K m) k := by
-  simpa using hasValue_intCast (v := v) (k : ℤ)
+theorem hasValue_natCast (hv : AlphaAt pα v) (k : ℕ) : HasValue v (k : K m) k := by
+  simpa using hasValue_intCast hv (k : ℤ)
 
-theorem hasValue_zero : HasValue v (0 : K m) 0 := by simpa using hasValue_intCast (v := v) 0
+theorem hasValue_zero (hv : AlphaAt pα v) : HasValue v (0 : K m) 0 := by
+  simpa using hasValue_intCast hv 0
 
-theorem hasValue_one : HasValue v (1 : K m) 1 := by simpa using hasValue_intCast (v := v) 1
+theorem hasValue_one (hv : AlphaAt pα v) : HasValue v (1 : K m) 1 := by
+  simpa using hasValue_intCast hv 1
+
+variable (v) in
+/-- The value of `0` is `0`, also at a point that does not send `α` to a root. -/
+theorem valueAt_zero : valueAt v (0 : K m) = 0 := by
+  by_cases hv : AlphaAt pα v
+  · exact (hasValue_zero hv).valueAt_eq
+  · unfold valueAt
+    split
+    next h => exact absurd h.choose_spec.alphaAt hv
+    next => rfl
 
 theorem HasValue.add (hx : HasValue v x z) (hy : HasValue v y w) :
     HasValue v (x + y) (z + w) := by
-  obtain ⟨p, q, hq, rfl, rfl⟩ := hx
-  obtain ⟨p', q', hq', rfl, rfl⟩ := hy
-  refine ⟨p * q' + q * p', q * q', by simpa using mul_ne_zero hq hq', ?_, ?_⟩
+  obtain ⟨hv, p, q, hq, rfl, rfl⟩ := hx
+  obtain ⟨-, p', q', hq', rfl, rfl⟩ := hy
+  refine ⟨hv, p * q' + q * p', q * q', by simpa using mul_ne_zero hq hq', ?_, ?_⟩
   · rw [K.ofPoly_add, K.ofPoly_mul, K.ofPoly_mul, K.ofPoly_mul,
-      div_add_div _ _ (ofPoly_ne_zero hq) (ofPoly_ne_zero hq')]
+      div_add_div _ _ (ofPoly_ne_zero hv hq) (ofPoly_ne_zero hv hq')]
   · rw [polyAt_add, polyAt_mul, polyAt_mul, polyAt_mul, div_add_div _ _ hq hq']
 
 theorem HasValue.mul (hx : HasValue v x z) (hy : HasValue v y w) :
     HasValue v (x * y) (z * w) := by
-  obtain ⟨p, q, hq, rfl, rfl⟩ := hx
-  obtain ⟨p', q', hq', rfl, rfl⟩ := hy
-  refine ⟨p * p', q * q', by simpa using mul_ne_zero hq hq', ?_, ?_⟩
+  obtain ⟨hv, p, q, hq, rfl, rfl⟩ := hx
+  obtain ⟨-, p', q', hq', rfl, rfl⟩ := hy
+  refine ⟨hv, p * p', q * q', by simpa using mul_ne_zero hq hq', ?_, ?_⟩
   · rw [K.ofPoly_mul, K.ofPoly_mul, div_mul_div_comm]
   · rw [polyAt_mul, polyAt_mul, div_mul_div_comm]
 
 theorem HasValue.neg (hx : HasValue v x z) : HasValue v (-x) (-z) := by
-  obtain ⟨p, q, hq, rfl, rfl⟩ := hx
-  refine ⟨-p, q, hq, ?_, by rw [polyAt_neg, neg_div]⟩
+  obtain ⟨hv, p, q, hq, rfl, rfl⟩ := hx
+  refine ⟨hv, -p, q, hq, ?_, by rw [polyAt_neg, neg_div]⟩
   rw [← neg_div]
   exact congrArg (· / K.ofPoly q) (map_neg K.ofPolyHom p).symm
 
+theorem HasValue.sub (hx : HasValue v x z) (hy : HasValue v y w) :
+    HasValue v (x - y) (z - w) := by
+  simpa [sub_eq_add_neg] using hx.add hy.neg
+
 theorem HasValue.inv (hx : HasValue v x z) (hz : z ≠ 0) : HasValue v x⁻¹ z⁻¹ := by
-  obtain ⟨p, q, hq, rfl, rfl⟩ := hx
+  obtain ⟨hv, p, q, hq, rfl, rfl⟩ := hx
   have hp : polyAt v p ≠ 0 := fun h => hz (by rw [h, zero_div])
-  exact ⟨q, p, hp, inv_div _ _, inv_div _ _⟩
+  exact ⟨hv, q, p, hp, inv_div _ _, inv_div _ _⟩
 
 theorem HasValue.div (hx : HasValue v x z) (hy : HasValue v y w) (hw : w ≠ 0) :
     HasValue v (x / y) (z / w) := by
   simpa [div_eq_mul_inv] using hx.mul (hy.inv hw)
 
 theorem HasValue.pow (hx : HasValue v x z) : ∀ k : ℕ, HasValue v (x ^ k) (z ^ k)
-  | 0 => by simpa using hasValue_one
+  | 0 => by simpa using hasValue_one hx.alphaAt
   | k + 1 => by simpa [pow_succ] using (hx.pow k).mul hx
 
 theorem HasValue.zpow (hx : HasValue v x z) (k : ℤ) (hk : k < 0 → z ≠ 0) :
@@ -137,24 +237,24 @@ theorem HasValue.zpow (hx : HasValue v x z) (k : ℤ) (hk : k < 0 → z ≠ 0) :
     rw [zpow_negSucc, zpow_negSucc]
     exact (hx.pow (k + 1)).inv (pow_ne_zero _ (hk (Int.negSucc_lt_zero k)))
 
-theorem hasValue_ratCast (q : ℚ) : HasValue v (q : K m) (q : ℂ) := by
-  have h := (hasValue_intCast (v := v) q.num).div (hasValue_natCast q.den)
+theorem hasValue_ratCast (hv : AlphaAt pα v) (q : ℚ) : HasValue v (q : K m) (q : ℂ) := by
+  have h := (hasValue_intCast hv q.num).div (hasValue_natCast hv q.den)
     (by exact_mod_cast q.den_ne_zero)
   rw [← Rat.cast_def, ← Rat.cast_def] at h
   exact h
 
-theorem HasValue.list_sum {ι : Type} {l : List ι} {f : ι → K m} {g : ι → ℂ}
+theorem HasValue.list_sum (hv : AlphaAt pα v) {ι : Type} {l : List ι} {f : ι → K m} {g : ι → ℂ}
     (h : ∀ i ∈ l, HasValue v (f i) (g i)) : HasValue v (l.map f).sum (l.map g).sum := by
   induction l with
-  | nil => simpa using hasValue_zero
+  | nil => simpa using hasValue_zero hv
   | cons i l ih =>
     simp only [List.map_cons, List.sum_cons]
     exact (h i List.mem_cons_self).add (ih fun j hj => h j (List.mem_cons_of_mem i hj))
 
-theorem HasValue.list_prod {ι : Type} {l : List ι} {f : ι → K m} {g : ι → ℂ}
+theorem HasValue.list_prod (hv : AlphaAt pα v) {ι : Type} {l : List ι} {f : ι → K m} {g : ι → ℂ}
     (h : ∀ i ∈ l, HasValue v (f i) (g i)) : HasValue v (l.map f).prod (l.map g).prod := by
   induction l with
-  | nil => simpa using hasValue_one
+  | nil => simpa using hasValue_one hv
   | cons i l ih =>
     simp only [List.map_cons, List.prod_cons]
     exact (h i List.mem_cons_self).mul (ih fun j hj => h j (List.mem_cons_of_mem i hj))
@@ -513,6 +613,135 @@ def LawHolds (l : Expr × Expr) : Prop := ∀ s, l.1.val s = l.2.val s ∧ l.2.R
 
 namespace Expr
 
+theorem val_rewriteC {ls : List (Expr × Expr)} (hl : ∀ l ∈ ls, LawHolds l) (e : Expr) (s : ℝ) :
+    (rewriteC ls e).val s = e.val s := by
+  have key : ∀ {e : Expr} {l : Expr × Expr}, (ls.find? fun l => l.1 = e) = some l →
+      l.2.val s = e.val s := fun {e l} h => by
+    have h1 := List.find?_some h
+    rw [← (hl l (List.mem_of_find?_eq_some h) s).1, of_decide_eq_true h1]
+  induction e with
+  | x | rat | I | pi =>
+    unfold rewriteC
+    split
+    · exact key ‹_›
+    · split_ifs <;> rfl
+  | add a b iha ihb | mul a b iha ihb =>
+    unfold rewriteC
+    split
+    · exact key ‹_›
+    · split_ifs
+      · rfl
+      · simp only [val, iha, ihb]
+  | neg a ih | inv a ih | pow a k ih | exp a ih | log a ih =>
+    unfold rewriteC
+    split
+    · exact key ‹_›
+    · split_ifs
+      · rfl
+      · simp only [val, ih]
+
+theorem regular_rewriteC {ls : List (Expr × Expr)} (hl : ∀ l ∈ ls, LawHolds l) {e : Expr} {s : ℝ}
+    (he : e.Regular s) : (rewriteC ls e).Regular s := by
+  have key : ∀ {e : Expr} {l : Expr × Expr}, (ls.find? fun l => l.1 = e) = some l →
+      l.2.Regular s := fun {e l} h => (hl l (List.mem_of_find?_eq_some h) s).2
+  induction e with
+  | x | rat | I | pi =>
+    unfold rewriteC
+    split
+    · exact key ‹_›
+    · split_ifs <;> exact he
+  | add a b iha ihb | mul a b iha ihb =>
+    unfold rewriteC
+    split
+    · exact key ‹_›
+    · split_ifs
+      · exact he
+      · exact ⟨iha he.1, ihb he.2⟩
+  | neg a ih | exp a ih =>
+    unfold rewriteC
+    split
+    · exact key ‹_›
+    · split_ifs
+      · exact he
+      · exact ih he
+  | inv a ih | pow a k ih =>
+    unfold rewriteC
+    split
+    · exact key ‹_›
+    · split_ifs
+      · exact he
+      · exact ⟨ih he.1, by rw [val_rewriteC hl]; exact he.2⟩
+  | log a ih =>
+    unfold rewriteC
+    split
+    · exact key ‹_›
+    · split_ifs
+      · exact he
+      · refine ⟨ih he.1, ?_⟩
+        have hv : (rewriteC ls a).val = a.val := funext (val_rewriteC hl a)
+        rw [hv]
+        exact he.2
+
+/-- An algebraic number by its form is a constant. -/
+theorem hasX_of_isAlg (e : Expr) (h : e.isAlg = true) : e.hasX = false := by
+  fun_induction Expr.isAlg e with
+  | case1 | case2 => rfl
+  | case3 a b iha ihb | case4 a b iha ihb =>
+    simp only [Bool.and_eq_true] at h
+    simp [hasX, iha h.1, ihb h.2]
+  | case5 a ih | case6 a ih | case7 a k ih => simpa [hasX] using ih h
+  | case8 q a ih => simpa [hasX] using ih h
+  | case9 => cases h
+
+theorem isAlg_of_isKey {e : Expr} (h : e.isKey = true) : e.isAlg = true := by
+  unfold isKey at h
+  split at h
+  · rfl
+  · exact h
+  · cases h
+
+/-- A key is a constant, regular where `e` is. -/
+theorem mem_keys : ∀ (e : Expr) {acc : List Expr} {a : Expr}, a ∈ e.keys acc →
+    a ∈ acc ∨ (a.isKey = true ∧ ∀ t, e.Regular t → a.Regular t) := by
+  intro e
+  have key : ∀ {e : Expr} {acc : List Expr} {a : Expr}, e.isKey = true →
+      a ∈ (if acc.contains e then acc else acc ++ [e]) →
+        a ∈ acc ∨ (a.isKey = true ∧ ∀ t, e.Regular t → a.Regular t) := by
+    intro e acc a hk h
+    split_ifs at h
+    · exact Or.inl h
+    · rcases List.mem_append.1 h with h | h
+      · exact Or.inl h
+      · rw [List.mem_singleton.1 h]
+        exact Or.inr ⟨hk, fun _ ht => ht⟩
+  induction e with
+  | x | rat | I | pi =>
+    intro acc a h
+    unfold keys at h
+    split at h
+    · exact key ‹_› h
+    · exact Or.inl h
+  | add b c ihb ihc | mul b c ihb ihc =>
+    intro acc a h
+    unfold keys at h
+    split at h
+    · exact key ‹_› h
+    · rcases ihc h with h | h
+      · exact (ihb h).imp_right fun h => ⟨h.1, fun t ht => h.2 t ht.1⟩
+      · exact Or.inr ⟨h.1, fun t ht => h.2 t ht.2⟩
+  | neg b ih | exp b ih =>
+    intro acc a h
+    unfold keys at h
+    split at h
+    · exact key ‹_› h
+    · exact ih h
+  | inv b ih | pow b k ih | log b ih =>
+    intro acc a h
+    unfold keys at h
+    split at h
+    · exact key ‹_› h
+    · exact (ih h).imp_right fun h => ⟨h.1, fun t ht => h.2 t ht.1⟩
+
 theorem val_rewrite {ls : List (Expr × Expr)} (hl : ∀ l ∈ ls, LawHolds l) (e : Expr) (s : ℝ) :
     (rewrite ls e).val s = e.val s := by
   induction ls generalizing e with
@@ -570,7 +799,8 @@ theorem mem_candidates : ∀ (e : Expr) {acc : List Expr} {a : Expr}, a ∈ e.ca
     simp only [candidates] at h
     have hb : a ∈ b.candidates acc → a ∈ acc ∨ (a.hasX = false ∧ ∀ t, (exp b).Regular t →
         a.Regular t) := fun h => (mem_candidates b h).imp_right fun h => ⟨h.1, h.2⟩
-    split_ifs at h with hc
+    split_ifs at h with hk hc
+    · exact Or.inl h
     · exact hb h
     · rcases List.mem_append.1 h with h | h
       · exact hb h
@@ -592,12 +822,14 @@ theorem mem_candidates : ∀ (e : Expr) {acc : List Expr} {a : Expr}, a ∈ e.ca
 
 end Expr
 
+variable [Alpha pα]
+
 /-- The values of the atoms `A` at `s`. -/
 noncomputable def atomVal (A : List Expr) (s : ℝ) : Fin A.length → ℂ := fun i => A[i].val s
 
 /-- **Constants in `K`.** With the atoms at their values, `constK` of a constant regular at `s`
 has its value there. -/
-theorem constK_hasValue (A : List Expr) {s : ℝ} :
+theorem constK_hasValue (A : List Expr) {s : ℝ} (hv : AlphaAt pα (atomVal A s)) :
     ∀ (e : Expr) {k : K A.length}, constK A e = some k → e.Regular s →
       HasValue (atomVal A s) k (e.val s) := by
   have hatom : ∀ (e : Expr) {k : K A.length}, (A.finIdxOf? e).map K.gen = some k →
@@ -605,7 +837,7 @@ theorem constK_hasValue (A : List Expr) {s : ℝ} :
     intro e k h
     obtain ⟨i, hi, rfl⟩ := Option.map_eq_some_iff.1 h
     have hie := (List.finIdxOf?_eq_some_iff.1 hi).1
-    exact (hasValue_gen i).congr (by rw [atomVal, hie])
+    exact (hasValue_gen hv i).congr (by rw [atomVal, hie])
   intro e
   induction e with
   | x => intro k h _; exact hatom _ h
@@ -617,7 +849,7 @@ theorem constK_hasValue (A : List Expr) {s : ℝ} :
     intro k h _
     simp only [constK, Option.some.injEq] at h
     subst h
-    exact hasValue_ratCast q
+    exact hasValue_ratCast hv q
   | add a b iha ihb =>
     intro k h hr
     simp only [constK, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
@@ -651,8 +883,41 @@ theorem constK_hasValue (A : List Expr) {s : ℝ} :
     cases h
     exact (ih hx hr.1).zpow j hr.2
 
-/-- The atoms are constants, regular everywhere. -/
-def AtomsOK (A : List Expr) : Prop := ∀ b ∈ A, b.hasX = false ∧ ∀ s, b.Regular s
+variable (pα) in
+omit [Alpha pα] in
+/-- The atoms are constants, regular everywhere, and their values send `α` to a root of `pα`. -/
+structure AtomsOK (A : List Expr) : Prop where
+  const : ∀ b ∈ A, b.hasX = false ∧ ∀ s, b.Regular s
+  alpha : ∀ s, AlphaAt pα (atomVal A s)
+
+variable (pα) in
+omit [Alpha pα] in
+/-- The algebraic constant of a tower: none, with `pα = 0`, or one constant, regular everywhere,
+with a root of `pα` as its value. -/
+inductive IsAlpha : List Expr → Prop
+  | none (h : pα = 0) : IsAlpha []
+  | one {a : Expr} (hp : AlphaRoot pα) (hx : a.hasX = false) (hr : ∀ s, a.Regular s)
+      (h0 : Polynomial.eval₂ (Int.castRingHom ℂ) (a.val 0) (toPolynomial pα) = 0) : IsAlpha [a]
+
+omit [Alpha pα] in
+/-- Constants followed by the algebraic constant. -/
+theorem IsAlpha.atomsOK {αs : List Expr} (h : IsAlpha pα αs) {A : List Expr}
+    (hA : ∀ b ∈ A, b.hasX = false ∧ ∀ s, b.Regular s) : AtomsOK pα (A ++ αs) := by
+  cases h with
+  | none h =>
+    subst h
+    exact ⟨by simpa using hA, fun s => alphaAt_none _⟩
+  | @one a _ hx hr h0 =>
+    refine ⟨fun b hb => ?_, fun s => ⟨a.val 0, h0, fun i hi => ?_⟩⟩
+    · rcases List.mem_append.1 hb with hb | hb
+      · exact hA b hb
+      · rw [List.mem_singleton.1 hb]
+        exact ⟨hx, hr⟩
+    · simp only [isAlphaVar, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq,
+        List.length_append, List.length_singleton] at hi
+      have hi' : (i : ℕ) = A.length := by omega
+      simp only [atomVal, Fin.getElem_fin, hi', List.getElem_concat_length]
+      exact Expr.val_eq_of_hasX a hx s 0
 
 /-- The atoms are constants: no atom has `x`. -/
 def AtomsConst (A : List Expr) : Prop := ∀ b ∈ A, b.hasX = false
@@ -707,14 +972,14 @@ theorem good_of_zw {m : ℕ} {t : Term m} (h : zw t.atom = some (t.z, t.w))
     rw [hz]
     exact Complex.exp_log (hr s).2.ne_zero
 
-theorem terms_good {A : List Expr} (hA : AtomsOK A) {ts : List (Term A.length)}
-    (h : terms A A = some ts) {t : Term A.length} (ht : t ∈ ts) :
+theorem terms_good {A B : List Expr} (hA : AtomsOK pα A) (hB : B ⊆ A)
+    {ts : List (Term A.length)} (h : terms A B = some ts) {t : Term A.length} (ht : t ∈ ts) :
     t.Good ∧ ∀ s, HasValue (atomVal A s) t.zK (t.z.val s) ∧
       HasValue (atomVal A s) t.wK (t.w.val s) := by
   obtain ⟨hmem, hzw, hz, hw⟩ := mem_terms h t ht
-  have hg := good_of_zw hzw (hA _ hmem).1 (hA _ hmem).2
-  exact ⟨hg, fun s => ⟨constK_hasValue A _ hz (hg.z_reg s),
-    constK_hasValue A _ hw (hg.w_reg s)⟩⟩
+  have hg := good_of_zw hzw (hA.const _ (hB hmem)).1 (hA.const _ (hB hmem)).2
+  exact ⟨hg, fun s => ⟨constK_hasValue A (hA.alpha s) _ hz (hg.z_reg s),
+    constK_hasValue A (hA.alpha s) _ hw (hg.w_reg s)⟩⟩
 
 theorem ratOfC_spec {m : ℕ} {c : K m} {q : ℚ} (h : ratOfC c = some q) : c = (q : K m) := by
   unfold ratOfC at h
@@ -736,35 +1001,40 @@ theorem commonDen_pos {α : Type} (ps : List (α × ℚ)) : 0 < commonDen ps := 
 theorem expFactor_val {m L : ℕ} (hL : L ≠ 0) {p : Term m × ℚ} (hg : p.1.Good)
     (hq : (p.2 * L).den = 1) (s : ℝ) :
     (expFactor L p).1.val s ^ (expFactor L p).2 = Complex.exp (p.2 * p.1.z.val s) := by
+  have key : ∀ d : ℕ, d ≠ 0 → (p.2 * d).den = 1 →
+      (Expr.exp (Expr.scaleE (1 / d) p.1.z)).val s ^ (p.2 * d).num =
+        Complex.exp (p.2 * p.1.z.val s) := by
+    intro d hd hq
+    simp only [Expr.val, Expr.val_scaleE]
+    rw [← Complex.exp_int_mul]
+    congr 1
+    have hn : ((p.2 * d).num : ℂ) = (p.2 : ℂ) * d := by
+      exact_mod_cast Rat.intCast_num_of_den_eq_one hq
+    have hd' : (d : ℂ) ≠ 0 := by exact_mod_cast hd
+    rw [hn]
+    push_cast
+    field_simp
   unfold expFactor
   split_ifs with hd
   · rw [← hg.exp_z s, ← Complex.exp_int_mul]
     congr 2
     exact_mod_cast Rat.intCast_num_of_den_eq_one hd
-  · simp only [Expr.val, Expr.val_scaleE]
-    rw [← Complex.exp_int_mul]
-    congr 1
-    have hn : ((p.2 * L).num : ℂ) = (p.2 : ℂ) * L := by
-      exact_mod_cast Rat.intCast_num_of_den_eq_one hq
-    have hL' : (L : ℂ) ≠ 0 := by exact_mod_cast hL
-    rw [hn]
-    push_cast
-    field_simp
+  · exact key L hL hq
+  · exact key _ p.2.den_nz (by rw [Rat.mul_den_eq_num]; rfl)
 
 theorem expFactor_regular {m L : ℕ} {p : Term m × ℚ} (hg : p.1.Good) (s : ℝ) :
     (expFactor L p).1.Regular s ∧ (expFactor L p).1.val s ≠ 0 := by
   unfold expFactor
   split_ifs
   · exact ⟨hg.w_reg s, hg.w_ne s⟩
-  · exact ⟨Expr.regular_scaleE (hg.z_reg s), Complex.exp_ne_zero _⟩
+  all_goals exact ⟨Expr.regular_scaleE (hg.z_reg s), Complex.exp_ne_zero _⟩
 
 /-- **The laws of an exponential relation** `c = Σᵢ qᵢ zᵢ` hold, over terms that are good and
-have their values in `K`, with integer coefficients on the logarithms. -/
+have their values in `K`. -/
 theorem expLaws_holds {A : List Expr} {c : Expr} {zc : K A.length}
     {ps : List (Term A.length × ℚ)}
     (hgood : ∀ p ∈ ps, p.1.Good ∧ ∀ s, HasValue (atomVal A s) p.1.zK (p.1.z.val s))
     (hc : ∀ s, HasValue (atomVal A s) zc (c.val s)) (h1 : zc = ratComb ps)
-    (h2 : ¬ ps.any (fun p => !isExpAtom p.1.atom && p.2.den != 1))
     (h3 : ¬ ps.any (fun p => (p.2 * commonDen ps).den != 1)) :
     ∀ l ∈ expLaws c ps, LawHolds l := by
   have hL := (commonDen_pos ps).ne'
@@ -777,7 +1047,8 @@ theorem expLaws_holds {A : List Expr} {c : Expr} {zc : K A.length}
     intro s
     have hv := hc s
     rw [h1, ratComb] at hv
-    exact hv.unique (HasValue.list_sum fun p hp => (hasValue_ratCast p.2).mul
+    exact hv.unique (HasValue.list_sum hv.alphaAt fun p hp =>
+      (hasValue_ratCast hv.alphaAt p.2).mul
       ((hgood p hp).2 s))
   intro l hl
   rcases List.mem_cons.1 hl with rfl | hl
@@ -793,9 +1064,7 @@ theorem expLaws_holds {A : List Expr} {c : Expr} {zc : K A.length}
   · obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hl
     obtain ⟨hp, hd⟩ := List.mem_filter.1 hp
     have hg := (hgood p hp).1
-    have hexp : isExpAtom p.1.atom = true := by
-      by_contra hne
-      exact h2 (List.any_eq_true.2 ⟨p, hp, by simpa [hne] using hd⟩)
+    have hexp : isExpAtom p.1.atom = true := (Bool.and_eq_true _ _ ▸ hd).1
     intro s
     refine ⟨?_, ⟨Expr.regular_scaleE (hg.z_reg s), fun _ => Complex.exp_ne_zero _⟩⟩
     simp only
@@ -808,9 +1077,10 @@ theorem expLaws_holds {A : List Expr} {c : Expr} {zc : K A.length}
 
 /-- **The laws of an exponential.** When `z = Σᵢ qᵢ zᵢ`, or the relation solved for an earlier
 exponential, is checked in `K`, the laws of `expCheck` hold. -/
-theorem expCheck_laws {A : List Expr} (hA : AtomsOK A) {c : Expr} {z : K A.length}
+theorem expCheck_laws {A B : List Expr} (hA : AtomsOK pα A) (hB : B ⊆ A) {c : Expr}
+    {z : K A.length}
     (hz : constK A c = some z) (hcx : c.hasX = false) (hcr : ∀ s, c.Regular s)
-    {ls : List (Expr × Expr)} (h : expCheck A c z = .laws ls) : ∀ l ∈ ls, LawHolds l := by
+    {ls : List (Expr × Expr)} (h : expCheck A B c z = .laws ls) : ∀ l ∈ ls, LawHolds l := by
   unfold expCheck at h
   split at h
   · cases h
@@ -820,26 +1090,34 @@ theorem expCheck_laws {A : List Expr} (hA : AtomsOK A) {c : Expr} {z : K A.lengt
   rename_i qs _
   dsimp only at h
   have hgood : ∀ p ∈ ts.zip qs, p.1.Good ∧ ∀ s, HasValue (atomVal A s) p.1.zK (p.1.z.val s) :=
-    fun p hp => ⟨(terms_good hA hts (List.of_mem_zip hp).1).1,
-      fun s => ((terms_good hA hts (List.of_mem_zip hp).1).2 s).1⟩
-  have hc : ∀ s, HasValue (atomVal A s) z (c.val s) := fun s => constK_hasValue A c hz (hcr s)
-  split_ifs at h with h1 h2 h3
-  · -- the relation solved for an earlier exponential
-    split at h
-    · cases h
-    rename_i t ht
-    split_ifs at h with h4
-    cases h
+    fun p hp => ⟨(terms_good hA hB hts (List.of_mem_zip hp).1).1,
+      fun s => ((terms_good hA hB hts (List.of_mem_zip hp).1).2 s).1⟩
+  have hc : ∀ s, HasValue (atomVal A s) z (c.val s) := fun s =>
+    constK_hasValue A (hA.alpha s) c hz (hcr s)
+  have hswap : ∀ {ls'}, swapLaws c z (ts.zip qs) = some ls' → ∀ l ∈ ls', LawHolds l := by
+    -- the relation solved for an earlier exponential
+    intro ls' hls
+    unfold swapLaws at hls
+    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at hls
+    obtain ⟨t, ht, hls⟩ := hls
+    split_ifs at hls with h4
+    cases hls
     simp only [not_or, not_not] at h4
-    obtain ⟨h4, h5, h6⟩ := h4
+    obtain ⟨h4, h6⟩ := h4
     have htm : t ∈ ts.zip qs := List.mem_of_find?_eq_some ht
-    refine expLaws_holds (fun p hp => ?_) (hgood t htm).2 h4 h5 h6
+    refine expLaws_holds (fun p hp => ?_) (hgood t htm).2 h4 h6
     rcases List.mem_cons.1 hp with rfl | hp
     · refine ⟨good_of_zw rfl (by simpa [Expr.hasX] using hcx) (fun s => hcr s), hc⟩
     · obtain ⟨p', hp', rfl⟩ := List.mem_map.1 hp
       exact hgood p' (List.mem_filter.1 hp').1
+  split_ifs at h with h1 h3 h2 h4
+  · split at h <;> cases h
+    exact hswap ‹_›
+  · split at h <;> cases h
+    · exact hswap ‹_›
+    · exact expLaws_holds hgood hc (not_not.1 h1) h3
   · cases h
-    exact expLaws_holds hgood hc (not_not.1 h1) h2 h3
+    exact expLaws_holds hgood hc (not_not.1 h1) h3
 
 /-- The integer of an enclosure at `0` of a constant: a box narrower than `1` around an integer
 value. -/
@@ -863,11 +1141,33 @@ theorem hasX_logR (r : ℚ) : (logR r).hasX = false := by
   unfold logR
   split_ifs <;> rfl
 
+theorem rootPow_spec {m : ℕ} {u : K m} : ∀ {fuel n : ℕ} {acc : K m} {N : ℕ} {r : ℚ},
+    acc = u ^ n → rootPow u fuel n acc = some (N, r) → n ≤ N ∧ u ^ N = (r : K m)
+  | 0, _, _, _, _, _, h => by simp [rootPow] at h
+  | fuel + 1, n, acc, N, r, ha, h => by
+    unfold rootPow at h
+    split at h
+    · rename_i r' hr
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨le_rfl, ha ▸ ratOfC_spec hr⟩
+    · obtain ⟨h1, h2⟩ := rootPow_spec (by rw [ha, pow_succ]) h
+      exact ⟨by omega, h2⟩
+
+theorem powProd_pow {m : ℕ} (ps : List (Term m × ℤ)) (N : ℕ) :
+    powProd (ps.map fun p => (p.1, p.2 * N)) = powProd ps ^ N := by
+  induction ps with
+  | nil => simp [powProd]
+  | cons p ps ih =>
+    simp only [powProd, List.map_cons, List.prod_cons, mul_pow] at ih ⊢
+    rw [ih, zpow_mul, zpow_natCast]
+
 /-- **The law of a logarithm.** When `c^M = r Πᵢ wᵢ^{kᵢ}` is checked in `K`, the law of
 `logCheck` holds, with its integer fixed by the enclosure. -/
-theorem logCheck_laws {A : List Expr} (hA : AtomsOK A) {c : Expr} {w : K A.length}
+theorem logCheck_laws {A B : List Expr} (hA : AtomsOK pα A) (hB : B ⊆ A) {c : Expr}
+    {w : K A.length}
     (hw : constK A c = some w) (hc : c.hasX = false) (hcr : ∀ s, (Expr.log c).Regular s)
-    {ls : List (Expr × Expr)} (h : logCheck A (.log c) w = .laws ls) :
+    {ls : List (Expr × Expr)} (h : logCheck A B (.log c) w = .laws ls) :
     ∀ l ∈ ls, LawHolds l := by
   unfold logCheck at h
   split at h
@@ -879,7 +1179,7 @@ theorem logCheck_laws {A : List Expr} (hA : AtomsOK A) {c : Expr} {w : K A.lengt
   rename_i qs _
   split at h
   · cases h
-  rename_i r _
+  rename_i N r hN
   split_ifs at h with h1
   split at h
   · cases h
@@ -887,21 +1187,30 @@ theorem logCheck_laws {A : List Expr} (hA : AtomsOK A) {c : Expr} {w : K A.lengt
   cases h
   simp only [not_or, not_not] at h1
   obtain ⟨hr0, hM0, hrel⟩ := h1
-  set M := commonDen ((ts0.filter fun t => (ratOfC t.wK).isNone).zip qs) with hMdef
-  set ps := (ts0.filter fun t => (ratOfC t.wK).isNone).zip
-    (qs.map fun q : ℚ => (q * (M : ℚ)).num) with hps
+  set M₀ := commonDen ((ts0.filter fun t => (ratOfC t.wK).isNone).zip qs) with hMdef
+  set ps₀ := (ts0.filter fun t => (ratOfC t.wK).isNone).zip
+    (qs.map fun q : ℚ => (q * (M₀ : ℚ)).num) with hps
+  obtain ⟨hN1, hN⟩ := rootPow_spec (pow_one _).symm hN
+  replace hM0 : M₀ * N ≠ 0 := Nat.mul_ne_zero hM0 (by omega)
+  replace hrel : w ^ (M₀ * N) = (r : K A.length) * powProd (ps₀.map fun p => (p.1, p.2 * N)) := by
+    rw [pow_mul, hrel, mul_pow, hN, powProd_pow]
+  set M := M₀ * N
+  set ps := ps₀.map fun p => (p.1, p.2 * (N : ℤ)) with hps'
   set R := logSum r ps with hR
   have hgood : ∀ p ∈ ps, p.1.Good ∧ ∀ s, HasValue (atomVal A s) p.1.zK (p.1.z.val s) ∧
       HasValue (atomVal A s) p.1.wK (p.1.w.val s) :=
-    fun p hp => terms_good hA hts (List.mem_filter.1 (List.of_mem_zip hp).1).1
+    fun p hp => by
+      obtain ⟨p', hp', rfl⟩ := List.mem_map.1 hp
+      exact terms_good hA hB hts (List.mem_filter.1 (List.of_mem_zip hp').1).1
+  clear_value ps M
   have hc0 : ∀ s, c.val s ≠ 0 := fun s => (hcr s).2.ne_zero
   have hr0' : (r : ℂ) ≠ 0 := by exact_mod_cast hr0
   -- the relation at the values
   have hrelv : ∀ s, c.val s ^ M = r * (ps.map fun p => p.1.w.val s ^ p.2).prod := by
     intro s
-    have hv := (constK_hasValue A c hw (hcr s).1).pow M
+    have hv := (constK_hasValue A (hA.alpha s) c hw (hcr s).1).pow M
     rw [hrel, powProd] at hv
-    exact hv.unique ((hasValue_ratCast r).mul (HasValue.list_prod fun p hp =>
+    exact hv.unique ((hasValue_ratCast hv.alphaAt r).mul (HasValue.list_prod hv.alphaAt fun p hp =>
       ((hgood p hp).2 s).2.zpow p.2 fun _ => (hgood p hp).1.w_ne s))
   have hRval : ∀ s, R.val s = Complex.log r + (ps.map fun p => (p.2 : ℂ) * p.1.z.val s).sum := by
     intro s
@@ -1064,18 +1373,284 @@ theorem canonLog_spec {B : List ℕ} {q : ℚ} {r : Expr} (h : canonLog B q = so
       rw [hSv, abs_of_nonneg hpos, Complex.ofReal_log hpos]
       simp
 
+namespace Expr
+
+theorem ratValue_val : ∀ {a : Expr} {r : ℚ}, a.ratValue = some r → ∀ t, a.val t = r := by
+  intro a r h t
+  fun_induction Expr.ratValue a generalizing r with
+  | case1 q => cases h; rfl
+  | case2 a b iha ihb =>
+    cases ha : a.ratValue <;> cases hb : b.ratValue <;> simp [ha, hb] at h
+    subst h
+    simp only [val, iha ha, ihb hb, Rat.cast_add]
+  | case3 a b iha ihb =>
+    cases ha : a.ratValue <;> cases hb : b.ratValue <;> simp [ha, hb] at h
+    subst h
+    simp only [val, iha ha, ihb hb, Rat.cast_mul]
+  | case4 a ih =>
+    cases ha : a.ratValue <;> simp [ha] at h
+    subst h
+    simp only [val, ih ha, Rat.cast_neg]
+  | case5 a ih =>
+    cases ha : a.ratValue <;> simp [ha] at h
+    obtain ⟨-, rfl⟩ := h
+    simp only [val, ih ha, Rat.cast_inv]
+  | case6 a k ih =>
+    cases ha : a.ratValue <;> simp [ha] at h
+    obtain ⟨-, rfl⟩ := h
+    simp only [val, ih ha, ratPow]
+    split_ifs with hk
+    · obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le hk
+      simp
+    · obtain ⟨n, hn⟩ := Int.exists_eq_neg_ofNat (le_of_not_ge hk)
+      subst hn
+      simp
+  | case7 => cases h
+
+namespace Keys
+
+theorem mem_of_mapM_some {α β : Type} {f : α → Option β} : ∀ {l : List α} {l' : List β},
+    l.mapM f = some l' → ∀ {b : β}, b ∈ l' → ∃ a ∈ l, f a = some b
+  | [], _, h, b, hb => by
+    simp only [List.mapM_nil, Option.pure_def, Option.some.injEq] at h
+    subst h
+    cases hb
+  | a :: l, l', h, b, hb => by
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at h
+    obtain ⟨b', hb', bs, hbs, rfl⟩ := h
+    rcases List.mem_cons.1 hb with rfl | hb
+    · exact ⟨a, List.mem_cons_self, hb'⟩
+    · obtain ⟨a', ha', h⟩ := mem_of_mapM_some hbs hb
+      exact ⟨a', List.mem_cons_of_mem a ha', h⟩
+
+theorem ratRadical_spec {k : Expr} {q r : ℚ} (h : ratRadical k = some (q, r)) (s : ℝ) :
+    k.val s = Complex.exp (q * Complex.log r) := by
+  unfold ratRadical at h
+  split at h
+  · cases h
+    simp only [val, Rat.cast_div, Rat.cast_one, Rat.cast_ofNat, Rat.cast_neg, Complex.log_neg_one]
+    rw [show (1 / 2 : ℂ) * (Real.pi * Complex.I) = Real.pi / 2 * Complex.I by ring,
+      Complex.exp_pi_div_two_mul_I]
+  · rename_i q' a
+    simp only [Option.map_eq_some_iff, Prod.mk.injEq] at h
+    obtain ⟨r', hr, rfl, rfl⟩ := h
+    simp only [val, ratValue_val hr]
+  · cases h
+
+/-- The factors of a radical of a rational: `q · log r = Σ k log n` over them, with `n ≠ 0`. -/
+theorem radicalFactors_spec {B : List ℕ} {q r : ℚ} {fs : List (ℚ × ℚ)}
+    (h : radicalFactors B q r = some fs) : (∀ f ∈ fs, f.1 ≠ 0) ∧
+      (fs.map fun f => (f.2 : ℂ) * Complex.log (f.1 : ℂ)).sum = q * Complex.log r := by
+  unfold radicalFactors at h
+  split_ifs at h with hr0 hneg
+  all_goals
+    obtain ⟨gs, hgs, rfl⟩ := Option.map_eq_some_iff.1 h
+    obtain ⟨h2, hprod⟩ := ratFactors_spec hgs
+    have h0 : ∀ f ∈ gs, f.1 ≠ 0 := fun f hf => by have := (h2 f hf).1; omega
+    have hsum : (gs.map fun f : ℕ × ℤ => (((f.2 * q : ℚ)) : ℂ) *
+        Complex.log (((f.1 : ℚ)) : ℂ)).sum = q * (Real.log |(r : ℝ)| : ℂ) := by
+      have hp := congrArg (Rat.castHom ℝ) hprod
+      rw [map_list_prod, List.map_map] at hp
+      rw [show |(r : ℝ)| = (Rat.castHom ℝ) |r| by simp, ← hp]
+      have := sum_log_eq h0
+      rw [show (gs.map ((Rat.castHom ℝ) ∘ fun f => (f.1 : ℚ) ^ f.2)) =
+        gs.map fun f => (f.1 : ℝ) ^ f.2 from List.map_congr_left fun f _ => by simp, ← this,
+        ← List.sum_map_mul_left]
+      exact congrArg List.sum (List.map_congr_left fun f _ => by push_cast; ring)
+  · refine ⟨fun f hf => ?_, ?_⟩
+    · rcases List.mem_append.1 hf with hf | hf
+      · rw [List.mem_singleton.1 hf]
+        norm_num
+      · obtain ⟨g, hg, rfl⟩ := List.mem_map.1 hf
+        simpa using h0 g hg
+    · have hr' : ((r : ℂ)).re < 0 := by simpa using (Rat.cast_lt_zero (K := ℝ)).2 hneg
+      rw [List.map_append, List.sum_append, List.map_map]
+      simp only [Function.comp_def] at hsum ⊢
+      rw [hsum, log_of_re_neg (by simp) hr', abs_of_neg (by exact_mod_cast hneg)]
+      simp [Complex.log_neg_one]
+      ring
+  · refine ⟨fun f hf => ?_, ?_⟩
+    · simp only [List.nil_append] at hf
+      obtain ⟨g, hg, rfl⟩ := List.mem_map.1 hf
+      simpa using h0 g hg
+    · have hpos : (0 : ℝ) ≤ r := by exact_mod_cast le_of_not_gt hneg
+      rw [List.nil_append, List.map_map]
+      simp only [Function.comp_def] at hsum ⊢
+      rw [hsum, abs_of_nonneg hpos, Complex.ofReal_log hpos]
+      simp
+
+theorem baseRadical_spec {n : ℚ} (hn : n ≠ 0) {L : ℕ} (hL : L ≠ 0) (s : ℝ) :
+    (baseRadical n L).val s = Complex.exp ((1 / L : ℚ) * Complex.log n) ∧
+      (baseRadical n L).Regular s := by
+  have hn' : (n : ℂ) ≠ 0 := by exact_mod_cast hn
+  unfold baseRadical
+  split_ifs with h1 h2
+  · exact ⟨by simp [h1, val, Complex.exp_log hn'], trivial⟩
+  · obtain ⟨rfl, rfl⟩ := h2
+    exact ⟨ratRadical_spec (k := .I) (by simp [ratRadical]) s, trivial⟩
+  · exact ⟨rfl, trivial, regular_log_rat hn s⟩
+
+/-- **The laws of the radicals of rationals** hold. -/
+theorem ratLaws_holds {ks : List Expr} : ∀ l ∈ ratLaws ks, LawHolds l := by
+  intro l hl
+  unfold ratLaws at hl
+  dsimp only at hl
+  split_ifs at hl
+  · simp at hl
+  obtain ⟨k, -, hk⟩ := List.mem_filterMap.1 (List.mem_filter.1 hl).1
+  simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at hk
+  obtain ⟨⟨q, r⟩, hqr, fs, hfs, hk⟩ := hk
+  split_ifs at hk with hd
+  cases hk
+  obtain ⟨h0, hsum⟩ := radicalFactors_spec hfs
+  intro s
+  have hspec := fun f hf (gs : List (ℚ × ℚ)) =>
+    baseRadical_spec (h0 f hf) (L := baseIndex gs f.1) (commonDen_pos _).ne' s
+  refine ⟨?_, regular_prodPow fun p hp => ?_⟩
+  · rw [ratRadical_spec hqr, ← hsum, Complex.exp_list_sum, val_prodPow, List.map_map, List.map_map]
+    refine congrArg List.prod (List.map_congr_left fun f hf => ?_)
+    simp only [Function.comp]
+    rw [(hspec f hf _).1, ← Complex.exp_int_mul]
+    generalize hLe : baseIndex _ f.1 = L
+    have hL : L ≠ 0 := hLe ▸ (commonDen_pos _).ne'
+    have hd' : ((f.2 * L : ℚ)).den = 1 := by
+      by_contra hne
+      exact hd (List.any_eq_true.2 ⟨f, hf, by rw [hLe]; simpa using hne⟩)
+    congr 1
+    have hn := Rat.intCast_num_of_den_eq_one hd'
+    have hn' := congrArg (Rat.cast (K := ℂ)) hn
+    push_cast at hn' ⊢
+    rw [hn']
+    have hL' := (Nat.cast_ne_zero (R := ℂ)).2 hL
+    field_simp
+  · obtain ⟨f, hf, rfl⟩ := List.mem_map.1 hp
+    obtain ⟨h1, h2⟩ := hspec f hf _
+    exact ⟨h2, by rw [h1]; exact Complex.exp_ne_zero _⟩
+
+/-- The logarithm of a constant that is not `0` is regular. -/
+theorem regular_log_const {a : Expr} (hx : a.hasX = false) (h0 : ∀ s, a.val s ≠ 0)
+    (hr : ∀ s, a.Regular s) (s : ℝ) : (Expr.log a).Regular s := by
+  refine ⟨hr s, ?_⟩
+  by_cases h : a.val s ∈ Complex.slitPlane
+  · exact Or.inl h
+  · rw [Complex.mem_slitPlane_iff, not_or, not_lt, not_not] at h
+    refine Or.inr (Filter.Eventually.of_forall fun t => ?_)
+    rw [val_eq_of_hasX a hx t s]
+    refine ⟨h.2, lt_of_le_of_ne h.1 fun hre => h0 s (Complex.ext hre h.2)⟩
+
+theorem generator_spec {k : Expr} (hk : k.isKey = true) (hr : ∀ s, k.Regular s) :
+    (generator k).hasX = false ∧ ∀ s, (generator k).Regular s := by
+  unfold isKey at hk
+  split at hk
+  · exact ⟨rfl, fun _ => trivial⟩
+  · exact ⟨by simpa [generator, radicalKey, hasX] using hasX_of_isAlg _ hk, fun s => hr s⟩
+  · cases hk
+
+theorem primitive_spec (F : NumField) {gs : List Expr}
+    (hg : ∀ g ∈ gs, g.hasX = false ∧ ∀ s, g.Regular s) :
+    (primitive F gs).hasX = false ∧ ∀ s, (primitive F gs).Regular s := by
+  unfold primitive
+  dsimp only
+  split
+  · refine ⟨hasX_sumE fun e he => ?_, fun s => regular_sumE fun e he => ?_⟩
+    all_goals
+      obtain ⟨p, hp, rfl⟩ := List.mem_map.1 he
+      have := hg _ (List.of_mem_zip hp).1
+    · exact hasX_scaleE this.1
+    · exact regular_scaleE (this.2 s)
+  · exact ⟨rfl, fun _ => trivial⟩
+
+/-- `Σᵢ cᵢ (a / l)ⁱ` has the value of the coordinates `c` when `a = l θ`. -/
+theorem polyAt_spec {θ : Hex.AlgebraicNumber} (c : Hex.QAdjoin θ) {l : ℚ} (hl : l ≠ 0) {a : Expr}
+    {s : ℝ} (ha : a.val s = l * θ.toComplex) (h0 : a.val s ≠ 0) (hr : a.Regular s) :
+    (polyAt c.coeffs l a).val s = coordVal c ∧ (polyAt c.coeffs l a).Regular s := by
+  unfold polyAt
+  refine ⟨?_, regular_sumE fun e he => ?_⟩
+  · have hsum : ∀ (n : ℕ) (f : ℕ → ℂ), ((List.range n).map f).sum = ∑ i ∈ Finset.range n, f i :=
+      fun _ _ => rfl
+    rw [val_sumE, List.map_map, coordVal_eq_sum, ← hsum]
+    refine congrArg List.sum (List.map_congr_left fun i _ => ?_)
+    have hl' : (l : ℂ) ≠ 0 := by exact_mod_cast hl
+    simp only [Function.comp, val_scaleE, val_powE, ha, zpow_natCast, mul_pow]
+    push_cast
+    field_simp
+  · obtain ⟨i, -, rfl⟩ := List.mem_map.1 he
+    exact regular_scaleE (regular_powE hr h0)
+
+/-- **The laws of the algebraic keys** hold. -/
+theorem laws_holds {ks : List Expr} (hks : ∀ k ∈ ks, k.isKey = true ∧ ∀ s, k.Regular s)
+    {ls : List (Expr × Expr)} (h : laws ks = some ls) : ∀ l ∈ ls, LawHolds l := by
+  unfold laws at h
+  dsimp only at h
+  set gs := (ks.map generator).dedup
+  set F := NumField.ofKeys gs.toArray
+  have hF : F.Valid := NumField.ofKeys_valid _
+  set θ := primitive F gs
+  obtain ⟨hx, hr⟩ := primitive_spec F (gs := gs) fun g hg => by
+    obtain ⟨k, hk, rfl⟩ := List.mem_map.1 (List.mem_dedup.1 hg)
+    exact generator_spec (hks k hk).1 (hks k hk).2
+  generalize (if (F.gen.approx 64).re.toRat < 0 then -(F.gen.p.leadingCoeff : ℚ)
+    else (F.gen.p.leadingCoeff : ℚ)) = l at h
+  by_cases h1 : (F.gen.isZero || θ.coords F != some F.gen.toQAdjoin) = true
+  · simp [h1] at h
+  by_cases h2 : l = 0
+  · simp [h2] at h
+  simp only [h1, h2, ↓reduceIte, Bool.false_eq_true] at h
+  simp only [Bool.or_eq_true, not_or, Bool.not_eq_true, bne_eq_false_iff_eq] at h1
+  obtain ⟨hz, hθ⟩ := h1
+  have hv : ∀ s, θ.val s = F.gen.toComplex := fun s =>
+    (coords_val hF hθ s).symm.trans (Hex.AlgebraicNumber.toQAdjoin_toComplex _)
+  have hz0 : F.gen.toComplex ≠ 0 := fun h0 => by
+    rw [(Hex.AlgebraicNumber.isZero_iff _).2 h0] at hz
+    cases hz
+  have hl' : (l : ℂ) ≠ 0 := by exact_mod_cast h2
+  have hα : ∀ s, (if l = 1 ∧ θ.isKey then θ else radicalKey (scaleE l θ) 1).val s =
+      l * F.gen.toComplex ∧
+      (if l = 1 ∧ θ.isKey then θ else radicalKey (scaleE l θ) 1).Regular s := by
+    intro s
+    have hv0 : ∀ s, (scaleE l θ).val s ≠ 0 := fun s => by
+      rw [val_scaleE, hv]
+      exact mul_ne_zero hl' hz0
+    split_ifs with h3
+    · exact ⟨by rw [hv, h3.1]; simp, hr s⟩
+    · refine ⟨?_, trivial, regular_log_const (hasX_scaleE hx) hv0
+        (fun s => regular_scaleE (hr s)) s⟩
+      simp only [radicalKey, val, Nat.cast_one, div_one, Rat.cast_one, one_mul]
+      rw [Complex.exp_log (hv0 s), val_scaleE, hv]
+  intro p hp
+  obtain ⟨k, hk, hkp⟩ := mem_of_mapM_some h hp
+  obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 hkp
+  intro s
+  obtain ⟨h3, h4⟩ := polyAt_spec c h2 (hα s).1
+    (by rw [(hα s).1]; exact mul_ne_zero hl' hz0) (hα s).2
+  exact ⟨(coords_val hF hc s).symm.trans h3.symm, h4⟩
+
+end Keys
+
+end Expr
+
+/-- `π = −I log(−1)`. -/
+theorem piLaw_holds : LawHolds piLaw := fun s => by
+  refine ⟨?_, trivial, Expr.regular_logNegOne s⟩
+  simp only [piLaw, Expr.val, Expr.val_logNegOne]
+  linear_combination (Real.pi : ℂ) * Complex.I_mul_I
+
 /-- **The laws of a candidate** hold, when the atoms before it and the candidate are constants,
 regular everywhere. -/
-theorem checkAtom_laws {A : List Expr} (hA : AtomsOK A) {a : Expr} (ha : a.hasX = false)
-    (har : ∀ s, a.Regular s) {ls : List (Expr × Expr)} (h : checkAtom A a = .laws ls) :
+theorem checkAtom_laws {αs A : List Expr} (hA : AtomsOK pα (A ++ αs)) {a : Expr}
+    (ha : a.hasX = false) (har : ∀ s, a.Regular s) {ls : List (Expr × Expr)}
+    (h : checkAtom pα αs A a = .laws ls) :
     ∀ l ∈ ls, LawHolds l := by
   unfold checkAtom at h
   split at h
   · split_ifs at h
+    cases h
+    simpa using piLaw_holds
   · split at h
     · cases h
     · rename_i z hz
-      exact expCheck_laws hA hz (by simpa [Expr.hasX] using ha) har h
+      exact expCheck_laws hA (List.subset_append_left A αs) hz (by simpa [Expr.hasX] using ha) har h
   · rename_i c
     split at h
     · cases h
@@ -1093,6 +1668,8 @@ theorem checkAtom_laws {A : List Expr} (hA : AtomsOK A) {a : Expr} (ha : a.hasX 
       · cases h
       rename_i r hr
       split_ifs at h with hra hq1
+      · cases h
+        simpa using piLaw_holds
       cases h
       have hwq := ratOfC_spec hq
       have hq0 : q ≠ 0 := by
@@ -1102,46 +1679,58 @@ theorem checkAtom_laws {A : List Expr} (hA : AtomsOK A) {a : Expr} (ha : a.hasX 
       rw [List.mem_singleton.1 hl]
       intro s
       have hcv : c.val s = q :=
-        (constK_hasValue A c hw (har s).1).unique (by rw [hwq]; exact hasValue_ratCast q)
+        (constK_hasValue _ (hA.alpha s) c hw (har s).1).unique
+          (by rw [hwq]; exact hasValue_ratCast (hA.alpha s) q)
       obtain ⟨h1, h2⟩ := canonLog_spec hr hq0 s
       exact ⟨by simp only [Expr.val, hcv, h1], h2⟩
-    · exact logCheck_laws hA hw (by simpa [Expr.hasX] using ha) har h
+    · exact logCheck_laws hA (List.subset_append_left A αs) hw (by simpa [Expr.hasX] using ha) har h
   · cases h
 
-theorem AtomsOK.append {A : List Expr} (hA : AtomsOK A) {a : Expr} (ha : a.hasX = false)
-    (har : ∀ s, a.Regular s) : AtomsOK (A ++ [a]) := by
+/-- A constant joins a list of constants. -/
+theorem const_append {A : List Expr} (hA : ∀ b ∈ A, b.hasX = false ∧ ∀ s, b.Regular s) {a : Expr}
+    (ha : a.hasX = false ∧ ∀ s, a.Regular s) :
+    ∀ b ∈ A ++ [a], b.hasX = false ∧ ∀ s, b.Regular s := by
   intro b hb
   rcases List.mem_append.1 hb with hb | hb
   · exact hA b hb
   · rw [List.mem_singleton.1 hb]
-    exact ⟨ha, har⟩
+    exact ha
 
-theorem passFrom_laws : ∀ {A cs : List Expr} {ls : List (Expr × Expr)}, AtomsOK A →
-    (∀ a ∈ cs, a.hasX = false ∧ ∀ s, a.Regular s) → passFrom A cs = .laws ls →
+/-- The laws of the first candidate that fails its check hold. -/
+theorem passFrom_laws {αs : List Expr} {hα : ∀ A : List Expr, AlphaFits pα (A ++ αs).length}
+    (h0 : IsAlpha pα αs) : ∀ {A cs : List Expr} {ls : List (Expr × Expr)},
+    (∀ b ∈ A, b.hasX = false ∧ ∀ s, b.Regular s) →
+    (∀ a ∈ cs, a.hasX = false ∧ ∀ s, a.Regular s) → passFrom αs hα A cs = .laws ls →
       ∀ l ∈ ls, LawHolds l
   | _, [], _, _, _, h => by simp [passFrom] at h
   | A, a :: cs, ls, hA, hcs, h => by
     unfold passFrom at h
     have ha := hcs a List.mem_cons_self
     split at h
-    · exact passFrom_laws (hA.append ha.1 ha.2)
+    · exact passFrom_laws h0 (const_append hA ha)
         (fun b hb => hcs b (List.mem_cons_of_mem a hb)) h
     · rename_i hc
       cases h
-      exact checkAtom_laws hA ha.1 ha.2 hc
+      exact checkAtom_laws (h0.atomsOK hA) ha.1 ha.2 hc
     · cases h
 
-theorem passFrom_atoms : ∀ {A cs A' : List Expr}, AtomsOK A →
-    (∀ a ∈ cs, a.hasX = false ∧ ∀ s, a.Regular s) → passFrom A cs = .atoms A' → AtomsOK A'
-  | _, [], _, hA, _, h => by
-    simp only [passFrom, Pass.atoms.injEq] at h
-    exact h ▸ hA
-  | A, a :: cs, A', hA, hcs, h => by
+/-- The atoms of a pass are the earlier ones, candidates, and the algebraic constant. -/
+theorem passFrom_field {αs : List Expr} {hα : ∀ A : List Expr, AlphaFits pα (A ++ αs).length} :
+    ∀ {A cs : List Expr} {C : ConstField}, passFrom αs hα A cs = .field C →
+      ∃ A', C = @ConstField.mk (A' ++ αs) pα _ (hα A') ∧ ∀ b ∈ A', b ∈ A ∨ b ∈ cs
+  | A, [], C, h => by
+    simp only [passFrom, Pass.field.injEq] at h
+    exact ⟨A, h.symm, fun b hb => Or.inl hb⟩
+  | A, a :: cs, C, h => by
     unfold passFrom at h
-    have ha := hcs a List.mem_cons_self
     split at h
-    · exact passFrom_atoms (hA.append ha.1 ha.2)
-        (fun b hb => hcs b (List.mem_cons_of_mem a hb)) h
+    · obtain ⟨A', hC, hA'⟩ := passFrom_field h
+      refine ⟨A', hC, fun b hb => ?_⟩
+      rcases hA' b hb with h | h
+      · rcases List.mem_append.1 h with h | h
+        · exact Or.inl h
+        · exact Or.inr (List.mem_cons.2 (Or.inl (List.mem_singleton.1 h)))
+      · exact Or.inr (List.mem_cons_of_mem a h)
     · cases h
     · cases h
 
@@ -1152,64 +1741,124 @@ theorem candidates_ok {e : Expr} {t : ℝ} (he : e.Regular t) :
   · simp at h
   · exact ⟨h.1, fun s => Expr.Regular.of_hasX a h.1 (h.2 t he)⟩
 
+/-- The keys of an integrand are constants, regular everywhere. -/
+theorem keys_ok {e : Expr} {t : ℝ} (he : e.Regular t) :
+    ∀ k ∈ e.keys [], k.isKey = true ∧ ∀ s, k.Regular s := by
+  intro k hk
+  obtain ⟨h1, h2⟩ := (Expr.mem_keys e hk).resolve_left (by simp)
+  exact ⟨h1, fun s => Expr.Regular.of_hasX k (Expr.hasX_of_isAlg k (Expr.isAlg_of_isKey h1))
+    (h2 t he)⟩
+
+/-- Hex's number is a root of its polynomial. -/
+theorem eval_p (v : Hex.AlgebraicNumber) :
+    (toPolynomial v.p).eval₂ (Int.castRingHom ℂ) v.toComplex = 0 := by
+  have h := HexRootsTheory.RefinedIsolation.isRoot v.rep
+  rw [← Polynomial.eval_map]
+  exact h
+
+/-- A key whose minimal polynomial is monic is an algebraic constant of the constants. -/
+theorem isAlpha_key {k : Expr} (hk : k.isKey = true) (hr : ∀ s, k.Regular s)
+    {v : Hex.AlgebraicNumber} (hv : k.algebraic = some v) (h : v.p.leadingCoeff = 1) :
+    IsAlpha v.p [k] :=
+  .one (alphaRoot_of_monic v h) (Expr.hasX_of_isAlg k (Expr.isAlg_of_isKey hk)) hr
+    (by rw [← Expr.algebraic_val hv 0]; exact eval_p v)
+
+/-- **The outcomes of a pass**: the laws of the keys, or the checks of the candidates with an
+algebraic constant, none or a key. -/
+theorem pass_cases {e : Expr} {r : Pass} (h : pass e = r) :
+    (∃ ls, r = .laws ls ∧ (ls = Expr.Keys.ratLaws (e.keys []) ∨
+      Expr.Keys.laws (e.keys []) = some ls)) ∨ (∃ s, r = .refused s) ∨
+    (∃ (αs : List Expr) (pα : Hex.DensePoly ℤ) (_ : Alpha pα)
+      (hα : ∀ A : List Expr, AlphaFits pα (A ++ αs).length),
+      passFrom αs hα [] (e.candidates []) = r ∧ (∀ a ∈ αs, a.hasX = false) ∧
+        ∀ t, e.Regular t → IsAlpha pα αs) := by
+  have hkeys : ∀ {ks}, e.keys [] = ks → passKeys ks = r →
+      (∃ ls, r = .laws ls ∧ (ls = Expr.Keys.ratLaws (e.keys []) ∨
+        Expr.Keys.laws (e.keys []) = some ls)) ∨ (∃ s, r = .refused s) := by
+    intro ks hks h
+    unfold passKeys at h
+    split at h
+    · rename_i ls hls
+      exact Or.inl ⟨ls, h.symm, Or.inr (hks ▸ hls)⟩
+    · exact Or.inr ⟨_, h.symm⟩
+  unfold pass at h
+  split at h
+  · exact Or.inr (Or.inr ⟨[], 0, Alpha.none, fun _ => AlphaFits.none, h, by simp,
+      fun _ _ => .none rfl⟩)
+  · rename_i k ks hks
+    dsimp only at h
+    split_ifs at h with h1 h2 h3
+    · exact Or.inl ⟨_, h.symm, Or.inl (by rw [hks])⟩
+    · exact Or.inr (Or.inl ⟨_, h.symm⟩)
+    · exact (hkeys hks h).imp_right Or.inl
+    · have hks' : ks = [] := not_not.1 h3
+      subst hks'
+      split at h
+      · exact Or.inr (Or.inl ⟨_, h.symm⟩)
+      rename_i v hv
+      split_ifs at h with h4
+      · have hmem : k ∈ e.keys [] := by simp [hks]
+        refine Or.inr (Or.inr ⟨[k], v.p, ⟨.inr (alphaRoot_of_monic v h4.1)⟩, _, h, ?_,
+          fun t ht => isAlpha_key (keys_ok ht k hmem).1 (keys_ok ht k hmem).2 hv h4.1⟩)
+        intro a ha
+        rw [List.mem_singleton.1 ha]
+        have := ((Expr.mem_keys e hmem).resolve_left (by simp)).1
+        exact Expr.hasX_of_isAlg k (Expr.isAlg_of_isKey this)
+      · exact (hkeys hks h).imp_right Or.inl
+
 /-- **The laws of a pass** hold, for an integrand regular somewhere. -/
 theorem pass_laws {e : Expr} {t : ℝ} (he : e.Regular t) {ls : List (Expr × Expr)}
     (h : pass e = .laws ls) : ∀ l ∈ ls, LawHolds l := by
-  unfold pass at h
-  split_ifs at h
-  exact passFrom_laws (fun b hb => by simp at hb) (candidates_ok he) h
+  rcases pass_cases h with ⟨ls', h, rfl | hls⟩ | ⟨s, h⟩ | ⟨αs, pα, _, hα, h, -, h0⟩
+  · cases h
+    exact Expr.Keys.ratLaws_holds
+  · cases h
+    exact Expr.Keys.laws_holds (keys_ok he) hls
+  · cases h
+  · exact passFrom_laws (h0 t he) (fun b hb => by simp at hb) (candidates_ok he) h
 
-/-- The atoms of a pass are constants, regular everywhere. -/
-theorem pass_atoms {e : Expr} {t : ℝ} (he : e.Regular t) {A : List Expr}
-    (h : pass e = .atoms A) : AtomsOK A := by
-  unfold pass at h
-  split_ifs at h
-  exact passFrom_atoms (fun b hb => by simp at hb) (candidates_ok he) h
-
-theorem passFrom_atomsConst : ∀ {A cs A' : List Expr}, AtomsConst A →
-    (∀ a ∈ cs, a.hasX = false) → passFrom A cs = .atoms A' → AtomsConst A'
-  | _, [], _, hA, _, h => by
-    simp only [passFrom, Pass.atoms.injEq] at h
-    exact h ▸ hA
-  | A, a :: cs, A', hA, hcs, h => by
-    unfold passFrom at h
-    split at h
-    · refine passFrom_atomsConst (fun b hb => ?_)
-        (fun b hb => hcs b (List.mem_cons_of_mem a hb)) h
-      rcases List.mem_append.1 hb with hb | hb
-      · exact hA b hb
-      · rw [List.mem_singleton.1 hb]
-        exact hcs a List.mem_cons_self
-    · cases h
-    · cases h
+/-- The atoms of a pass are constants, regular everywhere, with a root of `pα` for `α`. -/
+theorem pass_atoms {e : Expr} {t : ℝ} (he : e.Regular t) {C : ConstField}
+    (h : pass e = .field C) : AtomsOK C.pα C.A := by
+  rcases pass_cases h with ⟨ls', h, -⟩ | ⟨s, h⟩ | ⟨αs, pα, _, hα, h, -, h0⟩
+  · cases h
+  · cases h
+  · obtain ⟨A', rfl, hA'⟩ := passFrom_field h
+    exact (h0 t he).atomsOK fun b hb =>
+      candidates_ok he b ((hA' b hb).resolve_left (by simp))
 
 /-- The atoms of a pass are constants, for any integrand. -/
-theorem pass_atomsConst {e : Expr} {A : List Expr} (h : pass e = .atoms A) : AtomsConst A := by
-  unfold pass at h
-  split_ifs at h
-  refine passFrom_atomsConst (fun b hb => by simp at hb) (fun a ha => ?_) h
-  rcases Expr.mem_candidates e ha with h | h
-  · simp at h
-  · exact h.1
+theorem pass_atomsConst {e : Expr} {C : ConstField} (h : pass e = .field C) :
+    AtomsConst C.A := by
+  have hc : ∀ b ∈ e.candidates [], b.hasX = false := fun b hb =>
+    ((Expr.mem_candidates e hb).resolve_left (by simp)).1
+  rcases pass_cases h with ⟨ls', h, -⟩ | ⟨s, h⟩ | ⟨αs, pα, _, hα, h, hαs, -⟩
+  · cases h
+  · cases h
+  · obtain ⟨A', rfl, hA'⟩ := passFrom_field h
+    intro b hb
+    rcases List.mem_append.1 hb with hb | hb
+    · exact hc b ((hA' b hb).resolve_left (by simp))
+    · exact hαs b hb
 
 /-- **The constants.** The integrand rewritten by the laws of its constants has the values of
-the input and is regular where the input is, and its last pass gives the atoms. -/
-theorem constants_spec : ∀ {fuel : ℕ} {e e' : Expr} {A : List Expr} {t : ℝ},
-    constants fuel e = .ok (e', A) → e.Regular t →
-      (∀ s, e'.val s = e.val s) ∧ (∀ s, e.Regular s → e'.Regular s) ∧ pass e' = .atoms A
+the input and is regular where the input is, and its last pass gives the field. -/
+theorem constants_spec : ∀ {fuel : ℕ} {e e' : Expr} {C : ConstField} {t : ℝ},
+    constants fuel e = .ok (e', C) → e.Regular t →
+      (∀ s, e'.val s = e.val s) ∧ (∀ s, e.Regular s → e'.Regular s) ∧ pass e' = .field C
   | 0, _, _, _, _, h, _ => by simp [constants] at h
-  | fuel + 1, e, e', A, t, h, he => by
+  | fuel + 1, e, e', C, t, h, he => by
     unfold constants at h
     split at h
-    · rename_i A' hp
+    · rename_i C' hp
       simp only [Except.ok.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       exact ⟨fun _ => rfl, fun _ hs => hs, hp⟩
     · rename_i ls hp
       have hl := pass_laws he hp
-      obtain ⟨h1, h2, h3⟩ := constants_spec h (Expr.regular_rewrite hl he)
-      exact ⟨fun s => (h1 s).trans (Expr.val_rewrite hl e s),
-        fun s hs => h2 s (Expr.regular_rewrite hl hs), h3⟩
+      obtain ⟨h1, h2, h3⟩ := constants_spec h (Expr.regular_rewriteC hl he)
+      exact ⟨fun s => (h1 s).trans (Expr.val_rewriteC hl e s),
+        fun s hs => h2 s (Expr.regular_rewriteC hl hs), h3⟩
     · cases h
 
 section Complete
@@ -1266,7 +1915,7 @@ theorem zipWith_neg_sum (qs : List ℚ) (zs : List (K m)) :
 
 /-- **No rational relation.** When `ratRelation` finds none, `z` is outside the `ℚ`-span of the
 `zᵢ` in `K`. -/
-theorem ratRelation_none {z : K m} {zs : List (K m)} (h : ratRelation z zs = none)
+theorem ratRelation_none [AlphaFits pα m] {z : K m} {zs : List (K m)} (h : ratRelation z zs = none)
     (qs : List ℚ) (hq : qs.length = zs.length) :
     z ≠ (List.zipWith (fun (q : ℚ) (v : K m) => (q : K m) * v) qs zs).sum := by
   intro hz
@@ -1330,7 +1979,7 @@ theorem zipWith_logCoeffs_sum (D : K m → K m) {M : ℕ} (hM : (M : K m) ≠ 0)
 
 /-- **No multiplicative relation.** When `logRelation` finds none, no power `w^M` is a rational
 times a product of integer powers of the `wᵢ` in `K`. -/
-theorem logRelation_none {w : K m} {ws : List (K m)} (h : logRelation w ws = none)
+theorem logRelation_none [AlphaFits pα m] {w : K m} {ws : List (K m)} (h : logRelation w ws = none)
     (hw : w ≠ 0) (hws : ∀ v ∈ ws, v ≠ 0) {M : ℕ} (hM : M ≠ 0) (r : ℚ) (ks : List ℤ)
     (hks : ks.length = ws.length) :
     w ^ M ≠ (r : K m) * (List.zipWith (fun x k => x ^ k) ws ks).prod := by
@@ -1366,8 +2015,9 @@ theorem logRelation_none {w : K m} {ws : List (K m)} (h : logRelation w ws = non
 
 /-- **A passing exponential.** Its `z` is outside the `ℚ`-span of the `z` of the earlier atoms
 in `K`. -/
-theorem expCheck_atom {A : List Expr} {c : Expr} {z : K A.length} (h : expCheck A c z = .atom) :
-    ∃ ts, terms A A = some ts ∧ ∀ qs : List ℚ, qs.length = ts.length →
+theorem expCheck_atom {A B : List Expr} [AlphaFits pα A.length] {c : Expr} {z : K A.length}
+    (h : expCheck A B c z = .atom) :
+    ∃ ts, terms A B = some ts ∧ ∀ qs : List ℚ, qs.length = ts.length →
       z ≠ (List.zipWith (fun (q : ℚ) (v : K A.length) => (q : K A.length) * v) qs
         (ts.map (·.zK))).sum := by
   unfold expCheck at h
@@ -1379,15 +2029,13 @@ theorem expCheck_atom {A : List Expr} {c : Expr} {z : K A.length} (h : expCheck 
     exact ⟨ts, hts, fun qs hq => ratRelation_none hrel qs (by simp [hq])⟩
   · dsimp only at h
     split_ifs at h
-    split at h
-    · cases h
-    · split_ifs at h
+    all_goals split at h <;> cases h
 
 /-- **A passing logarithm.** No power of its argument is a rational times a product of integer
 powers of the `e^z` of the earlier atoms that are not rational, in `K`. -/
-theorem logCheck_atom {A : List Expr} (hA : AtomsOK A) {a : Expr} {w : K A.length} (hw : w ≠ 0)
-    (h : logCheck A a w = .atom) :
-    ∃ ts, terms A A = some ts ∧ ∀ {M : ℕ}, M ≠ 0 → ∀ (r : ℚ) (ks : List ℤ),
+theorem logCheck_atom {A B : List Expr} [AlphaFits pα A.length] (hA : AtomsOK pα A) (hB : B ⊆ A)
+    {a : Expr} {w : K A.length} (hw : w ≠ 0) (h : logCheck A B a w = .atom) :
+    ∃ ts, terms A B = some ts ∧ ∀ {M : ℕ}, M ≠ 0 → ∀ (r : ℚ) (ks : List ℤ),
       ks.length = (ts.filter fun t => (ratOfC t.wK).isNone).length →
       w ^ M ≠ (r : K A.length) * (List.zipWith (fun x k => x ^ k)
         ((ts.filter fun t => (ratOfC t.wK).isNone).map (·.wK)) ks).prod := by
@@ -1401,11 +2049,11 @@ theorem logCheck_atom {A : List Expr} (hA : AtomsOK A) {a : Expr} {w : K A.lengt
     refine ⟨ts, hts, fun hM r ks hks => logRelation_none hrel hw (fun v hv => ?_) hM r ks
       (by simpa using hks)⟩
     obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hv
-    obtain ⟨hg, hval⟩ := terms_good hA hts (List.mem_filter.1 ht).1
+    obtain ⟨hg, hval⟩ := terms_good hA hB hts (List.mem_filter.1 ht).1
     intro h0
     have h1 := (hval 0).2
     rw [h0] at h1
-    exact hg.w_ne 0 (h1.unique hasValue_zero)
+    exact hg.w_ne 0 (h1.unique (hasValue_zero h1.alphaAt))
   · split at h
     · cases h
     · split_ifs at h

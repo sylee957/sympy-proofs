@@ -23,11 +23,13 @@ namespace SympyProofs.Calculus.RischExpLogDecide
 
 open SympyProofs.Calculus.RischExpLog Filter Topology Differential
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 /-- **Completeness for functions.** With Schanuel's conjecture, after `nonelementary`, no term
 that `ρ` denotes, pointwise and with any branches, on an open nonempty `J ⊆ I₀` has an
 antiderivative of `e` there as its value. -/
 theorem decide_complete_functions (hS : SchanuelConjecture) {e : Expr} {x₀ : ℚ}
-    {c : Final} (h : decide e x₀ = .nonelementary c) {J : Set ℝ} (hJ : J ⊆ c.interval e)
+    {c : Final pα} (h : decide e x₀ = .nonelementary pα c) {J : Set ℝ} (hJ : J ⊆ c.interval e)
     (hJo : IsOpen J) (hJne : J.Nonempty) (G : Elem ℂ) (ρ : Elem ℂ → ℝ → ℂ)
     (hD : G.Denotes J ρ) : ¬ ∀ t ∈ J, HasDerivAt (G.fval ρ) (e.val t) t := by
   intro hG
@@ -35,17 +37,17 @@ theorem decide_complete_functions (hS : SchanuelConjecture) {e : Expr} {x₀ : �
   have hJy : ∀ᶠ s in 𝓝[≠] y, s ∈ J := nhdsWithin_le_nhds (hJo.mem_nhds hy)
   obtain ⟨⟨hreg, hpass, hbuild⟩, -⟩ := decide_valid hS (.inr h)
   have hind := atoms_independent hS hreg hpass
-  have hA : AtomsOK c.A := pass_atoms hreg hpass
+  have hA : AtomsOK pα c.A := pass_atoms hreg hpass
   obtain ⟨hb, -, hgens⟩ := build_steps hbuild
   let _ : Algebra (K c.A.length) ℂ := (K.evalAt hind).toAlgebra
   have hatom : ∀ (j : ℕ) (hj : j < c.A.length) (s : ℝ),
       c.A[j].val s = algebraMap (K c.A.length) ℂ (K.gen ⟨j, hj⟩) := by
     intro j hj s
     rw [RingHom.algebraMap_toAlgebra, K.evalAt_gen]
-    exact Expr.val_eq_of_hasX _ (hA _ (List.getElem_mem hj)).1 s 0
+    exact Expr.val_eq_of_hasX _ (hA.const _ (List.getElem_mem hj)).1 s 0
   have hgreg : ∀ s ∈ J, ∀ g ∈ c.b.gens, g.Regular s := fun s hs g hg =>
     (hgens g hg).2 s (decide_val hS (.inr h) s (hJ hs)).1
-  obtain ⟨φ, hφ⟩ := hb.exists_germMap hatom hJo hy (build_admissible_check hbuild) hgreg
+  obtain ⟨φ, hφ⟩ := hb.exists_germMap hA.alpha hatom hJo hy (build_admissible_check hbuild) hgreg
   let _ : Differential (c.model ℂ) := ⟨c.b.tower.derivation ℂ⟩
   let _ : Algebra (c.model ℂ) (Mero y) := φ.toAlgebra
   have : DifferentialAlgebra (c.model ℂ) (Mero y) := ⟨fun z => (hφ.deriv z).symm⟩
@@ -60,7 +62,8 @@ theorem decide_complete_functions (hS : SchanuelConjecture) {e : Expr} {x₀ : �
     hb.germMap_val hatom hφ (hJy.mono hz)
   have hξ : algebraMap (c.model ℂ) (Mero y) (c.b.xVal ℂ) = Mero.x y := by
     apply Mero.val_injective
-    refine (hval (f := fun s => (s : ℂ)) fun s _ => (hasValue_gen _).congr ?_).trans rfl
+    refine (hval (f := fun s => (s : ℂ)) fun s _ =>
+      (hasValue_gen (pointOf_alpha hb.length (hA.alpha s)) _).congr ?_).trans rfl
     simp only [pointOf, Fin.val_ofNat, ← hb.length]
     rw [Nat.mod_eq_of_lt (by omega), getD_vars_x]
     rfl

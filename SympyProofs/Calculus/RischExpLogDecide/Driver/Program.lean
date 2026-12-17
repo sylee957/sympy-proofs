@@ -29,20 +29,25 @@ namespace SympyProofs.Calculus.RischExpLogDecide
 open SympyProofs.Calculus.RischExpLog
 
 /-- The last attempt of a case: the point, the integrand after the rewrites and the constants
-pass, its atoms, its tower, its value in the tower's field, and the rules of the rewrites. -/
-structure Final where
+pass, its atoms, its tower, its value in the tower's field, and the rules of the rewrites, with
+the algebraic constant `pα`. -/
+structure Final (pα : Hex.DensePoly ℤ) [Alpha pα] where
   /-- The point. -/
   x₀ : ℚ
   /-- The integrand, after the rewrites and the constants pass. -/
   e : Expr
   /-- The atoms. -/
   A : List Expr
+  /-- The algebraic constant has its atom. -/
+  [fits : AlphaFits pα A.length]
   /-- The tower. -/
   b : Built A.length
   /-- The integrand in the field of the tower. -/
   f : K (A.length + (b.n + 1))
   /-- The rules of the rewrites, in order. -/
   rules : List (Expr × Expr)
+
+attribute [instance] Final.fits
 
 /-- How the attempts at a point end. -/
 inductive AttemptEnd
@@ -53,7 +58,7 @@ inductive AttemptEnd
   /-- Refused, with the reason. -/
   | refused (reason : String)
   /-- The last tower. -/
-  | final (c : Final)
+  | final (pα : Hex.DensePoly ℤ) [Alpha pα] (c : Final pα)
 
 /-- A rule in SymPy's syntax. -/
 def ruleLine (l : Expr × Expr) : String := s!"rewrite: {l.1.toStr} = {l.2.toStr}"
@@ -69,9 +74,11 @@ def attemptsAt (real : Expr → Option Bool) (x₀ : ℚ) (p : ℕ) :
   | fuel + 1, rs, e =>
     match constants 30 e with
     | .error r => ([], .refused r)
-    | .ok (e', A) =>
-      match build A x₀ e' with
-      | .ok ⟨b, f⟩ => ([], .final ⟨x₀, e', A, b, f, rs⟩)
+    | .ok (e', C) =>
+      haveI := C.alpha
+      haveI := C.fits
+      match build (pα := C.pα) C.A x₀ e' with
+      | .ok ⟨b, f⟩ => ([], .final C.pα ⟨x₀, e', C.A, b, f, rs⟩)
       | .error (.refused r) => ([], .refused r)
       | .error (.rules ls) =>
         if !ls.all fun l => l.2.regularAt x₀ p real then ([], .pointFails) else
@@ -89,7 +96,7 @@ def realNear : ℕ → ℚ → ℕ → Expr → Option Bool
     match g.certify (Consts.make p) x₀ p (realNear d x₀ p) with
     | .ok _ =>
       match (attemptsAt (realNear d x₀ p) x₀ p 16 [] g).2 with
-      | .final c => some (decide (c.f = 0))
+      | @AttemptEnd.final _ _ c => some (decide (c.f = 0))
       | _ => none
     | .error _ => none
 
@@ -121,9 +128,10 @@ def attempts (e : Expr) (x₀ : ℚ) : List String × AttemptEnd :=
 /-- The answer of a case. -/
 inductive Decision
   /-- An elementary integral in the last tower. -/
-  | elementary (c : Final) (G : Elementary (c.A.length + (c.b.n + 1)))
+  | elementary (pα : Hex.DensePoly ℤ) [Alpha pα] (c : Final pα)
+      (G : Elementary (c.A.length + (c.b.n + 1)))
   /-- No elementary integral in the last tower. -/
-  | nonelementary (c : Final)
+  | nonelementary (pα : Hex.DensePoly ℤ) [Alpha pα] (c : Final pα)
   /-- The point is not regular, with an argument that is `0` there, or on the cut when `cut`. -/
   | notRegular (a : Expr) (cut : Bool)
   /-- Refused, with the reason. -/
@@ -133,26 +141,28 @@ inductive Decision
 integration in the last tower. -/
 def decide (e : Expr) (x₀ : ℚ) : Decision :=
   match (attempts e x₀).2 with
-  | .final c =>
+  | @AttemptEnd.final pα _ c =>
     match c.b.tower.integrate c.f with
-    | .elementary G => .elementary c G
-    | .nonelementary => .nonelementary c
+    | .elementary G => .elementary pα c G
+    | .nonelementary => .nonelementary pα c
   | .notRegular a cut => .notRegular a cut
   | .refused r => .refused r
   | .pointFails => .refused s!"{x₀} is not decided regular"
 
 namespace Final
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 /-- The names of the variables of the tower's field: the generators, newest first, `x`, and the
 atoms. -/
-def vars (c : Final) : List Expr := c.b.gens ++ [.x] ++ c.A
+def vars (c : Final pα) : List Expr := c.b.gens ++ [.x] ++ c.A
 
 /-- An element of the tower's field as an expression. -/
-def exprOf (c : Final) (a : K (c.A.length + (c.b.n + 1))) : Expr :=
+def exprOf (c : Final pα) (a : K (c.A.length + (c.b.n + 1))) : Expr :=
   exprOfK _ c.vars a
 
 /-- A polynomial in `_z` over the tower's field, in SymPy's syntax. -/
-def polyStr (c : Final) (P : Hex.DensePoly (K (c.A.length + (c.b.n + 1)))) : String :=
+def polyStr (c : Final pα) (P : Hex.DensePoly (K (c.A.length + (c.b.n + 1)))) : String :=
   let ts := (List.range P.size).filterMap fun i =>
     if P.coeff i = 0 then none else
     let z := if i = 0 then "" else if i = 1 then "_z" else s!"_z**{i}"
@@ -162,7 +172,7 @@ def polyStr (c : Final) (P : Hex.DensePoly (K (c.A.length + (c.b.n + 1)))) : Str
 
 /-- An answer `v + Σⱼ Σ_{Rⱼ(β) = 0} β log Sⱼ(β)` in SymPy's syntax: a root of a linear `Rⱼ` is
 put in, and the others are a `RootSum`. -/
-def answerStr (c : Final) (G : Elementary (c.A.length + (c.b.n + 1))) : String :=
+def answerStr (c : Final pα) (G : Elementary (c.A.length + (c.b.n + 1))) : String :=
   let logs := G.logs.map fun (R, S) =>
     if R.size = 2 ∧ R.coeff 1 = 1 then
       let β := c.exprOf (-R.coeff 0)
@@ -172,13 +182,13 @@ def answerStr (c : Final) (G : Elementary (c.A.length + (c.b.n + 1))) : String :
   if v ++ logs = [] then "0" else " + ".intercalate (v ++ logs)
 
 /-- The lines that report the last tower. -/
-def lines (c : Final) : List String :=
+def lines (c : Final pα) : List String :=
   s!"integrand: {c.e.toStr}" :: s!"tower: height {c.b.n + 1}" ::
     (c.A.map fun a => s!"atom: {a.toStr}") ++
       (c.b.gens.reverse.map fun g => s!"generator: {g.toStr}")
 
 /-- The check of an answer by differentiating it in the tower. -/
-def check (c : Final) (G : Elementary (c.A.length + (c.b.n + 1))) : Bool :=
+def check (c : Final pα) (G : Elementary (c.A.length + (c.b.n + 1))) : Bool :=
   let ders := c.b.tower.derArray
   G.deriv (K.der fun i : Fin (c.b.n + 1) => ders.getD i 0) == some c.f
 
@@ -207,7 +217,7 @@ def decideCase (src : String) (x₀ : ℚ) (status : String → IO Unit) : IO Un
     | .pointFails =>
       status s!"reason: {x₀} is not decided regular"
       status "refused"
-    | .final c =>
+    | @AttemptEnd.final _ _ c =>
       c.lines.forM status
       status "integrating"
       match c.b.tower.integrate c.f with

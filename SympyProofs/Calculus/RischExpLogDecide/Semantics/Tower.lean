@@ -120,6 +120,8 @@ theorem nodup_generators : ∀ (e : Expr) {acc : List Expr}, acc.Nodup → (e.ge
 
 end Expr
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 /-- The values at `s` of the variables `vs` of a field: variable `i` is `vs[i]`. -/
 noncomputable def pointOf (vs : List Expr) {N : ℕ} (s : ℝ) : Fin N → ℂ :=
   fun i => (vs.getD i (.rat 0)).val s
@@ -144,13 +146,23 @@ theorem getD_vars_succ (g : Expr) (i : ℕ) (d : Expr) :
     (g :: gens ++ [Expr.x] ++ A).getD (i + 1) d = (gens ++ [Expr.x] ++ A).getD i d := by
   simp [List.getD_eq_getElem?_getD]
 
+omit [Alpha pα] in
+/-- The variables of a field send `α` to a root when the atoms do. -/
+theorem pointOf_alpha [AlphaFits pα A.length] {n : ℕ} (hlen : gens.length = n) {s : ℝ}
+    (h : AlphaAt pα (atomVal A s)) : AlphaAt pα
+      (pointOf (gens ++ [Expr.x] ++ A) s : Fin (A.length + (n + 1)) → ℂ) := by
+  subst hlen
+  exact h.ofBase fun i => by simp only [pointOf, Fin.val_addNat, getD_vars_atom, atomVal]
+
 end Vars
 
 /-- **Values of `evalIn`.** Where an expression is regular, its value in the field of a tower has
 its value, at the point of the values of the variables. -/
-theorem evalIn_hasValue (A : List Expr) {n : ℕ} {gens : List Expr} (hlen : gens.length = n)
-    {s : ℝ} : ∀ (e : Expr) {f : K (A.length + (n + 1))}, evalIn A gens e = .ok f →
+theorem evalIn_hasValue (A : List Expr) [AlphaFits pα A.length] {n : ℕ} {gens : List Expr}
+    (hlen : gens.length = n) {s : ℝ} (hα : AlphaAt pα (atomVal A s)) : ∀ (e : Expr)
+    {f : K (A.length + (n + 1))}, evalIn A gens e = .ok f →
       e.Regular s → HasValue (pointOf (gens ++ [Expr.x] ++ A) s) f (e.val s) := by
+  have hv := pointOf_alpha hlen hα
   subst hlen
   have hother : ∀ (e : Expr) {f : K (A.length + (gens.length + 1))},
       (match gens.idxOf? e with
@@ -167,14 +179,14 @@ theorem evalIn_hasValue (A : List Expr) {n : ℕ} {gens : List Expr} (hlen : gen
       cases h
       have hj' := List.idxOf?_eq_some_iff.1 hj
       obtain ⟨hjl, hje, -⟩ := hj'
-      refine (hasValue_gen _).congr ?_
+      refine (hasValue_gen hv _).congr ?_
       simp only [pointOf, Fin.val_ofNat]
       rw [Nat.mod_eq_of_lt (by omega), getD_vars_gen hjl, hje]
     · split at h
       · rename_i i hi
         cases h
         have hie := (List.finIdxOf?_eq_some_iff.1 hi).1
-        refine (hasValue_gen (v := atomVal A s) i).ofBase (fun i' => ?_) |>.congr ?_
+        refine (hasValue_gen hα i).ofBase (fun i' => ?_) |>.congr ?_
         · simp only [pointOf, Fin.val_addNat, atomVal]
           rw [getD_vars_atom]
         · rw [atomVal, hie]
@@ -185,14 +197,14 @@ theorem evalIn_hasValue (A : List Expr) {n : ℕ} {gens : List Expr} (hlen : gen
     intro f h _
     simp only [evalIn, pure, Except.pure, Except.ok.injEq] at h
     subst h
-    refine (hasValue_gen _).congr ?_
+    refine (hasValue_gen hv _).congr ?_
     simp only [pointOf, Fin.val_ofNat]
     rw [Nat.mod_eq_of_lt (by omega), getD_vars_x]
   | rat q =>
     intro f h _
     simp only [evalIn, pure, Except.pure, Except.ok.injEq] at h
     subst h
-    exact hasValue_ratCast q
+    exact hasValue_ratCast hv q
   | I => intro f h _; exact hother _ h
   | pi => intro f h _; exact hother _ h
   | exp a _ => intro f h _; exact hother _ h
@@ -356,9 +368,10 @@ section Derivatives
 
 variable {A : List Expr}
 
+omit [Alpha pα] in
 /-- Each variable is regular where the generators are, when the atoms are constants regular
 everywhere. -/
-theorem vars_regular (hA : AtomsOK A) {gens : List Expr} {t : ℝ}
+theorem vars_regular (hA : AtomsOK pα A) {gens : List Expr} {t : ℝ}
     (hreg : ∀ g ∈ gens, g.Regular t) (i : ℕ) :
     ((gens ++ [Expr.x] ++ A).getD i (.rat 0)).Regular t := by
   rw [List.getD_eq_getElem?_getD]
@@ -370,11 +383,12 @@ theorem vars_regular (hA : AtomsOK A) {gens : List Expr} {t : ℝ}
     rcases he with he | rfl | he
     · exact hreg e he
     · trivial
-    · exact (hA e he).2 t
+    · exact (hA.const e he).2 t
 
 /-- The derivatives of the variables of a field of generators: if those `D i` of the generators
 and `x` have the values of their derivatives, so do all, as the atoms are constants. -/
-theorem der_gen_hasValue (hA : AtomsOK A) {n : ℕ} {gens : List Expr} (hlen : gens.length = n)
+theorem der_gen_hasValue [AlphaFits pα A.length] (hA : AtomsOK pα A) {n : ℕ} {gens : List Expr}
+    (hlen : gens.length = n)
     {D : Fin (n + 1) → K (A.length + (n + 1))} {t : ℝ}
     (hD : ∀ i : Fin (n + 1), HasValue (pointOf (gens ++ [Expr.x] ++ A) t) (D i)
       (((gens ++ [Expr.x] ++ A).getD i (.rat 0)).dval t)) (i : Fin (A.length + (n + 1))) :
@@ -382,19 +396,20 @@ theorem der_gen_hasValue (hA : AtomsOK A) {n : ℕ} {gens : List Expr} (hlen : g
       (((gens ++ [Expr.x] ++ A).getD i (.rat 0)).dval t) := by
   rw [K.der_gen]
   by_cases hi : i.val < n + 1
-  · rw [K.varDer_of_lt D i hi (isAlphaVar_none _)]
+  · rw [K.varDer_of_lt D i hi (isAlphaVar_of_lt i hi)]
     exact hD ⟨i, hi⟩
   · rw [K.varDer_of_le D i (by omega)]
     have hi' : i.val - (n + 1) < A.length := by omega
     have hget := getD_vars_atom (A := A) (gens := gens) ⟨i.val - (n + 1), hi'⟩ (.rat 0)
     rw [show (i.val - (n + 1)) + (gens.length + 1) = i.val by omega] at hget
-    rw [hget, Fin.getElem_fin, Expr.dval_eq_zero _ (hA _ (List.getElem_mem _)).1]
-    exact hasValue_zero
+    rw [hget, Fin.getElem_fin, Expr.dval_eq_zero _ (hA.const _ (List.getElem_mem _)).1]
+    exact hasValue_zero (pointOf_alpha hlen (hA.alpha t))
 
 /-- **Derivatives in a field of generators.** Where the generators are regular, if the
 derivatives `D i` of the generators and `x` have the values of their derivatives, then `K.der D`
 is the derivative of values. -/
-theorem hasDerivAt_of_der (hA : AtomsOK A) {n : ℕ} {gens : List Expr} (hlen : gens.length = n)
+theorem hasDerivAt_of_der [AlphaFits pα A.length] (hA : AtomsOK pα A) {n : ℕ} {gens : List Expr}
+    (hlen : gens.length = n)
     {D : Fin (n + 1) → K (A.length + (n + 1))} {t : ℝ} (hreg : ∀ g ∈ gens, g.Regular t)
     (hD : ∀ i : Fin (n + 1), HasValue (pointOf (gens ++ [Expr.x] ++ A) t) (D i)
       (((gens ++ [Expr.x] ++ A).getD i (.rat 0)).dval t))
@@ -408,14 +423,15 @@ namespace Built
 
 /-- **Derivatives of the generators.** Where the generators of a tower that `build` makes are
 regular, the derivative of each generator, and of `x`, has the value of its derivative. -/
-theorem Steps.der_hasValue (hA : AtomsOK A) {b : Built A.length} (hb : Steps A b) {t : ℝ}
+theorem Steps.der_hasValue [AlphaFits pα A.length] (hA : AtomsOK pα A) {b : Built A.length}
+    (hb : Steps A b) {t : ℝ}
     (hreg : ∀ g ∈ b.gens, g.Regular t) (i : Fin (b.n + 1)) :
     HasValue (pointOf (b.gens ++ [Expr.x] ++ A) t) (b.tower.der i)
       (((b.gens ++ [Expr.x] ++ A).getD i (.rat 0)).dval t) := by
   induction hb with
   | x =>
     obtain ⟨_ | k, hk⟩ := i
-    · exact (Tower.der_spec (nc := A.length)).x_der ▸ hasValue_one
+    · exact (Tower.der_spec (nc := A.length)).x_der ▸ hasValue_one (pointOf_alpha rfl (hA.alpha t))
     · exact absurd hk (by simp)
   | @push b g a hb hg _ _ ha ih =>
     have hlen := hb.length
@@ -428,20 +444,22 @@ theorem Steps.der_hasValue (hA : AtomsOK A) {b : Built A.length} (hb : Steps A b
     | zero =>
       have hu : ∀ᶠ s in 𝓝 t, HasValue (pointOf (b.gens ++ [Expr.x] ++ A) s) a (g.arg.val s) :=
         (Expr.regular_eventually _ (hg.regular_arg hgt)).mono fun s hs =>
-          evalIn_hasValue A hlen _ ha hs
+          evalIn_hasValue A hlen (hA.alpha s) _ ha hs
       obtain ⟨z, hz, hd⟩ := hasDerivAt_of_der hA hlen hregb (ih hregb) hu
       have hz' := hd.unique (Expr.hasDerivAt_val _ (hg.regular_arg hgt))
       subst hz'
       rcases hg with ⟨u, rfl⟩ | ⟨u, rfl⟩
       · change HasValue _ ((b.tower.exp a).der 0) _
         rw [Tower.der_spec.exp_der]
-        refine ((hz.lift hsucc).mul (hasValue_gen 0)).congr ?_
+        refine ((hz.lift hsucc).mul (hasValue_gen (pointOf_alpha (by simp [hlen]) (hA.alpha t))
+          0)).congr ?_
         simp only [pointOf, Fin.val_zero, List.cons_append, List.getD_cons_zero, Expr.dval,
           Expr.arg, Expr.val]
         ring
       · change HasValue _ ((b.tower.log a).der 0) _
         rw [Tower.der_spec.log_der]
-        refine ((hz.div (evalIn_hasValue A hlen _ ha hgt.1) (LogRegularAt.ne_zero hgt.2)).lift
+        refine ((hz.div (evalIn_hasValue A hlen (hA.alpha t) _ ha hgt.1)
+          (LogRegularAt.ne_zero hgt.2)).lift
           hsucc).congr ?_
         simp only [List.cons_append, Fin.val_zero, List.getD_cons_zero, Expr.dval, Expr.arg]
     | succ j =>
@@ -456,7 +474,8 @@ theorem Steps.der_hasValue (hA : AtomsOK A) {b : Built A.length} (hb : Steps A b
 
 /-- **The derivation of a tower is the derivative of values**, where the generators of a tower
 that `build` makes are regular. -/
-theorem Steps.hasDerivAt (hA : AtomsOK A) {b : Built A.length} (hb : Steps A b) {t : ℝ}
+theorem Steps.hasDerivAt [AlphaFits pα A.length] (hA : AtomsOK pα A) {b : Built A.length}
+    (hb : Steps A b) {t : ℝ}
     (hreg : ∀ g ∈ b.gens, g.Regular t) {y : K (A.length + (b.n + 1))} {φ : ℝ → ℂ}
     (hy : ∀ᶠ s in 𝓝 t, HasValue (pointOf (b.gens ++ [Expr.x] ++ A) s) y (φ s)) :
     ∃ z, HasValue (pointOf (b.gens ++ [Expr.x] ++ A) t) (K.der b.tower.der y) z ∧
@@ -466,7 +485,8 @@ theorem Steps.hasDerivAt (hA : AtomsOK A) {b : Built A.length} (hb : Steps A b) 
 /-- **The derivation of a tower is the derivative of values**, as functions of the point: where
 the generators of a tower that `build` makes are regular, an element with a value has values
 nearby, and its derivation has the value of the derivative of its value. -/
-theorem Steps.hasDerivAt_valueAt (hA : AtomsOK A) {b : Built A.length} (hb : Steps A b) {t : ℝ}
+theorem Steps.hasDerivAt_valueAt [AlphaFits pα A.length] (hA : AtomsOK pα A) {b : Built A.length}
+    (hb : Steps A b) {t : ℝ}
     (hreg : ∀ g ∈ b.gens, g.Regular t) {y : K (A.length + (b.n + 1))} {z : ℂ}
     (hy : HasValue (pointOf (b.gens ++ [Expr.x] ++ A) t) y z) :
     HasValue (pointOf (b.gens ++ [Expr.x] ++ A) t) (K.der b.tower.der y)
@@ -475,17 +495,20 @@ theorem Steps.hasDerivAt_valueAt (hA : AtomsOK A) {b : Built A.length} (hb : Ste
         (valueAt (pointOf (b.gens ++ [Expr.x] ++ A) t) (K.der b.tower.der y)) t :=
   hy.hasDerivAt_valueAt (γ := fun s => pointOf (b.gens ++ [Expr.x] ++ A) s)
     (γ' := fun i => ((b.gens ++ [Expr.x] ++ A).getD i (.rat 0)).dval t)
+    (Eventually.of_forall fun s => pointOf_alpha hb.length (hA.alpha s))
     (fun i => Expr.hasDerivAt_val _ (vars_regular hA hreg i))
     (der_gen_hasValue hA hb.length (hb.der_hasValue hA hreg))
 
 /-- The derivation of a tower on the value of a regular expression has the value of its
 derivative. -/
-theorem Steps.der_evalIn (hA : AtomsOK A) {b : Built A.length} (hb : Steps A b) {t : ℝ}
+theorem Steps.der_evalIn [AlphaFits pα A.length] (hA : AtomsOK pα A) {b : Built A.length}
+    (hb : Steps A b) {t : ℝ}
     (hreg : ∀ g ∈ b.gens, g.Regular t) {e : Expr} {y : K (A.length + (b.n + 1))}
     (he : evalIn A (n := b.n) b.gens e = .ok y) (hr : e.Regular t) :
     HasValue (pointOf (b.gens ++ [Expr.x] ++ A) t) (K.der b.tower.der y) (e.dval t) := by
   obtain ⟨z, hz, hd⟩ := hb.hasDerivAt hA hreg
-    ((Expr.regular_eventually e hr).mono fun s hs => evalIn_hasValue A hb.length e he hs)
+    ((Expr.regular_eventually e hr).mono fun s hs => evalIn_hasValue A hb.length (hA.alpha s) e he
+      hs)
   rwa [hd.unique (Expr.hasDerivAt_val e hr)] at hz
 
 end Built

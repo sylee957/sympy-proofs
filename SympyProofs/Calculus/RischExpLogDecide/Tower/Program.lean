@@ -2,7 +2,7 @@ module
 
 public import SympyProofs.Calculus.RischExpLogDecide.Point.Program
 public import SympyProofs.Calculus.RischExpLog.Level.Program
-public import SympyProofs.Calculus.RischExpLogDecide.Constants.Alpha
+public import SympyProofs.Calculus.RischExpLog.Field.Alpha
 
 /-! The tower of an integrand over its constants `K m`, the field of its atoms `A`, with
 `m = A.length`. A tower with `n + 1` generators, `x` and those after it, has the field
@@ -65,19 +65,33 @@ def generators : Expr → List Expr → List Expr
 
 end Expr
 
+variable {pα : Hex.DensePoly ℤ} [Alpha pα]
+
 /-- `Σᵢ Pᵢ gⁱ`, with the coefficients written by `coeffE` and the zero ones left out. -/
 def polyE {k : ℕ} (coeffE : K k → Expr) (g : Expr) (P : Hex.DensePoly (K k)) : Expr :=
   Expr.sumE ((List.range P.size).filterMap fun i =>
     if P.coeff i = 0 then none else some (Expr.mulE (coeffE (P.coeff i)) (Expr.powE g i)))
 
+/-- The coordinates of a constant of `K 1 = ℚ(α)` in the basis `1, α, …`, as a polynomial over
+`K 0 = ℚ`. -/
+def alphaCoords (c : K 1) : Hex.DensePoly (K 0) :=
+  Hex.DensePoly.ofCoeffs ((List.range (alphaDeg pα)).map fun i =>
+    (((K.coords c).getD i 0 : ℚ) : K 0)).toArray
+
+/-- An element of `K (n + 1)` as a numerator and a denominator in the newest variable: coprime with
+a monic denominator by `K.split`, and the coordinates in `α` over `1` when that variable is `α`. -/
+def splitK : {n : ℕ} → K (n + 1) → Hex.DensePoly (K n) × Hex.DensePoly (K n)
+  | 0, c => if 0 < alphaDeg pα then (alphaCoords c, 1) else K.split c
+  | _ + 1, c => K.split c
+
 /-- An element of `K n` written in the expressions `as`, variable `i` as `as[i]`: over `ℚ` for
-`n = 0`, and as the quotient of polynomials in the newest variable otherwise. -/
+`n = 0`, and as the quotient of polynomials in the newest variable otherwise, by `splitK`. -/
 def exprOfK : (n : ℕ) → List Expr → K n → Expr
   | 0, _, c => .rat (K.toRat c)
   | n + 1, as, c =>
-    let P := polyE (exprOfK n as.tail) (as.headD (.rat 0)) (K.split c).1
-    if (K.split c).2 = 1 then P
-    else .mul P (.inv (polyE (exprOfK n as.tail) (as.headD (.rat 0)) (K.split c).2))
+    let P := polyE (exprOfK n as.tail) (as.headD (.rat 0)) (splitK c).1
+    if (splitK c).2 = 1 then P
+    else .mul P (.inv (polyE (exprOfK n as.tail) (as.headD (.rat 0)) (splitK c).2))
 
 /-- How the construction of a tower stops: refused with a reason, or with the rules of a
 dependent generator, which rewrite the integrand. -/

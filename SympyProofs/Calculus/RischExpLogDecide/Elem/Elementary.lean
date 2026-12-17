@@ -4,7 +4,6 @@ public import SympyProofs.Calculus.RischExpLogDecide.Elem.Proof
 public import SympyProofs.Calculus.RischExpLog.Model.Forms
 public import SympyProofs.Calculus.RischExpLog.Liouville.AdjoinLog
 public import Mathlib.FieldTheory.IntermediateField.Adjoin.Basic
-public import SympyProofs.Calculus.RischExpLogDecide.Constants.Alpha
 
 /-! Terms to fields: the values of a term generate an elementary extension.
 

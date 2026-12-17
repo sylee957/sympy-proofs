@@ -22,9 +22,19 @@ open Hex
 /-- The radical has the principal value. -/
 theorem radical_toComplex (a : AlgebraicNumber) (q : ℚ) :
     (radical a q).toComplex = a.toComplex ^ (q : ℂ) := by
-  change (AlgebraicNumber.intPow _ _).toComplex = _
-  rw [AlgebraicNumber.intPow_toComplex, AlgebraicNumber.nthRoot_toComplex,
-    ← Complex.cpow_mul_int]
+  have hr : (if q.den = 1 then a else a.nthRoot q.den).toComplex =
+      a.toComplex ^ ((q.den : ℂ)⁻¹) := by
+    split_ifs with h
+    · simp [h]
+    · rw [AlgebraicNumber.nthRoot_toComplex]
+  have hp : ∀ r : AlgebraicNumber, (if q.num = 1 then r else r ^ q.num).toComplex =
+      r.toComplex ^ q.num := by
+    intro r
+    split_ifs with h
+    · simp [h]
+    · exact AlgebraicNumber.intPow_toComplex _ _
+  unfold radical
+  rw [hp, hr, ← Complex.cpow_mul_int]
   congr 1
   conv_rhs => rw [← Rat.num_div_den q]
   push_cast
