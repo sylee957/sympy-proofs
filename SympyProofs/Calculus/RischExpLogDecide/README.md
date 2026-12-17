@@ -245,26 +245,51 @@ above, not real near `x₀`, so its logarithm is not regular there.
 
 ## Layout
 
-A directory with code keeps it in `Program.lean` and its theorems in `Proof.lean` and the files
-beside it. `Elem/`, `Semantics/`, `Independence/` and `Germs/` hold proofs only.
+`Programs/` holds what is computed, and `Proofs/` holds why it is correct. Each file begins with
+a description of its mathematics.
 
-| Directory | Contents |
-| --- | --- |
-| `Expr/` | expressions, the parser, values, regular points and derivatives |
-| `BigFloat/` | binary floating-point numbers with integers of any size, rounded down |
-| `Interval/` | boxes in `ℂ` with certified `exp`, `log`, `arg` and `π`, and refinement |
-| `Rewrite/` | sums and products without trivial parts, and rewriting by laws |
-| `Algebraic/` | values of algebraic numbers and their number fields, by Hex |
-| `Field/` | the constant field with the atoms and `α` as expressions, new atoms and new radicals |
-| `Constants/` | the checks of the atoms and radicals, their laws, and the constant pass |
-| `Point/` | regularity at `x₀` by enclosures and exact zero tests, and `κ` at `x₀` |
-| `Tower/` | generators, their rules, factorization in the tower, and building the tower |
-| `Driver/` | `decide`, realness near `x₀`, and the main theorems |
-| `Elem/` | elementary terms, their derivative, values, and elementary extensions |
-| `Semantics/` | values of the constants and of the tower, the rules on `I₀`, and answers as terms and functions |
-| `Independence/` | `SchanuelConjecture` and independence of the atoms |
-| `Germs/` | the field `𝓜 y`, denotation, and the tower in `𝓜 y` |
-| `Bench/` | the executable `rischexplog-decide`, `suite.py` and `known.txt` |
+| Program | Contents | Proofs |
+| --- | --- | --- |
+| [`Expr`](Programs/Expr.lean) | expressions, their evaluation in a field, rewriting, subexpressions | [`Expr`](Proofs/Expr.lean): values, regular points and derivatives |
+| [`Parser`](Programs/Parser.lean) | SymPy's syntax | none |
+| [`BigFloat`](Programs/BigFloat.lean) | binary floating-point numbers with integers of any size, rounded down | [`BigFloat`](Proofs/BigFloat.lean) |
+| [`Interval`](Programs/Interval.lean) | boxes in `ℂ` with `exp`, `log`, `arg` and `π`, and refinement | [`Interval`](Proofs/Interval.lean) |
+| [`Algebraic`](Programs/Algebraic.lean) | algebraic numbers and their number fields, by Hex | [`Algebraic`](Proofs/Algebraic.lean) |
+| [`Rational`](Programs/Rational.lean) | rationals over pairwise coprime bases, and their logarithms | [`Rational`](Proofs/Rational.lean) |
+| [`Keys`](Programs/Keys.lean) | `I` and the radicals of algebraic numbers, written in one | [`Keys`](Proofs/Keys.lean) |
+| [`Field`](Programs/Field.lean) | the constant field, with new atoms and new radicals | [`Field`](Proofs/Field.lean), [`Radical`](Proofs/Radical.lean), [`Values`](Proofs/Values.lean) |
+| [`Constants`](Programs/Constants.lean) | the checks of the atoms and radicals, their laws, and the constants pass | [`Constants`](Proofs/Constants.lean): the laws; [`Checks`](Proofs/Checks.lean): the checks find every relation |
+| [`Point`](Programs/Point.lean) | regularity at `x₀` by boxes and exact zero tests, the conjugate, and `κ` at `x₀` | [`Point`](Proofs/Point.lean) |
+| [`Tower`](Programs/Tower.lean) | generators, their rules, factorization in the tower, and building the tower | [`Tower`](Proofs/Tower.lean), [`Rules`](Proofs/Rules.lean), [`ToExpr`](Proofs/ToExpr.lean) |
+| [`Decide`](Programs/Decide.lean) | `decide`, and realness near `x₀` | [`Attempts`](Proofs/Attempts.lean), [`Main`](Proofs/Main.lean) |
+| [`Report`](Programs/Report.lean) | what the executable prints | none |
+
+The rest of `Proofs/` is mathematics with no program:
+
+* [`Elem`](Proofs/Elem.lean), [`Elementary`](Proofs/Elementary.lean),
+  [`Terms`](Proofs/Terms.lean) and [`Answers`](Proofs/Answers.lean): elementary terms, the
+  extensions they generate, and the integrand and the answer as terms and as functions.
+* [`Schanuel`](Proofs/Schanuel.lean), [`MulRel`](Proofs/MulRel.lean),
+  [`Atoms`](Proofs/Atoms.lean) and [`Independence`](Proofs/Independence.lean):
+  `SchanuelConjecture`, and the independence of the atoms.
+* [`Germs`](Proofs/Germs.lean), [`Denotes`](Proofs/Denotes.lean) and
+  [`GermMap`](Proofs/GermMap.lean): the field `𝓜 y`, what a term denotes, and the tower in `𝓜 y`.
+
+`Bench/` holds the executable `rischexplog-decide`, `suite.py` and `known.txt`.
+
+## Design
+
+* **One evaluator.** `Expr.evalBy` evaluates an expression in a field from the values of its
+  leaves. The rational value, the coordinates in a number field, the elements of the constant field
+  and those of a tower are instances, and `Expr.evalBy_rec` is the one induction behind their
+  theorems.
+* **One rewriter.** `Expr.replace` does all rewriting: by laws of constants, by rules of the
+  tower, and `x₀` for `x`.
+* **One list of subexpressions.** The keys, the candidates for atoms and the generators of a tower
+  are filters of `Expr.subs` and `Expr.nodes`, innermost first.
+* **A failed check is a law.** A constant or a generator that depends on the ones before it gives
+  laws that rewrite the integrand, and the pass starts again. Each kind of law has one theorem,
+  that its sides have the same value and its right side is regular.
 
 ## Benchmark
 
@@ -286,7 +311,7 @@ after `not regular` or a refusal for the point.
 The Hebisch suite, `data/hebisch/hebisch.jsonl` in
 [`sympy/integration-test-suites`](https://github.com/sympy/integration-test-suites), has 10,335
 integrands, all with elementary antiderivatives, so any `nonelementary` there is a bug. With 4
-jobs it takes 2 to 3 ms per case at the median to build the tower and integrate, after about 33 ms
+jobs it takes 2 to 3 ms per case at the median to build the tower and integrate, after about 30 ms
 to start the process:
 
 | Result | Cases |

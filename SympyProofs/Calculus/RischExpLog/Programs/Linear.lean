@@ -22,7 +22,7 @@ open Hex
 * A `Solution` is a basis `h₁, …, h_r` and rows over `C`: the solutions are `y = Σₗ dₗ hₗ` for
   the constants `(c, d)` that satisfy the rows.
 * `solveRows` finds a solution of rows over `C` whose first coordinates are given, by Hex's row
-  reduction.
+  reduction of an `independent` part of the rows.
 * The Risch equation and limited integration are `solve` with `c₁ = 1`.
 * At the constants the derivation is `0`, and `solveBase` solves `f y = Σⱼ cⱼ gⱼ`.
 * `constRows` writes `Σⱼ cⱼ aⱼ = 0`, with `aⱼ ∈ K Γ n` and constant `cⱼ`, as rows over `C`: over a
@@ -69,9 +69,38 @@ def systemRhs {F : Type} [Field F] (rows : List (List F)) (pre : List F) :
     Vector F (rows.length + pre.length) :=
   Vector.ofFn fun i => if i.val < rows.length then 0 else pre.getD (i.val - rows.length) 0
 
-/-- A solution `x ∈ Fᵐ` of the rows whose first coordinates are `pre`, by Hex's row reduction. -/
+/-- `r − c s`, with `0` past the ends. -/
+def subRow {F : Type} [Field F] (c : F) : List F → List F → List F
+  | r, [] => r
+  | [], s :: ss => -(c * s) :: subRow c [] ss
+  | r :: rs, s :: ss => (r - c * s) :: subRow c rs ss
+
+/-- `r` reduced by rows `s`, each with the index of an entry `1`: the entry of `r` there is
+cleared, in order. -/
+def reduceRow {F : Type} [Field F] [DecidableEq F] (E : List (ℕ × List F)) (r : List F) : List F :=
+  E.foldl (fun r s => if r.getD s.1 0 = 0 then r else subRow (r.getD s.1 0) r s.2) r
+
+/-- The rows that are not combinations of the ones before them. The rows `E`, each with the index of
+an entry `1`, span the rows that were kept. -/
+def independentFrom {F : Type} [Field F] [DecidableEq F] :
+    List (ℕ × List F) → List (List F) → List (List F)
+  | _, [] => []
+  | E, r :: rows =>
+    let s := reduceRow E r
+    match s.findIdx? (· ≠ 0) with
+    | none => independentFrom E rows
+    | some j => r :: independentFrom (E ++ [(j, s.map (· / s.getD j 0))]) rows
+
+/-- An independent part of the rows with the same solutions. A system has many more rows than
+unknowns, and Hex's row reduction works with a square matrix of the size of their number. -/
+def independent {F : Type} [Field F] [DecidableEq F] (rows : List (List F)) : List (List F) :=
+  independentFrom [] rows
+
+/-- A solution `x ∈ Fᵐ` of the rows whose first coordinates are `pre`, by Hex's row reduction of the
+independent rows. -/
 def solveRows {F : Type} [Field F] [DecidableEq F] (rows : List (List F)) (m : ℕ)
     (pre : List F) : Option (List F) :=
+  let rows := independent rows
   match Matrix.solve (systemMatrix rows m pre) (systemRhs rows pre) with
   | .ok s => some s.1.toList
   | .error _ => none
@@ -209,6 +238,7 @@ def elimRhs (rows : List (List ℚ)) : Vector ℚ rows.length :=
 
 /-- The solutions of rows over `ℚ` at `(1, λ)`, for `λ ∈ ℚᵐ`, by Hex's row reduction. -/
 def eliminate (rows : List (List ℚ)) (m : ℕ) : Option Elim :=
+  let rows := independent rows
   match Matrix.solve (elimMatrix rows m) (elimRhs rows) with
   | .ok s => some ⟨s.1.toList, (List.finRange _).map fun l => (Hex.Matrix.col s.2 l).toList⟩
   | .error _ => none

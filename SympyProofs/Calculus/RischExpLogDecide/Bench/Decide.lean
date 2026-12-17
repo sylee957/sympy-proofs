@@ -1,6 +1,6 @@
 module
 
-public import SympyProofs.Calculus.RischExpLogDecide.Driver.Program
+public import SympyProofs.Calculus.RischExpLogDecide.Programs.Report
 
 /-! The benchmark executable: one integrand in SymPy's syntax and its point `q` per run. It
 prints the phases `building`, `integrating` and `checking` as they start, so that the runner can

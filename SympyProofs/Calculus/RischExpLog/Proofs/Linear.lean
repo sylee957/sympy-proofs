@@ -113,6 +113,17 @@ theorem dotProduct_eq_sum {n : ℕ} (u v : Vector M n) :
     Vector.dotProduct u v = ∑ i : Fin n, u[i] * v[i] := by
   rw [Vector.dotProduct, foldl_add_eq_sum, zero_add, Fin.sum_univ_def]
 
+theorem listDot_div {M : Type} [Field M] (as bs : List M) (c : M) :
+    listDot as (bs.map (· / c)) = listDot as bs / c := by
+  induction as generalizing bs with
+  | nil => simp
+  | cons a as ih =>
+    cases bs with
+    | nil => simp
+    | cons b bs =>
+      simp only [List.map_cons, listDot_cons, ih]
+      ring
+
 end Dot
 
 section Rows
@@ -144,14 +155,102 @@ theorem systemRhs_entry (rows : List (List F)) (pre : List F)
       if i.val < rows.length then 0 else pre.getD (i.val - rows.length) 0 := by
   simp [systemRhs]
 
+theorem listDot_subRow {k : Type} [Field k] (φ : F →+* k) (c : F) (r s : List F) (x : List k) :
+    listDot ((subRow c r s).map φ) x = listDot (r.map φ) x - φ c * listDot (s.map φ) x := by
+  induction s generalizing r x with
+  | nil => cases r <;> simp [subRow]
+  | cons b s ih =>
+    cases x with
+    | nil => simp
+    | cons y x =>
+      cases r with
+      | nil =>
+        simp only [subRow, List.map_cons, listDot_cons, ih, map_neg, map_mul, List.map_nil,
+          listDot_nil_left]
+        ring
+      | cons a r =>
+        simp only [subRow, List.map_cons, listDot_cons, ih, map_sub, map_mul]
+        ring
+
 variable [DecidableEq F]
+
+/-- Reducing a row by rows that vanish at `x` keeps its value there. -/
+theorem listDot_reduceRow {k : Type} [Field k] (φ : F →+* k) {E : List (ℕ × List F)} {x : List k}
+    (hE : ∀ s ∈ E, listDot (s.2.map φ) x = 0) (r : List F) :
+    listDot ((reduceRow E r).map φ) x = listDot (r.map φ) x := by
+  unfold reduceRow
+  induction E generalizing r with
+  | nil => rfl
+  | cons s E ih =>
+    rw [List.foldl_cons, ih fun t ht => hE t (List.mem_cons_of_mem _ ht)]
+    split
+    · rfl
+    · rw [listDot_subRow, hE s List.mem_cons_self, mul_zero, sub_zero]
+
+theorem mem_of_mem_independentFrom {E : List (ℕ × List F)} {rows : List (List F)} {r : List F}
+    (h : r ∈ independentFrom E rows) : r ∈ rows := by
+  induction rows generalizing E with
+  | nil => simp [independentFrom] at h
+  | cons a rows ih =>
+    unfold independentFrom at h
+    dsimp only at h
+    split at h
+    · exact List.mem_cons_of_mem _ (ih h)
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (ih h)
+
+theorem independentFrom_zero {k : Type} [Field k] (φ : F →+* k) {E : List (ℕ × List F)}
+    {rows : List (List F)} {x : List k} (hE : ∀ s ∈ E, listDot (s.2.map φ) x = 0)
+    (h : ∀ r ∈ independentFrom E rows, listDot (r.map φ) x = 0) :
+    ∀ r ∈ rows, listDot (r.map φ) x = 0 := by
+  induction rows generalizing E with
+  | nil => simp
+  | cons a rows ih =>
+    unfold independentFrom at h
+    dsimp only at h
+    split at h
+    · rename_i hnone
+      refine List.forall_mem_cons.mpr ⟨?_, ih hE h⟩
+      rw [← listDot_reduceRow φ hE a]
+      have hz : ∀ b ∈ (reduceRow E a).map φ, b = 0 := by
+        intro b hb
+        obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hb
+        have := List.findIdx?_eq_none_iff.mp hnone c hc
+        simp_all
+      refine List.sum_eq_zero fun y hy => ?_
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hy
+      rw [List.getElem_zipWith, hz _ (List.getElem_mem _), zero_mul]
+    · rename_i j _
+      obtain ⟨ha, h⟩ := List.forall_mem_cons.mp h
+      refine List.forall_mem_cons.mpr ⟨ha, ih (fun s hs => ?_) h⟩
+      rcases List.mem_append.mp hs with hs | hs
+      · exact hE s hs
+      · rw [List.mem_singleton.mp hs, List.map_map,
+          show (φ ∘ fun b => b / (reduceRow E a).getD j 0) =
+            (· / φ ((reduceRow E a).getD j 0)) ∘ φ from funext fun b => map_div₀ φ _ _,
+          ← List.map_map, listDot_comm, listDot_div, listDot_comm, listDot_reduceRow φ hE, ha,
+          zero_div]
+
+/-- The independent rows vanish exactly where all rows do, over any field that contains `F`. -/
+theorem independent_zero_iff {k : Type} [Field k] (φ : F →+* k) (rows : List (List F))
+    (x : List k) :
+    (∀ r ∈ independent rows, listDot (r.map φ) x = 0) ↔ ∀ r ∈ rows, listDot (r.map φ) x = 0 :=
+  ⟨independentFrom_zero φ (by simp), fun h r hr => h r (mem_of_mem_independentFrom hr)⟩
 
 /-- A solution of `solveRows` has the given first coordinates and satisfies the rows. -/
 theorem solveRows_some {rows : List (List F)} {m : ℕ} {pre x : List F}
     (h : solveRows rows m pre = some x) (hpre : pre.length ≤ m) :
     x.length = m ∧ (∀ i < pre.length, x.getD i 0 = pre.getD i 0) ∧
       ∀ row ∈ rows, listDot row x = 0 := by
+  have hid : ∀ r : List F, r.map (RingHom.id F) = r := by simp
+  have hiff := independent_zero_iff (RingHom.id F) rows x
+  simp only [hid] at hiff
+  rw [← hiff]
+  clear hiff
   unfold solveRows at h
+  dsimp only at h
+  generalize independent rows = rows at h ⊢
   split at h
   · rename_i s hs
     simp only [Option.some.injEq] at h
@@ -190,7 +289,10 @@ theorem solveRows_none (k : Type) [Field k] [Algebra F k] {rows : List (List F)}
     ∃ row ∈ rows, listDot (row.map (algebraMap F k)) xs ≠ 0 := by
   by_contra hall
   simp only [not_exists, not_and, not_not] at hall
+  rw [← independent_zero_iff (algebraMap F k) rows xs] at hall
   unfold solveRows at h
+  dsimp only at h
+  generalize independent rows = rows at h hall
   split at h
   · exact absurd h (by simp)
   · rename_i y hy
@@ -455,17 +557,6 @@ end Oracles
 section Base
 
 variable (k : Type) [Field k] [Algebra (K Γ 0) k]
-
-theorem listDot_div {M : Type} [Field M] (as bs : List M) (c : M) :
-    listDot as (bs.map (· / c)) = listDot as bs / c := by
-  induction as generalizing bs with
-  | nil => simp
-  | cons a as ih =>
-    cases bs with
-    | nil => simp
-    | cons b bs =>
-      simp only [List.map_cons, listDot_cons, ih]
-      ring
 
 /-- `solve` at the constants is exact. -/
 theorem solveBase_exact (v : Fin 0 → K Γ 0) (f : K Γ 0) (gs : List (K Γ 0)) :
@@ -1003,9 +1094,18 @@ theorem elimMatrix_mulVec (rows : List (List ℚ)) {m : ℕ} (x : Vector ℚ m)
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [Matrix.getElem_row, elimMatrix, Matrix.getElem_ofFn, vector_getD_toList]
 
+theorem independent_rowValue (rows : List (List ℚ)) (x : List ℚ) :
+    (∀ r ∈ independent rows, rowValue r x = 0) ↔ ∀ r ∈ rows, rowValue r x = 0 := by
+  have h := independent_zero_iff (RingHom.id ℚ) rows x
+  simp only [RingHom.coe_id, List.map_id] at h
+  exact h
+
 /-- The system of `eliminate` holds at `x` exactly when every row vanishes at `(1, x)`. -/
 theorem elim_system (rows : List (List ℚ)) {m : ℕ} (x : Vector ℚ m) :
-    elimMatrix rows m * x = elimRhs rows ↔ ∀ r ∈ rows, rowValue r (1 :: x.toList) = 0 := by
+    elimMatrix (independent rows) m * x = elimRhs (independent rows) ↔
+      ∀ r ∈ rows, rowValue r (1 :: x.toList) = 0 := by
+  rw [← independent_rowValue]
+  generalize independent rows = rows
   have hrow : ∀ i : Fin rows.length, (elimMatrix rows m * x)[i] = (elimRhs rows)[i] ↔
       rowValue (rows[i.val]'i.isLt) (1 :: x.toList) = 0 := by
     intro i
@@ -1023,7 +1123,9 @@ theorem elim_system (rows : List (List ℚ)) {m : ℕ} (x : Vector ℚ m) :
 /-- The homogeneous system of `eliminate` holds at `x` exactly when every row vanishes at
 `(0, x)`. -/
 theorem elim_hom (rows : List (List ℚ)) {m : ℕ} (x : Vector ℚ m) :
-    elimMatrix rows m * x = 0 ↔ ∀ r ∈ rows, rowValue r (0 :: x.toList) = 0 := by
+    elimMatrix (independent rows) m * x = 0 ↔ ∀ r ∈ rows, rowValue r (0 :: x.toList) = 0 := by
+  rw [← independent_rowValue]
+  generalize independent rows = rows
   have hrow : ∀ i : Fin rows.length, (elimMatrix rows m * x)[i] = (0 : Vector ℚ _)[i] ↔
       rowValue (rows[i.val]'i.isLt) (0 :: x.toList) = 0 := by
     intro i
@@ -1059,10 +1161,11 @@ theorem ratDot_eq_sum {A : Type} [Field A] (qs : List ℚ) (xs : List A) :
 /-- Hex's solution behind an answer of `eliminate`. -/
 theorem eliminate_some {rows : List (List ℚ)} {m : ℕ} {e : Elim}
     (h : eliminate rows m = some e) :
-    ∃ s : Hex.Matrix.SolveData (elimMatrix rows m),
-      Hex.Matrix.solve (elimMatrix rows m) (elimRhs rows) = .ok s ∧
+    ∃ s : Hex.Matrix.SolveData (elimMatrix (independent rows) m),
+      Hex.Matrix.solve (elimMatrix (independent rows) m) (elimRhs (independent rows)) = .ok s ∧
       e = ⟨s.1.toList, (List.finRange _).map fun l => (Hex.Matrix.col s.2 l).toList⟩ := by
   unfold eliminate at h
+  dsimp only at h
   split at h
   · rename_i s hs
     exact ⟨s, hs, (Option.some.inj h).symm⟩
@@ -1183,7 +1286,8 @@ theorem eliminate_sound {rows : List (List ℚ)} {m : ℕ} {e : Elim}
     (h : eliminate rows m = some e) {μ : List ℚ} (hμ : μ.length = e.basis.length) :
     ∀ r ∈ rows, rowValue r (1 :: e.combo μ) = 0 := by
   obtain ⟨s, hs, rfl⟩ := eliminate_some h
-  have hμ' : μ.length = m - Hex.Matrix.rowReduce_rank (elimMatrix rows m) := by simpa using hμ
+  have hμ' : μ.length = m - Hex.Matrix.rowReduce_rank (elimMatrix (independent rows) m) := by
+    simpa using hμ
   let c : Vector ℚ _ := ⟨μ.toArray, by simpa using hμ'⟩
   have hc : c.toList = μ := by simp [c]
   rw [← hc, combo_toList s c]
@@ -1217,8 +1321,10 @@ theorem eliminate_combo_injective {rows : List (List ℚ)} {m : ℕ} {e : Elim}
     (h₂ : μ₂.length = e.basis.length) (heq : e.combo μ₁ = e.combo μ₂) : μ₁ = μ₂ := by
   obtain ⟨s, hs, rfl⟩ := eliminate_some h
   obtain ⟨f, hf⟩ := solve_free_index hs
-  have h₁' : μ₁.length = m - Hex.Matrix.rowReduce_rank (elimMatrix rows m) := by simpa using h₁
-  have h₂' : μ₂.length = m - Hex.Matrix.rowReduce_rank (elimMatrix rows m) := by simpa using h₂
+  have h₁' : μ₁.length = m - Hex.Matrix.rowReduce_rank (elimMatrix (independent rows) m) := by
+    simpa using h₁
+  have h₂' : μ₂.length = m - Hex.Matrix.rowReduce_rank (elimMatrix (independent rows) m) := by
+    simpa using h₂
   let c₁ : Vector ℚ _ := ⟨μ₁.toArray, by simpa using h₁'⟩
   let c₂ : Vector ℚ _ := ⟨μ₂.toArray, by simpa using h₂'⟩
   have hc₁ : c₁.toList = μ₁ := by simp [c₁]
@@ -1237,13 +1343,15 @@ theorem eliminate_none {rows : List (List ℚ)} {m : ℕ} (h : eliminate rows m 
     {x : List ℚ} (hx : x.length = m) : ¬ ∀ r ∈ rows, rowValue r (1 :: x) = 0 := by
   intro hrows
   unfold eliminate at h
+  dsimp only at h
   split at h
   · exact absurd h (by simp)
   · rename_i y hy
     let xv : Vector ℚ m := ⟨x.toArray, by simpa using hx⟩
     have hxv : xv.toList = x := by simp [xv]
     rw [← hxv] at hrows
-    have hnone : Hex.Matrix.solve? (elimMatrix rows m) (elimRhs rows) = none := by
+    have hnone : Hex.Matrix.solve? (elimMatrix (independent rows) m)
+        (elimRhs (independent rows)) = none := by
       rw [Hex.Matrix.solve?, hy]
       rfl
     exact (Hex.Matrix.solve?_eq_none _ _).mp hnone ⟨xv, (elim_system rows xv).mpr hrows⟩
